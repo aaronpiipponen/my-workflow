@@ -38,6 +38,7 @@ RULES_TEXT = (
 PLACEHOLDERS = (
     ("<capture script directory>", "tools"),
     ("<interface wording file>", "web/src/wording.ts"),
+    ("<documentation index or wiki navigation>", "config/wiki.json"),
     ("<documentation checker>", "node tools/docs/check.mjs"),
     ("<capture command>", "node tools/docs/captures/retake.mjs"),
     ("<browser check command>", "npm --prefix web run browser:check"),

@@ -14,6 +14,7 @@ import plugin, {
   selectSections,
   splitSections,
 } from "../index.js"
+import { paragraphHash, paragraphs, readRecord, recordMarkdown, writeRecord } from "../humanized.js"
 
 let passed = 0
 let failed = 0
@@ -77,6 +78,8 @@ function workspace(shape = {}) {
     "AGENT-INSTRUCTIONS/PLANNING/phase-template.md": TEMPLATE,
     "AGENT-INSTRUCTIONS/LOCAL/workspace.json": JSON.stringify({
       integration: "main",
+      docs_root: "docs",
+      docs_private: "docs/private",
       commit_every_rounds: 1,
       resources: [],
       lock_reminder_minutes: 60,
@@ -141,7 +144,7 @@ function harness(root, { workspaces = [root], agents, bindings } = {}) {
   writeFileSync(defaultsFile, JSON.stringify(defaults))
   writeFileSync(localFile, JSON.stringify({ workspaces }))
 
-  const captured = { hook: null, tools: [], asserted: [], skills: [], commands: [], prompts: [], messages: [], skillReloads: 0, moves: [], notes: [], events: [], directories: new Map(), agents: new Map(), metadata: new Map(), models: new Map(), created: 0 }
+  const captured = { hook: null, toolBefore: null, tools: [], asserted: [], skills: [], commands: [], prompts: [], messages: [], skillReloads: 0, moves: [], notes: [], events: [], directories: new Map(), agents: new Map(), metadata: new Map(), models: new Map(), created: 0 }
   const store = new Map()
   const directories = captured.directories
   const ctx = {
@@ -208,6 +211,10 @@ function harness(root, { workspaces = [root], agents, bindings } = {}) {
           add: (tool) => captured.tools.push(tool),
           namespace: () => {},
         })
+        return { dispose: async () => {} }
+      },
+      hook: async (name, callback) => {
+        if (name === "execute.before") captured.toolBefore = callback
         return { dispose: async () => {} }
       },
     },
@@ -537,6 +544,161 @@ try {
 }
 check("phase_new refuses to overwrite an existing phase", duplicateThrew)
 
+// The humanizer's round end records every paragraph of the Markdown it changed, and it starts only
+// on a clean checkout.
+{
+  const root = workspace()
+  const gitIn = (...args) =>
+    execFileSync("git", ["-C", root, "-c", "user.email=t@t", "-c", "user.name=t", ...args], {
+      encoding: "utf8",
+    })
+  gitIn("add", "-A")
+  gitIn("commit", "-m", "start")
+  const human = harness(root)
+  await plugin.setup(human.ctx)
+  human.captured.directories.set("h1", root)
+  human.captured.agents.set("h1", "document-humanizer")
+  mkdirSync(path.join(root, "docs"), { recursive: true })
+  writeFileSync(path.join(root, "docs", "a.md"), "# A\n\nOne.\n\nTwo.\n")
+  let refused = false
+  try {
+    await human.captured.toolBefore({ sessionID: "h1", tool: "subagent", input: { agent: "document-humanizer" } })
+  } catch {
+    refused = true
+  }
+  check("refuses the humanizer on a dirty checkout", refused)
+  recordMarkdown(root, root)
+  const text = readFileSync(path.join(root, "docs", "a.md"), "utf8")
+  const hashes = paragraphs(text).map((block) => paragraphHash(block.text))
+  check(
+    "records every paragraph of a changed file",
+    JSON.stringify(readRecord(root)["docs/a.md"]) === JSON.stringify(hashes),
+  )
+  gitIn("add", "-A")
+  gitIn("commit", "-m", "humanize")
+  let allowed = true
+  try {
+    await human.captured.toolBefore({ sessionID: "h1", tool: "subagent", input: { agent: "document-humanizer" } })
+  } catch {
+    allowed = false
+  }
+  check("allows the humanizer on a clean checkout", allowed)
+  gitIn("mv", "docs/a.md", "docs/b.md")
+  recordMarkdown(root, root)
+  const renamed = readRecord(root)
+  check(
+    "records a renamed file under its destination",
+    renamed["docs/b.md"] !== undefined && renamed["docs/a.md"] === undefined,
+  )
+  gitIn("add", "-A")
+  gitIn("commit", "-m", "rename")
+  gitIn("rm", "docs/b.md")
+  recordMarkdown(root, root)
+  check("drops a deleted file's entry", readRecord(root)["docs/b.md"] === undefined)
+  const humanize = human.captured.commands.find((command) => command.name === "humanize")
+  mkdirSync(path.join(root, "docs"), { recursive: true })
+  writeFileSync(path.join(root, "docs", "c.md"), "# C\n\nLine.\n")
+  await humanize.execute({ sessionID: "h1", prompt: { text: "docs/c.md" }, delivery: "steer" })
+  check(
+    "records a named file as fully humanized",
+    JSON.stringify(readRecord(root)["docs/c.md"]) ===
+      JSON.stringify(paragraphs("# C\n\nLine.\n").map((block) => paragraphHash(block.text))),
+  )
+}
+
+// The documentation hold requires the style skill and one humanized-tool run, except for the
+// humanizer and an agent whose injected rules already carry the style guide.
+{
+  const root = workspace()
+  mkdirSync(path.join(root, "docs"), { recursive: true })
+  writeFileSync(path.join(root, "docs", "guide.md"), "# Guide\n\nText.\n")
+  const held = harness(root, {
+    agents: { "doc-writer": [{ file: "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md" }] },
+  })
+  await plugin.setup(held.ctx)
+  held.captured.directories.set("d1", root)
+  const edit = async (sessionID, agent) => {
+    const event = { sessionID, agent, action: "edit", resources: [path.join(root, "docs", "guide.md")], effect: "allow" }
+    await held.captured.evaluate(event)
+    return event.effect
+  }
+  check("holds a documentation edit until the style skill and the humanized tool run", (await edit("d1", "build")) === "deny")
+  held.captured.messages.push({ type: "skill", skill: "documentation-style" })
+  check("still holds the edit until the humanized tool runs", (await edit("d1", "build")) === "deny")
+  held.captured.messages.push({
+    type: "assistant",
+    content: [
+      {
+        type: "tool",
+        name: "shell",
+        state: { status: "completed", input: { command: "AGENT-INSTRUCTIONS/TOOLS/humanized docs/guide.md" } },
+      },
+    ],
+  })
+  check("allows the edit once both requirements are met", (await edit("d1", "build")) === "allow")
+  check("exempts the humanizer from the documentation hold", (await edit("d2", "document-humanizer")) === "allow")
+  held.captured.messages.length = 0
+  check(
+    "requires the humanized tool for an agent that already receives the style guide",
+    (await edit("d3", "doc-writer")) === "deny",
+  )
+  held.captured.messages.push({
+    type: "assistant",
+    content: [
+      {
+        type: "tool",
+        name: "shell",
+        state: { status: "completed", input: { command: "AGENT-INSTRUCTIONS/TOOLS/humanized docs/guide.md" } },
+      },
+    ],
+  })
+  check("allows the style-guide agent once it runs the humanized tool", (await edit("d3", "doc-writer")) === "allow")
+  held.captured.messages.length = 0
+  const event = { sessionID: "d4", agent: "build", action: "shell", resources: ["echo x >> docs/guide.md"], effect: "allow" }
+  await held.captured.evaluate(event)
+  check("holds a shell write under the documentation root", event.effect === "deny")
+  const elsewhere = path.join(tmpdir(), "other-repository", "docs", "page.md")
+  const outside = [
+    { sessionID: "d5", agent: "build", action: "edit", resources: [elsewhere], effect: "allow" },
+    { sessionID: "d5", agent: "build", action: "shell", resources: [`echo x >> ${elsewhere}`], effect: "allow" },
+  ]
+  for (const outsideEvent of outside) await held.captured.evaluate(outsideEvent)
+  check("leaves a docs folder outside the checkout's documentation root alone", outside.every((entry) => entry.effect === "allow"))
+}
+
+// The humanized check names every file the release gate needs humanized and skips the private set.
+{
+  const root = workspace()
+  mkdirSync(path.join(root, "docs", "private"), { recursive: true })
+  writeFileSync(path.join(root, "docs", "public.md"), "# Public\n\nOne.\n\nTwo.\n")
+  writeFileSync(path.join(root, "docs", "private", "secret.md"), "# Private\n\nNot humanized.\n")
+  const tool = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname),
+    "..",
+    "..",
+    "..",
+    "AGENT-INSTRUCTIONS",
+    "TOOLS",
+    "humanized",
+  )
+  const runTool = () => {
+    try {
+      return { code: 0, output: execFileSync(tool, ["--check"], { cwd: root, encoding: "utf8" }) }
+    } catch (error) {
+      return { code: error.status, output: String(error.stdout ?? "") }
+    }
+  }
+  const first = runTool()
+  check(
+    "fails the release gate for a file that is not fully humanized",
+    first.code !== 0 && first.output.includes("docs/public.md"),
+  )
+  check("skips the private documentation set", !first.output.includes("docs/private"))
+  const publicText = readFileSync(path.join(root, "docs", "public.md"), "utf8")
+  writeRecord(root, { "docs/public.md": paragraphs(publicText).map((block) => paragraphHash(block.text)) })
+  check("passes the release gate when every public page is humanized", runTool().code === 0)
+}
+
 // A workspace root with a project repository, the integration branch's worktree and the plan
 // templates, for /plan-new and the /plan move.
 const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "user.email=t@t", "-c", "user.name=t", ...args], { encoding: "utf8" }).trim()
@@ -561,6 +723,8 @@ writeFileSync(
   path.join(space, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"),
   JSON.stringify({
     integration: "main",
+    docs_root: "docs",
+    docs_private: "docs/private",
     commit_every_rounds: 1,
     resources: [],
     lock_reminder_minutes: 60,

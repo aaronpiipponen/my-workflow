@@ -54,6 +54,8 @@ write(
   "AGENT-INSTRUCTIONS/LOCAL/workspace.json",
   JSON.stringify({
     integration: "main",
+    docs_root: "docs",
+    docs_private: "docs/private",
     commit_every_rounds: 1,
     resources: ["private instance", "worker"],
     lock_reminder_minutes: 60,

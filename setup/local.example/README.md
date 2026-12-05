@@ -25,7 +25,7 @@ file, not a template.
 |---|---|
 | `workflow.toml` | the named permission capabilities a role declares |
 | `models.json` | the model and variant each agent runs on, and each session the workflow opens for `/plan`, `/release` and `/shadow-plan` |
-| `workspace.json` | the integration branch, how many changed rounds go into one root commit, the shared resources plans lock one at a time, the shell commands each lock guards and how often a holder is reminded, and the shadow implementer's approval words, scratch directory and gated shell commands |
+| `workspace.json` | the integration branch, the documentation root and its private part, how many changed rounds go into one root commit, the shared resources plans lock one at a time, the shell commands each lock guards and how often a holder is reminded, and the shadow implementer's approval words, scratch directory and gated shell commands |
 | `project.md` | the workspace's own sources of truth, named for every agent |
 | `repo-rules-domain.md` | the workspace's product, hard invariants, code style and named exceptions |
 | `gates.md` | the verification gate commands and the conditional-gate table |

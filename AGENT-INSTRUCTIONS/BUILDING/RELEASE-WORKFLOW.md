@@ -31,7 +31,7 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
 1. **Sync with the integration branch.** In the plan's worktree, merge the integration branch into the
    plan branch, with the branch named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`. Resolve each
    conflict by the `PLANS/shared/<pair>.md` designs whose pair names this plan and by the plans'
-   done contracts, as step 7 does. Run the fast gate. The export and every audit then see the tree
+   done contracts, as step 8 does. Run the fast gate. The export and every audit then see the tree
    the merge will produce, not the tree the plan branched from. Releases run one at a time, so the
    integration branch does not move again before this release merges. A hotfix has no plan branch
    and runs in the integration worktree, so it skips this step.
@@ -69,7 +69,18 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    changes the state or the framing follows its rule. A defect in how the published documentation
    presents correct content is fixed at its root in the renderer's code (see "Renderer code in the
    review").
-6. **Export again and verify in the public checkout.** Export, bring the workspace's capture setup up
+6. **Humanize the documentation.** The pass runs after the export, scout and fix loop is complete,
+   never inside it, and one more export follows it. The release starts it only on a clean checkout,
+   so every change during its run is its own. Hand the documentation the export carries to
+   `document-humanizer`. Tell it to run `AGENT-INSTRUCTIONS/TOOLS/humanized` on each page and to
+   leave every paragraph recorded as humanized alone. It rewrites the other paragraphs for
+   readability within every structural rule of the documentation, by the task list of its injected
+   style guide: it rewrites dense prose, adds examples and transitions, removes repetition, gathers
+   scattered information, splits, merges and moves pages that mix readers, and updates the
+   documentation index, the wiki navigation and every incoming link. It edits no source, code comment, interface string, diagram
+   or screenshot. Review its structure report and the changed pages. An edited file's whole text
+   counts as humanized, so the pass leaves that file's wording alone when it runs again.
+7. **Export again and verify in the public checkout.** Export, bring the workspace's capture setup up
    to the reviewed commit where the workspace has one, and refresh the private deployment where it
    has one.
    Run the checker over every changed page, the exporter's link
@@ -82,10 +93,10 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    the public checkout only through another export. After a renderer code change, also run the web checks and look at
    the affected pages in the rebuilt documentation at desktop and narrow widths. After a wording change, run
    the web checks and look at the changed strings in the workspace's capture setup in every language
-   the workspace translates, where a string is long or its layout is tight. Repeat steps 3 to 6 until the range is clean and every
+   the workspace translates, where a string is long or its layout is tight. Repeat steps 3 to 5 until the range is clean and every
    `docs-pass.md` item is resolved or reported. See "Audit rounds" for which kind of round each
    repeat is.
-7. **Private push, merge and closure.** Push the plan's branch. When a plan is open and the user
+8. **Private push, merge and closure.** Push the plan's branch. When a plan is open and the user
    approves each: merge the plan's branch into the integration branch, then close and archive the
    plan (`../PLANS/README.md`, "Archive"), then push the integration branch. The integration branch
    is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` and checked out in its own worktree, the
@@ -96,17 +107,19 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    the other branch adapts to. Two done phases are reconciled here from their contracts, because no
    hold can settle them. Report to the user any conflict neither source covers instead of choosing
    a side. After the merge, run the fast
-   gate and every conditional gate the merged files touch (`AGENT-INSTRUCTIONS/LOCAL/gates.md`) in
-   the integration worktree, fix a failure there only on the user's word, and push only on green.
+   gate and every conditional gate the merged files touch (`AGENT-INSTRUCTIONS/LOCAL/gates.md`) and
+   `AGENT-INSTRUCTIONS/TOOLS/humanized --check` over the documentation root minus the private set in
+   the integration worktree. Fix a gate failure there only on the user's word, and send a page the
+   humanized check reports back to `document-humanizer` before the push. Push only on green.
    Releases run one at a time. The push of the integration branch runs the private CI and its
    deploy job, where the workspace has them. Where the private deployment is deployed by hand
    instead, deploy it after the push as `AGENT-INSTRUCTIONS/LOCAL/deploy.md` describes, taking the
    resource lock it names first, so the private deployment serves the released state. The deploy
    guide is the only place that names where the private deployment runs.
-8. **Public fixes and deployment.** Make the public-only changes the release needs, then deploy the
+9. **Public fixes and deployment.** Make the public-only changes the release needs, then deploy the
    public instance by hand from the public checkout's uncommitted state and prove it serves (see
    "Public fixes and deployment"). The user checks the deployed public copy.
-9. **Report ready.** Report what changed, what is deployed, the verification, and every open
+10. **Report ready.** Report what changed, what is deployed, the verification, and every open
    `docs-pass.md` item with its reason. The user makes the public commit and the public push.
 
 ## Visual pass
@@ -115,7 +128,7 @@ A workspace with anything to see runs one visual pass over every visual the rele
 stale: the root README's screenshots and its architecture diagram, the documentation's screenshots
 and diagrams, the rendered pages and the interface. Capture or render each at the size a reader sees
 it, open it, inspect it, and fix it at its source, as `AGENT-INSTRUCTIONS/LOCAL/docs-tools.md`
-describes: that guide owns the capture setup, the scripts and the command. The pass is part of step 6, and the
+describes: that guide owns the capture setup, the scripts and the command. The pass is part of step 7, and the
 closing report names every preview and the checks. A workspace with nothing to see says so and skips
 the pass.
 
@@ -213,12 +226,17 @@ check by the user before the push; a release that the user checks first is deplo
   recommendation, about the documentation's sections and titles and about any change outside the
   documentation other than code-comment fixes, the renderer code edits of "Renderer code in the
   review", the export selection and the public fixes and deployment.
-- **Page structure.** The release owns splitting pages: a page that has grown past one coherent
-  subject or one reading flow is split into smaller pages, and new material that forms its own
-  subject moves to a page of its own. The section and title of a new page are asked where the
-  workspace publishes its documentation.
-- **`document-writer`, `comment-writer` and `ops-scout`** work as `DOCUMENTATION-WORKFLOW.md`
-  describes, in the background, on disjoint files.
+- **Page structure.** The humanizer pass splits, merges and moves pages: a page that has grown past
+  one coherent subject or one reading flow is split into smaller pages, and material that forms its
+  own subject moves to a page of its own. The orchestrator owns the section and title of a page it
+  creates, and asks the user where the workspace publishes its documentation.
+- **`document-writer`, `comment-writer`, `document-humanizer` and `ops-scout`** work as
+  `DOCUMENTATION-WORKFLOW.md` describes, in the background, on disjoint files.
+- **`document-humanizer`.** One readability pass after the export, scout and fix loop is complete.
+  It reads the documentation and the product or its code for an accurate example, rewrites the
+  paragraphs not recorded as humanized, and restructures pages for the reader without adding,
+  removing or changing a fact. It returns a structure report, not a list of rewritten paragraphs,
+  and the orchestrator reviews that report and the changed pages.
 - **`phase-implementer`, only on the user's word.** When the user tells the orchestrator to fix a
   reported product bug or issue, the orchestrator launches a fresh `phase-implementer` whose prompt
   declares `AUTHORIZED ELEVATED PERMISSIONS`, names the fix as the authorized action, and carries

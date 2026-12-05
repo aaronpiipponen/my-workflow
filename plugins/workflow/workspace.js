@@ -31,6 +31,15 @@ export function readSettings(root) {
   if (typeof settings.integration !== "string" || !settings.integration.trim()) {
     throw new Error(`${file}: "integration" must name the integration branch`)
   }
+  for (const key of ["docs_root", "docs_private"]) {
+    if (typeof settings[key] !== "string" || !settings[key].trim() || path.isAbsolute(settings[key])) {
+      throw new Error(`${file}: "${key}" must name a directory relative to the checkout`)
+    }
+    settings[key] = settings[key].replace(/\/+$/, "")
+  }
+  if (!settings.docs_private.startsWith(`${settings.docs_root}/`)) {
+    throw new Error(`${file}: "docs_private" must be inside "docs_root"`)
+  }
   if (!Array.isArray(settings.resources) || settings.resources.some((name) => typeof name !== "string" || !name.trim())) {
     throw new Error(`${file}: "resources" must be a list of resource names`)
   }

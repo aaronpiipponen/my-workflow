@@ -19,7 +19,7 @@ python setup/sample-workspace.py
 
 ## The orchestrator authority block
 
-Every process role except the three writers carries this protocol from
+Every process role except the writers carries this protocol from
 `partials/orchestrator-authority.md`, stamped into its body. The writers carry `## Brief authority`
 in their own bodies instead. Do not restate either here; edit the partial.
 
@@ -31,11 +31,12 @@ orchestrator retains product intent and workflow state.
 - Outside serial plan orchestration, main model reads context and edits directly; do not
   invent writing-agent workflows beyond the two sanctioned ones below. The serial phase
   workflow is one. The release (`../BUILDING/RELEASE-WORKFLOW.md`) is the second: a release
-  orchestrator uses `document-writer`, `comment-writer` and read-only `ops-scout`, all in the
-  background, and a `phase-implementer` with `AUTHORIZED ELEVATED PERMISSIONS` only on the user's
-  word for a named fix. Report writing (`../BUILDING/DOCUMENTATION-WORKFLOW.md`, Rule 3) uses
-  `report-writer` and read-only `ops-scout`. Any other subagent requires the user's explicit
-  permission. Document writers capture the screenshots.
+  orchestrator uses `document-writer`, `comment-writer`, `document-humanizer` and read-only
+  `ops-scout`, all in the background, and a `phase-implementer` with `AUTHORIZED ELEVATED
+  PERMISSIONS` only on the user's word for a named fix. Report writing
+  (`../BUILDING/DOCUMENTATION-WORKFLOW.md`, Rule 3) uses `report-writer` and read-only `ops-scout`.
+  Any other subagent requires the user's explicit permission. Document writers capture the
+  screenshots.
 - Within serial plan orchestration, `phase-implementer` is sole implementation writer and
   `phase-advancer` is sole completion/remediation/detailing writer, including initial
   active-phase detail. Orchestrator creates scoped `full-plan.md`, then invokes these roles
@@ -117,6 +118,11 @@ tracked evidence, never bypass the reader boundary.
   their exact session. Resuming a fully finished writer requires explicit user approval; otherwise a
   follow-up fix starts a fresh writer. Its rules arrive as injected sections of the documentation
   style guide plus the workspace's slots under `AGENT-INSTRUCTIONS/LOCAL/`; the body carries no copy.
+- `document-humanizer` is an OpenCode-only documentation readability writer used by the release. The
+  release starts it only on a clean checkout. It reads the documentation, rewrites the paragraphs not
+  recorded as humanized, and restructures pages for the reader without adding a fact. It edits the
+  documentation, the documentation index and the wiki navigation, and returns a structure report.
+  Its rules arrive as its own injected humanizer style guide plus the workspace's slots.
 - `report-writer` - OpenCode-only experiment report writer used by the documentation workflow's
   report writing (`../BUILDING/DOCUMENTATION-WORKFLOW.md`, Rule 3). It takes one scoped brief, reads
   the recorded experiment evidence freely (archived plans, results and experiment code included),
@@ -138,7 +144,7 @@ tracked evidence, never bypass the reader boundary.
 ### The release
 
 The second sanctioned workflow beside the serial phase workflow, invoked by the user after a plan's
-work or for a hotfix. `../BUILDING/RELEASE-WORKFLOW.md` and the `/release` command own it. Its agents are background `document-writer` and `comment-writer` sessions, read-only
+work or for a hotfix. `../BUILDING/RELEASE-WORKFLOW.md` and the `/release` command own it. Its agents are background `document-writer`, `comment-writer` and `document-humanizer` sessions, read-only
 `ops-scout` audits, and a `phase-implementer` with `AUTHORIZED ELEVATED PERMISSIONS` only on the
 user's word. The user commits and pushes publicly unless the user explicitly says otherwise.
 

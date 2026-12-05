@@ -14,6 +14,11 @@ allow = ["*"]
 [write.docs]
 allow = ["docs/**", "<capture script directory>/**", "<interface wording file>"]
 
+# Documentation pages and the index or wiki navigation a readability pass rewrites. Replace the
+# placeholder with the workspace's own index path.
+[write.humanize]
+allow = ["docs/**", "<documentation index or wiki navigation>"]
+
 # Comment and docstring edits inside source, with the publication material and secrets protected.
 # This is deny mode: everything is editable except the listed trees. Use `allow` instead when you
 # want to name the source roots explicitly.
@@ -37,7 +42,15 @@ allow = ["cat *", "ls *", "head *", "tail *", "wc *", "grep *", "sed -n *", "git
 allow = ["cat *", "ls *", "head *", "tail *", "wc *", "grep *", "sed -n *", "git status *",
          "git log *", "git show *", "git diff *", "git grep *",
          "<documentation checker> *", "<capture command> *", "<browser check command>*",
-         "xmllint --noout *", "AGENT-INSTRUCTIONS/TOOLS/render-svg *"]
+         "xmllint --noout *", "AGENT-INSTRUCTIONS/TOOLS/render-svg *",
+         "AGENT-INSTRUCTIONS/TOOLS/humanized *"]
+
+# The documentation checker, the humanized-range tool and the file moves a readability pass uses.
+# Replace the placeholder with the workspace's own checker command.
+[shell.humanize]
+allow = ["cat *", "ls *", "head *", "tail *", "wc *", "grep *", "sed -n *", "git status *",
+         "git diff *", "git grep *", "git mv *", "git rm *",
+         "<documentation checker> *", "AGENT-INSTRUCTIONS/TOOLS/humanized *"]
 
 # The same, plus the repository's format and lint checks. Add them when the workspace has them.
 [shell.comments]
@@ -47,7 +60,8 @@ allow = ["cat *", "ls *", "head *", "tail *", "grep *", "sed -n *", "git status 
 # The same, plus chart generation and diagram checking.
 [shell.reports]
 allow = ["cat *", "ls *", "grep *", "git status *", "git diff *",
-         "<chart command> *", "<documentation checker> *"]
+         "<chart command> *", "<documentation checker> *",
+         "AGENT-INSTRUCTIONS/TOOLS/humanized *"]
 
 # Read-only inspection of the project repository from the workspace root, where the coordinator
 # and its conflict investigator run: test merges and diffs between plan branches. `merge-tree`

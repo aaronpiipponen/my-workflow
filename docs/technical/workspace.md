@@ -37,7 +37,7 @@ The user works with orchestrators: long-lived sessions that own one job each and
 | Role | Started with | Owns |
 |---|---|---|
 | Plan orchestrator | `/plan <name>` | One plan: its scope, its phase sequence and its handoff |
-| Release orchestrator | `/release <name>` | One plan's release: the review, the merge into the integration branch and the plan's closure |
+| Release orchestrator | `/release <name>` | One plan's release: the review, the documentation readability pass, the merge into the integration branch and the plan's closure |
 | Hotfix release | `/release` in the integration worktree | A release with no plan, such as a documentation pass |
 | Coordinator | the first `/coordinator-link` | The overlaps between linked plans, in the workspace root |
 | Shadow orchestrator | `/shadow-register` | A second session above an interactive working session |
@@ -90,11 +90,11 @@ In a plan orchestrator's session, every implementer starts through `phase_subage
 
 ## Documentation guides
 
-Four shared guides govern every piece of documentation a workspace writes. The documentation style guide sets the wording and the page, diagram and comment rules, and the documentation workflow sets how pages, diagrams and screenshots are planned, written and checked. The README guide fixes the root README's centred header with its logo, one-sentence summary and badges, its contents list and its sections in order. The release workflow runs one visual pass over every visual a release changed or found stale.
+Four shared guides govern every piece of documentation a workspace writes, and the humanizer's own style guide governs the readability pass. The documentation style guide sets the wording and the page, diagram and comment rules, and the documentation workflow sets how pages, diagrams and screenshots are prepared, written and checked. The README guide fixes the root README's centred header with its logo, one-sentence summary and badges, its contents list and its sections in order. The release workflow runs one visual pass over every visual a release changed or found stale, and one readability pass over the documentation. The humanizer restructures pages for the reader and marks the whole text of an edited file as humanized, as [Release and hotfix](/docs/technical/release.md) describes.
 
 A product's logo is explored by the logo guide: four hand-written SVG candidates from four different themes, one of them daring, from which the user chooses. The chosen one becomes `docs/brand/logo.svg` and the README's header shows it.
 
-`AGENT-INSTRUCTIONS/TOOLS/render-svg` renders an SVG to a PNG with a headless Chromium, so a writer opens and inspects every diagram and logo candidate before it passes. Each workspace names it in its `LOCAL/docs-tools.md`.
+`AGENT-INSTRUCTIONS/TOOLS/render-svg` renders an SVG to a PNG with a headless Chromium, so a writer opens and inspects every diagram and logo candidate before it passes. Each workspace names it in its `LOCAL/docs-tools.md`. `AGENT-INSTRUCTIONS/TOOLS/humanized` prints the state of the documentation root, the humanized line ranges of a named file, or with `--check` the files that are not fully humanized. The release gates on that check.
 
 ## The parallel workspace
 

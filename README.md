@@ -41,7 +41,7 @@ The rules themselves live in this one repository and reach every workspace throu
 
 ## What exists in the project
 
-- `AGENT-INSTRUCTIONS/` holds the shared rules, the plan templates, the subagent sources and the SVG renderer every workspace links.
+- `AGENT-INSTRUCTIONS/` holds the shared rules, the plan templates, the subagent sources and the SVG renderer and documentation tools every workspace links.
 - `commands/` holds the `/plan` and `/release` orchestrator prompts.
 - `plugins/` holds the runtime plugins: role context, coordination, foreground subagents, configuration reload, and the keepalive and shadow orchestrator submodules.
 - `skills/` holds the procedure skills, whose content is the shared rule text itself.
@@ -79,11 +79,11 @@ A workspace names its shared resources, such as a deployed instance or a worker 
 
 ### Release, merge and hotfix
 
-A release reviews and fixes the public changes, merges the plan branch into the integration branch, resolves conflicts with earlier plans by their shared designs and done contracts, runs the gates and closes the plan. Releases run one at a time, and the user makes every public commit and push. `/release` in the integration worktree is a hotfix with no plan.
+A release reviews and fixes the public changes, merges the plan branch into the integration branch, resolves conflicts with earlier plans by their shared designs and done contracts, runs the gates and closes the plan. Its documentation work ends with a readability pass that restructures the pages without changing their facts. Releases run one at a time, and the user makes every public commit and push. `/release` in the integration worktree is a hotfix with no plan.
 
 ### Shared rules, skills and guides
 
-A bindings map decides which shared rules each role receives, and the workflow plugin injects them once per session so the model's read cache holds. Procedures that only some work needs are skills carrying the shared text itself, and the documentation, README and logo guides govern every page, diagram and logo. `AGENT-INSTRUCTIONS/TOOLS/render-svg` renders each visual for inspection, and edits to the shared rules wait until the session has loaded the `agent-instructions` skill.
+A bindings map decides which shared rules each role receives, and the workflow plugin injects them once per session so the model's read cache holds. Procedures that only some work needs are skills carrying the shared text itself, and the documentation, README and logo guides govern every page, diagram and logo. `AGENT-INSTRUCTIONS/TOOLS/render-svg` renders each visual for inspection, `AGENT-INSTRUCTIONS/TOOLS/humanized` reports the paragraphs a readability pass marked as humanized, and edits to the shared rules wait until the session has loaded the `agent-instructions` skill.
 
 ### Toy runs
 
@@ -116,7 +116,7 @@ A workspace with parallel plans, where the user works with the orchestrators and
 
 ### Repository layout
 
-- [`AGENT-INSTRUCTIONS/`](/AGENT-INSTRUCTIONS) holds the shared rules, plan templates, subagent sources and the SVG renderer.
+- [`AGENT-INSTRUCTIONS/`](/AGENT-INSTRUCTIONS) holds the shared rules, plan templates, subagent sources, the SVG renderer and the documentation tools.
 - [`commands/`](/commands) holds the orchestrator prompts.
 - [`plugins/`](/plugins) holds the runtime plugins.
 - [`skills/`](/skills) holds the procedure skills.

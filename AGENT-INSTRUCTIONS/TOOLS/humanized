@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+// Report which documentation paragraphs are humanized, from the per-file hash record.
+//
+// Usage: humanized [--check] [<file>...]
+// With no argument, print every Markdown file under the workspace's documentation root and
+// whether it is fully, partly or not humanized. With files, print JSON mapping each file to its
+// 1-based inclusive humanized line ranges. `--check` prints each file under the documentation root
+// outside the private set that is not fully humanized and exits non-zero.
+
+import { execFileSync } from "node:child_process"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import path from "node:path"
+
+import { humanizedLines, paragraphHash, paragraphs, readRecord } from "../../plugins/workflow/humanized.js"
+
+const options = { check: false, files: [] }
+for (const argument of process.argv.slice(2)) {
+  if (argument === "--check") options.check = true
+  else if (argument.startsWith("--")) throw new Error(`unknown option ${argument}`)
+  else options.files.push(argument)
+}
+if (options.check && options.files.length) throw new Error("--check takes no file arguments")
+
+const checkout = execFileSync("git", ["-C", process.cwd(), "rev-parse", "--show-toplevel"], {
+  encoding: "utf8",
+}).trim()
+
+function workspaceSettings() {
+  const file = path.join(checkout, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json")
+  if (!existsSync(file)) throw new Error(`${file} is missing`)
+  const settings = JSON.parse(readFileSync(file, "utf8"))
+  for (const key of ["docs_root", "docs_private"]) {
+    if (typeof settings[key] !== "string" || !settings[key].trim()) {
+      throw new Error(`${file}: "${key}" must name a directory relative to the checkout`)
+    }
+  }
+  return settings
+}
+
+function markdownFiles(directory) {
+  const found = []
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.name === ".git" || entry.name === "node_modules") continue
+    const file = path.join(directory, entry.name)
+    if (entry.isDirectory()) found.push(...markdownFiles(file))
+    else if (entry.name.endsWith(".md")) found.push(file)
+  }
+  return found.sort()
+}
+
+function rangesText(ranges) {
+  return ranges.map(([start, end]) => (start === end ? `${start}` : `${start}-${end}`)).join(", ")
+}
+
+function fileState(file, record) {
+  const key = path.relative(checkout, file).split(path.sep).join("/")
+  const recorded = new Set(record[key] ?? [])
+  const humanized = []
+  const pending = []
+  for (const block of paragraphs(readFileSync(file, "utf8"))) {
+    if (recorded.has(paragraphHash(block.text))) humanized.push([block.start, block.end])
+    else pending.push([block.start, block.end])
+  }
+  return { key, humanized, pending }
+}
+
+function stateText(state) {
+  if (!state.pending.length) return "fully humanized"
+  if (!state.humanized.length) return "not humanized"
+  return `partly humanized (humanized lines ${rangesText(state.humanized)}; not humanized lines ${rangesText(state.pending)})`
+}
+
+if (options.files.length) {
+  const record = readRecord(checkout)
+  const result = {}
+  for (const file of options.files) {
+    const absolute = path.resolve(file)
+    if (!existsSync(absolute)) throw new Error(`${file}: no such file`)
+    const fileRoot = execFileSync("git", ["-C", path.dirname(absolute), "rev-parse", "--show-toplevel"], {
+      encoding: "utf8",
+    }).trim()
+    const key = path.relative(fileRoot, absolute).split(path.sep).join("/")
+    result[file] = humanizedLines(readFileSync(absolute, "utf8"), record[key] ?? [])
+  }
+  console.log(JSON.stringify(result))
+} else {
+  const settings = workspaceSettings()
+  const docsRoot = path.join(checkout, settings.docs_root)
+  if (!existsSync(docsRoot)) throw new Error(`${docsRoot} is missing`)
+  const privateRoot = settings.docs_private.replace(/\/+$/, "")
+  const record = readRecord(checkout)
+  let failures = 0
+  for (const file of markdownFiles(docsRoot)) {
+    const state = fileState(file, record)
+    const isPrivate = state.key === privateRoot || state.key.startsWith(`${privateRoot}/`)
+    if (options.check && isPrivate) continue
+    const text = stateText(state)
+    if (!state.pending.length) {
+      if (!options.check) console.log(`${state.key}: ${text}`)
+    } else {
+      failures += 1
+      console.log(`${state.key}: ${text}`)
+    }
+  }
+  if (options.check) {
+    if (failures) process.exit(1)
+    console.log(`all documentation under ${settings.docs_root} outside ${settings.docs_private} is humanized`)
+  } else if (!failures) {
+    console.log(`all documentation under ${settings.docs_root} is humanized`)
+  }
+}

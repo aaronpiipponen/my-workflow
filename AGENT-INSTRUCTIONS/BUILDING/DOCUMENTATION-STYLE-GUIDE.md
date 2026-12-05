@@ -56,6 +56,7 @@ Examples:
 ## Terminology and values
 
 - The glossary named in `AGENT-INSTRUCTIONS/LOCAL/documentation-pages.md` is the source of truth for terms. Read it before writing. Use each term exactly as defined, in documents and in comments, and use one term for one concept. Never introduce a synonym or an undefined shorthand.
+- A glossary entry is a short definition that links to the page owning the subject.
 - The documentation names the product, because it describes the product rather than one deployment. It never uses a deployment instance's name, an organization's product name or an organization's brand colour; the workspace's own naming belongs in `AGENT-INSTRUCTIONS/LOCAL/documentation-pages.md`. A statement about an organization's data names the organization by its own name.
 - When a document or comment needs a term the glossary lacks, do not invent one. Report it through the term request the role instructions define, or as a proposed glossary entry in the closing report.
 - State a value when the reader needs it to understand or operate the system. Examples: a model context size, a threshold, a limit, a timeout. Give the value with its unit and name the configuration key that sets it. Do not state a value the reader does not need, such as a default file path that is obvious from context.
@@ -63,6 +64,10 @@ Examples:
   "organize"), never the British form beside it, and keep the workspace's glossary entries in the
   same spelling.
 - Inline code formatting is for identifiers, configuration keys, environment variable names, commands, file and folder paths, and literal values. In user pages, interface labels are bold. Do not use bold or italics for emphasis in running prose.
+
+## Humanized paragraphs
+
+The workspace records the paragraphs a readability pass wrote. Before rewording prose in a documentation file, run `AGENT-INSTRUCTIONS/TOOLS/humanized <file>` to see which paragraphs are humanized. Leave their wording alone unless their content is stale, out of scope, or your brief or orchestrator tells you to edit them. An edited paragraph stops matching its hash and counts as strict again, and the release sends it back to the humanizer.
 
 ## Interface wording and translations
 
@@ -236,7 +241,8 @@ Every diagram looks like one set drawn by one hand. A diagram created or changed
 ### Experiment reports, charts and screenshots
 
 The workspace's experiment report, chart and screenshot rules, and the commands that produce and check
-them, live in `AGENT-INSTRUCTIONS/LOCAL/documentation-pages.md`.
+them, live in `AGENT-INSTRUCTIONS/LOCAL/documentation-pages.md`. An experiment report opens with its
+results.
 
 ## Code documentation
 

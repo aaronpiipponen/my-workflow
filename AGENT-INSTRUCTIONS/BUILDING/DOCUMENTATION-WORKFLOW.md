@@ -76,6 +76,13 @@ roles below apply there.
   to a fresh writer carrying the scoped findings, named files and evidence. Preserve user stop
   instructions and unanswered decision gates. Do not reuse a writer's session for unrelated work
   without the user's approval.
+- **`document-humanizer`.** Background readability writer for the release, one pass after the export,
+  scout and fix loop is complete. The release starts it only on a clean checkout. It reads the
+  documentation, and the product or its code for an accurate example, rewrites the paragraphs not
+  recorded as humanized, and restructures pages for the reader without adding, removing or changing
+  a fact. It edits the documentation, the documentation index and the wiki navigation, and no other
+  file. It returns a report of the structural changes. The same session continuation rules as
+  `document-writer` apply.
 - **`ops-scout`.** Read-only audits of disjoint page sets, for scoping and for a separate
   presentation pass.
 - **`comment-writer`.** Background code documentation writer. It fixes the verified code-comment

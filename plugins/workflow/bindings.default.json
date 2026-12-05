@@ -80,6 +80,7 @@
           "Content rules",
           "Writing rules",
           "Terminology and values",
+          "Humanized paragraphs",
           "Markdown documents",
           "Code documentation"
         ]
@@ -168,6 +169,7 @@
           "Content rules",
           "Writing rules",
           "Terminology and values",
+          "Humanized paragraphs",
           "Markdown documents",
           "Code documentation"
         ]
@@ -209,6 +211,7 @@
           "Content rules",
           "Writing rules",
           "Terminology and values",
+          "Humanized paragraphs",
           "Markdown documents",
           "Code documentation"
         ]
@@ -262,6 +265,7 @@
           "Content rules",
           "Writing rules",
           "Terminology and values",
+          "Humanized paragraphs",
           "Interface wording and translations",
           "Markdown documents",
           "Process",
@@ -289,6 +293,19 @@
         "optional": true
       }
     ],
+    "document-humanizer": [
+      {
+        "file": "AGENT-INSTRUCTIONS/BUILDING/HUMANIZER-STYLE-GUIDE.md"
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/LOCAL/documentation-pages.md",
+        "optional": true
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/LOCAL/docs-tools.md",
+        "optional": true
+      }
+    ],
     "comment-writer": [
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md",
@@ -296,6 +313,7 @@
           "Content rules",
           "Writing rules",
           "Terminology and values",
+          "Humanized paragraphs",
           "Code documentation"
         ]
       },
@@ -314,7 +332,8 @@
         "sections": [
           "Content rules",
           "Writing rules",
-          "Terminology and values"
+          "Terminology and values",
+          "Humanized paragraphs"
         ]
       },
       {
@@ -429,6 +448,9 @@
       },
       {
         "file": "AGENT-INSTRUCTIONS/SUBAGENTS/comment-writer.md"
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/SUBAGENTS/document-humanizer.md"
       }
     ],
     "shadow-implementer": [

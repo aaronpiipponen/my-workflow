@@ -8,8 +8,10 @@
 // `/release` also receives that role's files, and so does a shadow implementer: the working session
 // beside a shadow orchestrator, whose edits wait for the person's approval word. The plugin
 // registers commands and skills, holds instruction edits until the `agent-instructions` skill is
-// loaded, refuses shell writes to the instruction tree, and commits the workspace root every few
-// rounds that changed it. The pure helpers are exported for the test suite.
+// loaded, holds documentation edits until the `documentation-style` skill and the humanizer tool
+// have run, refuses shell writes to the instruction tree, refuses a humanizer start on a dirty
+// checkout, records the Markdown a humanizer changed at its round end, and commits the workspace
+// root every few rounds that changed it. The pure helpers are exported for the test suite.
 
 import { execFile, execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
@@ -17,6 +19,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
+import { paragraphHash, paragraphs, readRecord, recordMarkdown, writeRecord } from "./humanized.js"
 import { Workflow } from "./rpc.js"
 import { createPlan, listPlans, readSettings, sessionModel } from "./workspace.js"
 
@@ -30,6 +33,12 @@ const run = promisify(execFile)
 const README_SKILL = "agent-instructions"
 const COORDINATOR_AGENT = "coordinator"
 const SHADOW_IMPLEMENTER = "shadow-implementer"
+const HUMANIZER_AGENT = "document-humanizer"
+const DOCS_SKILL = "documentation-style"
+const HUMANIZER_TOOL = "AGENT-INSTRUCTIONS/TOOLS/humanized"
+const STYLE_GUIDE_FILE = "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md"
+const SUBAGENT_TOOLS = new Set(["subagent", "subagent_foreground"])
+const SHELL_TOOLS = new Set(["shell", "bash"])
 // The release closes plans, so its rounds are committed at once instead of in a batch.
 const RELEASE_ROLE = "release"
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/
@@ -127,10 +136,11 @@ function words(segment) {
   return found
 }
 
-/** Report whether one command segment rewrites an instruction file. */
-function segmentWrites(segment) {
+/** Return the first path one command segment rewrites that matches, or null. */
+function segmentWrites(segment, matches) {
   for (const match of segment.matchAll(REDIRECT_TARGET)) {
-    if (INSTRUCTION_FILE.test(match[2] ?? match[3] ?? "")) return true
+    const target = match[2] ?? match[3] ?? ""
+    if (matches(target)) return target
   }
   const tokens = words(segment)
   const verb = tokens.findIndex((token) => token in OPERAND_WRITERS)
@@ -143,20 +153,32 @@ function segmentWrites(segment) {
         : OPERAND_WRITERS[name] === "of"
           ? operands.filter((token) => token.startsWith("of=")).map((token) => token.slice(3))
           : operands
-    if (targets.some((target) => INSTRUCTION_FILE.test(target))) return true
-    return SOURCE_WRITERS.has(name) && operands.some((operand) => INSTRUCTION_FILE.test(operand))
+    const target = targets.find((candidate) => matches(candidate))
+    if (target) return target
+    return SOURCE_WRITERS.has(name) ? (operands.find((operand) => matches(operand)) ?? null) : null
   }
   const inPlace = tokens.some((token) => token === "sed" || token === "perl") && IN_PLACE.test(` ${segment}`)
-  if (inPlace) return tokens.slice(1).some((token) => !token.startsWith("-") && INSTRUCTION_FILE.test(token))
+  if (inPlace) {
+    return tokens.slice(1).find((token) => !token.startsWith("-") && matches(token)) ?? null
+  }
   const interpreter = tokens.some((token) => INTERPRETER.test(token))
-  return interpreter && WRITE_CODE.test(segment) && INSTRUCTION_FILE.test(segment)
+  return interpreter && WRITE_CODE.test(segment) && matches(segment) ? segment : null
+}
+
+/** Return the first path a shell command writes that matches, or null. */
+export function writesPath(command, matches) {
+  // Judge the commands, not the heredoc bodies they feed to a redirection.
+  const commands = command.replace(HEREDOC, (match, quote, name, body) => match.replace(body, ""))
+  for (const segment of segments(commands)) {
+    const target = segmentWrites(segment, matches)
+    if (target) return target
+  }
+  return null
 }
 
 /** Report whether a shell command writes a file in the instruction tree. */
 export function writesInstructions(command) {
-  // Judge the commands, not the heredoc bodies they feed to a redirection.
-  const commands = command.replace(HEREDOC, (match, quote, name, body) => match.replace(body, ""))
-  return segments(commands).some(segmentWrites)
+  return writesPath(command, (path) => INSTRUCTION_FILE.test(path)) !== null
 }
 
 /**
@@ -266,6 +288,23 @@ export function parseFrontmatter(text, file) {
     fields[line.slice(0, colon).trim()] = line.slice(colon + 1).trim()
   }
   return { fields, body: text.slice(match[0].length).trim() }
+}
+
+/**
+ * Report whether a file, absolute or relative to the checkout, lies inside the checkout's
+ * documentation root. A `docs` folder in any other place, such as another repository, is outside.
+ */
+export function insideDocs(file, checkout, docsRoot) {
+  const relative = path.relative(path.resolve(checkout, docsRoot), path.resolve(checkout, file))
+  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)
+}
+
+/** Return the refusal for an edit or a shell write under the documentation root. */
+function docsRefusal(file, needsSkill, needsTool) {
+  const steps = []
+  if (needsSkill) steps.push(`load the \`${DOCS_SKILL}\` skill`)
+  if (needsTool) steps.push(`run \`${HUMANIZER_TOOL}\` once`)
+  return `${file} is under the documentation root. ${steps.join(" and ")}, then retry.`
 }
 
 /** Report whether a message holds one of the approval words as a whole word, in any case. */
@@ -411,6 +450,8 @@ export function processState() {
     version: STATE_VERSION,
     roles: usable && previous.roles instanceof Map ? previous.roles : new Map(),
     readme: usable && previous.readme instanceof Set ? previous.readme : new Set(),
+    docsSkills: usable && previous.docsSkills instanceof Set ? previous.docsSkills : new Set(),
+    humanizedRuns: usable && previous.humanizedRuns instanceof Set ? previous.humanizedRuns : new Set(),
     injections: previous?.injections instanceof Map ? previous.injections : new Map(),
     commits: previous?.commits instanceof Map ? previous.commits : new Map(),
     rounds: previous?.rounds instanceof Map ? previous.rounds : new Map(),
@@ -467,6 +508,8 @@ export default {
     const state = processState()
     const roles = state.roles
     const readmeLoaded = state.readme
+    const docsLoaded = state.docsSkills
+    const humanizedRuns = state.humanizedRuns
     const injections = state.injections
 
     // Read on every call: a session can move to another directory, and a cached directory would
@@ -574,14 +617,50 @@ export default {
       if (parts.length) event.system.push(...parts)
     })
 
-    // Hold instruction edits until the session has loaded the `agent-instructions` skill.
-    const hasReadme = async (sessionID) => {
-      if (readmeLoaded.has(sessionID)) return true
+    // Hold instruction edits until the session has loaded the `agent-instructions` skill, and
+    // documentation edits until it has loaded `documentation-style` and run the humanizer tool.
+    const hasSkill = async (sessionID, id, loaded) => {
+      if (loaded.has(sessionID)) return true
       const messages = await ctx.session.context({ sessionID })
-      const loaded = messages.some((message) => loadsSkill(message, README_SKILL))
-      if (loaded) readmeLoaded.add(sessionID)
-      return loaded
+      const found = messages.some((message) => loadsSkill(message, id))
+      if (found) loaded.add(sessionID)
+      return found
     }
+    const hasReadme = (sessionID) => hasSkill(sessionID, README_SKILL, readmeLoaded)
+    const hasDocsSkill = (sessionID) => hasSkill(sessionID, DOCS_SKILL, docsLoaded)
+    const hasRunHumanized = async (sessionID) => {
+      if (humanizedRuns.has(sessionID)) return true
+      const messages = await ctx.session.context({ sessionID })
+      const found = messages.some(
+        (message) =>
+          message.type === "assistant" &&
+          (message.content ?? []).some(
+            (part) =>
+              part.type === "tool" &&
+              SHELL_TOOLS.has(part.name) &&
+              part.state?.status === "completed" &&
+              typeof part.state.input?.command === "string" &&
+              part.state.input.command.includes(HUMANIZER_TOOL),
+          ),
+      )
+      if (found) humanizedRuns.add(sessionID)
+      return found
+    }
+    // A role whose injected rules already carry the documentation style guide reads it every turn.
+    const hasStyleGuide = (agent, role) =>
+      entriesFor(settings(), agent, role).some((entry) => entry.file === STYLE_GUIDE_FILE)
+
+    // A humanizer starts only on a clean checkout, so every change during its run is its own.
+    await ctx.tool.hook("execute.before", async (event) => {
+      if (!SUBAGENT_TOOLS.has(event.tool) || event.input?.agent !== HUMANIZER_AGENT) return
+      const directory = await workspaceOf(event.sessionID)
+      if (!directory) return
+      const { stdout } = await run("git", ["-C", directory, "status", "--porcelain"])
+      if (!stdout.trim()) return
+      throw new Error(
+        `the ${HUMANIZER_AGENT} starts in a clean checkout; commit the changes in ${directory} first, then start it again.`,
+      )
+    })
 
     // A rename over a symlink detaches the workspace from the workflow while the text looks right.
     await ctx.permission.hook("evaluate", async (event) => {
@@ -598,31 +677,60 @@ export default {
         const directory = await workspaceOf(event.sessionID)
         if (!directory || !governs(directory)) return
         const root = rootOf(directory) ?? directory
-        const held = event.resources.some((file) =>
-          isInstructionPath(path.resolve(directory, file), directory, workflow, root),
-        )
-        if (!held || (await hasReadme(event.sessionID))) return
+        const files = event.resources.map((file) => path.resolve(directory, file))
+        const held = files.some((file) => isInstructionPath(file, directory, workflow, root))
+        if (held && !(await hasReadme(event.sessionID))) {
+          event.effect = "deny"
+          event.message =
+            `Load the \`${README_SKILL}\` skill before editing the workflow instructions, then retry ` +
+            "this edit. It says which rule belongs in the shared text and which in the workspace's LOCAL/."
+          return
+        }
+        const docsRoot = readSettings(root).docs_root
+        const docsFiles = files.filter((file) => insideDocs(file, directory, docsRoot))
+        if (!docsFiles.length) return
+        const agent = event.agent ?? (await ctx.session.get({ sessionID: event.sessionID }))?.agent
+        if (agent === HUMANIZER_AGENT) return
+        const role = await roleOf(event.sessionID)
+        const needsSkill = !hasStyleGuide(agent, role) && !(await hasDocsSkill(event.sessionID))
+        const needsTool = !(await hasRunHumanized(event.sessionID))
+        if (!needsSkill && !needsTool) return
         event.effect = "deny"
-        event.message =
-          `Load the \`${README_SKILL}\` skill before editing the workflow instructions, then retry ` +
-          "this edit. It says which rule belongs in the shared text and which in the workspace's LOCAL/."
+        event.message = docsRefusal(docsFiles[0], needsSkill, needsTool)
         return
       }
       if (event.action !== "shell") return
       for (const command of event.resources) {
-        if (!writesInstructions(command)) continue
+        const instruction = writesPath(command, (target) => INSTRUCTION_FILE.test(target))
+        if (instruction) {
+          const directory = await workspaceOf(event.sessionID)
+          if (!directory || !governs(directory)) continue
+          event.effect = "deny"
+          // Name the missing skill so the retry does not need a second refusal.
+          const skill = (await hasReadme(event.sessionID))
+            ? ""
+            : `Load the \`${README_SKILL}\` skill first; the edit tool holds instruction edits until it is loaded. `
+          event.message =
+            "Write workflow instruction files with the edit tool, not the shell. " +
+            skill +
+            "The shared text is delivered as symlinks that a shell writer can replace with a regular " +
+            "file. Plan folders, with their scope and handoff, and product code are not restricted."
+          continue
+        }
         const directory = await workspaceOf(event.sessionID)
         if (!directory || !governs(directory)) continue
+        const root = rootOf(directory) ?? directory
+        const docsRoot = readSettings(root).docs_root
+        const target = writesPath(command, (candidate) => insideDocs(candidate, directory, docsRoot))
+        if (!target) continue
+        const agent = event.agent ?? (await ctx.session.get({ sessionID: event.sessionID }))?.agent
+        if (agent === HUMANIZER_AGENT) continue
+        const role = await roleOf(event.sessionID)
+        const needsSkill = !hasStyleGuide(agent, role) && !(await hasDocsSkill(event.sessionID))
+        const needsTool = !(await hasRunHumanized(event.sessionID))
+        if (!needsSkill && !needsTool) continue
         event.effect = "deny"
-        // Name the missing skill so the retry does not need a second refusal.
-        const skill = (await hasReadme(event.sessionID))
-          ? ""
-          : `Load the \`${README_SKILL}\` skill first; the edit tool holds instruction edits until it is loaded. `
-        event.message =
-          "Write workflow instruction files with the edit tool, not the shell. " +
-          skill +
-          "The shared text is delivered as symlinks that a shell writer can replace with a regular " +
-          "file. Plan folders, with their scope and handoff, and product code are not restricted."
+        event.message = docsRefusal(target, needsSkill, needsTool)
       }
     })
 
@@ -656,11 +764,23 @@ export default {
       commits.set(root, next.catch(() => {}))
       if (await next) log(`committed ${root}: ${message}`)
     }
+    // A humanizer's round end records every paragraph of the Markdown it changed, whatever tool it
+    // used. The checkout is clean when the run starts, so each change is its own.
+    const recordHumanized = async (sessionID) => {
+      const session = await ctx.session.get({ sessionID })
+      if (session?.agent !== HUMANIZER_AGENT) return
+      const directory = session?.location?.directory
+      if (!directory || directory !== location) return
+      const root = rootOf(directory)
+      if (!root) return
+      if (recordMarkdown(root, directory)) log(`recorded humanized Markdown in ${root}`)
+    }
     const controller = new AbortController()
     if (location && typeof ctx.event?.subscribe === "function") {
       ;(async () => {
         for await (const event of ctx.event.subscribe({ types: ROUND_ENDS, signal: controller.signal })) {
           recordRound(event.data.sessionID).catch((error) => log(`root commit failed: ${error.message}`))
+          recordHumanized(event.data.sessionID).catch((error) => log(`humanized record failed: ${error.message}`))
         }
       })().catch((error) => {
         if (!controller.signal.aborted) log(`event stream ended: ${error.message}`)
@@ -836,6 +956,35 @@ export default {
           }
           await ctx.storage.remove(approvalKey(sessionID))
           await notify(sessionID, "Approval withdrawn. Edits wait for your next approval word.")
+        },
+      })
+      editor.add({
+        name: "humanize",
+        description: "Record one documentation file as fully humanized, without starting an agent.",
+        execute: async ({ sessionID, prompt }) => {
+          const text = (prompt?.text ?? "").trim()
+          if (!text) {
+            await notify(sessionID, "usage: /humanize <docs file>")
+            return
+          }
+          const directory = await workspaceOf(sessionID)
+          const root = rootOf(directory)
+          if (!root) throw new Error("this session is not in a workspace")
+          const settings = readSettings(root)
+          const absolute = path.resolve(directory, text)
+          const docsRoot = path.resolve(directory, settings.docs_root)
+          const relative = path.relative(docsRoot, absolute)
+          if (relative.startsWith("..") || path.isAbsolute(relative)) {
+            throw new Error(`${text} is outside the documentation root ${settings.docs_root}`)
+          }
+          if (!absolute.endsWith(".md")) throw new Error(`${text} is not a Markdown file`)
+          if (!existsSync(absolute)) throw new Error(`${text} does not exist`)
+          const key = path.relative(directory, absolute).split(path.sep).join("/")
+          const record = readRecord(root)
+          record[key] = paragraphs(readFileSync(absolute, "utf8")).map((block) => paragraphHash(block.text))
+          writeRecord(root, record)
+          log(`humanized ${key}`)
+          await notify(sessionID, `Recorded ${key} as fully humanized.`)
         },
       })
     })
