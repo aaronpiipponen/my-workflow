@@ -38,7 +38,7 @@ plugin delivers; this README maps the area to its file and says how the file rea
   it has when they help, and the release's overall visual pass, with the style guide applied as
   guidance and the user's review in place of the checker. The `readme-guide` skill, loaded by the document writer
   when its brief covers the root README.
-- **`LOGO-GUIDE.md`** — the product's logo in `docs/brand/`: hand-written SVG outside the diagram
+- **`LOGO-GUIDE.md`** — the product's logo in `docs/assets/brand/`: hand-written SVG outside the diagram
   palette, four candidate themes with one daring, the render and check each candidate passes, and
   the user's choice. The `logo` skill, loaded by the document writer when its brief covers the
   logo.

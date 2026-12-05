@@ -12,4 +12,4 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Setup](/docs/setup.md) | Installing the workflow, setting up a workspace and running a toy test |
 | [Toy runs](/docs/experiments/toy-runs.md) | What each test run of the toy project tried, what it showed and where it fell short |
 
-The diagrams are under `docs/assets/diagrams/`, the screenshot and its capture script under `docs/assets/screenshots/` and `docs/assets/capture/`, and the logo under `docs/brand/`.
+The diagrams are under `docs/assets/diagrams/`, the screenshot and its capture script under `docs/assets/screenshots/` and `docs/assets/capture/`, and the logo under `docs/assets/brand/`.

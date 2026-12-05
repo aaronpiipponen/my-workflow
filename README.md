@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="/docs/brand/logo.png" alt="my-workflow" width="480">
+  <img src="/docs/assets/brand/logo.png" alt="my-workflow" width="480">
 </p>
 
 <p align="center">

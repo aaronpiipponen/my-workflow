@@ -1,17 +1,17 @@
 # Logo guide
 
-This guide governs the product's logo in `docs/brand/`: how candidates are explored, what a logo
+This guide governs the product's logo in `docs/assets/brand/`: how candidates are explored, what a logo
 file contains, and how the chosen one becomes the brand asset the root README shows. The user
 chooses the logo and iterates on it. A writer proposes candidates and never picks one.
 
 ## Files
 
-- `docs/brand/candidates/<theme>.svg`: one file per candidate while the user chooses, named for its
+- `docs/assets/brand/candidates/<theme>.svg`: one file per candidate while the user chooses, named for its
   theme in kebab-case.
-- `docs/brand/logo.svg`: the chosen logo. It exists only once the user has chosen.
+- `docs/assets/brand/logo.svg`: the chosen logo. It exists only once the user has chosen.
 - Rendered previews go outside the repository.
 
-When the user approves a logo, it becomes `docs/brand/logo.svg` and the candidates folder is
+When the user approves a logo, it becomes `docs/assets/brand/logo.svg` and the candidates folder is
 deleted. The root README's header links the logo as `README-GUIDE.md` describes.
 
 ## What a logo file is

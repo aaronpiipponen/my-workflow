@@ -46,7 +46,7 @@ far. Do not return the closing report until all terms are resolved and the brief
 
 1. Read this whole prompt, then the brief, then the glossary. When the brief covers the
    repository-root `README.md`, load the `readme-guide` skill first; when it covers the logo in
-   `docs/brand/`, load the `logo` skill.
+   `docs/assets/brand/`, load the `logo` skill.
 2. Read every source and test file the brief names, whole. Follow imports and callers inside the repository when a claim needs them. Read the actual files. Never write from memory or from another document.
 3. Confirm each guarantee in code or tests. Where behavior cannot be determined from source and tests, leave it out and ask in the closing report.
 4. Write the pages and diagrams. Link the images.
