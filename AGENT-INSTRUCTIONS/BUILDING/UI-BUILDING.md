@@ -15,6 +15,20 @@ at every supported width, the first time and every time. Rendering without error
 - Before adding a control, list, row, overlay, picker, menu item or notice, find the closest existing
   one in the app and name it as the reference element. Reuse its component. When the component cannot
   take the new case, extend it once rather than writing a second one.
+- Every dialog renders through the workspace's one dialog component, which the reference list names;
+  a new dialog never builds its own overlay, panel or animation.
+- Consolidating existing duplicates converges them on the reference element: each copy adopts the
+  reference's structure, styling and motion as they are, and no combined component is designed to
+  render every variant. Consolidation changes presentation and structure only; what the user can do
+  or read stays.
+- A merged or extended component gives each concern one owner, states its variation once in its
+  interface and keeps its callers declarative. Length is no measure: one longer, self-contained
+  component beats several scattered copies. Where one component would need modes or option
+  combinations that make sense for only one caller, extract the shared parts (overlay, motion,
+  styling, behaviour) as small shared pieces and keep the separate components on top of them.
+- A change to an element that duplicates its reference element converges that element on the
+  reference as part of the change, instead of editing the copy. Copies the change does not touch
+  stay for a plan that names them.
 - When no component fits, copy the reference element's structure, styling values (spacing, sizes,
   radius, colours, typography) and motion. A new look needs an explicit reason in the phase
   document; "it was quicker" is not one.

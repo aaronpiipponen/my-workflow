@@ -157,7 +157,8 @@ necessity from the actual changed tests and support code, not passing results or
 4. The exposure boundaries the domain rules state hold.
 5. Long-running administrative CLIs share the lifecycle, preserve honest partial coverage, and reuse
    compatible completed work after stop/restart (§2 of the domain rules).
-6. No unrelated changes.
+6. No unrelated changes. Converging an interface element the change touches on its reference
+   element (`UI-BUILDING.md` §1) is related.
 7. Product code: no taped-together hacks, hardcoded policy, or duplicate paths. Experiment
    code: only the §0a binding rules, in the experiment directory, never imported by product code.
 8. The injected domain invariants (`AGENT-INSTRUCTIONS/LOCAL/repo-rules-domain.md`) are preserved.

@@ -55,7 +55,7 @@ question. Do not report hardcoding, duplication, dead code, or missing tests/doc
    the phase inventory or supplied evidence; preserves behavior outside the phase's
    explicit change.
 3. **No scope creep:** diff does not add unrequested features, second code paths, broad
-   rewrites, dead code, or temporary plan references in permanent docs/comments.
+   rewrites the phase does not name, dead code, or temporary plan references in permanent docs/comments.
 4. **Repo rules:** check the diff against REPO-RULES §0 and §2 only — no hardcoded
    model/provider/key/URL/business/policy values; no swallowed errors; no
    authoritative/derived mixing; no faked product behavior; no violated hard invariant.

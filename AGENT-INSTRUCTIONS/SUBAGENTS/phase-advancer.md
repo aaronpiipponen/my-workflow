@@ -21,8 +21,8 @@ Caller must name plan, active phase, and one mode:
   `DETAIL ACTIVE (shadow-built)` is the variant for an S1 phase the shadow orchestrator kept: load
   the `shadow` skill, then audit the existing `phases/S1` file against the detail bar and the diff
   from its first checkpoint to `HEAD`, fill its gaps and run `phase-spec-auditor`. Never drop an
-  accepted item, never rewrite the file from `full-plan.md`, and keep "no behavior change" as its
-  first MUST-NOT.
+  accepted item, never rewrite the file from `full-plan.md`, and keep "no change to accepted behavior
+  beyond the listed deliberate changes" as its first MUST-NOT.
 - `REVIEW AND ADVANCE`: caller provides implementer's `<base>..<head>` commit range and compact verification
   receipt, relevant implementer comments or `NONE`, and result of any required
   user-specific test or `not required`.
@@ -111,9 +111,9 @@ In `DETAIL ACTIVE` mode:
   implementer blocker, preserve settled scope and correct every proven specification gap;
   do not treat absent implementation as failed implementation or create remediation work.
 - For product phases, use `phase-spec-auditor` and rewrite until implementer can execute phase
-  without inventing contracts or resolving product/architecture choices. Do not implement phase,
-  mark it done, promote another phase, or detail more
-  than one phase.
+  without inventing contracts or resolving product/architecture choices. In `DETAIL ACTIVE` mode, do
+  not implement the phase, mark it done, promote another phase, or detail more than one phase;
+  `REVIEW AND ADVANCE` mode promotes and details the next phase itself (below).
 - Phase files hold no history or review narration; on remediation, replace superseded text
   instead of appending.
 

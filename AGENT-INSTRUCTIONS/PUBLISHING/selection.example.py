@@ -22,7 +22,7 @@ CONTAINER_HOME_ACCOUNTS: tuple[bytes, ...] = ()
 # Shared documentation authored here and published verbatim: every regular file under this root
 # is mirrored to the same path, except the exclusions. Everything else is listed in FILE_MAP.
 SHARED_DOCS_ROOT: str = "docs"
-SHARED_DOCS_EXCLUDED: tuple[str, ...] = ("docs/private", "docs/USER-OWNED-TODO.md")
+SHARED_DOCS_EXCLUDED: tuple[str, ...] = ("docs/private",)
 
 # (source, destination) for every exported file outside the shared documentation root. These two
 # are an illustration; list the workspace's own.
@@ -34,6 +34,12 @@ FILE_MAP: tuple[tuple[str, str], ...] = (
 # Explicit writes into a protected tree, checked exactly like FILE_MAP. Use these for deployment
 # assets that live in the public checkout but are authored here.
 PROTECTED_COPIES: tuple[tuple[str, str], ...] = ()
+
+# The roots whose tracked files the public tree carries, and the parts of them that stay private.
+# The exporter fails when a tracked file under a root is neither selected nor excluded, so a new
+# product file cannot silently miss the public tree.
+PUBLIC_ROOTS: tuple[str, ...] = ("src/", "tests/", "scripts/", "web/src/")
+PRIVATE_EXCLUSIONS: tuple[str, ...] = ("tests/private/",)
 
 # Paths that exist only in the public checkout and must never be copied into or removed from it.
 PUBLIC_ONLY: tuple[str, ...] = (".git", ".github", "config", ".env")
@@ -50,12 +56,10 @@ PRIVATE_MARKER_PATTERN: bytes = (
 # PRIVATE_DOC_LINK_FORBIDDEN. Private-to-private and private-to-shared links stay allowed.
 SHARED_DOC_LINK_FORBIDDEN: tuple[str, ...] = (
     "docs/private",
-    "docs/USER-OWNED-TODO.md",
     "AGENTS.md",
     "AGENT-INSTRUCTIONS",
 )
 PRIVATE_DOC_LINK_FORBIDDEN: tuple[str, ...] = (
-    "docs/USER-OWNED-TODO.md",
     "AGENTS.md",
     "AGENT-INSTRUCTIONS",
 )
@@ -63,7 +67,6 @@ PRIVATE_DOC_LINK_FORBIDDEN: tuple[str, ...] = (
 # A leaked copy of these in the target stops the run before any mutation.
 TARGET_GUARDED: tuple[str, ...] = (
     "docs/private",
-    "docs/USER-OWNED-TODO.md",
     "AGENTS.md",
     "AGENT-INSTRUCTIONS",
 )

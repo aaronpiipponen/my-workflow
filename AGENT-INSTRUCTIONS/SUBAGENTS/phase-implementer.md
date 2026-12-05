@@ -95,7 +95,14 @@ its question, inputs, binding rules or decision owner are missing.
 
 After implementation and verification pass, delegate **exactly one** fresh read-only
 `phase-implementation-reviewer` session. For an `experiment` phase, tell it the phase is an
-experiment so it checks only the REPO-RULES §0a binding rules and the result note. The reviewer starts fresh and can only run
+experiment so it checks only the REPO-RULES §0a binding rules and the result note. Never put a large
+run output (a JSON matrix, a capture, a long log) in the reviewer's read list or ask it to check
+numbers against one: first write one short summary file holding exactly the numbers the note cites,
+each extracted by your own script with the field it came from, and name that file instead. Never
+tell a reviewer it may run a script, `python`, `jq`, `awk`, `node` or any other command: the harness
+permissions allow it only reading, searching and read-only `git`, they refuse everything else, and no
+sentence in your prompt changes them. Any computation the review needs, you run first and hand over
+as its result. The reviewer starts fresh and can only run
 read-only git; it cannot run tests or discover the diff. The task prompt must contain all of:
 
 1. **Agent** `phase-implementation-reviewer` and the named phase id.
@@ -124,7 +131,9 @@ apply a change only because the reviewer said so, and never dismiss one without 
 Add another reviewer only for a named, genuinely distinct high-risk seam. After relevant
 fixes, rerun the affected gates and run another fresh review pass over the whole diff. Repeat until a
 pass returns no real finding; that clean pass ends the loop. Do not repeat a clean pass on unchanged
-code. New review tasks start fresh. Resume an interrupted or
+code. When a pass's real findings are only wording, comment or documentation fixes (no code
+behaviour, test, configuration or data change), make those fixes and end the loop without another
+pass; state in the receipt that the last pass's fixes were wording only and unreviewed. New review tasks start fresh. Resume an interrupted or
 unfinished reviewer in its exact session to continue its authorized task without additional user
 approval. Resuming a fully finished reviewer requires explicit user approval; otherwise use a fresh
 session for follow-up work. Preserve user stop instructions and unresolved decision gates.

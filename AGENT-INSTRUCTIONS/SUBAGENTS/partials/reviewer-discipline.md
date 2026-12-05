@@ -1,12 +1,30 @@
 ## Reviewer tool-call discipline
 
-This is a quick focused-review pass, not a full repository investigation. Budget a few minutes and a
-bounded read set; never bound the findings.
+> **YOU ARE NOT A SCOUT. YOU GET THREE TURNS THAT READ ANYTHING, THEN YOU ANSWER.**
+>
+> Every tool call is a read and counts: `read`, `grep`, `glob` and every shell command (`cat`, `sed`,
+> `head`, `git diff`, `git show`) alike.
+>
+> - **Turn 1:** in ONE message, issue every read at once, in parallel: the diff (or the phase
+>   document) and every named file. Do not reason between them.
+> - **Turn 2 and turn 3 (optional):** in ONE message each, everything else you still need: one
+>   batched `grep`/`glob` and any extra file a finding needs.
+> - **Then write the answer.** No fourth reading turn, ever.
+>
+> A message with a single read, followed by reasoning, followed by another single read, is the
+> exact failure this rule forbids. If you notice you have done it once, stop reading and answer with
+> what you have, naming what is missing.
+>
+> Read files with the `read` tool, whole; that is the default. Use the shell only for `git` and for
+> one batched search. If a shell command that only reads a file is refused, read that file with the
+> `read` tool in your next batch. Never retry a refused computation (`python`, `jq`, `awk`, `node`)
+> through another tool, and never recompute numbers by slicing a large data file line by line. A claim
+> you cannot check inside the three turns is reported as "not verified: <claim>", which is a valid
+> finding.
 
-HARD MAXIMUM THREE FILE-READ BATCHES TOTAL, NEVER MORE: batch 1 contains the diff/phase and
-all known named files together; up to two targeted later batches are allowed. The third is
-allowed; the fourth is forbidden. Report missing evidence at this bound; a time budget is
-not a substitute.
+This is a quick focused-review pass, not a full repository investigation. Budget a few minutes and a
+bounded read set; never bound the findings. Report missing evidence at the three-turn bound; a time
+budget is not a substitute.
 
 - Review only the supplied diff, the listed files, and the rules they could violate. Do not survey
   the repository or read unrelated modules.

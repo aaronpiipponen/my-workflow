@@ -69,6 +69,7 @@ so the detailing model can load it without re-reading the whole guide each phase
 - [ ] Safety commit.
 - [ ] Revision-bound verification receipt exists; user test has passing evidence only when separate acceptance was required.
 - [ ] On passing evidence: compress this file into `done/<id>-<title>.md` (frozen contract only) and flip the `full-plan.md` status row to `done`.
+- [ ] `REVIEW AND ADVANCE` continues in the same session: promote the next phase and detail it, unless a user gate or the end of the plan stops it.
 
 **Exit:** <observable end state>.
 ```

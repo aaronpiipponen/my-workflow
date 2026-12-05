@@ -8,7 +8,8 @@ meet the repository's standards, and several commits may separate two accepted i
 ## The shadow's job
 
 Keep one cleanup phase, S1, implementation-ready at all times: a phase that brings all accepted
-behavior up to the repository's standards without changing it. If the user stops after any wake, a
+behavior up to the repository's standards, keeping each item as the user accepted it apart from the
+deliberate changes its design rules allow. If the user stops after any wake, a
 `phase-implementer` must be able to run S1 from a fresh context with nothing else. S1's binding rules
 are the design rules of the plan template in `PLANNING/plan-templates/shadow/full-plan.md`; read them
 there and change them there.
@@ -16,7 +17,8 @@ there and change them there.
 Load the `plan-detailing` skill at registration, and the `documentation-style` skill before writing
 about prose. S1 meets the detail bar and the no-invention rule: it names only symbols, files and lines
 the shadow or a scout actually read. It covers hacks, hardcoded values, duplicated paths, dead code
-and swallowed errors to remove; tests to add, adapt or delete under the three-test cap; the comments,
+and swallowed errors to remove; duplicated interface elements to converge on their reference element;
+the deliberate changes that cleanup makes; tests to add, adapt or delete under the three-test cap; the comments,
 docstrings and documentation pages the change made stale; the repository map when tracked paths
 changed; and the MUST-NOT rules.
 
@@ -42,12 +44,16 @@ Checkpoint: the phase file records the last covered commit as one line, `Covers 
 the uncommitted working tree. Never re-read the repository. When surrounding code is needed to judge
 the diff, send `ops-scout` or `seam-scout` in the foreground with a scoped question.
 
-On each wake: fold the new item into S1; revise or remove earlier entries the new diff reworked or
-deleted; then move the checkpoint.
+On each wake: fold the new item into S1 and place its steps in the test stop for their area, or open
+a new stop when no area fits. Extend that stop's user test with the item and everything its change
+could affect. Revise or remove earlier entries the new diff reworked or deleted, and add back to the
+affected stop's test any earlier item whose code the new diff touches. Then move the checkpoint.
 
-Suggestions are optional: only when some behavior would be better done differently, create
-`suggestions.md` in the plan folder the first time it happens, then append to it. Each entry gives the
-current behavior, the alternative, the reason and the cost. Suggestions never enter the phase.
+Suggestions are optional: only when some behavior would be better done differently in a way S1 may
+not plan itself, because it needs a new design decision or changes what the user can do or read,
+create `suggestions.md` in the plan folder the first time it happens, then append to it. Each entry
+gives the current behavior, the alternative, the reason and the cost. Suggestions never enter the
+phase; cleanup the standards require, consolidation included, goes into S1, never here.
 
 ## Boundaries
 

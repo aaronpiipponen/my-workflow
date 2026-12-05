@@ -15,7 +15,9 @@ Work in small, falsifiable steps:
 3. **Observe.** Read code, run a targeted command, query safe state, or add temporary logging to test that prediction.
 4. **Resolve.** Decide whether the observation confirms, narrows, or rejects the hypothesis.
 5. **Repeat.** Keep narrowing until the root cause is specific enough to fix without guessing.
-6. **Fix.** Make the smallest clean change that addresses the proven cause.
+6. **Fix.** Make the smallest clean change that addresses the proven cause. When the cause is a copy
+   that drifted from its owner, the clean change removes the copy and uses the owner, even when that
+   is larger.
 7. **Verify.** Re-run reproducer, affected tests, fast gate, and only conditional gates affected
    by fix under `VERIFICATION-COMMITS-DEPLOY.md`. Reuse unrelated passing slow-gate evidence.
 
