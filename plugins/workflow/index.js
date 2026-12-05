@@ -5,10 +5,11 @@
 // A worktree's branch names its plan, and a binding path containing `{plan}` resolves to that plan.
 // The context hook builds each agent's injected text once per session and reuses it byte-for-byte,
 // so a file edit reaches the session only on `/workflow-reload`. A session started with `/plan` or
-// `/release` also receives that role's files. The plugin registers commands and skills,
-// holds instruction edits until the `agent-instructions` skill is loaded, refuses shell writes
-// to the instruction tree, and commits the workspace root after every finished session round.
-// The pure helpers are exported for the test suite.
+// `/release` also receives that role's files, and so does a shadow implementer: the working session
+// beside a shadow orchestrator, whose edits wait for the person's approval word. The plugin
+// registers commands and skills, holds instruction edits until the `agent-instructions` skill is
+// loaded, refuses shell writes to the instruction tree, and commits the workspace root every few
+// rounds that changed it. The pure helpers are exported for the test suite.
 
 import { execFile, execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
@@ -28,6 +29,9 @@ const ROUND_ENDS = ["session.execution.succeeded", "session.execution.failed", "
 const run = promisify(execFile)
 const README_SKILL = "agent-instructions"
 const COORDINATOR_AGENT = "coordinator"
+const SHADOW_IMPLEMENTER = "shadow-implementer"
+// The release closes plans, so its rounds are committed at once instead of in a batch.
+const RELEASE_ROLE = "release"
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/
 const SECTION_HEADING = /^##\s+(.+)$/
 const NUMBERED_HEADING = /^(\d+[a-z]?)\.\s+(.*)$/
@@ -264,6 +268,11 @@ export function parseFrontmatter(text, file) {
   return { fields, body: text.slice(match[0].length).trim() }
 }
 
+/** Report whether a message holds one of the approval words as a whole word, in any case. */
+export function approves(text, words) {
+  return new RegExp(`\\b(?:${words.join("|")})\\b`, "i").test(text ?? "")
+}
+
 /** Place a command's arguments at `$ARGUMENTS`, or append them when it names no place. */
 export function renderCommand(body, args) {
   const text = (args ?? "").trim()
@@ -404,6 +413,7 @@ export function processState() {
     readme: usable && previous.readme instanceof Set ? previous.readme : new Set(),
     injections: previous?.injections instanceof Map ? previous.injections : new Map(),
     commits: previous?.commits instanceof Map ? previous.commits : new Map(),
+    rounds: previous?.rounds instanceof Map ? previous.rounds : new Map(),
   }
   globalThis[STATE_KEY] = next
   return next
@@ -472,11 +482,75 @@ export default {
     }
 
     // A workflow command marks its session's role durably, preserving those files across a restart.
+    // The shadow-orchestrator plugin marks the working session it registers from; that session is a
+    // shadow implementer.
     const roleOf = async (sessionID) => {
       if (roles.has(sessionID)) return roles.get(sessionID)
       const stored = await ctx.storage.get(`role/${sessionID}`)
-      if (typeof stored === "string") roles.set(sessionID, stored)
-      return typeof stored === "string" ? stored : undefined
+      const role =
+        typeof stored === "string"
+          ? stored
+          : (await ctx.session.get({ sessionID }))?.metadata?.shadowWorkingSession
+            ? SHADOW_IMPLEMENTER
+            : undefined
+      if (role) roles.set(sessionID, role)
+      return role
+    }
+
+    // A result for the person, shown as a toast by the terminal showing the session. Written into the
+    // session instead, it would stay in the model's context.
+    let rpc
+    const notify = async (sessionID, message) => {
+      if (rpc?.events?.emit) await rpc.events.emit("notice", { sessionID, message })
+      else log(`no terminal to show the notice for ${sessionID}: ${message}`)
+    }
+
+    // A shadow implementer edits only after the person's approval word, which lasts until their next
+    // message. A plugin's prompt carries metadata and is not the person's message.
+    const approvalKey = (sessionID) => `approval/${sessionID}`
+    await ctx.session.hook("prompt", async (event) => {
+      if (event.metadata && Object.keys(event.metadata).length) return
+      if ((await roleOf(event.sessionID)) !== SHADOW_IMPLEMENTER) return
+      const root = rootOf(await workspaceOf(event.sessionID))
+      if (!root) return
+      if (approves(event.prompt.text, readSettings(root).approval_gate.words)) {
+        await ctx.storage.set(approvalKey(event.sessionID), true)
+        await notify(event.sessionID, "Edits approved until your next message. /approval-cancel withdraws the approval.")
+      } else {
+        await ctx.storage.remove(approvalKey(event.sessionID))
+      }
+    })
+
+    // The shadow implementer a session works for, itself or an ancestor, while its edits wait for
+    // approval; null when no gate applies.
+    const unapprovedImplementer = async (sessionID) => {
+      for (let current = sessionID; current; ) {
+        if ((await roleOf(current)) === SHADOW_IMPLEMENTER) {
+          return (await ctx.storage.get(approvalKey(current))) === true ? null : current
+        }
+        current = (await ctx.session.get({ sessionID: current }))?.parentID
+      }
+      return null
+    }
+    const GATE_MESSAGE =
+      "Edits wait for the user's approval. Stop and tell the user, in plain English without jargon: " +
+      "the cause of the problem, how you understand what they want and the end state they want, and " +
+      "how you plan to fix it. Ask about anything unclear. Then wait: the user approves with one of " +
+      "the words "
+    // A blocked edit outside the scratch directory, or a blocked shell command; null when allowed.
+    const gateRefusal = async (event, directory) => {
+      if (event.action !== "edit" && event.action !== "shell") return null
+      if (!(await unapprovedImplementer(event.sessionID))) return null
+      const root = rootOf(directory)
+      if (!root) return null
+      const gate = readSettings(root).approval_gate
+      const words = gate.words.map((word) => `"${word}"`).join(" or ")
+      if (event.action === "edit") {
+        const outside = event.resources.some((file) => !isPathPrefix(pathSegments(gate.scratch), pathSegments(path.resolve(directory, file))))
+        return outside ? `${GATE_MESSAGE}${words}. Scratch files for probing may go in ${gate.scratch}.` : null
+      }
+      const blocked = event.resources.some((command) => gate.shell.some((pattern) => new RegExp(pattern).test(command)))
+      return blocked ? `${GATE_MESSAGE}${words}. This command changes the work, so it waits too.` : null
     }
 
     // The skill registry changes on `/workflow-reload` only: a source edit alone would change the
@@ -511,6 +585,15 @@ export default {
 
     // A rename over a symlink detaches the workspace from the workflow while the text looks right.
     await ctx.permission.hook("evaluate", async (event) => {
+      if (event.action === "edit" || event.action === "shell") {
+        const directory = await workspaceOf(event.sessionID)
+        const refusal = directory && governs(directory) ? await gateRefusal(event, directory) : null
+        if (refusal) {
+          event.effect = "deny"
+          event.message = refusal
+          return
+        }
+      }
       if (event.action === "edit") {
         const directory = await workspaceOf(event.sessionID)
         if (!directory || !governs(directory)) return
@@ -545,16 +628,28 @@ export default {
 
     const location = ctx.location?.directory ?? ""
 
-    // Every plugin instance receives every session's events, so each commits only for sessions in
-    // its own location. Commits to one root run one at a time, since worktrees share the root.
+    // Every plugin instance receives every session's events, so each counts only the sessions in its
+    // own location. The root is committed on every Nth round that changed it, and on every release
+    // round, since a release closes plans. Commits to one root run one at a time, since worktrees
+    // share the root; the count is per root for the same reason.
     const commits = state.commits
+    const rounds = state.rounds
     const recordRound = async (sessionID) => {
       const directory = await workspaceOf(sessionID)
       if (directory !== location || !governs(directory)) return
       const root = rootOf(directory)
       if (!root) return
+      const { stdout } = await run("git", ["-C", root, "status", "--porcelain"])
+      if (!stdout.trim()) return
+      const count = (rounds.get(root) ?? 0) + 1
+      const release = (await roleOf(sessionID)) === RELEASE_ROLE
+      if (!release && count < readSettings(root).commit_every_rounds) {
+        rounds.set(root, count)
+        return
+      }
+      rounds.set(root, 0)
       const info = await ctx.session.get({ sessionID })
-      const message = `Record a round of ${info?.title || sessionID}`
+      const message = count === 1 ? `Record a round of ${info?.title || sessionID}` : `Record ${count} rounds, the last of ${info?.title || sessionID}`
       const previous = commits.get(root) ?? Promise.resolve()
       const next = previous.then(() => commitRoot(root, message))
       // The chain only orders commits; this round's failure is reported through `await next`.
@@ -588,7 +683,6 @@ export default {
     // `/plan-new` and `/shadow-plan`, typed in the terminal UI, create a plan; the method answers
     // with a message, because a thrown error reaches the terminal UI without its text. A shadow plan
     // also opens the user's working session in its worktree, where they register the shadow.
-    let rpc
     if (typeof ctx.rpc?.register === "function") {
       rpc = await ctx.rpc.register(Workflow, {
         planNew: async ({ directory, name, kind = "plan" }) => {
@@ -597,13 +691,14 @@ export default {
             const root = rootOf(directory)
             if (!root || !governs(directory)) throw new Error(`${directory} is not in a workspace`)
             // Read before anything is created, so a missing model leaves no half-made plan.
-            const model = kind === "shadow" ? sessionModel(root, "shadow") : null
+            const model = kind === "shadow" ? sessionModel(root, SHADOW_IMPLEMENTER) : null
             const created = await createPlan(root, name.trim(), workflow, kind)
             log(`${kind} ${name} created in ${created.worktree}`)
             const made = `branch ${name} from ${created.integration}, worktree ${created.worktree}`
             if (kind !== "shadow") return { message: `Created plan ${name}: ${made}. Start it with /plan ${name}.` }
             const session = await ctx.session.create({ title: `Shadow ${name}`, agent: "build", model, location: { directory: created.worktree } })
             if (!session?.id) throw new Error(`created ${made}, but its working session was not created`)
+            await setRole(session.id, SHADOW_IMPLEMENTER)
             if (rpc?.events?.emit) await rpc.events.emit("started", { sessionID: session.id })
             return { message: `Created shadow plan ${name}: ${made}. Run /shadow-register in its new session.` }
           } catch (error) {
@@ -728,6 +823,19 @@ export default {
           for (const key of injections.keys()) if (key.startsWith(`${sessionID}|`)) injections.delete(key)
           await ctx.skill.reload()
           log(`injection reloaded for ${sessionID}; skills reloaded`)
+          await notify(sessionID, "Workflow instructions and skills reloaded for this session.")
+        },
+      })
+      editor.add({
+        name: "approval-cancel",
+        description: "Withdraw the approval word you gave this shadow implementer session.",
+        execute: async ({ sessionID }) => {
+          if ((await roleOf(sessionID)) !== SHADOW_IMPLEMENTER) {
+            await notify(sessionID, "This session is not a shadow implementer; it has no approval to withdraw.")
+            return
+          }
+          await ctx.storage.remove(approvalKey(sessionID))
+          await notify(sessionID, "Approval withdrawn. Edits wait for your next approval word.")
         },
       })
     })

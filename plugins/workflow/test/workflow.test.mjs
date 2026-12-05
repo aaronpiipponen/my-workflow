@@ -75,7 +75,13 @@ function workspace(shape = {}) {
     "AGENT-INSTRUCTIONS/BUILDING/VERIFICATION-COMMITS-DEPLOY.md": "verification rules\n",
     "AGENT-INSTRUCTIONS/PLANS/demo/scope.md": "current scope\n",
     "AGENT-INSTRUCTIONS/PLANNING/phase-template.md": TEMPLATE,
-    "AGENT-INSTRUCTIONS/LOCAL/workspace.json": JSON.stringify({ integration: "main", resources: [] }),
+    "AGENT-INSTRUCTIONS/LOCAL/workspace.json": JSON.stringify({
+      integration: "main",
+      commit_every_rounds: 1,
+      resources: [],
+      lock_reminder_minutes: 60,
+      approval_gate: { words: ["go", "start"], scratch: "/tmp/scratch", shell: ["\\bgit\\s+commit\\b"] },
+    }),
     ...shape,
   }
   for (const [relative, text] of Object.entries(files)) {
@@ -150,6 +156,7 @@ function harness(root, { workspaces = [root], agents, bindings } = {}) {
     storage: {
       get: async (key) => store.get(key),
       set: async (key, value) => store.set(key, value),
+      remove: async (key) => store.delete(key),
     },
     skill: {
       transform: async (callback) => {
@@ -191,6 +198,7 @@ function harness(root, { workspaces = [root], agents, bindings } = {}) {
       prompt: async (input) => captured.prompts.push(input),
       hook: async (name, callback) => {
         if (name === "context") captured.hook = callback
+        if (name === "prompt") captured.prompt = callback
         return { dispose: async () => {} }
       },
     },
@@ -351,6 +359,34 @@ const evaluate = async (sessionID, command, directory = roots.main) => {
   await captured.evaluate(event)
   ctx.session.get = previous
   return event
+}
+
+// A shadow implementer's edits and changing commands wait for the person's approval word, which
+// lasts until their next message; scratch files and probing commands do not wait.
+{
+  const gated = harness(roots.main)
+  await plugin.setup(gated.ctx)
+  gated.captured.metadata.set("si", { shadowWorkingSession: true })
+  const ask = async (action, resource) => {
+    const event = { sessionID: "si", action, resources: [resource], effect: "allow" }
+    await gated.captured.evaluate(event)
+    return event.effect
+  }
+  const say = (text, metadata) => gated.captured.prompt({ sessionID: "si", messageID: "m", prompt: { text }, metadata, delivery: "steer" })
+  await say("ok, fix it")
+  const before = [await ask("edit", path.join(roots.main, "app.py")), await ask("edit", "/tmp/scratch/probe.mjs"), await ask("shell", "git commit -m x"), await ask("shell", "node /tmp/scratch/probe.mjs")]
+  await say("Go")
+  await say("LOCK GRANTED", { coordinator: true })
+  const approved = [await ask("edit", path.join(roots.main, "app.py")), await ask("shell", "git commit -m x")]
+  await gated.captured.commands.find((command) => command.name === "approval-cancel").execute({ sessionID: "si" })
+  const cancelled = await ask("edit", path.join(roots.main, "app.py"))
+  check(
+    "a shadow implementer edits only between its approval word and the person's next message",
+    before.join() === "deny,allow,deny,allow" &&
+      approved.join() === "allow,allow" &&
+      cancelled === "deny" &&
+      gated.captured.events.some((event) => event.name === "notice" && event.data.message.startsWith("Edits approved")),
+  )
 }
 
 const denied = await evaluate("s10", "sed -i 's/a/b/' AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md")
@@ -521,12 +557,21 @@ for (const name of ["full-plan.md", "scope.md", "handoff.md"].flatMap((file) => 
 writeFileSync(path.join(space, "AGENT-INSTRUCTIONS", "PLANNING", "README.md"), "planning\n")
 for (const folder of ["archive", "shared"]) mkdirSync(path.join(space, "AGENT-INSTRUCTIONS", "PLANS", folder), { recursive: true })
 mkdirSync(path.join(space, "AGENT-INSTRUCTIONS", "LOCAL"), { recursive: true })
-writeFileSync(path.join(space, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"), JSON.stringify({ integration: "main", resources: [] }))
+writeFileSync(
+  path.join(space, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"),
+  JSON.stringify({
+    integration: "main",
+    commit_every_rounds: 1,
+    resources: [],
+    lock_reminder_minutes: 60,
+    approval_gate: { words: ["go"], scratch: "/tmp/scratch", shell: [] },
+  }),
+)
 const modelsFile = path.join(space, "AGENT-INSTRUCTIONS", "LOCAL", "models.json")
 const sessionModels = {
   plan: { model: "prov/plan-model", variant: "high" },
   release: { model: "prov/team/release-model" },
-  shadow: { model: "prov/shadow-model", variant: "low" },
+  "shadow-implementer": { model: "prov/shadow-model", variant: "low" },
 }
 writeFileSync(modelsFile, JSON.stringify({ agents: {}, sessions: sessionModels }))
 
@@ -636,17 +681,17 @@ check("shadow-plan reports the plan and its session", shadowMade.message.startsW
 check("shadow-plan writes one active cleanup phase", /\| S1 \| [^|]+ \| active \|/.test(shadowPlan("full-plan.md")) && shadowPlan("full-plan.md").startsWith("# shadow-x\n"))
 check("shadow-plan appends the workspace's own fence to the scope", shadowPlan("scope.md").includes("`shadow-x`") && shadowPlan("scope.md").trimEnd().endsWith("Never edit TODO.md."))
 check(
-  "shadow-plan opens a working session with no role in the worktree",
+  "shadow-plan opens a shadow implementer session in the worktree",
   spaced.captured.directories.get(`new-${spaced.captured.created}`) === path.join(space, "shadow-x") &&
-    !spaced.captured.metadata.get(`new-${spaced.captured.created}`)?.workflowRole &&
+    spaced.captured.metadata.get(`new-${spaced.captured.created}`)?.workflowRole === "shadow-implementer" &&
     spaced.captured.events.at(-1)?.name === "started",
 )
 check("shadow-plan's session runs on the shadow model", JSON.stringify(spaced.captured.models.get(`new-${spaced.captured.created}`)) === JSON.stringify({ providerID: "prov", id: "shadow-model", variant: "low" }))
 writeFileSync(modelsFile, JSON.stringify({ agents: {}, sessions: { plan: sessionModels.plan, release: sessionModels.release } }))
 const noShadowModel = await spaced.captured.rpc.planNew({ directory: space, name: "shadow-y", kind: "shadow" })
 check(
-  "shadow-plan without a shadow model fails before creating anything",
-  noShadowModel.message.includes('no "sessions" model for "shadow"') && !existsSync(path.join(space, "shadow-y")) && !existsSync(path.join(space, "AGENT-INSTRUCTIONS", "PLANS", "shadow-y")),
+  "shadow-plan without a shadow implementer model fails before creating anything",
+  noShadowModel.message.includes('no "sessions" model for "shadow-implementer"') && !existsSync(path.join(space, "shadow-y")) && !existsSync(path.join(space, "AGENT-INSTRUCTIONS", "PLANS", "shadow-y")),
 )
 writeFileSync(modelsFile, JSON.stringify({ agents: {}, sessions: { release: sessionModels.release } }))
 spaced.captured.directories.set("p9", space)

@@ -1,6 +1,6 @@
 // Verify the coordinator plugin against a real workspace layout and a mock OpenCode context.
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -54,7 +54,10 @@ write(
   "AGENT-INSTRUCTIONS/LOCAL/workspace.json",
   JSON.stringify({
     integration: "main",
+    commit_every_rounds: 1,
     resources: ["private instance", "worker"],
+    lock_reminder_minutes: 60,
+    approval_gate: { words: ["go"], scratch: "/tmp/scratch", shell: [] },
     locked_commands: {
       "private instance": {
         comment_free: 'The private instance lock is free. Take it with lock_take "private instance" "<reason>", then run the command again.',
@@ -435,6 +438,24 @@ check("the other worktree does not remind twice", notes.filter((entry) => entry.
 check("only the holder or its parent releases", (await b.call("lock_release", { resource: "private instance" }, "orch-b")).includes("only it or its parent"))
 check("the holder's parent releases a finished child's lock", (await a.call("lock_release", { resource: "private instance" }, "orch-a")) === 'Released "private instance".')
 check("lists no locks afterwards", (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
+
+// A session's own rounds remind it once per configured interval while nobody waits.
+await a.call("lock_take", { resource: "worker", reason: "long session" }, "orch-a")
+const remindersBefore = notes.filter((entry) => entry.text.startsWith("LOCK REMINDER")).length
+emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
+await settle()
+const quiet = notes.filter((entry) => entry.text.startsWith("LOCK REMINDER")).length === remindersBefore
+const lockFile = path.join(root, ".opencode", "coordinator", "locks.json")
+const aged = JSON.parse(readFileSync(lockFile, "utf8"))
+aged.locks[0].since = new Date(Date.now() - 61 * 60_000).toISOString()
+writeFileSync(lockFile, JSON.stringify(aged))
+emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
+await settle(() => notes.filter((entry) => entry.text.startsWith("LOCK REMINDER")).length > remindersBefore)
+check(
+  "reminds a holder of its own lock only after the interval, under a label that names it",
+  quiet && notes.at(-1).sessionID === "orch-a" && notes.at(-1).description.startsWith("coordinator: LOCK REMINDER"),
+)
+await a.call("lock_release", { resource: "worker" }, "orch-a")
 
 // Locked shell commands and the queue.
 const shell = (sessionID, command) => a.start(sessionID, { command }, "shell")

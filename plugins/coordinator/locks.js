@@ -111,10 +111,18 @@ export function releaseLock(root, { resource, caller, holderParent, next = null,
     plan: next.plan ?? null,
     reason: next.reason,
     since: next.since,
+    reminded: undefined,
     waiters,
   }
   writeState(locksFile(root), { locks: locks.map((lock) => (lock === held ? granted : lock)) })
   return { released: held, granted }
+}
+
+/** Record when a holder was last reminded of its locks, which spaces out the next reminder. */
+export function markReminded(root, holder, now = new Date()) {
+  const locks = readLocks(root)
+  for (const lock of locks) if (lock.holder === holder) lock.reminded = now.toISOString()
+  writeState(locksFile(root), { locks })
 }
 
 /** One line per lock and its queue, or a note that none is held. */

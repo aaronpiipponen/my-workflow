@@ -1,5 +1,5 @@
 {
-  "_comment": "Default role-context matrix. Paths resolve against the session's worktree, whose AGENT-INSTRUCTIONS link names the workspace root's folder. `{plan}` in a path is the worktree's plan, its branch name; a session without a plan skips that entry. The \"*\" entry applies to every agent, and \"build\" is the main chat agent. A binding selects `sections` by number or by heading title, so each role receives only the rules its work needs. `roles` are delivered to a session started with the workflow command of the same name, on top of its agent's entries; an entry already delivered is not repeated.",
+  "_comment": "Default role-context matrix. Paths resolve against the session's worktree, whose AGENT-INSTRUCTIONS link names the workspace root's folder. `{plan}` in a path is the worktree's plan, its branch name; a session without a plan skips that entry. The \"*\" entry applies to every agent, and \"build\" is the main chat agent. A binding selects `sections` by number or by heading title, so each role receives only the rules its work needs. `roles` are delivered to a session started with the workflow command of the same name, on top of its agent's entries; an entry already delivered is not repeated. `shadow-implementer` is the working session beside a shadow orchestrator: the session `/shadow-plan` opens or the one `/shadow-register` runs in.",
   "agents": {
     "*": [
       {
@@ -429,6 +429,23 @@
       },
       {
         "file": "AGENT-INSTRUCTIONS/SUBAGENTS/comment-writer.md"
+      }
+    ],
+    "shadow-implementer": [
+      {
+        "file": "AGENT-INSTRUCTIONS/BUILDING/SHADOW-IMPLEMENTER.md"
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/LOCAL/shadow-scope.md",
+        "optional": true
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/LOCAL/shadow-implementer.md",
+        "optional": true
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/LOCAL/deploy.md",
+        "optional": true
       }
     ]
   }

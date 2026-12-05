@@ -15,7 +15,10 @@ const RESERVED = new Set(["archive", "shared"])
 const PLAN_FILES = ["full-plan.md", "scope.md", "handoff.md"]
 const KINDS = new Set(["plan", "shadow"])
 
-/** Read the workspace settings: the integration branch and the lockable resources. */
+/**
+ * Read the workspace settings: the integration branch, the lockable resources and their reminder
+ * interval, how often the root is committed, and the shadow implementer's approval gate.
+ */
 export function readSettings(root) {
   const file = path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json")
   if (!existsSync(file)) throw new Error(`${file} is missing; copy it from setup/local.example/workspace.json`)
@@ -58,6 +61,30 @@ export function readSettings(root) {
       }
     }
   }
+  if (!Number.isInteger(settings.commit_every_rounds) || settings.commit_every_rounds < 1) {
+    throw new Error(`${file}: "commit_every_rounds" must be a whole number of rounds, 1 or more`)
+  }
+  if (typeof settings.lock_reminder_minutes !== "number" || !(settings.lock_reminder_minutes > 0)) {
+    throw new Error(`${file}: "lock_reminder_minutes" must be a number of minutes above 0`)
+  }
+  const gate = settings.approval_gate
+  if (!gate || typeof gate !== "object" || Array.isArray(gate)) {
+    throw new Error(`${file}: "approval_gate" must hold "words", "scratch" and "shell"`)
+  }
+  if (!Array.isArray(gate.words) || !gate.words.length || gate.words.some((word) => typeof word !== "string" || !/^\w+$/.test(word))) {
+    throw new Error(`${file}: "approval_gate"."words" must list one or more single words`)
+  }
+  if (typeof gate.scratch !== "string" || !path.isAbsolute(gate.scratch)) {
+    throw new Error(`${file}: "approval_gate"."scratch" must be an absolute directory`)
+  }
+  if (!Array.isArray(gate.shell)) throw new Error(`${file}: "approval_gate"."shell" must be a list of patterns`)
+  for (const pattern of gate.shell) {
+    try {
+      new RegExp(pattern)
+    } catch (error) {
+      throw new Error(`${file}: "approval_gate" has an invalid shell pattern: ${error.message}`)
+    }
+  }
   return settings
 }
 
@@ -89,7 +116,7 @@ function modelRef(file, table, name, entry) {
 }
 
 /**
- * The model of a session the workflow opens for `role` (`plan`, `release` or `shadow`), from the
+ * The model of a session the workflow opens for `role` (`plan`, `release` or `shadow-implementer`), from the
  * `sessions` table of the workspace's `LOCAL/models.json`, as the service's model reference. These
  * roles have no stamped agent persona; their procedure is the command text.
  */

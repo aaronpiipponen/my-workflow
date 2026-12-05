@@ -86,7 +86,7 @@ and the two sanctioned workflows defined there: the serial phase workflow and th
 Each plan works in its own Git worktree, on a branch named after the plan. `AGENT-INSTRUCTIONS/` is
 a link to the workspace root, shared by every worktree, and is not part of the project repository:
 never stage, commit or move plan files with Git from a worktree. The workflow plugin commits the
-root after every session round. Code edits stay inside the claimed scope of
+root as sessions work. Code edits stay inside the claimed scope of
 `AGENT-INSTRUCTIONS/PLANS/<plan>/scope.md`; documentation and planning edits remain allowed.
 `AGENT-INSTRUCTIONS/PLANS/<plan>/handoff.md` is the plan orchestrator's living handoff; child
 agents do not read or edit it.

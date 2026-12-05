@@ -35,7 +35,7 @@ import {
   sidesOf,
 } from "./holds.js"
 import { readInbox, writeInbox } from "./inbox.js"
-import { describeLocks, readLocks, releaseLock, requestLock, takeLock } from "./locks.js"
+import { describeLocks, markReminded, readLocks, releaseLock, requestLock, takeLock } from "./locks.js"
 import { phaseStatuses, planDir } from "./plans.js"
 import { Coordinator } from "./rpc.js"
 import { linkSession, readLinks, sessionOfPlan, unlinkSession } from "./state.js"
@@ -69,9 +69,10 @@ export default {
       if (!root) throw new Error("this session is not in a workspace")
       return { session, directory, root, plan: planOf(directory) }
     }
-    // A note in a session's conversation that does not start a turn.
+    // A note in a session's conversation that does not start a turn. The terminal shows only the
+    // description, so it carries the note's first line.
     const note = (sessionID, text) =>
-      ctx.session.synthetic({ sessionID, text, description: "coordinator", resume: false })
+      ctx.session.synthetic({ sessionID, text, description: `coordinator: ${text.split("\n")[0]}`, resume: false })
     // A message that starts or queues a turn.
     const tell = (sessionID, text) => ctx.session.prompt({ sessionID, text, metadata: METADATA })
 
@@ -302,13 +303,22 @@ export default {
       }
       await remindLocks(sessionID)
     }
+    // A child that ends a round still holding a lock always reminds its parent, which may have to
+    // release it. A session's own long work reminds it only while another session waits, or once per
+    // configured interval.
     const remindLocks = async (sessionID) => {
       const held = readLocks(locationRoot).filter((lock) => lock.holder === sessionID)
       if (!held.length) return
       const session = await info(sessionID)
       if (session?.location?.directory !== location) return
-      const names = held.map((lock) => `"${lock.resource}"`).join(", ")
       const queued = held.reduce((count, lock) => count + (Array.isArray(lock.waiters) ? lock.waiters.length : 0), 0)
+      const now = new Date()
+      if (!session.parentID && !queued) {
+        const interval = readSettings(locationRoot).lock_reminder_minutes * 60_000
+        if (held.every((lock) => now - new Date(lock.reminded ?? lock.since) < interval)) return
+      }
+      markReminded(locationRoot, sessionID, now)
+      const names = held.map((lock) => `"${lock.resource}"`).join(", ")
       const target = session.parentID ?? sessionID
       const whose = session.parentID ? `Your child session ${sessionID} (${session.agent}) finished a round and still holds` : "You still hold"
       const waiting = queued ? ` ${queued} session(s) are queued; releasing grants the first.` : ""

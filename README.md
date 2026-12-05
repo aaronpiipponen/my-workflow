@@ -53,7 +53,7 @@ The rules themselves live in this one repository and reach every workspace throu
 
 ### Orchestrators and their subagents
 
-Each orchestrator is a long-lived chat session that owns decisions its subagents never make. A plan orchestrator, started with `/plan`, owns one plan's scope, phase sequence and handoff. A release orchestrator, started with `/release`, takes a finished plan through review, merge and closure. A shadow orchestrator, started with `/shadow-register`, sits above an interactive working session to hold its plan through a stream of small interface decisions. In autonomous mode, an orchestrator takes the routine decisions inside its plan's scope itself and records each one.
+Each orchestrator is a long-lived chat session that owns decisions its subagents never make. A plan orchestrator, started with `/plan`, owns one plan's scope, phase sequence and handoff. A release orchestrator, started with `/release`, takes a finished plan through review, merge and closure. A shadow orchestrator, started with `/shadow-register`, sits above an interactive working session to hold its plan through a stream of small interface decisions. That working session is a shadow implementer: it receives its own rules, and its edits wait until the user's latest message holds an approval word. In autonomous mode, an orchestrator takes the routine decisions inside its plan's scope itself and records each one.
 
 The orchestrators delegate to subagents, each receiving only its own rules: a phase detailer and implementer, read-only reviewers and scouts, and the writers that serve the release. The `coordinator` session and the `conflict-investigator` it starts watch the parallel plans and settle their overlaps.
 
@@ -75,7 +75,7 @@ A real overlap becomes a hold pair: each plan stops before its overlapping phase
 
 ### Shared resource locks
 
-A workspace names its shared resources, such as a deployed instance or a worker machine, and the shell commands each lock guards. A matching command is refused until the session or an ancestor holds the lock. A held lock can be queued for with `lock_request` and transfers to the first waiter on release, a reminder follows a lock that stays held, and a lock whose session is gone is released.
+A workspace names its shared resources, such as a deployed instance or a worker machine, and the shell commands each lock guards. A matching command is refused until the session or an ancestor holds the lock. A held lock can be queued for with `lock_request` and transfers to the first waiter on release, a reminder follows a lock that stays held, at once when another session waits and at most once per configured interval otherwise, and a lock whose session is gone is released.
 
 ### Release, merge and hotfix
 
@@ -126,7 +126,7 @@ A workspace with parallel plans, where the user works with the orchestrators and
 
 ## Data and limits
 
-A plan's working state lives in its plan folder in the workspace root, which the workflow plugin commits after every session round, so no plan history is lost. The coordinator's links, holds, locks and pending feed live in files under the root's `.opencode/coordinator/`, so a plugin reload loses nothing. The worktrees hold the project code and the links to the shared instructions.
+A plan's working state lives in its plan folder in the workspace root. The workflow plugin commits the root on every few session rounds that changed it, a number the workspace sets, and on every release round, so the history keeps each batch of plan changes and every closed plan. The coordinator's links, holds, locks and pending feed live in files under the root's `.opencode/coordinator/`, so a plugin reload loses nothing. The worktrees hold the project code and the links to the shared instructions.
 
 A plan's name is also its branch and worktree name. The status table is the single source of truth for a plan's phases. A hold cannot stop a phase whose implementer has already started, and a plan takes part in one hold pair at a time. The coordinator sees the plans only through their feed, so it judges overlaps from the touched-files blocks, the coming phases and the files implementers change outside their blocks, and its investigators read the code to confirm one.
 
@@ -169,7 +169,7 @@ Requirements:
    python /path/to/my-workflow/setup/setup-workspace.py .
    ```
 
-5. Assign a model from a provider configured in OpenCode to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`: its `agents` table covers every stamped agent, and its `sessions` table the plan, release and shadow sessions the workflow opens. Then stamp the agents again. The result is one agent file per role on its model.
+5. Assign a model from a provider configured in OpenCode to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`: its `agents` table covers every stamped agent, and its `sessions` table the plan, release, shadow implementer and coordinator sessions the workflow opens. Then stamp the agents again. The result is one agent file per role on its model.
 
    ```bash
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py

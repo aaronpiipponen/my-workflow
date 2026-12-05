@@ -17,11 +17,13 @@ The repository ships four plugins under `plugins/`, and two more are submodules.
 
 ### workflow
 
-`setup` in `plugins/workflow/index.js` registers a `context` session hook that resolves the session's directory, reads the bindings and appends each role's text to the system prompt, and a `permission` evaluate hook that holds an instruction edit until the `agent-instructions` skill is loaded. A command transform registers `/plan` and `/release` from `commands/` and adds `/workflow-reload` itself, and a skill transform registers every `skills/<id>/SKILL.md` with the text of the shared file its `source` names. An event subscription commits the workspace root after every finished session round.
+`setup` in `plugins/workflow/index.js` registers a `context` session hook that resolves the session's directory, reads the bindings and appends each role's text to the system prompt, and a `permission` evaluate hook that holds an instruction edit until the `agent-instructions` skill is loaded and applies the shadow implementer's approval gate. A `prompt` session hook records that approval. A command transform registers `/plan` and `/release` from `commands/` and adds `/workflow-reload` and `/approval-cancel` itself, and a skill transform registers every `skills/<id>/SKILL.md` with the text of the shared file its `source` names. An event subscription commits the workspace root in batches of finished session rounds.
+
+`roleOf` reads a session's role from the plugin storage, where `setRole` writes it, and otherwise gives `shadow-implementer` to a session whose metadata carries `shadowWorkingSession`, the marker the shadow-orchestrator plugin sets on the session `/shadow-register` runs in. The `prompt` hook ignores a prompt that carries metadata, which every plugin prompt does, and for a shadow implementer it stores `approval/<sessionID>` when `approves` finds an approval word in the text and removes it otherwise. `gateRefusal` walks from the session through its ancestors to the first shadow implementer and, while that session has no stored approval, refuses an edit outside the scratch directory and a shell command one of the gate's patterns matches. `notify` emits the `notice` RPC event, which the terminal showing that session turns into a toast.
 
 The command routing lives in `commandTarget` and `startSession`: a command in a plan's worktree runs in its session, and one in the root or the integration worktree creates a new session in the target worktree with the source session's agent and model, then records the role with `setRole`. `renderCommand` places a command's arguments at `$ARGUMENTS`, or appends them when the body names no place.
 
-`plugins/workflow/workspace.js` reads `workspace.json` and both model tables of `models.json` — `sessions` for the sessions the tooling opens, `agents` for the stamped subagents — lists the plans and creates a plan's branch, worktree and starting files for `/plan-new` and `/shadow-plan`. `plugins/workflow/rpc.js` and `plugins/workflow/tui.js` hold the terminal side: the `/plan-new` and `/shadow-plan` dialogs, the plan picker and the move to a new session. The exported helpers, among them `splitSections`, `selectSections`, `entriesFor`, `planOf`, `branchOf`, `rootOf` and `commitRoot`, are what the test suite calls directly.
+`plugins/workflow/workspace.js` reads `workspace.json` and both model tables of `models.json` (`sessions` for the sessions the tooling opens, `agents` for the stamped subagents), lists the plans and creates a plan's branch, worktree and starting files for `/plan-new` and `/shadow-plan`. `plugins/workflow/rpc.js` and `plugins/workflow/tui.js` hold the terminal side: the `/plan-new` and `/shadow-plan` dialogs, the plan picker, the move to a new session and the notice toasts. The exported helpers, among them `splitSections`, `selectSections`, `entriesFor`, `planOf`, `branchOf`, `rootOf`, `approves` and `commitRoot`, are what the test suite calls directly.
 
 ### coordinator
 
@@ -36,7 +38,7 @@ The command routing lives in `commandTarget` and `startSession`: a command in a 
 | `inbox.js` | Reading and writing one plan's pending feed |
 | `rpc.js`, `tui.js` | The `/orchestrators` dialog and opening a new coordinator |
 
-The server plugin registers `coordinator-link`, the tools `hold_arm`, `hold_release`, `channel_open`, `channel_send`, `channel_notify`, `channel_close`, `lock_take`, `lock_request`, `lock_release` and `lock_list`, and subscribes to `session.created`, `session.text.ended`, `session.compaction.ended` and the three round-end events. Its `execute.before` hook refuses a plain subagent start of a new implementer in a plan, and refuses a shell command whose pattern a workspace lock guards until the session or an ancestor holds that lock. `phase_subagent` is registered only in a plan's worktree.
+The server plugin registers `coordinator-link`, the tools `hold_arm`, `hold_release`, `channel_open`, `channel_send`, `channel_notify`, `channel_close`, `lock_take`, `lock_request`, `lock_release` and `lock_list`, and subscribes to `session.created`, `session.text.ended`, `session.compaction.ended` and the three round-end events. Its `execute.before` hook refuses a plain subagent start of a new implementer in a plan, and refuses a shell command whose pattern a workspace lock guards until the session or an ancestor holds that lock. `phase_subagent` is registered only in a plan's worktree. A note the plugin writes into a session carries its first line in its description, because the terminal shows a note by its description. `remindLocks` runs on each round end of a lock holder and records the reminder time on the lock with `markReminded`.
 
 ### subagent-foreground and config-reload
 
@@ -59,7 +61,7 @@ An entry names a file and optionally its sections:
 
 A section is selected by its number, such as `"3a"`, or by its heading title, such as `"Code documentation"`. `selectSections` returns the preamble plus the requested sections in the order asked for, and an unknown section fails loudly. A missing file fails the request unless the entry is `optional`. A path containing `{plan}` resolves to the session's plan, which `planOf` reads from the worktree's branch, and a session whose branch has no plan folder, such as a release in the integration worktree, skips those entries.
 
-`entriesFor` returns the `*` entries first, then the agent's entries, then the role's entries when the session runs `/plan` or `/release`. Each injected part is marked with `<!-- role-context: <path> -->`.
+`entriesFor` returns the `*` entries first, then the agent's entries, then the role's entries when the session runs `/plan` or `/release` or is a shadow implementer. Each injected part is marked with `<!-- role-context: <path> -->`.
 
 The injected parts of a session are built once and reused byte for byte, so the model's read cache holds. `/workflow-reload` drops one session's snapshot and reloads the skill registry. The snapshots live in process state and survive a plugin reload when their shape validates.
 
@@ -79,7 +81,7 @@ A reload must not misread state either. The workflow and config-reload plugins v
 
 ## State files
 
-The workspace root is a Git repository that tracks `AGENT-INSTRUCTIONS/` minus its links, plus its own `.gitignore`. `commitRoot` commits it after every finished session round with the message `Record a round of <session title>`, and a round that changed nothing makes no commit.
+The workspace root is a Git repository that tracks `AGENT-INSTRUCTIONS/` minus its links, plus its own `.gitignore`. `recordRound` counts, per root, the finished session rounds that left the root changed, and a round that changed nothing does not count. On the count `commit_every_rounds` names, and on any round of a `release` session, `commitRoot` commits with the message `Record a round of <session title>` for one round or `Record <n> rounds, the last of <session title>` for several, and the count starts again. The count lives in process state, so a service restart loses it and the changes wait for the next batch.
 
 The coordinator's state lives under `<workspace root>/.opencode/coordinator/`, which the root repository does not track. `plugins/coordinator/state.js` writes every file whole through a `<file>.tmp` sibling and a rename, and the readers validate the shape and throw on a malformed file. A missing file yields the empty default.
 
@@ -87,12 +89,12 @@ The coordinator's state lives under `<workspace root>/.opencode/coordinator/`, w
 |---|---|
 | `links.json` | `{ coordinator, linked: { sessionID: plan } }`, one orchestrator session per plan |
 | `holds.json` | `{ pairs: [{ pair, leading, reason, channel, sides: [{ plan, phase, reached }] }] }` |
-| `locks.json` | `{ locks: [{ resource, holder, plan, reason, since, waiters }] }`, one record per resource; `waiters` holds `{ holder, plan, reason, since }` in queue order |
+| `locks.json` | `{ locks: [{ resource, holder, plan, reason, since, reminded, waiters }] }`, one record per resource. `reminded` is when the holder was last reminded, and `waiters` holds `{ holder, plan, reason, since }` in queue order |
 | `feed/<plan>.json` | `{ pending, children, lastText }`, the pending feed of one plan |
 | `sent/<plan>/full-plan.md` | The last full plan sent to the coordinator, the base of the next diff |
 | `sent/<plan>/blocks.json` | The touched-files blocks sent with it |
 
-`AGENT-INSTRUCTIONS/LOCAL/workspace.json` holds the integration branch, the protected worktrees no writing role may edit, the lockable resource names and the locked shell commands with their two comments. A missing file, an unknown locked resource, an empty comment or an invalid pattern fails the operation instead of guessing a default.
+`AGENT-INSTRUCTIONS/LOCAL/workspace.json` holds the integration branch, the root commit batch size `commit_every_rounds`, the protected worktrees no writing role may edit, the lockable resource names, the locked shell commands with their two comments, the reminder interval `lock_reminder_minutes`, and `approval_gate` with its approval words, scratch directory and gated shell patterns. `readSettings` in `plugins/workflow/workspace.js` validates every key. A missing file or key, an unknown locked resource, an empty comment or an invalid pattern fails the operation instead of guessing a default.
 
 ## OpenCode behaviour the plugins rely on
 
@@ -122,9 +124,9 @@ npm test --prefix plugins/coordinator
 npm test --prefix plugins/subagent-foreground
 ```
 
-`plugins/workflow/test/workflow.test.mjs` builds temporary workspaces and a workflow repository. It covers section selection, the `optional` and `{plan}` rules, the injection snapshot and `/workflow-reload`, the edit guard, the role files, `phase_new`, `/plan-new` and `/shadow-plan`, the session models, an emptied slot, the command routing with its picker, role refusals and hotfix target, and the root commit.
+`plugins/workflow/test/workflow.test.mjs` builds temporary workspaces and a workflow repository. It covers section selection, the `optional` and `{plan}` rules, the injection snapshot and `/workflow-reload`, the edit guard, the shadow implementer's approval gate, the role files, `phase_new`, `/plan-new` and `/shadow-plan`, the session models, an emptied slot, the command routing with its picker, role refusals and hotfix target, and the root commit.
 
-`plugins/coordinator/test/coordinator.test.mjs` builds a real workspace with three plans and their worktrees. It covers linking and the coordinator model, the feed and its flags, the implementer refusal and `phase_subagent`, the hold tools, the channel with its resolution-file guard, the locks with their parent rule, locked shell commands and queue transfer, the release of a lock whose holder is gone, the `/orchestrators` actions, a reload in the middle of a round, the compaction refresh, a malformed hold file and a closed plan.
+`plugins/coordinator/test/coordinator.test.mjs` builds a real workspace with three plans and their worktrees. It covers linking and the coordinator model, the feed and its flags, the implementer refusal and `phase_subagent`, the hold tools, the channel with its resolution-file guard, the locks with their parent rule and reminder interval, locked shell commands and queue transfer, the release of a lock whose holder is gone, the `/orchestrators` actions, a reload in the middle of a round, the compaction refresh, a malformed hold file and a closed plan.
 
 `plugins/subagent-foreground/test/foreground.test.mjs` covers the registration, the child creation and wait, the permission check, a denied child, a failed child and continuing an open session.
 

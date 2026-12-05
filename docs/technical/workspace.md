@@ -10,7 +10,7 @@ On every request, the workflow plugin reads the bindings map, picks the files an
 
 ![The workflow repository links its instruction tree into the workspace, stamps the agent role files and registers its plugins in the global configuration. The workflow plugin reads the linked text and the workspace's local slots, and the OpenCode service runs the role sessions with that context.](/docs/assets/diagrams/workflow-architecture.svg)
 
-The plugin builds a session's injected text once and reuses it byte for byte, so the model's read cache holds for the whole session. An instruction edit reaches a running session only through `/workflow-reload`, which rebuilds that one session's text at the cost of one uncached request.
+The plugin builds a session's injected text once and reuses it byte for byte, so the model's read cache holds for the whole session. An instruction edit reaches a running session only through `/workflow-reload`, which rebuilds that one session's text at the cost of one uncached request and shows a terminal notice when it is done.
 
 ## The workspace layout
 
@@ -28,7 +28,7 @@ The plugin builds a session's injected text once and reuses it byte for byte, so
 
 Every worktree links `AGENTS.md` and `AGENT-INSTRUCTIONS` back to the root. The links are listed in the project repository's `info/exclude`, so they never enter the project history, and every instruction path resolves the same way from every worktree.
 
-The root is a Git repository of its own that tracks the instruction tree minus its links. The workflow plugin commits it after every finished session round, so the plans keep their full history without anyone committing them, and a plan file never conflicts between branches because it never lives on one.
+The root is a Git repository of its own that tracks the instruction tree minus its links. The workflow plugin commits it without anyone committing the plans, and a plan file never conflicts between branches because it never lives on one. A finished session round that left the root changed counts toward a batch, and the plugin commits once the batch reaches `commit_every_rounds` in `LOCAL/workspace.json`. A round of a release session commits at once, since a release closes a plan. A round that changed nothing does not count, and a service restart starts the count again while the changes wait on disk for the next commit.
 
 ## Roles and sessions
 
@@ -41,10 +41,25 @@ The user works with orchestrators: long-lived sessions that own one job each and
 | Hotfix release | `/release` in the integration worktree | A release with no plan, such as a documentation pass |
 | Coordinator | the first `/coordinator-link` | The overlaps between linked plans, in the workspace root |
 | Shadow orchestrator | `/shadow-register` | A second session above an interactive working session |
+| Shadow implementer | `/shadow-plan`, or `/shadow-register` in the session | The interactive working session itself, one checklist item at a time |
 
-`/shadow-plan` creates a shadow plan for interactive work: a plan whose starting files come filled from `PLANNING/plan-templates/shadow/`, with one cleanup phase S1 `active` and the workspace's own `LOCAL/shadow-scope.md` added to its `scope.md`. It opens a working session in the new worktree, where the user types `/shadow-register`. The shadow keeps S1 ready; the plan then runs S1 through `/plan`, and S1's review rounds stand in for the closing survey.
+`/shadow-plan` creates a shadow plan for interactive work: a plan whose starting files come filled from `PLANNING/plan-templates/shadow/`, with one cleanup phase S1 `active` and the workspace's own `LOCAL/shadow-scope.md` added to its `scope.md`. It opens a shadow implementer session in the new worktree, where the user types `/shadow-register`. The shadow keeps S1 ready. The plan then runs S1 through `/plan`, and S1's review rounds stand in for the closing survey.
 
-A session the workflow opens for a role runs on the model the `sessions` table of `LOCAL/models.json` names for it: `plan`, `release` (a hotfix included), `shadow`, or `coordinator`, which is the one session that also needs an agent persona. `agents` holds the stamped subagents. A command typed in a plan's worktree runs in that chat on its own model.
+The session `/shadow-register` runs in becomes a shadow implementer too: the shadow-orchestrator plugin marks it `shadowWorkingSession`, and the workflow plugin reads that marker as the role. A shadow implementer receives `BUILDING/SHADOW-IMPLEMENTER.md` and the workspace's `LOCAL/shadow-scope.md`, `LOCAL/shadow-implementer.md` and `LOCAL/deploy.md` on top of the main chat's rules, so its working rules survive a compaction. The shadow commands report to the person as terminal notices and write nothing into the working session.
+
+### The approval gate
+
+A shadow implementer edits only with the person's approval. The gate reads `approval_gate` in `LOCAL/workspace.json`:
+
+| Key | Meaning |
+|---|---|
+| `words` | The approval words, matched as whole words in any case |
+| `scratch` | The absolute directory the session may write before approval, for probing scripts |
+| `shell` | The shell patterns that wait for approval, such as commits and deploys |
+
+A message from the person that holds an approval word approves, and the terminal shows a notice. The next message from the person without one withdraws the approval, and `/approval-cancel` withdraws it at once. A message a plugin sends, such as a wake or `LOCK GRANTED`, carries metadata and changes nothing. Without approval, an edit outside the scratch directory and a shell command a gated pattern matches are refused, with a refusal that tells the session to explain the cause, its understanding of the requirement and its plan in plain English and to wait. The gate covers the session's child sessions as well. Reading, searching, tests and other shell commands are not gated.
+
+A session the workflow opens for a role runs on the model the `sessions` table of `LOCAL/models.json` names for it: `plan`, `release` (a hotfix included), `shadow-implementer`, or `coordinator`, which is the one session that also needs an agent persona. `agents` holds the stamped subagents. A command typed in a plan's worktree runs in that chat on its own model.
 
 A session runs one role. `/plan` and `/release` refuse the coordinator, a shadow orchestrator's session (marked `shadowOrchestrator` by its plugin), a session that already runs a role, and any directory that is neither the workspace root, the integration worktree nor a plan's worktree. Typed in a plan's worktree, the command runs in that session. Typed in the workspace root, it opens a new session in the plan's worktree, and the chat it was typed in keeps its own role and directory. Without a plan name, it offers the workspace's plans to pick from. The integration worktree behaves the same for `/plan`, but `/release` there always starts a hotfix in that worktree, whatever the argument. `/plan-new` asks for a name and creates the plan's branch, worktree and starting plan files.
 

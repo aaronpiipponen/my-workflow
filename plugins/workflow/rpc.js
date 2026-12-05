@@ -2,7 +2,8 @@
 // pick a plan.
 //
 // `pickPlan` fires when `/plan` runs in the workspace root without a plan name; the terminal UI
-// showing that session offers the plans and runs `/plan <name>` with the choice.
+// showing that session offers the plans and runs `/plan <name>` with the choice. `notice` carries a
+// result for the person, which the terminal showing that session shows as a toast.
 export const Workflow = {
   id: "workflow",
   methods: {
@@ -27,6 +28,14 @@ export const Workflow = {
         type: "object",
         properties: { sessionID: { type: "string" } },
         required: ["sessionID"],
+        additionalProperties: false,
+      },
+    },
+    notice: {
+      schema: {
+        type: "object",
+        properties: { sessionID: { type: "string" }, message: { type: "string" } },
+        required: ["sessionID", "message"],
         additionalProperties: false,
       },
     },

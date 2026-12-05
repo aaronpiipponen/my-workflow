@@ -112,7 +112,7 @@ distinct areas.
   child's work in progress. Implementers commit as often as they want; never squash, and never
   describe a phase as one commit. Plan work happens only in this plan's worktree, on the branch
   named after the plan, never on the integration branch. Plan files live in the workspace root,
-  which the workflow plugin commits after every round: never commit them from the worktree.
+  which the workflow plugin commits as sessions work: never commit them from the worktree.
 
 **Child results.** You own every child you launch. Check its returned result against my intent
 before acting on it or relaying it. A child's confidence, verdict or claimed limitation does not

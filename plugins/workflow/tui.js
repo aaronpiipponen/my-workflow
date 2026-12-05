@@ -1,4 +1,5 @@
-// Run the `/plan-new` and `/shadow-plan` dialogs and the `/plan` plan picker in the terminal UI.
+// Run the `/plan-new` and `/shadow-plan` dialogs and the `/plan` plan picker in the terminal UI, and
+// show the server's notices as toasts.
 import { Workflow } from "./rpc.js"
 
 // The RPC lives in the project of the session's directory, which differs from the terminal's
@@ -89,9 +90,16 @@ export default {
       const sessionID = event?.data?.sessionID
       if (sessionID) context.ui.router.navigate({ type: "session", sessionID })
     })
+    // Only the terminal showing the session a notice is about shows it.
+    const notices = context.client.rpc(Workflow).events.on("notice", (event) => {
+      const { sessionID, message } = event?.data ?? {}
+      const route = context.ui.router.current()
+      if (sessionID && message && route?.type === "session" && route.sessionID === sessionID) context.ui.toast.show({ message })
+    })
     return () => {
       picker()
       started()
+      notices()
     }
   },
 }
