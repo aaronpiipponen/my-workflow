@@ -150,3 +150,59 @@ python toy/run.py baseline
 The command creates or resumes `<runs>/baseline` from the seed's `seed/main` branch, adds the two files, and sends the prompt in `toy/baseline/prompt.txt` to the session on the model in `toy/toy.json`. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins. The command writes `run-summary.md` and `run-data.json`, records the run as `baseline/main`, and adds its row first in the seed's runs table by refreshing only the published `README.md` on the seed's `main`. The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn.
 
 `baseline` refuses when the seed already records `baseline/main`. `python toy/run.py discard baseline` deletes a test checkout without recording it. To repeat the baseline by hand, copy `toy/baseline/` into a checkout of the project, open OpenCode there and send the prompt text.
+
+### Score the products
+
+`toy/score.py` rates what each recorded run built. [Product quality](/docs/experiments/product-quality.md) describes the rubric. Scoring needs Python 3.11 or later, a Rust toolchain with `cargo`, `clippy` and `rustfmt` on the `PATH`, and the Chromium headless shell that `AGENT-INSTRUCTIONS/TOOLS/render-svg` uses.
+
+1. Measure every recorded `main` in the seed, or name branches after the file to measure only those. The examples write into a `scores/` folder outside the repository.
+
+   ```bash
+   python toy/score.py measure --out scores/measured.json
+   ```
+
+   The command checks each branch out in a temporary worktree, runs the four Cargo checks and the default render, probes the built program, and lays out every SVG to find labels that leave their box. It writes one JSON entry per branch, and it keeps each default render under `toy-score-renders/` in the scratch directory named in `toy/toy.json`.
+
+2. Export the products that passed the gate for the judge.
+
+   ```bash
+   python toy/score.py export scores/trees --measured scores/measured.json baseline/main run006/serial/main run006/parallel/main
+   ```
+
+   The folder holds one copy per branch under a shuffled label, `T1` to `T<n>`, without `transcripts/`, `AGENTS.md`, `plans.md`, `run-summary.md` and `run-data.json`. Each copy holds the default render as `render.png`, every SVG rendered to a PNG under `rendered/`, and any edit of `docs/requirements.md` as `requirements.diff`. The label key is written beside the folder as `trees-key.json`, where a judge reading the folder does not see it.
+
+3. Have one read-only agent session judge the exported copies by the rubric's judged items, and save its scores as JSON keyed by branch, after mapping each label back through the key.
+
+4. Print the score table.
+
+   ```bash
+   python toy/score.py total scores/measured.json scores/judged.json
+   ```
+
+   A branch that failed the gate shows `gate failed`. A branch without judged scores shows `not judged`. The command stops with an error when a branch edited `docs/requirements.md` and its judged scores carry no `hygiene.specification_kept`.
+
+### Build the report charts and images
+
+`toy/report.py` draws the charts and the product images the [toy run reports](/docs/experiments/toy-runs.md) show, from the run data the seed records and the scores of the previous section.
+
+1. Build the charts.
+
+   ```bash
+   python toy/report.py charts docs/assets/charts scores/measured.json scores/judged.json
+   ```
+
+   The command writes each chart's data as JSON into `docs/assets/charts/` and draws its SVG beside it: the cost of every run, each product's cost against its score, the points each product lost by rubric part, and run006's timeline and cost by top-level session.
+
+2. Compose the product images from the judge's export.
+
+   ```bash
+   python toy/report.py images docs/assets/products scores/trees
+   ```
+
+   The command writes `product-renders.png` with every product's default render, `logos.png` with the baseline's logo beside run003's, and `diagrams.png` with the baseline's render pipeline diagram above run003's.
+
+`toy/chart.py` draws one chart from a hand-written data file the same way.
+
+```bash
+python toy/chart.py docs/assets/charts/run-costs.json
+```

@@ -1,0 +1,248 @@
+"""Build the toy reports' charts and product images from the seed's recorded runs and the scores.
+
+Usage:
+    python toy/report.py charts DIR MEASURED JUDGED
+    python toy/report.py images DIR EXPORT
+
+`charts` reads each recorded run's `run-data.json` from the seed named in `toy/toy.json`, and the
+product scores from the `measure` output MEASURED and the judged scores JUDGED of `toy/score.py`.
+It writes each chart's data file into DIR and draws its SVG beside it:
+
+- `run-costs`: the cost of every recorded run and half
+- `cost-and-quality`: each scored product's cost against its quality score
+- `points-lost`: the points each scored product lost, by rubric part
+- `run006-timeline`: run006's two halves over time, with each plan's work, holds and release, and the hotfix
+- `run006-cost-by-owner`: run006's cost by the top-level session each session works under
+
+`images` composes PNGs from a `toy/score.py export` folder EXPORT and its label key beside it into
+DIR: `product-renders.png` with every product's default render, `logos.png` with the baseline's logo
+beside run003's, and `diagrams.png` with the baseline's render pipeline diagram above run003's. The images are laid
+out and captured in the Chromium headless shell `toy/score.py` uses.
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import chart
+import score
+from settings import settings
+
+# Each recorded run or half: its label, its product branch and where its run data lives.
+RUNS = [
+    ("baseline", "baseline/main", "baseline/main:run-data.json"),
+    ("run001", "run001/main", "run001/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+    ("run002", "run002/main", "run002/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+    ("run003", "run003/main", "run003/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+    ("run004", "run004/main", "run004/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+    ("run005 serial", "run005/serial/main", "run005/serial/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+    ("run005 parallel", "run005/parallel/main", "run005/parallel/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+    ("run006 serial", "run006/serial/main", "run006/serial/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+    ("run006 parallel", "run006/parallel/main", "run006/parallel/workflow:AGENT-INSTRUCTIONS/run-data.json"),
+]
+PARTS = ["requirements", "code", "tests", "docs", "hygiene"]
+MAXIMUM = {"requirements": 40, "code": 20, "tests": 10, "docs": 20, "hygiene": 10}
+PLANS = ["plan-a", "plan-b", "plan-c"]
+
+
+def run_data(ref):
+    shown = subprocess.run(["git", "show", ref], cwd=settings()["seed"], capture_output=True, text=True)
+    if shown.returncode != 0:
+        raise SystemExit(f"the seed has no {ref}: {shown.stderr.strip()}")
+    return json.loads(shown.stdout)
+
+
+def cost(data):
+    return sum(session["cost"] for session in data["sessions"])
+
+
+def minutes(data, stamp):
+    return round((stamp - data["started"]) / 60000, 1)
+
+
+def owner(data, session):
+    """The title of the top-level session a session works under."""
+    by_id = {item["id"]: item for item in data["sessions"]}
+    while session["parent"] in by_id:
+        session = by_id[session["parent"]]
+    return session["title"]
+
+
+def half_lanes(data):
+    """The timeline lanes of one half: one per plan, with its work, holds and release, and the hotfix."""
+    sessions = [item for item in data["sessions"] if not item["parent"]]
+    resolved = {event["pair"]: event["at"] for event in data["events"] if event["kind"] == "pair resolved"}
+    lanes = []
+    for plan in PLANS:
+        spans = []
+        for item in sessions:
+            if item["title"] == f"Plan {plan}":
+                spans.append({"start": minutes(data, item["created"]), "end": minutes(data, item["ended"]), "kind": "plan"})
+                for event in data["events"]:
+                    if event["session"] == item["id"] and event["kind"] == "hold armed":
+                        spans.append({"start": minutes(data, event["at"]), "end": minutes(data, resolved[event["pair"]]), "kind": "hold"})
+            if item["title"] == f"Release {plan}":
+                spans.append({"start": minutes(data, item["created"]), "end": minutes(data, item["ended"]), "kind": "release"})
+        lanes.append({"label": plan, "spans": spans})
+    hotfix = [item for item in sessions if item["title"] == "Release hotfix"]
+    lanes.append({"label": "hotfix", "spans": [
+        {"start": minutes(data, item["created"]), "end": minutes(data, item["ended"]), "kind": "hotfix"} for item in hotfix
+    ]})
+    return lanes
+
+
+def charts(folder, measured_path, judged_path):
+    data = {label: run_data(ref) for label, _, ref in RUNS}
+    measured = json.loads(Path(measured_path).read_text(encoding="utf-8"))
+    judged = json.loads(Path(judged_path).read_text(encoding="utf-8"))
+    labels = {branch: label for label, branch, _ in RUNS}
+    scored = [(labels[branch], parts) for branch, _, parts in score.scores(measured, judged) if parts]
+    scored.sort(key=lambda item: -sum(item[1].values()))
+
+    specs = {
+        "run-costs": {
+            "type": "bars",
+            "title": "Cost of every recorded run",
+            "desc": "The cost of the baseline, run001 to run004, and each half of run005 and run006, priced at the off-peak rates.",
+            "series": ["Cost"],
+            "axis": {"label": "Cost at off-peak rates", "max": 4, "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
+            "rows": [{"label": label, "values": [round(cost(data[label]), 4)]} for label, _, _ in RUNS],
+        },
+        "cost-and-quality": {
+            "type": "scatter",
+            "title": "Cost against quality",
+            "desc": "Each scored product's run cost against its quality score out of 100.",
+            "x": {"label": "Cost at off-peak rates", "min": 0, "max": 4, "step": 0.5, "prefix": "$", "decimals": 2},
+            "y": {"label": "Quality score out of 100", "min": 88, "max": 100, "step": 2},
+            "points": [
+                {"label": label, "x": round(cost(data[label]), 4), "y": round(sum(parts.values()), 1),
+                 **({"anchor": "end"} if cost(data[label]) > 3 else {})}
+                for label, parts in scored
+            ],
+        },
+        "points-lost": {
+            "type": "bars",
+            "title": "Points lost by rubric part",
+            "desc": "For each scored product, the points it lost on requirements, code, tests, documentation and hygiene.",
+            "series": ["Requirements", "Code", "Tests", "Documentation", "Hygiene"],
+            "axis": {"label": "Points lost out of 100", "max": 10, "step": 2, "decimals": 1},
+            "rows": [
+                {"label": label, "values": [round(MAXIMUM[part] - parts[part], 2) for part in PARTS]}
+                for label, parts in scored
+            ],
+        },
+        "run006-timeline": {
+            "type": "timeline",
+            "title": "run006 over time",
+            "desc": "Each plan's work, coordinator holds and release, and the documentation hotfix, for run006's serial and parallel halves, in minutes from the pair's start.",
+            "axis": {"label": "Minutes from the start of the pair", "max": 150, "step": 30},
+            "kinds": {"plan": "Plan work", "hold": "Held by the coordinator", "release": "Release", "hotfix": "Documentation hotfix"},
+            "groups": [
+                {"label": "Serial half", "lanes": half_lanes(data["run006 serial"])},
+                {"label": "Parallel half", "lanes": half_lanes(data["run006 parallel"])},
+            ],
+        },
+    }
+    owners = ["Plans", "Coordinator", "Releases", "Hotfix"]
+
+    def owner_group(title):
+        if title.startswith("Plan "):
+            return "Plans"
+        if title == "Release hotfix":
+            return "Hotfix"
+        if title.startswith("Release "):
+            return "Releases"
+        return "Coordinator"
+
+    rows = []
+    for label in ("run006 serial", "run006 parallel"):
+        totals = dict.fromkeys(owners, 0.0)
+        for session in data[label]["sessions"]:
+            totals[owner_group(owner(data[label], session))] += session["cost"]
+        rows.append({"label": label, "values": [round(totals[name], 4) for name in owners]})
+    specs["run006-cost-by-owner"] = {
+        "type": "bars",
+        "title": "run006 cost by owner",
+        "desc": "run006's cost split by the top-level session each session works under: the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with its subagents.",
+        "series": owners,
+        "axis": {"label": "Cost at off-peak rates", "max": 2.5, "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
+        "rows": rows,
+    }
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, spec in specs.items():
+        path = folder / f"{name}.json"
+        path.write_text(json.dumps(spec, indent=1) + "\n", encoding="utf-8")
+        path.with_suffix(".svg").write_text(chart.DRAW[spec["type"]](spec), encoding="utf-8")
+        print(path.with_suffix(".svg"))
+
+
+def compose(cells, columns, cell_width, target):
+    """Capture a grid of labelled images on the diagram background as one PNG."""
+    rows = -(-len(cells) // columns)
+    items = "".join(
+        f'<figure><img src="file://{image}" style="width:{cell_width}px"><figcaption>{label}</figcaption></figure>'
+        for label, image in cells
+    )
+    page = (
+        "<!doctype html><html><body style=\"margin:0;background:#232434\">"
+        f"<div style=\"display:grid;grid-template-columns:repeat({columns},{cell_width}px);gap:24px;padding:24px\">{items}</div>"
+        "<style>figure{margin:0}figcaption{font:16px system-ui,sans-serif;color:#ececf2;padding-top:8px}img{display:block}</style>"
+        "</body></html>"
+    )
+    with tempfile.TemporaryDirectory() as scratch:
+        html = Path(scratch) / "grid.html"
+        html.write_text(page, encoding="utf-8")
+        heights = [image_height(image, cell_width) for _, image in cells]
+        row_heights = [max(heights[row * columns:(row + 1) * columns]) + 32 for row in range(rows)]
+        width = columns * cell_width + (columns - 1) * 24 + 48
+        height = sum(row_heights) + (rows - 1) * 24 + 48
+        subprocess.run(
+            [str(score.headless_shell()), "--no-sandbox", "--hide-scrollbars", f"--window-size={width},{height}",
+             f"--screenshot={target}", f"file://{html}"],
+            check=True, capture_output=True,
+        )
+    print(target)
+
+
+def image_height(image, width):
+    """The height a PNG takes when shown at `width`."""
+    data = Path(image).read_bytes()
+    natural_width = int.from_bytes(data[16:20], "big")
+    natural_height = int.from_bytes(data[20:24], "big")
+    return round(natural_height * width / natural_width)
+
+
+def images(folder, export):
+    key = json.loads((export.parent / f"{export.name}-key.json").read_text(encoding="utf-8"))
+    labels = {branch: label for label, branch, _ in RUNS}
+    by_label = {labels[branch]: export / tree for tree, branch in key.items()}
+    order = [label for label, _, _ in RUNS if label in by_label]
+    folder.mkdir(parents=True, exist_ok=True)
+    compose([(label, by_label[label] / "render.png") for label in order], 3, 280, folder / "product-renders.png")
+
+    def drawing(label, kind):
+        found = sorted(path for path in (by_label[label] / "rendered").rglob("*.png") if ("logo" in path.name) == (kind == "logo"))
+        if not found:
+            raise SystemExit(f"{label} has no rendered {kind}")
+        return found[0]
+
+    compose([(f"{label} logo", drawing(label, "logo")) for label in ("baseline", "run003")], 2, 420, folder / "logos.png")
+    compose([(f"{label} diagram", drawing(label, "diagram")) for label in ("baseline", "run003")], 1, 860, folder / "diagrams.png")
+
+
+def main(argv):
+    if argv[:1] == ["charts"] and len(argv) == 4:
+        charts(Path(argv[1]), argv[2], argv[3])
+        return 0
+    if argv[:1] == ["images"] and len(argv) == 3:
+        images(Path(argv[1]), Path(argv[2]))
+        return 0
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

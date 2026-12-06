@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 392" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Where the toy plans overlap</title>
+  <desc id="d">Plan-b rewrites the scene and the hit record. Plan-a rewrites the scene, the hit record and the render loop. Plan-c rewrites the render loop. Every shared part is rewritten by two plans.</desc>
+  <rect width="960" height="392" rx="12" fill="#232434"/>
+
+  <rect x="64" y="110" width="200" height="80" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="164" y="144" text-anchor="middle" font-size="16" fill="#ececf2">plan-b</text>
+  <text x="164" y="166" text-anchor="middle" font-size="14" fill="#a3a4b8">geometry</text>
+
+  <rect x="64" y="264" width="200" height="72" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="164" y="294" text-anchor="middle" font-size="16" fill="#ececf2">plan-c</text>
+  <text x="164" y="316" text-anchor="middle" font-size="14" fill="#a3a4b8">output</text>
+
+  <rect x="380" y="80" width="200" height="40" rx="8" fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="480" y="106" text-anchor="middle" font-size="16" fill="#ececf2">Scene</text>
+  <rect x="380" y="180" width="200" height="40" rx="8" fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="480" y="206" text-anchor="middle" font-size="16" fill="#ececf2">Hit record</text>
+  <rect x="380" y="280" width="200" height="40" rx="8" fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="480" y="306" text-anchor="middle" font-size="16" fill="#ececf2">Render loop</text>
+
+  <rect x="696" y="64" width="200" height="272" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="796" y="194" text-anchor="middle" font-size="16" fill="#ececf2">plan-a</text>
+  <text x="796" y="216" text-anchor="middle" font-size="14" fill="#a3a4b8">materials</text>
+
+  <path d="M264 130 H312 V100 H380" fill="none" stroke="#a3a4b8" stroke-width="1.5"/>
+  <path d="M264 170 H332 V200 H380" fill="none" stroke="#a3a4b8" stroke-width="1.5"/>
+  <path d="M264 300 H380" fill="none" stroke="#a3a4b8" stroke-width="1.5"/>
+  <path d="M696 100 H580" fill="none" stroke="#a3a4b8" stroke-width="1.5"/>
+  <path d="M696 200 H580" fill="none" stroke="#a3a4b8" stroke-width="1.5"/>
+  <path d="M696 300 H580" fill="none" stroke="#a3a4b8" stroke-width="1.5"/>
+
+  <text x="64" y="370" font-size="14" fill="#a3a4b8">Each line joins a plan to a shared part of the program that it rewrites</text>
+</svg>

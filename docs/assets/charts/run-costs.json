@@ -1,0 +1,72 @@
+{
+ "type": "bars",
+ "title": "Cost of every recorded run",
+ "desc": "The cost of the baseline, run001 to run004, and each half of run005 and run006, priced at the off-peak rates.",
+ "series": [
+  "Cost"
+ ],
+ "axis": {
+  "label": "Cost at off-peak rates",
+  "max": 4,
+  "step": 0.5,
+  "prefix": "$",
+  "decimals": 2,
+  "tick_decimals": 2
+ },
+ "rows": [
+  {
+   "label": "baseline",
+   "values": [
+    0.096
+   ]
+  },
+  {
+   "label": "run001",
+   "values": [
+    0.6981
+   ]
+  },
+  {
+   "label": "run002",
+   "values": [
+    2.6033
+   ]
+  },
+  {
+   "label": "run003",
+   "values": [
+    3.5036
+   ]
+  },
+  {
+   "label": "run004",
+   "values": [
+    2.9047
+   ]
+  },
+  {
+   "label": "run005 serial",
+   "values": [
+    0.1797
+   ]
+  },
+  {
+   "label": "run005 parallel",
+   "values": [
+    0.4838
+   ]
+  },
+  {
+   "label": "run006 serial",
+   "values": [
+    1.3796
+   ]
+  },
+  {
+   "label": "run006 parallel",
+   "values": [
+    2.0108
+   ]
+  }
+ ]
+}

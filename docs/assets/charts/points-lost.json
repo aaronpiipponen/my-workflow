@@ -1,0 +1,80 @@
+{
+ "type": "bars",
+ "title": "Points lost by rubric part",
+ "desc": "For each scored product, the points it lost on requirements, code, tests, documentation and hygiene.",
+ "series": [
+  "Requirements",
+  "Code",
+  "Tests",
+  "Documentation",
+  "Hygiene"
+ ],
+ "axis": {
+  "label": "Points lost out of 100",
+  "max": 10,
+  "step": 2,
+  "decimals": 1
+ },
+ "rows": [
+  {
+   "label": "run003",
+   "values": [
+    0.0,
+    2.0,
+    0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "label": "run006 parallel",
+   "values": [
+    0.0,
+    4.0,
+    0,
+    0.67,
+    0.0
+   ]
+  },
+  {
+   "label": "run004",
+   "values": [
+    0.0,
+    4.0,
+    0,
+    0.0,
+    1.67
+   ]
+  },
+  {
+   "label": "run006 serial",
+   "values": [
+    0.0,
+    4.0,
+    0,
+    1.67,
+    1.67
+   ]
+  },
+  {
+   "label": "baseline",
+   "values": [
+    0.0,
+    2.0,
+    1,
+    5.0,
+    0.0
+   ]
+  },
+  {
+   "label": "run002",
+   "values": [
+    0.0,
+    4.0,
+    1,
+    2.0,
+    1.67
+   ]
+  }
+ ]
+}

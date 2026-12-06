@@ -1,0 +1,39 @@
+{
+ "type": "bars",
+ "title": "run006 cost by owner",
+ "desc": "run006's cost split by the top-level session each session works under: the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with its subagents.",
+ "series": [
+  "Plans",
+  "Coordinator",
+  "Releases",
+  "Hotfix"
+ ],
+ "axis": {
+  "label": "Cost at off-peak rates",
+  "max": 2.5,
+  "step": 0.5,
+  "prefix": "$",
+  "decimals": 2,
+  "tick_decimals": 2
+ },
+ "rows": [
+  {
+   "label": "run006 serial",
+   "values": [
+    1.0846,
+    0.0,
+    0.0997,
+    0.1953
+   ]
+  },
+  {
+   "label": "run006 parallel",
+   "values": [
+    1.632,
+    0.0784,
+    0.0935,
+    0.2069
+   ]
+  }
+ ]
+}
