@@ -2,7 +2,7 @@
 
 This report asks whether parallel plan orchestrators under a coordinator can build one project together without merge conflicts, across every recorded test run.
 
-**Evidence status:** Observational, one run per configuration. **Run dates:** run001 23 November 2026, run002 23 to 24 November 2026, run003 24 November 2026, run004 24 November 2026.
+**Evidence status:** Observational, one run per comparison and one baseline. **Run dates:** run001 23 November 2026, run002 23 to 24 November 2026, run003 24 November 2026, run004 24 November 2026, run005 6 December 2026, baseline 6 December 2026.
 
 ## The question
 
@@ -26,13 +26,24 @@ The plans collide on purpose: plan-a and plan-b both rewrite the hit record, pla
 
 ### The seed and the runs
 
-The seed repository holds the start state on `seed/` branches, which no run writes: the project before any plan ran, and the workspace root with the three plans scoped. The first four runs began from that state. The seed now also holds each plan's first phase detailed and audited, so a run can link the orchestrators at once. A finished run is recorded as `run<n>/main`, `run<n>/plan-a`, `run<n>/plan-b`, `run<n>/plan-c` and `run<n>/workflow`. From run002 on, the top-level sessions' transcripts are committed on the branch of the directory each ran in. run001 predates that convention and has none. The seed's `main` shows the latest run.
+The seed repository holds the start state on `seed/` branches, which no run writes: the project before any plan ran, and the workspace root with the three plans scoped. The first four runs began from that state. The seed also holds each plan's first phase detailed and audited, so a run can link the orchestrators at once. A run is one numbered pair, `run<n>/serial` and `run<n>/parallel`, each half recorded with its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. run001 to run004 hold those branches directly under the run number. The baseline is its own recorded run as `baseline/main`, listed first in the runs table. From run002 on, the top-level sessions' transcripts are committed on the branch of the directory each ran in. run001 predates that convention and has none. The seed's `main` shows the latest run.
 
-A run never sees an earlier run, so its agents cannot copy an earlier solution. `toy/run.py new` builds the run's workspace from the `seed/` branches only, removes the remotes after the fetch, and writes a configuration that denies file access outside the run folder. When the global OpenCode configuration already loads this repository's plugins, the run uses them as loaded; otherwise the configuration loads them and denies the globally loaded copies of the same plugins. A shell command that deliberately searches the home directory could still find the seed.
+A run never sees an earlier run, so its agents cannot copy an earlier solution. `toy/run.py new` builds each half's workspace from the `seed/` branches only, removes the remotes after the fetch, and writes a configuration that denies file access outside the half. When the global OpenCode configuration already loads this repository's plugins, the half uses them as loaded. Otherwise the configuration loads them and denies the globally loaded copies of the same plugins. A shell command that deliberately searches the home directory can find the seed.
+
+### The run and the baseline
+
+`toy/run.py` creates, drives and records one run and the baseline from the same seed and the same model. Its driving code is `toy/drive.py`, an internal helper.
+
+- A run is one pair. The serial half is the workflow with no coordinator. One plan runs, its release merges and archives it, and the next plan starts, in the order plan-a, plan-b, plan-c. The parallel half is the workflow with one `/plan` orchestrator per plan, linked to the coordinator, and its three releases in the order plan-c, plan-b, plan-a. Each half ends with its documentation hotfix.
+- The baseline is one plain session with no workflow plugin. It works in a checkout of the seed's `seed/main` branch with `toy/baseline/AGENTS.md` and `toy/baseline/plans.md`. The roadmap covers the three areas of the raytracer, their tests, and one documentation and README release at the end. Its final message ends with the line `ALL PLANS COMPLETE`.
+
+`python toy/run.py new` creates the pair and starts both halves in two threads so their sessions start in the same minute. After its releases each half starts its hotfix, answers it with the approval line and waits for `HOTFIX COMPLETE`. The command answers each idle plan orchestrator from the plan's status table: a plan with open phases gets one approval line, and a finished plan starts its release. It waits while any session below the orchestrator is still running, so a background subagent's result wakes its parent before the next reply, and it leaves a coordinator-held plan alone until the coordinator or the partner orchestrator resumes it. Each session has a reply limit from `toy/toy.json`, and the first session that reaches it stops both halves. The command writes both halves' `run-summary.md` after the hotfixes, or at the stall, with the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table. Each half's clock starts at the earliest session of either half and ends at its own hotfix. A stall gives both the same end and names the half, the session and its last message. The cost is calculated from the token counts with the four rates in `toy/costs.json`: uncached read, cached read, uncached write (output and reasoning) and cached write. DeepSeek prices both writes at the output price. The provider's cost field is ignored. A peak-hour run costs twice the configured rates. The command then records both halves and rebuilds the seed's `main` from the parallel half.
+
+`python toy/run.py <n>` resumes a stopped run and finishes it the same way. `python toy/run.py baseline` drives the baseline, writes its summary, records it as `baseline/main`, and adds its row first in the seed's runs table by refreshing only the published `README.md` on `main`. The baseline never becomes the seed's `main` code. `python toy/run.py discard <n>` and `python toy/run.py discard baseline` delete a test checkout without recording it.
 
 ### Models and roles
 
-Every role ran DeepSeek V4.1 Flash on the `low` variant. run004's coordinator started on `max` because the plugin created the session without an explicit model; the user switched it to `low` before the run's work. The other sessions ran `low`. No person typed an answer in run001 to run003; a driving agent started their sessions through the service API and answered the orchestrators, run003's documentation hotfix included. run004 was started by `toy/drive.py`, and the user answered its sessions. `toy/drive.py` exists to take the driving work off a person, leaving only the answers.
+Every role ran DeepSeek V4.1 Flash on the `low` variant. run004's coordinator started on `max` because the plugin created the session without an explicit model, and the user switched it to `low` before the run's work. The other sessions ran `low`. No person typed an answer in run001 to run003. A driving agent started their sessions through the service API and answered the orchestrators, run003's documentation hotfix included. run004 was started by `toy/drive.py`, and the user answered its sessions. `toy/run.py` starts the sessions through its driving helper and answers each idle orchestrator from the state on disk. A question the approval line cannot settle stays in the session until the reply limit stops the run.
 
 ## Results
 
@@ -45,6 +56,21 @@ Every role ran DeepSeek V4.1 Flash on the `low` variant. run004's coordinator st
 | Tests on `main` at the end | 5 | 23 | 23 | 20 |
 | Phases closed as `done` | 2 | 13 | 17 | 14 |
 | Root README written by the README guide | No | Yes, without a logo | Yes, with a logo | Yes, with a logo |
+
+### Cost and time
+
+The cost covers every session in the run, subagents and the coordinator included, priced at the off-peak DeepSeek V4.1 Flash rates in `toy/costs.json`. The wall clock runs from the first session to the run's end. Run005 ends at its stall.
+
+| Run | Outcome | Sessions | Wall clock | Cost |
+|---|---|---|---|---|
+| run001 | done | 18 | 5h 18m 08s | $0.6981 |
+| run002 | done | 114 | 2h 06m 32s | $2.6033 |
+| run003 | done | 123 | 7h 20m 41s | $3.5036 |
+| run004 | done | 109 | 2h 36m 12s | $2.9047 |
+| run005 | stalled | 32 | 0h 19m 41s | $0.6636 |
+| baseline | done | 1 | 0h 23m 28s | $0.0960 |
+
+The run005 serial half cost $0.1797 over 8 sessions and the parallel half $0.4838 over 24. The run stopped at the parallel plan-a reply limit while that plan waited under a coordinator hold. A peak-hour run costs twice these rates.
 
 ### run001: plumbing
 
@@ -125,17 +151,17 @@ The releases do only what their briefs and the release workflow ask. run003's th
 
 ## Limits
 
-- One run per configuration. Each result is one observation with one model, and a different model or a different seed may behave differently.
+- One run per comparison and one baseline. Each result is one observation with one model, and a different model or a different seed may behave differently.
 - The user's role was played. In every run an agent answered the orchestrators, run003's hotfix included, and accepted their results, so no human judged the product decisions or the acceptances.
 - The driving session intervened twice in run003's plan rounds, and run004 needed the user to correct the leader's resolution ownership and to close plan-c and plan-b. Neither run shows the resolution or release steps without help.
-- run001 has no transcripts, so its account rests on the run record rather than on session evidence.
+- run001 has no committed transcripts, so its narrative rests on the run record. Its cost and time come from the service's session records.
 - The toy project is small. Three plans in about 1,000 lines of Rust meet in a few files, and a larger project may produce overlaps that touched-files blocks and investigators judge less reliably.
 - The documentation hotfix ran later, on run003's recorded end state, not in the same sitting as the plan rounds.
-- Costs are recorded per session in the transcripts from run002 on, and this report totals none of them.
+- Costs are recorded per session in the transcripts from run002 on. The cost and time table prices every session with the off-peak rates in `toy/costs.json`. A peak-hour run costs twice those rates.
 
 ## Open questions
 
-- A run driven end to end by `toy/drive.py`, with every answer given in the chats by a person, which would show the flow with no agent playing the user and no intervention.
+- A run with every answer given in the chats by a person, which would show the flow with no agent playing the user and no intervention.
 - A run on a different model for the orchestrators, which would separate the workflow's robustness from DeepSeek V4.1 Flash's.
 - A larger project, where overlaps hide in callers and contracts rather than in shared files.
 - The cost and time of a full run, per role.

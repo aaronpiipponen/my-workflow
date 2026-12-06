@@ -86,7 +86,7 @@ Run the workspace setup again after adding a worktree by hand or updating the wo
 
 ## Run a toy test
 
-The toy project is a small Rust raytracer in a separate seed repository, and a test run plays the whole parallel workflow on it. [Toy runs](/docs/experiments/toy-runs.md) describes the runs and their results.
+The toy project is a small Rust raytracer in a separate seed repository. One run plays the workflow on it in two halves, the serial half and the parallel half, and the baseline plays a plain session without the workflow. [Toy runs](/docs/experiments/toy-runs.md) describes the runs and their results.
 
 1. Copy the settings and fill every value.
 
@@ -94,32 +94,54 @@ The toy project is a small Rust raytracer in a separate seed repository, and a t
    cp toy/toy.example.json toy/toy.json
    ```
 
-   `toy/toy.json` names the seed repository, the runs directory, the public repository address used in the seed's run links, the plugin directories a run must deny when the global configuration loads the workflow from another checkout (an empty list when it loads this one), the project branches, the scratch directory a run may use and the model every driven session starts on, as `provider/model#variant`. Git ignores it.
+   `toy/toy.json` names the seed repository, the runs directory, the public repository address used in the seed's run links, the plugin directories a run must deny when the global configuration loads the workflow from another checkout (an empty list when it loads this one), the project branches, the scratch directory a run may use, the model every driven session starts on as `provider/model#variant`, and how many automatic replies one session may receive before the run stops as stalled. Git ignores it.
 
-2. Create the next run.
+   `toy/costs.json` holds four rates that calculate every summary's cost, in dollars per million tokens: uncached read (input cache miss) 0.15, cached read (input cache hit) 0.003, uncached write (output, reasoning included) 0.60 and cached write 0.60. DeepSeek prices both writes at the output price. These are DeepSeek V4.1 Flash's off-peak rates. Peak is twice them. The summary always uses this file. The provider's own cost field is ignored.
+
+2. Create, drive and record the next run.
 
    ```bash
    python toy/run.py new
    ```
 
-   The result is a run folder with the workspace root cloned from the seed's `seed/workflow`, a bare project repository with one worktree per project branch, and a configuration that denies file access outside the run and loads this repository's plugins unless the global configuration already loads them.
+   The command creates one `run<n>` folder with two complete workspaces, `serial` and `parallel`. Each half has its own workspace root cloned from the seed's `seed/workflow`, a bare project repository with one worktree per project branch, and a configuration that denies file access outside the half and loads this repository's plugins unless the global configuration already loads them.
 
-3. Start the driver with the run number it printed, and leave it running.
+   Before starting any session, the command clears the service's cached copy of each half's locations and waits until the `plan` and `release` commands are registered. A run path reused after a discard then boots with the workspace registered instead of starting sessions that cannot run the workflow commands.
 
-   ```bash
-   python toy/drive.py 4
-   ```
+   The command then drives both halves in two threads so their sessions start in the same minute. The serial half runs one plan at a time with no coordinator: plan-a, its release, plan-b, its release, plan-c, its release. The parallel half starts one `/plan` session per plan, links each to the coordinator, and runs the releases one at a time in the order plan-c, plan-b, plan-a. After its releases each half starts its documentation hotfix, answers it with the same approval line and waits for its `HOTFIX COMPLETE` line.
 
-   The driver starts one `/plan` session per plan with autonomous mode enabled, links each to the coordinator, waits for each plan to finish, starts the three releases one at a time in the order plan-c, plan-b, plan-a, and finally starts the documentation hotfix in the integration worktree. It prints each session it starts.
+   The command writes each half's `run-summary.md`, with the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table for every session in the half. Each half's clock starts at the earliest session of either half and ends at its own hotfix. On a stall both halves use the stall end. The seed records both halves as `run<n>/serial/*` and `run<n>/parallel/*`, its runs table gets one row for the run linking both halves, its `main` is rebuilt from the parallel half, and the folder is deleted. Nothing is pushed. The driving code is `toy/drive.py`, an internal helper. A person runs only `toy/run.py`.
 
-4. Open the sessions in OpenCode with the session list (Ctrl+O) and answer the orchestrators' questions in their chats. The driver does everything else.
-
-5. When the hotfix has reported, record the run.
+3. Resume a stopped run.
 
    ```bash
-   python toy/run.py end 4
+   python toy/run.py 4
    ```
 
-   The seed then records the run as `run004/*`, rebuilds its `main` from the run's `main`, and the run folder is deleted. Nothing is pushed. `python toy/run.py discard 4` deletes a run that was only a test without recording it.
+   The command reads each half's `.opencode/toy-drive.json`, drives whatever remains, writes any missing summary, records both halves the same way, and deletes the folder.
 
-`python toy/drive.py 4 hotfix` starts only the hotfix. A stopped driver continues where it left off when it runs again, because it records its sessions in the run's `.opencode/toy-drive.json`.
+4. Read a stalled run. The command replies to an idle plan orchestrator with open phases, to an idle release whose plan is not archived yet, and to an idle hotfix without its completion line. A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone. The coordinator or the partner orchestrator resumes it with the settlement. Each session counts those replies, up to `auto_replies` in `toy/toy.json`. When a session in either half reaches the limit, the whole run stops: the command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session and its last message, and records the run as stalled.
+
+5. Discard a test run.
+
+   ```bash
+   python toy/run.py discard 4
+   ```
+
+   The command deletes both halves without recording them.
+
+### The serial and parallel halves
+
+One run compares the two workflow shapes. The serial half has no coordinator and runs the plans in the order plan-a, plan-b, plan-c, each followed by its own release. The parallel half has the coordinator and runs all three plans together, then the releases in the order plan-c, plan-b, plan-a. Both halves end with the documentation hotfix, so one run records both shapes through the same end.
+
+### Run the baseline
+
+The baseline is one plain session in a checkout of the project with no workflow. It reads `toy/baseline/AGENTS.md` and `toy/baseline/plans.md`, a single roadmap for the whole job: the three areas of the raytracer, their tests, and the documentation and README release at the end.
+
+```bash
+python toy/run.py baseline
+```
+
+The command creates or resumes `<runs>/baseline` from the seed's `seed/main` branch, adds the two files, and sends the prompt in `toy/baseline/prompt.txt` to the session on the model in `toy/toy.json`. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins. The command writes `run-summary.md`, records the run as `baseline/main`, and adds its row first in the seed's runs table by refreshing only the published `README.md` on the seed's `main`. The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn.
+
+`baseline` refuses when the seed already records `baseline/main`. `python toy/run.py discard baseline` deletes a test checkout without recording it. To repeat the baseline by hand, copy `toy/baseline/` into a checkout of the project, open OpenCode there and send the prompt text.

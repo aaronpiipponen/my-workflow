@@ -42,8 +42,11 @@ Each run is recorded as a set of branches:
 
 <!-- runs -->
 
-`main` holds the latest run's code, this README and `README-RUN.md`.
+`main` holds the latest run's code, this README and `README-RUN.md`. The baseline is recorded as
+`baseline/main`, listed first in the runs table, and never becomes `main`.
 
+- **baseline** is one plain session with no workflow plugin that works through the whole job from
+  `toy/baseline/plans.md`.
 - **run001** tested the connections with two plain chat sessions instead of real orchestrators:
   linking them to the coordinator, holding both at an overlap and settling it in a channel between
   them.
@@ -65,41 +68,50 @@ Every role in every run used DeepSeek V4.1 Flash on its `low` variant.
 
 ```text
 main              the latest run's code, this README and README-RUN.md
+baseline/main     the baseline
 run001/*          the first run, branch by branch
 run002/*          the second run, branch by branch
 run003/*          the third run, branch by branch
 run004/*          the fourth run, branch by branch
+run<n>/serial/*   a run's serial half, branch by branch
+run<n>/parallel/* a run's parallel half, branch by branch
 seed/*            the starting state every run begins from
 ```
 
-Each run holds its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. The `workflow`
-branch is the run's workspace root: the three plans, their scoping, the coordinator's state and the
-shared designs. The transcripts of the top-level sessions, the coordinator's included, are on `main`
-with the project, and each plan worktree's transcripts are on that plan's branch. The `seed/*`
-branches hold the same five branches for the start: the project before any plan ran, and the
-workspace with the three plans scoped and each plan's first phase detailed and audited.
+Each half of a run holds its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. The
+`workflow` branch is that half's workspace root: the three plans, their scoping, the coordinator's
+state and the shared designs. The transcripts of the top-level sessions, the coordinator's included,
+are on `main` with the project, and each plan worktree's transcripts are on that plan's branch. The
+first four runs hold their branches directly under the run number. The baseline holds `main` with
+its project and transcripts. The `seed/*` branches hold the same branches for the start: the project
+before any plan ran, and the workspace with the three plans scoped and each plan's first phase
+detailed and audited.
 
 ### How a run works
 
-1. A fresh workspace is cloned from `seed/workflow`, and a bare repository is built from
-   `seed/main`, `seed/plan-a`, `seed/plan-b` and `seed/plan-c`, each with its own worktree.
-2. A driver starts three plan orchestrators with `/plan`, each in its plan's worktree in
-   autonomous mode, and links each to the coordinator. The coordinator watches them. When two plans
-   may touch the same code, it starts a conflict investigator and holds both plans before the
-   overlapping phase.
+1. One pair of workspaces is created. Each half is a fresh workspace cloned from `seed/workflow`,
+   and a bare repository built from `seed/main`, `seed/plan-a`, `seed/plan-b` and `seed/plan-c`,
+   each with its own worktree.
+2. The run command starts both halves in two threads so their sessions start in the same minute.
+   The serial half starts one plan orchestrator at a time with no coordinator. The parallel half
+   starts three plan orchestrators with `/plan`, each in its plan's worktree in autonomous mode, and
+   links each to the coordinator. When two plans may touch the same code, the coordinator starts a
+   conflict investigator and holds both plans before the overlapping phase.
 3. Each held pair agrees on one shared design. Each plan writes its own resolution phase from it,
    and both plans continue. A plan takes a lock when its work needs a shared resource.
-4. The driver starts each plan's release in turn, in the order plan-c, plan-b, plan-a. A release
-   merges its branch into the run's `main`, settles conflicts with the shared designs and runs the
-   checks. The last release archives the plans.
-5. The driver starts a hotfix release in `main`, which writes the program's documentation and its
-   README with a logo.
-6. The run's branches are recorded as `run<n>/*`, and `main` is rebuilt from the run's `main`
-   with this README, and the program README renamed to `README-RUN.md`.
+4. A half starts each plan's release in turn, in the order plan-c, plan-b, plan-a in the parallel
+   half and plan-a, plan-b, plan-c in the serial half. A release merges its branch into the half's
+   `main`, settles conflicts with the shared designs and runs the checks. Each release archives its
+   own plan.
+5. The run command starts a hotfix release in each half's `main`, which writes the program's
+   documentation and its README with a logo, and ends with the line `HOTFIX COMPLETE`.
+6. The run's branches are recorded as `run<n>/serial/*` and `run<n>/parallel/*`, and `main` is
+   rebuilt from the parallel half with this README, and the program README renamed to
+   `README-RUN.md`.
 
-The driver types everything a person would, except the answers to the orchestrators' questions.
-The person running the test answers those in each session's chat. The requirements, the toy
-harness and the report on the runs live in
+`toy/run.py` drives both halves through `toy/drive.py`, its internal helper. It types everything a
+person would, answers a session from the state on disk once every session below it has stopped, and
+stops both halves when a session reaches its reply limit. The requirements, the toy harness and the report on the runs live in
 [my-workflow](https://github.com/aaronpiipponen/my-workflow).
 
 ## Run your own copy

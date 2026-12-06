@@ -1,0 +1,17 @@
+{
+  "_comment": "Cost per million tokens for the toy's DeepSeek V4.1 Flash runs, calculated from the token counts. Four rates: uncached read (input cache miss) 0.15, cached read (input cache hit) 0.003, uncached write (output, reasoning included) 0.60 and cached write 0.60. DeepSeek prices both writes at the output price. These are the off-peak rates. Peak is twice them. The provider's cost field is ignored.",
+  "models": {
+    "opencode-go/deepseek-v4.1-flash": {
+      "uncached_read": 0.15,
+      "cached_read": 0.003,
+      "uncached_write": 0.6,
+      "cached_write": 0.6
+    },
+    "commandcode/deepseek/deepseek-v4.1-flash": {
+      "uncached_read": 0.15,
+      "cached_read": 0.003,
+      "uncached_write": 0.6,
+      "cached_write": 0.6
+    }
+  }
+}
