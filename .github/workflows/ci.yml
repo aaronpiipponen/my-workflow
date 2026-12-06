@@ -44,7 +44,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile the setup and toy scripts
-        run: python -m py_compile setup/setup-machine.py setup/plugins.py setup/setup-workspace.py setup/sample-workspace.py toy/run.py toy/drive.py .github/scripts/check-links.py
+        run: python -m py_compile setup/setup-machine.py setup/plugins.py setup/setup-workspace.py setup/sample-workspace.py toy/run.py toy/drive.py toy/record.py toy/service.py toy/settings.py .github/scripts/check-links.py
 
   workspace-setup:
     name: Workspace setup and generated agents

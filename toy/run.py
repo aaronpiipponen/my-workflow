@@ -25,12 +25,12 @@ configuration already loads this repository's plugins, a half uses them as loade
 After both halves exist, the command disposes the service's cached locations of each half and waits
 for their `plan` and `release` commands before starting any session, so a run path reused after a
 discard boots with the workspace registered. It then drives both halves in the same minute, writes
-each half's `run-summary.md`, and records the run: the seed fetches each half's project branches and its root as
-`run<n>/<half>/<branch>` and `run<n>/<half>/workflow`, its runs table gets one row linking both
-halves, and its `main` is rebuilt from the parallel half with `toy/public-readme.md` as `README.md`,
-the runs table, and the parallel half's README as `README-RUN.md`. The parent folder is deleted.
-Nothing is pushed. The driving code lives in `toy/drive.py`, an internal helper. A person runs this
-command.
+each half's `run-summary.md` and `run-data.json`, and records the run: the seed fetches each half's
+project branches and its root as `run<n>/<half>/<branch>` and `run<n>/<half>/workflow`, its runs
+table gets one row linking both halves, and its `main` is rebuilt from the parallel half with
+`toy/public-readme.md` as `README.md`, the runs table, and the parallel half's README as
+`README-RUN.md`. The parent folder is deleted. Nothing is pushed. The driving lives in
+`toy/drive.py` and the recording in `toy/record.py`, internal helpers. A person runs this command.
 
 `<n>` resumes a stopped pair, drives whatever remains, writes any missing summary, records both
 halves the same way, and deletes the folder.
@@ -49,37 +49,33 @@ either, so the next `new` reuses a discarded run number.
 """
 
 import json
-import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
-from drive import drive_baseline, drive_pair, pair_complete, prepare_pair, session_created, settings, write_summary
+from drive import Run, drive_baseline, drive_pair, pair_complete, prepare_pair
+from record import (
+    RUN_NAME,
+    git,
+    publish_main,
+    record_baseline,
+    record_half,
+    recorded_runs,
+    seed_refs,
+    write_summary,
+)
+from settings import settings
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 SETUP = WORKFLOW / "setup" / "setup-workspace.py"
 BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.json"
-PUBLIC_README = WORKFLOW / "toy" / "public-readme.md"
 BASELINE = WORKFLOW / "toy" / "baseline"
 GLOBAL_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
 # The plugins a run needs from this repository.
 RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator")
-RUN_NAME = re.compile(r"^run(\d+)$")
 # The seed's start state sits on branches under this prefix, so no run writes it.
 SEED_PREFIX = "seed/"
-# Most top-level sessions one directory of a run may hold; reaching it fails the export.
-SESSION_LIMIT = 1000
-
-
-def git(*args, cwd=None):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
-
-
-def recorded_runs(seed):
-    names = git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split()
-    return {int(match.group(1)) for name in names if (match := RUN_NAME.match(name.split("/")[0]))}
 
 
 def globally_loaded():
@@ -261,7 +257,7 @@ def baseline_run():
     text = exclude.read_text(encoding="utf-8")
     if not text.endswith("\n"):
         text += "\n"
-    exclude.write_text(text + ".opencode/\nopencode.json\nrun-summary.md\n", encoding="utf-8")
+    exclude.write_text(text + ".opencode/\nopencode.json\nrun-summary.md\nrun-data.json\n", encoding="utf-8")
     git("add", "AGENTS.md", "plans.md", cwd=run)
     git("commit", "-q", "-m", "Start the raytracer project", cwd=run)
     print(f"Created {run} from the seed's main branch.")
@@ -276,151 +272,16 @@ def unregister(run):
     BINDINGS.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
-def opencode(*args, cwd):
-    return subprocess.run(["opencode", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
-
-
-def export_transcripts(run, branches, since=None):
-    """Commit each top-level session's transcript on the branch its directory belongs to.
-
-    `since` is the run's start in milliseconds. A reused run path still lists sessions from an
-    earlier attempt, so only sessions created at or after the start are recorded.
-    """
-    integration = json.loads((run / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json").read_text(encoding="utf-8"))["integration"]
-    sources = [(run, integration), *((run / branch, branch) for branch in branches)]
-    for directory, branch in sources:
-        listed = json.loads(opencode("session", "list", "--format", "json", "-n", str(SESSION_LIMIT), cwd=directory))
-        if len(listed) >= SESSION_LIMIT:
-            raise SystemExit(f"{directory} holds {SESSION_LIMIT} or more sessions; raise SESSION_LIMIT")
-        target = run / branch / "transcripts"
-        for session in listed:
-            if Path(session["directory"]).resolve() != directory.resolve():
-                continue
-            stamp = session_created(session)
-            if since is not None and stamp is not None and stamp < since:
-                continue
-            slug = re.sub(r"[^a-z0-9]+", "-", session["title"].lower()).strip("-") or "session"
-            target.mkdir(exist_ok=True)
-            (target / f"{slug}-{session['id']}.json").write_text(opencode("session", "export", session["id"], cwd=directory), encoding="utf-8")
-    for branch in branches:
-        worktree = run / branch
-        if (worktree / "transcripts").is_dir():
-            git("add", "transcripts", cwd=worktree)
-            if git("status", "--porcelain", "--", "transcripts", cwd=worktree).strip():
-                git("commit", "-q", "-m", "Record the run's session transcripts", "--", "transcripts", cwd=worktree)
-
-
-def checked_out(seed, branch):
-    """Report whether an existing worktree of the seed has this branch checked out."""
-    return f"branch refs/heads/{branch}" in git("worktree", "list", "--porcelain", cwd=seed).splitlines()
-
-
-def seed_refs(seed):
-    """Every branch ref in the seed, by its short name."""
-    return set(git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split())
-
-
-def runs_table(seed, repo):
-    """The markdown table of every recorded run, the baseline first, linked to its code and README."""
-    refs = seed_refs(seed)
-    rows = ["| Run | Code | The run's README |", "|---|---|---|"]
-    if "baseline/main" in refs:
-        rows.append(f"| baseline | [baseline/main]({repo}/tree/baseline/main) | [README]({repo}/blob/baseline/main/README.md) |")
-    for number in sorted(recorded_runs(seed)):
-        name = f"run{number:03d}"
-        if f"{name}/parallel/main" in refs:
-            code = f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)"
-            readme = f"{name}/parallel/main"
-        else:
-            code = f"[{name}/main]({repo}/tree/{name}/main)"
-            readme = f"{name}/main"
-        rows.append(f"| {name} | {code} | [README]({repo}/blob/{readme}/README.md) |")
-    return "\n".join(rows)
-
-
-def commit_main(seed, source, change, message):
-    """Apply `change` in a worktree of `source` and point the seed's `main` at the committed result."""
-    if checked_out(seed, "main"):
-        raise SystemExit(f"the seed has `main` checked out; check out `{SEED_PREFIX}main` before recording a run")
-    worktree = Path(tempfile.mkdtemp(prefix="toy-main-"))
-    added = False
-    try:
-        try:
-            git("worktree", "add", "-q", "--detach", str(worktree), source, cwd=seed)
-        except subprocess.CalledProcessError as error:
-            raise SystemExit(f"could not read {source} in the seed: {error.stderr.strip()}")
-        added = True
-        change(worktree)
-        if git("status", "--porcelain", cwd=worktree).strip():
-            git("commit", "-q", "-m", message, cwd=worktree)
-        published = git("rev-parse", "HEAD", cwd=worktree).strip()
-    finally:
-        if added:
-            subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=seed, capture_output=True, text=True)
-        shutil.rmtree(worktree, ignore_errors=True)
-    git("update-ref", "refs/heads/main", published, cwd=seed)
-
-
-def public_readme(seed):
-    """The published README with the current runs table in place of its placeholder."""
-    if not PUBLIC_README.is_file():
-        raise SystemExit(f"{PUBLIC_README} is missing")
-    return PUBLIC_README.read_text(encoding="utf-8").replace("<!-- runs -->", runs_table(seed, settings()["public_repo"]))
-
-
-def publish_main(seed, run_branch):
-    """Rebuild the seed's `main` from a finished run: its code, the public README and README-RUN.md."""
-    readme = public_readme(seed)
-
-    def change(worktree):
-        current = worktree / "README.md"
-        if not current.is_file():
-            raise SystemExit(f"{run_branch} has no README.md to rename")
-        current.rename(worktree / "README-RUN.md")
-        (worktree / "README.md").write_text(readme, encoding="utf-8")
-        git("add", "-A", cwd=worktree)
-
-    commit_main(seed, run_branch, change, "Present the repository and the latest run")
-
-
-def refresh_main_readme(seed):
-    """List every recorded run in the seed's published README on `main`, without touching its code."""
-    readme = public_readme(seed)
-
-    def change(worktree):
-        (worktree / "README.md").write_text(readme, encoding="utf-8")
-        git("add", "README.md", cwd=worktree)
-
-    commit_main(seed, "main", change, "List the recorded runs")
-
-
-def record_half(half, prefix, config, since):
-    """Commit and fetch one half's transcripts and workflow root into the seed under `prefix`."""
-    export_transcripts(half, config["branches"], since)
-    # Plan files and the summary written after the last finished round are recorded too.
-    git("add", "-A", cwd=half)
-    if git("status", "--porcelain", cwd=half).strip():
-        git("commit", "-q", "-m", "Record the end of the run", cwd=half)
-    git(
-        "fetch",
-        "-q",
-        "--no-tags",
-        str(half / "project.git"),
-        *(f"refs/heads/{branch}:refs/heads/{prefix}/{branch}" for branch in config["branches"]),
-        cwd=config["seed"],
-    )
-    root_branch = git("symbolic-ref", "--short", "HEAD", cwd=half).strip()
-    git("fetch", "-q", "--no-tags", str(half), f"refs/heads/{root_branch}:refs/heads/{prefix}/workflow", cwd=config["seed"])
-
-
 def record_pair(pair, result):
-    """Write both summaries, record both halves, publish `main` and delete the pair."""
+    """Write both summaries and run data, record both halves, publish `main` and delete the pair."""
     config = settings()
+    exports = {}
     for half in ("serial", "parallel"):
         ended = result["ended"] if result["stall"] else result["ends"][half]
-        write_summary(pair / half, started=result["started"], ended=ended, stall=result["stall"])
+        recorded = Run(pair / half).sessions
+        exports[half] = write_summary(pair / half, recorded, started=result["started"], ended=ended, stall=result["stall"])
     for half in ("serial", "parallel"):
-        record_half(pair / half, f"{pair.name}/{half}", config, result["started"])
+        record_half(pair / half, f"{pair.name}/{half}", exports[half], config)
     publish_main(config["seed"], f"{pair.name}/parallel/main")
     for half in ("serial", "parallel"):
         unregister(pair / half)
@@ -464,39 +325,6 @@ def resume(number):
     return drive_and_record(pair)
 
 
-def record_baseline(baseline, config, since):
-    """Commit the baseline's transcripts and summary, record it under `baseline/main`, list it in
-    the seed's published README and delete the checkout."""
-    seed = config["seed"]
-    if "baseline/main" in seed_refs(seed):
-        raise SystemExit("the seed already records baseline/main; the baseline is recorded once")
-    listed = json.loads(opencode("session", "list", "--format", "json", "-n", str(SESSION_LIMIT), cwd=baseline))
-    if len(listed) >= SESSION_LIMIT:
-        raise SystemExit(f"{baseline} holds {SESSION_LIMIT} or more sessions; raise SESSION_LIMIT")
-    target = baseline / "transcripts"
-    target.mkdir(exist_ok=True)
-    for session in listed:
-        if Path(session["directory"]).resolve() != baseline.resolve():
-            continue
-        stamp = session_created(session)
-        if since is not None and stamp is not None and stamp < since:
-            continue
-        slug = re.sub(r"[^a-z0-9]+", "-", session["title"].lower()).strip("-") or "session"
-        (target / f"{slug}-{session['id']}.json").write_text(opencode("session", "export", session["id"], cwd=baseline), encoding="utf-8")
-    summary = baseline / "run-summary.md"
-    if not summary.is_file():
-        raise SystemExit(f"{summary} is missing; drive the baseline to completion before recording it")
-    # The checkout ignores the summary and the runtime state; the recorded run keeps the summary.
-    git("add", "-f", "transcripts", "run-summary.md", cwd=baseline)
-    if git("status", "--porcelain", cwd=baseline).strip():
-        git("commit", "-q", "-m", "Record the end of the baseline", cwd=baseline)
-    root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
-    git("fetch", "-q", "--no-tags", str(baseline), f"refs/heads/{root_branch}:refs/heads/baseline/main", cwd=seed)
-    refresh_main_readme(seed)
-    unregister(baseline)
-    shutil.rmtree(baseline)
-
-
 def baseline():
     config = settings()
     seed = config["seed"]
@@ -504,8 +332,10 @@ def baseline():
         raise SystemExit("the seed already records baseline/main; the baseline is recorded once")
     run = baseline_run()
     result = drive_baseline(run)
-    write_summary(run, started=result["started"], ended=result["ended"], stall=result["stall"])
-    record_baseline(run, config, result["started"])
+    exports = write_summary(run, Run(run).sessions, started=result["started"], ended=result["ended"], stall=result["stall"])
+    record_baseline(run, exports, config)
+    unregister(run)
+    shutil.rmtree(run)
     if result["result"] == "stalled":
         stall = result["stall"]
         print(

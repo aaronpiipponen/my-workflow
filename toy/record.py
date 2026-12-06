@@ -1,0 +1,420 @@
+"""Record a finished toy run: its sessions, summary, run data, transcripts and seed branches.
+
+`export_half` exports every session of a half once, subagents included. `write_summary` turns those
+exports into the half's `run-summary.md` and `run-data.json`, and `commit_transcripts` commits the
+top-level sessions' transcripts on the branch of the directory each ran in. The other functions
+write the seed: they fetch a recorded half's branches, keep the runs table on `main` current and
+rebuild `main` from a finished run.
+
+`run-data.json` holds the run's start and end, one entry per session (its id, parent, role, title,
+start, end, tokens and cost) and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and the
+coordinator's `PAIR RESOLVED`), each with its time and pair. `toy/report.py` reads it for the
+run timelines and the cost by top-level session. Times are milliseconds since the epoch.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+from service import export_session, session_created, sessions_in
+from settings import cost_rates, settings, token_cost
+
+WORKFLOW = Path(__file__).resolve().parents[1]
+PUBLIC_README = WORKFLOW / "toy" / "public-readme.md"
+PLANS = ["plan-a", "plan-b", "plan-c"]
+RUN_NAME = re.compile(r"^run(\d+)$")
+# The coordinator messages a plan or the coordinator receives, by the line that opens them.
+EVENT = re.compile(r"^(HOLD ARMED|CHANNEL OPEN|RESOLVED) \(pair ([^)\s]+)\)|^(PAIR RESOLVED): ([^,\s]+),")
+
+
+def git(*args, cwd=None):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+# Sessions
+
+
+def run_directories(root):
+    """Every directory of a half that holds sessions: its root, its plan worktrees and its
+    integration worktree. A baseline holds only its root."""
+    directories = [root]
+    workspace = root / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json"
+    if workspace.is_file():
+        integration = json.loads(workspace.read_text(encoding="utf-8"))["integration"]
+        directories += [root / plan for plan in PLANS if (root / plan).is_dir()]
+        directories.append(root / integration)
+    return directories
+
+
+def export_half(root, directories, recorded, since=None):
+    """Export every session in a half's directories, each once.
+
+    `directories` are the half's session directories, as `run_directories` lists them. `recorded`
+    maps the driver's keys, such as `hotfix`, to the sessions it started, and an export keeps that
+    key. `since` is the run's start in milliseconds: a reused run path still lists sessions from an
+    earlier attempt, so only sessions created at or after the start are added. Returns one entry per
+    session with its key, its directory, the export text and the parsed export.
+    """
+    keys = {session: key for key, session in recorded.items()}
+    found = {session: None for session in recorded.values()}
+    # The workflow plugin opens the coordinator in the half's root, and the subagents of every role
+    # run in the role's directory; all of them belong to the half.
+    for directory in directories:
+        for session in sessions_in(directory):
+            stamp = session_created(session)
+            if session["id"] in found or (since is not None and stamp is not None and stamp < since):
+                continue
+            found[session["id"]] = directory
+    exports = []
+    for session, directory in found.items():
+        text = export_session(session)
+        exports.append({
+            "key": keys.get(session, f"session {session}"),
+            "directory": directory,
+            "text": text,
+            "data": json.loads(text),
+        })
+    return exports
+
+
+# Summary and run data
+
+
+def wall_clock(milliseconds):
+    seconds = round(milliseconds / 1000)
+    hours, seconds = divmod(seconds, 3600)
+    minutes, seconds = divmod(seconds, 60)
+    return f"{hours}h {minutes}m {seconds}s"
+
+
+def summary_model(infos):
+    """The one model the summary's sessions report, ignoring children that inherit it."""
+    models = {}
+    for info in infos:
+        model = info.get("model") or {}
+        if model.get("providerID") and model.get("id"):
+            models[f"{model['providerID']}/{model['id']}"] = model
+    if len(models) != 1:
+        raise SystemExit(f"the summary's sessions report {len(models)} models: {sorted(models)}")
+    return next(iter(models.values()))
+
+
+def session_end(info):
+    return info["time"].get("idle", info["time"]["updated"])
+
+
+def render_summary(name, infos, started, ended, end_label, clock_label, stall=None, baseline=False):
+    """Build a run summary from its sessions and the configured off-peak token rates."""
+    model = summary_model(infos)
+    rates = cost_rates(model)
+    model_label = f"{model['providerID']}/{model['id']}"
+    if model.get("variant"):
+        model_label += f"#{model['variant']}"
+    uncached_read = sum(info["tokens"]["input"] for info in infos)
+    cached_read = sum(info["tokens"]["cache"]["read"] for info in infos)
+    uncached_write = sum(info["tokens"]["output"] + info["tokens"].get("reasoning", 0) for info in infos)
+    cached_write = sum(info["tokens"]["cache"]["write"] for info in infos)
+    cost = sum(token_cost(info["tokens"], rates) for info in infos)
+    rows = [
+        "# Run summary",
+        "",
+        f"Run: `{name}`",
+        "",
+        "| Measure | Value |",
+        "|---|---|",
+        f"| Model | {model_label} |",
+        f"| Started | {datetime.fromtimestamp(started / 1000).astimezone().isoformat(timespec='seconds')} |",
+        f"| {end_label} | {datetime.fromtimestamp(ended / 1000).astimezone().isoformat(timespec='seconds')} |",
+        f"| {clock_label} | {wall_clock(ended - started)} |",
+        f"| Sessions | {len(infos)} |",
+        f"| Uncached read tokens | {uncached_read} |",
+        f"| Cached read tokens | {cached_read} |",
+        f"| Uncached write tokens | {uncached_write} |",
+        f"| Cached write tokens | {cached_write} |",
+        f"| Cost | ${cost:.4f} |",
+        "",
+        "| Session | Role | Uncached read | Cached read | Uncached write | Cached write | Cost |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for info in sorted(infos, key=lambda item: item["time"]["created"]):
+        tokens = info["tokens"]
+        rows.append(
+            f"| {info['title']} | {session_role(info) or ''} | {tokens['input']} | {tokens['cache']['read']} | "
+            f"{tokens['output'] + tokens.get('reasoning', 0)} | {tokens['cache']['write']} | "
+            f"${token_cost(tokens, rates):.4f} |"
+        )
+    if stall:
+        rows += [
+            "",
+            f"Stalled: `{stall['half']}` half at `{stall['key']}` (session {stall['session']})",
+            "",
+            "```text",
+            stall["last_message"],
+            "```",
+        ]
+    elif baseline:
+        rows += ["", "The summary covers the baseline session, through completion."]
+    else:
+        rows += ["", "The summary covers this half's plans, releases, coordinator and documentation hotfix."]
+    rows += ["", "Cost uses the configured four rates. Uncached write includes reasoning. The DeepSeek rates are off-peak. A peak-hour run costs twice this."]
+    return "\n".join(rows) + "\n"
+
+
+def session_role(info):
+    """The workflow role the plugin records on a session, or else the session's agent."""
+    return (info.get("metadata") or {}).get("workflowRole") or info.get("agent")
+
+
+def message_text(message):
+    return message.get("text") or "\n".join(
+        part.get("text", "") for part in message.get("content") or [] if part.get("type") == "text"
+    )
+
+
+def run_data(exports, started, ended):
+    """Build `run-data.json` from a half's exports: the clock, one entry per session and the
+    coordinator events."""
+    infos = [entry["data"]["info"] for entry in exports]
+    rates = cost_rates(summary_model(infos))
+    sessions, events = [], []
+    for entry in exports:
+        info = entry["data"]["info"]
+        tokens = info["tokens"]
+        sessions.append({
+            "id": info["id"],
+            "parent": info.get("parentID"),
+            "role": session_role(info),
+            "title": info["title"],
+            "created": info["time"]["created"],
+            "ended": session_end(info),
+            "tokens": {
+                "uncached_read": tokens["input"],
+                "cached_read": tokens["cache"]["read"],
+                "uncached_write": tokens["output"] + tokens.get("reasoning", 0),
+                "cached_write": tokens["cache"]["write"],
+            },
+            "cost": round(token_cost(tokens, rates), 6),
+        })
+        for message in entry["data"]["messages"]:
+            if message.get("type") != "user":
+                continue
+            match = EVENT.match(message_text(message))
+            if match:
+                events.append({
+                    "at": message["time"]["created"],
+                    "session": info["id"],
+                    "kind": (match.group(1) or match.group(3)).lower(),
+                    "pair": match.group(2) or match.group(4),
+                })
+    return {
+        "started": started,
+        "ended": ended,
+        "sessions": sorted(sessions, key=lambda item: item["created"]),
+        "events": sorted(events, key=lambda item: item["at"]),
+    }
+
+
+def write_summary(root, recorded, started=None, ended=None, stall=None):
+    """Write a half's `run-summary.md` and `run-data.json` and return its session exports.
+
+    `recorded` maps the driver's keys to its sessions. `started` and `ended` are the run's clock in
+    milliseconds. The half computes its own when the caller gives none. `stall` names the stalled
+    half, its session and its last message.
+    """
+    exports = export_half(root, run_directories(root), recorded, since=started)
+    infos = [(entry["key"], entry["data"]["info"]) for entry in exports]
+    if not infos:
+        raise SystemExit(f"{root} has no tracked session to summarize")
+    baseline = not (root / "AGENT-INSTRUCTIONS").is_dir()
+    if started is None:
+        started = min(info["time"]["created"] for _, info in infos)
+    if stall is not None:
+        end_label = "Stall"
+        clock_label = "Wall clock to the stall"
+        if ended is None:
+            ended = stall.get("at") or max(session_end(info) for _, info in infos)
+    else:
+        endpoint = "baseline" if baseline else "hotfix"
+        matching = [info for key, info in infos if key == endpoint]
+        if not matching:
+            raise SystemExit(f"{root} has no {endpoint} session to end the summary")
+        if ended is None:
+            ended = max(session_end(info) for info in matching)
+        end_label = "Completed" if baseline else "Hotfix complete"
+        clock_label = "Wall clock to completion" if baseline else "Wall clock to the hotfix"
+    text = render_summary(
+        root.name,
+        [info for _, info in infos],
+        started,
+        ended,
+        end_label,
+        clock_label,
+        stall=stall,
+        baseline=baseline,
+    )
+    target = root / "AGENT-INSTRUCTIONS" if (root / "AGENT-INSTRUCTIONS").is_dir() else root
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "run-summary.md").write_text(text, encoding="utf-8")
+    data = run_data(exports, started, ended)
+    (target / "run-data.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    print(f"Wrote {target / 'run-summary.md'} and {target / 'run-data.json'}")
+    return exports
+
+
+def commit_transcripts(root, exports, branches):
+    """Commit each top-level session's transcript on the branch its directory belongs to.
+
+    A half's root sessions, the coordinator among them, go to its integration branch, and a plan
+    worktree's sessions to that plan's branch. A baseline's go to its own `transcripts/`, which the
+    baseline's recording commits.
+    """
+    workspace = root / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json"
+    integration = json.loads(workspace.read_text(encoding="utf-8"))["integration"] if workspace.is_file() else None
+    for entry in exports:
+        info = entry["data"]["info"]
+        if info.get("parentID"):
+            continue
+        directory = Path(entry["directory"] or (info.get("location") or {}).get("directory"))
+        target = root / integration if integration and directory.resolve() == root.resolve() else directory
+        slug = re.sub(r"[^a-z0-9]+", "-", info["title"].lower()).strip("-") or "session"
+        (target / "transcripts").mkdir(exist_ok=True)
+        (target / "transcripts" / f"{slug}-{info['id']}.json").write_text(entry["text"], encoding="utf-8")
+    if integration is None:
+        return
+    for branch in branches:
+        worktree = root / branch
+        if (worktree / "transcripts").is_dir():
+            git("add", "transcripts", cwd=worktree)
+            if git("status", "--porcelain", "--", "transcripts", cwd=worktree).strip():
+                git("commit", "-q", "-m", "Record the run's session transcripts", "--", "transcripts", cwd=worktree)
+
+
+# The seed
+
+
+def recorded_runs(seed):
+    names = git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split()
+    return {int(match.group(1)) for name in names if (match := RUN_NAME.match(name.split("/")[0]))}
+
+
+def seed_refs(seed):
+    """Every branch ref in the seed, by its short name."""
+    return set(git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split())
+
+
+def checked_out(seed, branch):
+    """Report whether an existing worktree of the seed has this branch checked out."""
+    return f"branch refs/heads/{branch}" in git("worktree", "list", "--porcelain", cwd=seed).splitlines()
+
+
+def runs_table(seed, repo):
+    """The markdown table of every recorded run, the baseline first, linked to its code and README."""
+    refs = seed_refs(seed)
+    rows = ["| Run | Code | The run's README |", "|---|---|---|"]
+    if "baseline/main" in refs:
+        rows.append(f"| baseline | [baseline/main]({repo}/tree/baseline/main) | [README]({repo}/blob/baseline/main/README.md) |")
+    for number in sorted(recorded_runs(seed)):
+        name = f"run{number:03d}"
+        if f"{name}/parallel/main" in refs:
+            code = f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)"
+            readme = f"{name}/parallel/main"
+        else:
+            code = f"[{name}/main]({repo}/tree/{name}/main)"
+            readme = f"{name}/main"
+        rows.append(f"| {name} | {code} | [README]({repo}/blob/{readme}/README.md) |")
+    return "\n".join(rows)
+
+
+def commit_main(seed, source, change, message):
+    """Apply `change` in a worktree of `source` and point the seed's `main` at the committed result."""
+    if checked_out(seed, "main"):
+        raise SystemExit("the seed has `main` checked out; check out `seed/main` before recording a run")
+    worktree = Path(tempfile.mkdtemp(prefix="toy-main-"))
+    added = False
+    try:
+        try:
+            git("worktree", "add", "-q", "--detach", str(worktree), source, cwd=seed)
+        except subprocess.CalledProcessError as error:
+            raise SystemExit(f"could not read {source} in the seed: {error.stderr.strip()}")
+        added = True
+        change(worktree)
+        if git("status", "--porcelain", cwd=worktree).strip():
+            git("commit", "-q", "-m", message, cwd=worktree)
+        published = git("rev-parse", "HEAD", cwd=worktree).strip()
+    finally:
+        if added:
+            subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=seed, capture_output=True, text=True)
+        shutil.rmtree(worktree, ignore_errors=True)
+    git("update-ref", "refs/heads/main", published, cwd=seed)
+
+
+def public_readme(seed):
+    """The published README with the current runs table in place of its placeholder."""
+    if not PUBLIC_README.is_file():
+        raise SystemExit(f"{PUBLIC_README} is missing")
+    return PUBLIC_README.read_text(encoding="utf-8").replace("<!-- runs -->", runs_table(seed, settings()["public_repo"]))
+
+
+def publish_main(seed, run_branch):
+    """Rebuild the seed's `main` from a finished run: its code, the public README and README-RUN.md."""
+    readme = public_readme(seed)
+
+    def change(worktree):
+        current = worktree / "README.md"
+        if not current.is_file():
+            raise SystemExit(f"{run_branch} has no README.md to rename")
+        current.rename(worktree / "README-RUN.md")
+        (worktree / "README.md").write_text(readme, encoding="utf-8")
+        git("add", "-A", cwd=worktree)
+
+    commit_main(seed, run_branch, change, "Present the repository and the latest run")
+
+
+def refresh_main_readme(seed):
+    """List every recorded run in the seed's published README on `main`, without touching its code."""
+    readme = public_readme(seed)
+
+    def change(worktree):
+        (worktree / "README.md").write_text(readme, encoding="utf-8")
+        git("add", "README.md", cwd=worktree)
+
+    commit_main(seed, "main", change, "List the recorded runs")
+
+
+def record_half(half, prefix, exports, config):
+    """Commit one half's transcripts and workflow root and fetch them into the seed under `prefix`."""
+    commit_transcripts(half, exports, config["branches"])
+    # Plan files, the summary and the run data written after the last finished round are recorded too.
+    git("add", "-A", cwd=half)
+    if git("status", "--porcelain", cwd=half).strip():
+        git("commit", "-q", "-m", "Record the end of the run", cwd=half)
+    git(
+        "fetch",
+        "-q",
+        "--no-tags",
+        str(half / "project.git"),
+        *(f"refs/heads/{branch}:refs/heads/{prefix}/{branch}" for branch in config["branches"]),
+        cwd=config["seed"],
+    )
+    root_branch = git("symbolic-ref", "--short", "HEAD", cwd=half).strip()
+    git("fetch", "-q", "--no-tags", str(half), f"refs/heads/{root_branch}:refs/heads/{prefix}/workflow", cwd=config["seed"])
+
+
+def record_baseline(baseline, exports, config):
+    """Commit the baseline's transcripts, summary and run data, record it under `baseline/main` and
+    list it in the seed's published README."""
+    seed = config["seed"]
+    if "baseline/main" in seed_refs(seed):
+        raise SystemExit("the seed already records baseline/main; the baseline is recorded once")
+    commit_transcripts(baseline, exports, [])
+    # The checkout ignores the summary, the run data and the runtime state; the record keeps them.
+    git("add", "-f", "transcripts", "run-summary.md", "run-data.json", cwd=baseline)
+    if git("status", "--porcelain", cwd=baseline).strip():
+        git("commit", "-q", "-m", "Record the end of the baseline", cwd=baseline)
+    root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
+    git("fetch", "-q", "--no-tags", str(baseline), f"refs/heads/{root_branch}:refs/heads/baseline/main", cwd=seed)
+    refresh_main_readme(seed)
