@@ -64,7 +64,7 @@ export default {
         ],
       }))
     }
-    const stop = context.client.rpc(Coordinator).events.on("started", (event) => {
+    const started = context.client.rpc(Coordinator).events.on("started", (event) => {
       const sessionID = event?.data?.sessionID
       if (!sessionID) return
       // Only the terminal showing the linking session's workspace follows the event.
@@ -74,6 +74,15 @@ export default {
       if (event.location?.directory && event.location.directory !== directory) return
       context.ui.router.navigate({ type: "session", sessionID })
     })
-    return () => stop()
+    // Only the terminal showing the session a notice is about shows it.
+    const notices = context.client.rpc(Coordinator).events.on("notice", (event) => {
+      const { sessionID, message } = event?.data ?? {}
+      const route = context.ui.router.current()
+      if (sessionID && message && route?.type === "session" && route.sessionID === sessionID) context.ui.toast.show({ message })
+    })
+    return () => {
+      started()
+      notices()
+    }
   },
 }

@@ -1,0 +1,57 @@
+# User stories and the merged report
+
+A plan carries one user story suite. The suite feeds `/user-test`, and the report a run produces is the approval gate for the plan's user-facing work.
+
+## The suite
+
+The suite lives under `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/<epic>/<story>/`:
+
+```text
+user-stories/
+  report.md                 # the merged list of a finished run
+  <epic>/<story>/
+    A.md                    # the starting context and the goal
+    B.md                    # detailed steps and expected results
+    <context file>          # optional, for example an exported session state
+```
+
+- `A.md` gives a tester who has never seen the project the starting context and the goal. The tester explores freely.
+- `B.md` gives the detailed steps and the expected result of each step. The tester reproduces the same check.
+- A context file is named by the stories that need it. A Playwright storage-state JSON file opens the tester's browser context in the saved session.
+- The writer writes only inside the plan's `user-stories/`.
+- At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/` before archiving the plan. A writer for another plan reads the archive and copies what applies.
+
+## Writing the suite
+
+The plan orchestrator starts one `user-story-writer` child after `full-plan.md` is scoped. One story covers one user-visible outcome a person can reach and judge. Name the outcome, not the code. Write the story in the product's words and name no file, function, route or test.
+
+## Running a run
+
+The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree. Each story's A and B versions are two independent detached tester jobs; N only sets how many jobs are in flight. The testers write `report-A.md` or `report-B.md` beside the story. A tester records the steps it did, pass or fail for each, every bug with its shortest reproduction, improvement ideas, and what works well. Each tester drives the product in its own visual browser context: a snapshot lists the interactive elements with refs, the annotated screenshot draws them over the page, and `tester_browser_click` and `tester_browser_type` act on a ref or a point. A tester that ends with an error is paused and keeps its browser and slot; `/user-test continue` resumes it. The user's `/tester-close` command marks the tester done, closes its browser and ends its turn; a tester cannot close itself.
+
+## The merged list
+
+The `/user-test` command starts one `user-story-writer` session after the run. The merger writes `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` in this shape:
+
+```markdown
+# User test: <plan>
+
+## Coverage
+| Story | A | B |
+|---|---|---|
+
+## Problems
+### P1 <title>
+- Story: <epic>/<story> (<A|B>)
+- Steps:
+- Expected:
+- Actual:
+- Kind: ui-interactive | non-interactive
+- Status: candidate | real | dropped
+```
+
+- A coverage cell is `pass`, `fail` or `not run`.
+- The problems list does not repeat a passing check.
+- The merger writes `candidate` and suggests the kind.
+
+The command ends at the list. The user approves or drops each problem and confirms its kind, then hands the list to the orchestrator. The orchestrator adds a remediation phase for an approved non-interactive problem. The user works an approved UI-interactive problem in a separate shadow session. The orchestrator never starts a shadow.

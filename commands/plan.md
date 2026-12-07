@@ -139,6 +139,13 @@ implementation-ready phase document from current authoritative files.` Handle de
 through the loop below and resume the same advancer with the resolved decision. Require
 `DETAIL READY` before any implementer.
 
+**User stories.** Once `full-plan.md` is scoped, start one `user-story-writer` child with the
+`subagent` tool to write the plan's user story suite under
+`AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/`. The writer works from `full-plan.md` and the plan's
+scope; the `user-stories` skill holds the suite and merged-list rules. I run `/user-test` in this
+chat when I want the suite tested. The command runs the testers detached and returns the merged
+list. Present that list to me for approval.
+
 **A shadow-built S1.** When a shadow orchestrator kept phase S1 beside my interactive work, S1
 turns `active` only when I tell you the interactive work is done. Then flip its row to `active` and
 spawn a fresh `phase-advancer` with `DETAIL ACTIVE (shadow-built): Audit and complete phase S1 of

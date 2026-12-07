@@ -15,7 +15,14 @@ PLANS/<slug>/         # <slug> is the plan's branch and worktree name; never `sh
   phases/<id>.md      # one detailed, implementation-grade phase — created only when that phase is active
   done/<id>.md        # a completed phase compressed to its frozen contract
   findings/<name>-<YYYY-MM-DD>.md  # dated findings: experiment, run, survey and scout notes
+  user-stories/<epic>/<story>/     # A.md, B.md and optional context files for /user-test
+  user-stories/report.md           # the merged list a user test run writes
 ```
+
+At plan closure, in the workspace root, the release creates
+`AGENT-INSTRUCTIONS/USER-STORIES/archive/` when it is absent, moves the plan's `user-stories/`
+folder with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<slug>/`, and then archives the
+plan. A writer for another plan reads that archive and copies what applies.
 
 - `/plan-new` creates the plan folder with its starting `full-plan.md`, `scope.md` and
   `handoff.md`, together with the plan's branch and worktree. `/shadow-plan` does the same from the

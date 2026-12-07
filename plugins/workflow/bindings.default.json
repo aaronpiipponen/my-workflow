@@ -352,6 +352,20 @@
         "optional": true
       }
     ],
+    "user-story-writer": [
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/USER-STORIES.md"
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANS/{plan}/scope.md",
+        "optional": true
+      }
+    ],
+    "user-tester": [
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/USER-STORIES.md"
+      }
+    ],
     "ops-scout": [
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md",

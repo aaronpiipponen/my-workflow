@@ -23,6 +23,9 @@ named thing does not exist. A plan that defers cleanly beats one that papers ove
   with `{plan}` standing for its name. `/plan-new` writes them into the new plan folder.
 - **`PLAN-PHASE-REMEDIATION.md`** — a phase that failed its retest: keep the working parts and
   re-detail the fix in place to full grade. The `plan-remediation` skill.
+- **`USER-STORIES.md`** — a plan's user story suite, the A and B stories, the `/user-test` run and
+  the merged list the user approves. Injected into `user-story-writer` and `user-tester`; the
+  `user-stories` skill elsewhere.
 
 ## Cross-references
 

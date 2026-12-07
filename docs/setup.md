@@ -26,13 +26,23 @@ This page installs the workflow on a machine, sets up a workspace, and creates a
    python setup/setup-machine.py
    ```
 
-   The script copies the example configuration of each plugin that ships one to its `config.json` where that file is missing, creates `plugins/workflow/bindings.json` from its example, and adds the six local plugin entries to `~/.config/opencode/opencode.json` after backing the file up. It never rewrites an existing entry or a local configuration file, so it is safe to run again after `git pull`, and it stops without writing when the global configuration is not plain JSON. The output lists every created file and added entry.
+   The script copies the example configuration of each plugin that ships one to its `config.json` where that file is missing, creates `plugins/workflow/bindings.json` from its example, and adds the seven local plugin entries to `~/.config/opencode/opencode.json` after backing the file up. It never rewrites an existing entry or a local configuration file, so it is safe to run again after `git pull`, and it stops without writing when the global configuration is not plain JSON. The output lists every created file and added entry.
 
    `python setup/setup-machine.py --check` reports what is missing and writes nothing.
 
    When a plugin change breaks OpenCode, `python setup/plugins.py off` turns off every global plugin that loads from this repository by adding a `plugin.use` deny policy for each, and `python setup/plugins.py on` removes exactly those policies again. The plugin entries stay as they are, and the file is backed up before each write. `setup-machine.py --plugins off|on` runs the same switch.
 
-3. Restart the service once so it loads the plugin list.
+3. Install the browser plugin's dependency and its Chromium build.
+
+   ```bash
+   cd plugins/browser
+   npm install
+   npx playwright install chromium
+   ```
+
+   The plugin loads without the dependency and reports its absence on the first browser call. The Chromium build is the Playwright revision, so no system package, sudo grant or container is needed.
+
+4. Restart the service once so it loads the plugin list.
 
    ```bash
    opencode service restart
@@ -46,6 +56,7 @@ This page installs the workflow on a machine, sets up a workspace, and creates a
 | Keepalive | `plugins/opencode-keepalive/config.json`: the models to warm, the interval and the prompt limit |
 | Shadow orchestrator | `plugins/shadow-orchestrator/config.json` |
 | Foreground subagent, config reload | None |
+| Browser | None. Its Playwright package and Chromium build live in `plugins/browser`. |
 
 The configuration files are machine state and are ignored by Git. `git submodule update --remote --merge` moves the two submodules to their origin's tip.
 
@@ -70,9 +81,9 @@ The configuration files are machine state and are ignored by Git. `git submodule
 
    The script links the shared instruction tree and `AGENTS.md` into the root, creates every `LOCAL/` slot from `setup/local.example/` and the root's `.opencode/opencode.json` where they are missing, makes the root its own Git repository, links `AGENTS.md` and `AGENT-INSTRUCTIONS` into every worktree, registers the workspace with the workflow plugin and stamps the agents into `.opencode/agents/`. It prints one line per path with its action.
 
-3. Fill the workspace's `LOCAL/` slots. `workspace.json` names the integration branch, the documentation root and its private part, how many changed session rounds go into one commit of the root, the protected worktrees (whose files no writing role may edit, such as a deployed site checkout), the lockable resources, the shell commands each lock guards and the reminder interval for a held lock, and the shadow implementer's approval words, scratch directory and gated shell commands. The other slots name the project's sources, gates, documentation set and publication boundary. Each slot's template describes what it holds. Empty a slot the workspace does not use instead of deleting it: the setup recreates a missing slot, while an empty one injects nothing and passes `--check`.
+3. Fill the workspace's `LOCAL/` slots. `workspace.json` names the integration branch, the documentation root and its private part, how many changed session rounds go into one commit of the root, the protected worktrees (whose files no writing role may edit, such as a deployed site checkout), the lockable resources, the shell commands each lock guards and the long and short reminder intervals for a held lock, and the shadow implementer's approval words, scratch directory and gated shell commands. `user-test.json` names the address under test, the tested maximum of story pairs in flight, the memory floor a tester waits for, how long a page-changing browser action waits for the settled page, and the shared resources every run locks beside `fleet`. The `fleet` name and every name `user-test.json` locks belong in `workspace.json` `resources`. The other slots name the project's sources, gates, documentation set and publication boundary. Each slot's template describes what it holds. Empty a slot the workspace does not use instead of deleting it: the setup recreates a missing slot, while an empty one injects nothing and passes `--check`.
 
-4. Assign a model to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`, from a provider configured in OpenCode, then stamp the agents again from the workspace root so the roles take it. Its `sessions` table names the model of each session the tooling opens: the `/plan` and `/release` orchestrators it starts in a new session, the `shadow-implementer` working session `/shadow-plan` opens, and the coordinator. Its `agents` table names every stamped subagent. A role that has no model in the table it belongs to fails with the missing entry.
+4. Assign a model to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`, from a provider configured in OpenCode, then stamp the agents again from the workspace root so the roles take it. Its `sessions` table names the model of each session the tooling opens: the `/plan` and `/release` orchestrators it starts in a new session, the `shadow-implementer` working session `/shadow-plan` opens, and the coordinator. Its `agents` table names every stamped subagent, and its `user-tester` and `user-story-writer` entries set the detached tester sessions and the merge writer. A role that has no model in the table it belongs to fails with the missing entry.
 
    ```bash
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py
@@ -82,7 +93,7 @@ The configuration files are machine state and are ignored by Git. `git submodule
 
 6. Start the plan with `/plan <name>`, and link it with `/coordinator-link` in its chat once its first phase is detailed.
 
-Run the workspace setup again after adding a worktree by hand or updating the workflow. Existing links and slots are left alone. `--check` writes nothing and fails on a link a regular file replaced, a link whose source is gone, a missing required slot, an unregistered workspace, a slot identical to its template, a section of a `LOCAL/` slot that no role receives, a relative link in a slot that resolves to nothing, and generated agents older than their sources.
+Run the workspace setup again after adding a worktree by hand or updating the workflow. Links and slots already present are left alone. `--check` writes nothing and fails on a link a regular file replaced, a link whose source is gone, a missing required slot, an unregistered workspace, a slot identical to its template, a section of a `LOCAL/` slot that no role receives, a relative link in a slot that resolves to nothing, and generated agents older than their sources.
 
 ## Run a toy test
 
@@ -141,7 +152,7 @@ One run compares the two workflow shapes. The serial half has no coordinator and
 
 ### Run the baseline
 
-The baseline is one plain session in a checkout of the project with no workflow. It reads `toy/baseline/AGENTS.md` and `toy/baseline/plans.md`, a single roadmap for the whole job: the three areas of the raytracer, their tests, and the documentation and README release at the end.
+The baseline is one plain session in a checkout of the project with no workflow. It reads `toy/baseline/AGENTS.md` and `toy/baseline/plans.md`, a single plan for the whole job: the three areas of the raytracer, their tests, and the documentation and README release at the end.
 
 ```bash
 python toy/run.py baseline

@@ -340,6 +340,8 @@ def check(root: Path, links, files, stale, trees):
         for heading, keys in section_headings(target.read_text(encoding="utf-8")):
             if not keys & ids:
                 rows.append((f"NEEDS (no role receives the section '{heading}')", target))
+    archive = root / "AGENT-INSTRUCTIONS" / "USER-STORIES" / "archive"
+    rows.append(("ok" if archive.is_dir() else "missing", archive))
     local = root / "AGENT-INSTRUCTIONS" / "LOCAL"
     for slot in sorted(local.glob("*.md")) if local.is_dir() else []:
         # A site-absolute link ("/docs/...") describes the documentation set, not a path from the slot.
@@ -372,6 +374,12 @@ def apply(root: Path, links, files, stale, trees):
         rows.append(("removed (obsolete link)", target))
     (root / "AGENT-INSTRUCTIONS" / "PLANS").mkdir(parents=True, exist_ok=True)
     (root / "AGENT-INSTRUCTIONS" / "PUBLISHING" / "public-assets").mkdir(parents=True, exist_ok=True)
+    archive = root / "AGENT-INSTRUCTIONS" / "USER-STORIES" / "archive"
+    if archive.is_dir():
+        rows.append(("ok", archive))
+    else:
+        archive.mkdir(parents=True, exist_ok=True)
+        rows.append(("created (user story archive)", archive))
     for tree in trees:
         for target, source in worktree_links(root, tree):
             rows.append((create_link(target, source), target))

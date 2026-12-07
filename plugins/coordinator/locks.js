@@ -22,9 +22,10 @@ export function readLocks(root) {
 /**
  * Take a lock, or fail naming the current holder. Taking a lock one already holds is a no-op, and so
  * is taking a lock one of the caller's ancestors holds (`ancestors`, parent first): a child works
- * under its parent's lock.
+ * under its parent's lock. `userTest` names the run that owns the lock, which is then not tied to a
+ * session.
  */
-export function takeLock(root, { resource, holder, ancestors = [], plan, reason, now = new Date() }) {
+export function takeLock(root, { resource, holder, ancestors = [], plan, reason, userTest = null, now = new Date() }) {
   const { resources } = readSettings(root)
   if (!resources.includes(resource)) {
     throw new Error(`unknown resource "${resource}"; the workspace names: ${resources.join(", ") || "none"}`)
@@ -37,14 +38,28 @@ export function takeLock(root, { resource, holder, ancestors = [], plan, reason,
     return held
   }
   if (held) {
+    const owner = held.userTest ? `user test ${held.userTest}` : `session ${held.holder}`
     throw new Error(
-      `"${resource}" is locked by session ${held.holder} (plan ${held.plan ?? "none"}) since ${held.since}: ${held.reason}. ` +
+      `"${resource}" is locked by ${owner} (plan ${held.plan ?? "none"}) since ${held.since}: ${held.reason}. ` +
         `Wait for its release, or queue with lock_request for "${resource}" and continue when it is granted.`,
     )
   }
-  const lock = { resource, holder, plan: plan ?? null, reason: reason.trim(), since: now.toISOString() }
+  const lock = {
+    resource,
+    holder,
+    plan: plan ?? null,
+    reason: reason.trim(),
+    since: now.toISOString(),
+    holderSince: now.toISOString(),
+    ...(userTest ? { userTest } : {}),
+  }
   writeState(locksFile(root), { locks: [...locks, lock] })
   return lock
+}
+
+/** Return whether a lock belongs to a user test run rather than to a session. */
+export function isUserTestLock(lock) {
+  return Boolean(lock?.userTest)
 }
 
 /** Remove a session's queue entry when it already works under the lock it queued for. */
@@ -71,7 +86,14 @@ export function requestLock(root, { resource, holder, ancestors = [], plan, reas
   const locks = readLocks(root)
   const held = locks.find((lock) => lock.resource === resource)
   if (!held) {
-    const lock = { resource, holder, plan: plan ?? null, reason: reason.trim(), since: now.toISOString() }
+    const lock = {
+      resource,
+      holder,
+      plan: plan ?? null,
+      reason: reason.trim(),
+      since: now.toISOString(),
+      holderSince: now.toISOString(),
+    }
     writeState(locksFile(root), { locks: [...locks, lock] })
     return { kind: "taken", lock }
   }
@@ -89,17 +111,19 @@ export function requestLock(root, { resource, holder, ancestors = [], plan, reas
 }
 
 /**
- * Release a lock; only its holder or the holder's parent may.
+ * Release a lock; only its holder or one of the holder's ancestors may.
  *
- * `next` is the waiter that takes the lock next, and `waiters` the live queue behind it. Without a
+ * `ancestors` lists the holder's parents, nearest first. `next` is the waiter that takes the lock
+ * next, and `waiters` the live queue behind it. `now` starts the granted holder's reminder
+ * interval and records it in `holderSince`; `since` stays the original lock's start. Without a
  * next waiter the lock is removed.
  */
-export function releaseLock(root, { resource, caller, holderParent, next = null, waiters = [] }) {
+export function releaseLock(root, { resource, caller, ancestors = [], next = null, waiters = [], now = new Date() }) {
   const locks = readLocks(root)
   const held = locks.find((lock) => lock.resource === resource)
   if (!held) throw new Error(`"${resource}" is not locked`)
-  if (held.holder !== caller && holderParent !== caller) {
-    throw new Error(`"${resource}" is locked by session ${held.holder}; only it or its parent may release it`)
+  if (held.holder !== caller && !ancestors.includes(caller)) {
+    throw new Error(`"${resource}" is locked by session ${held.holder}; only it or one of its ancestors may release it`)
   }
   if (!next) {
     writeState(locksFile(root), { locks: locks.filter((lock) => lock !== held) })
@@ -110,18 +134,28 @@ export function releaseLock(root, { resource, caller, holderParent, next = null,
     holder: next.holder,
     plan: next.plan ?? null,
     reason: next.reason,
-    since: next.since,
+    since: held.since,
+    holderSince: now.toISOString(),
     reminded: undefined,
+    ancestorReminded: undefined,
+    userTest: undefined,
     waiters,
   }
   writeState(locksFile(root), { locks: locks.map((lock) => (lock === held ? granted : lock)) })
   return { released: held, granted }
 }
 
-/** Record when a holder was last reminded of its locks, which spaces out the next reminder. */
-export function markReminded(root, holder, now = new Date()) {
+/** Record when a lock's holder was last reminded, which spaces out its next reminder. */
+export function markReminded(root, resource, now = new Date()) {
   const locks = readLocks(root)
-  for (const lock of locks) if (lock.holder === holder) lock.reminded = now.toISOString()
+  for (const lock of locks) if (lock.resource === resource) lock.reminded = now.toISOString()
+  writeState(locksFile(root), { locks })
+}
+
+/** Record when the holder's ancestors were last reminded about a stopped child's lock. */
+export function markAncestorReminded(root, resource, now = new Date()) {
+  const locks = readLocks(root)
+  for (const lock of locks) if (lock.resource === resource) lock.ancestorReminded = now.toISOString()
   writeState(locksFile(root), { locks })
 }
 
@@ -132,7 +166,8 @@ export function describeLocks(locks) {
     .map((lock) => {
       const waiters = Array.isArray(lock.waiters) ? lock.waiters : []
       const queue = waiters.length ? `; queued: ${waiters.map((waiter) => waiter.holder).join(", ")}` : ""
-      return `${lock.resource}: session ${lock.holder} (plan ${lock.plan ?? "none"}) since ${lock.since}: ${lock.reason}${queue}`
+      const owner = lock.userTest ? `user test ${lock.userTest}` : `session ${lock.holder}`
+      return `${lock.resource}: ${owner} (plan ${lock.plan ?? "none"}) since ${lock.since}: ${lock.reason}${queue}`
     })
     .join("\n")
 }

@@ -28,7 +28,7 @@ The plugin builds a session's injected text once and reuses it byte for byte, so
 
 Every worktree links `AGENTS.md` and `AGENT-INSTRUCTIONS` back to the root. The links are listed in the project repository's `info/exclude`, so they never enter the project history, and every instruction path resolves the same way from every worktree.
 
-The root is a Git repository of its own that tracks the instruction tree minus its links. The workflow plugin commits it without anyone committing the plans, and a plan file never conflicts between branches because it never lives on one. A finished session round that left the root changed counts toward a batch, and the plugin commits once the batch reaches `commit_every_rounds` in `LOCAL/workspace.json`. A round of a release session commits at once, since a release closes a plan. A round that changed nothing does not count, and a service restart starts the count again while the changes wait on disk for the next commit.
+The root is a Git repository of its own that tracks the instruction tree minus its links. The workflow plugin commits it without anyone committing the plans, and a plan file never conflicts between branches because it never lives on one. A finished session round that left the root changed counts toward a batch, and the plugin commits once the batch reaches `commit_every_rounds` in `LOCAL/workspace.json`. A round that creates a plan folder, archives a plan folder, adds a phase file or moves a phase file to `done/` commits at once, whatever the session's role, and the comparison with Git HEAD keeps that trigger after a service restart. `/plan-new` commits the plan folder it creates at once. A round that changed nothing does not count.
 
 ## Roles and sessions
 
@@ -39,6 +39,8 @@ The user works with orchestrators: long-lived sessions that own one job each and
 | Plan orchestrator | `/plan <name>` | One plan: its scope, its phase sequence and its handoff |
 | Release orchestrator | `/release <name>` | One plan's release: the review, the documentation readability pass, the merge into the integration branch and the plan's closure |
 | Hotfix release | `/release` in the integration worktree | A release with no plan, such as a documentation pass |
+| User-story writer | the plan orchestrator's `subagent` call after scoping, or `/user-test` for a merge | One plan's user story suite or its merged report |
+| User tester | `/user-test` | One version of one story and its report |
 | Coordinator | the first `/coordinator-link` | The overlaps between linked plans, in the workspace root |
 | Shadow orchestrator | `/shadow-register` | A second session above an interactive working session |
 | Shadow implementer | `/shadow-plan`, or `/shadow-register` in the session | The interactive working session itself, one checklist item at a time |
@@ -59,11 +61,48 @@ A shadow implementer edits only with the person's approval. The gate reads `appr
 
 A message from the person that holds an approval word approves, and the terminal shows a notice. The next message from the person without one withdraws the approval, and `/approval-cancel` withdraws it at once. A message a plugin sends, such as a wake or `LOCK GRANTED`, carries metadata and changes nothing. Without approval, an edit outside the scratch directory and a shell command a gated pattern matches are refused, with a refusal that tells the session to explain the cause, its understanding of the requirement and its plan in plain English and to wait. The gate covers the session's child sessions as well. Reading, searching, tests and other shell commands are not gated.
 
-A session the workflow opens for a role runs on the model the `sessions` table of `LOCAL/models.json` names for it: `plan`, `release` (a hotfix included), `shadow-implementer`, or `coordinator`, which is the one session that also needs an agent persona. `agents` holds the stamped subagents. A command typed in a plan's worktree runs in that chat on its own model.
+A session the workflow opens for a role runs on the model the `sessions` table of `LOCAL/models.json` names for it: `plan`, `release` (a hotfix included), `shadow-implementer`, or `coordinator`, which is the one session that also needs an agent persona. `agents` holds the stamped subagents, including the detached user test testers and the merge writer. A command typed in a plan's worktree runs in that chat on its own model.
 
 A session runs one role. `/plan` and `/release` refuse the coordinator, a shadow orchestrator's session (marked `shadowOrchestrator` by its plugin), a session that already runs a role, and any directory that is neither the workspace root, the integration worktree nor a plan's worktree. Typed in a plan's worktree, the command runs in that session. Typed in the workspace root, it opens a new session in the plan's worktree, and the chat it was typed in keeps its own role and directory. Without a plan name, it offers the workspace's plans to pick from. The integration worktree behaves the same for `/plan`, but `/release` there always starts a hotfix in that worktree, whatever the argument. `/plan-new` asks for a name and creates the plan's branch, worktree and starting plan files.
 
 The role is stored on the session's metadata as `workflowRole`, so the coordinator plugin can tell a plan orchestrator from a release.
+
+## User stories and user tests
+
+A plan carries one user story suite under `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/<epic>/<story>/`. Each story has `A.md`, which gives the starting context and goal, and `B.md`, which adds detailed steps and expected results. An optional context file sits beside them. The plan orchestrator starts one `user-story-writer` child after `full-plan.md` is scoped, and the writer writes only inside the plan's `user-stories/`. The workspace setup creates `AGENT-INSTRUCTIONS/USER-STORIES/archive/`. At plan closure the release moves the suite there with `git mv` to `<plan>/`, and a writer for another plan reads that archive.
+
+The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree. The command runs the queue service itself, changes no role and starts no controller. Its result is a toast, not a conversation note. It parses its argument:
+
+| Argument | Effect |
+|---|---|
+| empty | Runs the suite with `floor(max_pairs / 2)` pairs in flight, at least one |
+| `N` | Runs the suite with N pairs in flight, so 2N testers. A value above `max_pairs` fails. |
+| `continue` | Resumes the paused testers and a paused merger, then continues the queue |
+| `cancel` | Interrupts every running or paused tester and the merger, releases the run's locks, deletes the run state and leaves the partial reports in place |
+
+Both A and B run for each story, as two independent detached tester sessions. The pair count only sets how many jobs are in flight. The command reads `LOCAL/user-test.json` for `base_url`, `max_pairs`, `min_free_gib`, `settle_ms` and `locks`, and it always adds `fleet`. Every lock name must be in `workspace.json` `resources`.
+
+The run takes the names in sorted order under its run identity, writes the run state at `.opencode/coordinator/user-test/<plan>.json`, and works the flat queue of every tester job and the merger job. The state records the starting session in `holder` and the run identity in `lockHolder`. The lock records carry the `userTest` run marker, so no session can release them or hand them to another session. Another session may queue, and only the run's success or cancel releases them. A job starts `queued`; the scheduler gives a tester job an id and a slot, gives the merger an id only, and marks it `running`.
+
+It starts a tester only while `MemAvailable` is above `min_free_gib`. Below the floor it waits for a running tester, and with no tester running it fails. A paused run with queued testers checks the floor before it resumes, and a paused run with no queued tester is paused.
+
+A tester whose round succeeds is `done`: its slot frees and its browser context closes. Any non-success round is `paused`: it holds its slot and its browser, no replacement starts for that slot, and the other slots continue. When no tester is running and any is paused, the run returns paused with its locks and state. `continue` prompts every paused job and continues the queue, starting the testers that were still queued and running the merger when every tester is done. It does not take locks or run a separate merge.
+
+Each tester session gets its own visual browser context in one headless Chromium process, keyed by the session ID. A context isolates localStorage and IndexedDB from every other tester. When the story has a Playwright storage-state JSON context file, the context opens from it. A snapshot lists every interactive element with a stable ref, and the annotated screenshot draws those refs over the page. Every page-changing action waits for network idle and a quiet DOM, both capped, before it returns the snapshot. The tester navigates, looks, clicks or types by ref or point, presses keys, scrolls and goes back with `tester_browser_navigate`, `tester_browser_screenshot`, `tester_browser_text`, `tester_browser_click`, `tester_browser_type`, `tester_browser_key`, `tester_browser_scroll` and `tester_browser_back`. Navigation stays on the origin of `base_url`, a screenshot reaches the model as an image, and the context closes when its tester round succeeds or is interrupted or the user runs `/tester-close`; it stays open while the tester is paused.
+
+The testers write `report-A.md` and `report-B.md` beside the story. When every tester is `done`, the command starts the one `user-story-writer` merger job in the same queue, with the same status field, to write `PLANS/<plan>/user-stories/report.md` and returns a finished message naming the report path as a toast.
+
+Its instructions name the report paths. The user's `/tester-close` command writes `done`, closes that tester's browser and ends its busy turn; the scheduler frees the slot and its session can be opened again. A tester has no close tool and cannot close itself.
+
+The merged list holds a coverage table and the problems, each marked as a candidate with a suggested kind. The user approves or drops each problem and confirms the kind. The orchestrator adds a remediation phase for an approved non-interactive problem, and the user works an approved UI-interactive problem in a shadow session. The orchestrator starts no shadow.
+
+| Key in `LOCAL/user-test.json` | Meaning |
+|---|---|
+| `base_url` | The address the tester sessions open. Navigation stays on its origin. |
+| `max_pairs` | The tested maximum number of story pairs in flight |
+| `min_free_gib` | The `MemAvailable` floor, in GiB, that a tester waits for before it starts |
+| `settle_ms` | How long a page-changing browser action waits for the settled page before reading it |
+| `locks` | The shared resources every run takes beside `fleet` |
 
 ## Plans and phases
 

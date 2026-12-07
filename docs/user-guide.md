@@ -40,7 +40,7 @@ A plan is in one hold at a time. A second overlap with a held plan waits until t
 
 ### Shared resources
 
-A workspace can name shared resources, such as a deployed instance or a worker machine, and the commands each lock guards. A session locks a resource before using it and unlocks it when its work is done, so two plans never use it at once. A guarded command is refused until the session or its parent holds the lock. A held lock can be queued for: it transfers to the first waiting session on release and wakes it. When a resource is taken, the session reports who holds it and why, and either waits, queues, or carries that work on as its own step. The parent of a child session that ends a round holding a lock receives a reminder at once. A session that keeps its own lock receives a reminder at the end of a round while another session waits for it, and otherwise at most once per interval the workspace sets. A lock whose session was deleted or archived is released the next time any lock is used, and goes to the first waiting session.
+A workspace can name shared resources, such as a deployed instance or a worker machine, and the commands each lock guards. A session locks a resource before using it and unlocks it when its work is done, so two plans never use it at once. A guarded command is refused until the session or one of its ancestors holds the lock. A held lock can be queued for: it transfers to the first waiting session on release and wakes it. When a resource is taken, the session reports who holds it and why, and either waits, queues, or carries that work on as its own step. A lock's holder is reminded after the workspace's long interval while nobody waits, and after the short interval while another session waits. A session is active while it is working and inactive when its turn ends. After the holder stops, only its lowest active ancestor is reminded, every short interval, until the lock is released, and only that ancestor may release the lock. A user-test lock sends no reminder. A lock whose session was deleted or archived is released the next time any lock is used, and goes to the first waiting session.
 
 ### The orchestrators dialog
 
@@ -51,6 +51,22 @@ A workspace can name shared resources, such as a deployed instance or a worker m
 - **Archive** it, which unlinks it and hides it from the session list.
 
 A plan that is held keeps its link until its hold is resolved. A plan that is closed unlinks itself.
+
+## Testing user stories
+
+After a plan's scope is written, its orchestrator has a writer produce a user story suite. Each story describes one thing a person can do and judge in the product: an A version with the starting context and goal, and a B version with detailed steps and expected results.
+
+Run `/user-test` from any session in the plan's worktree when the suite is ready. The command runs in that chat and changes no role. Without an argument it runs the suite with the default number of pairs in flight. `/user-test N` runs N pairs at a time, so 2N tester chats are live, and the run works through the queue, starting the next tester when a slot frees. `/user-test continue` resumes the paused testers and a paused merger, then continues the queue.
+
+`/user-test cancel` stops the run and leaves the partial reports on disk. The A and B versions of one story are two independent jobs; the pair count only sets how many are in flight. A finished tester chat is open and its browser context closes; a chat paused by an error holds its slot and its browser for `/user-test continue`.
+
+Each tester session has its own visual browser. A story with a saved browser state opens from it, so the tester starts in the session the story describes. The tester sees an annotated screenshot with a numbered box on every interactive element, and clicks or types by that number instead of guessing a selector. It can also press keys, scroll, go back and read the page text. The browser stays on the origin of the configured address for the run.
+
+A run takes the workspace's shared resources, always including the fleet, under its own run identity. No chat can release those locks or hand them to another session. Another session may queue for one, and success or cancel releases the locks and grants the first waiter. The run starts a tester only while the machine has enough free memory. When a tester stops with an error, the run pauses with its locks and its place, and the other slots continue. After the problem is fixed, `/user-test continue` resumes the paused jobs and finishes the queue and the merge.
+
+To close one tester yourself, run `/tester-close` in that tester's chat. It marks the job done, closes its browser and ends its turn; the run continues. A tester cannot close itself.
+
+When the run ends, read the plan's user story report. It shows which stories passed and lists each problem as a candidate with a suggested kind. Approve or drop each problem and confirm its kind. A non-interactive problem becomes a remediation phase in the plan. Work an approved UI-interactive problem in a separate shadow session.
 
 ## Releasing a plan
 

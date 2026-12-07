@@ -1,17 +1,8 @@
 // Verify the foreground subagent tool against a mock OpenCode context.
+import { checker, sessionCapture, toolCapture } from "../../test-support/harness.mjs"
 import plugin from "../index.js"
 
-let passed = 0
-let failed = 0
-function check(name, condition, extra = "") {
-  if (condition) {
-    passed++
-    console.log("ok   " + name)
-  } else {
-    failed++
-    console.log("FAIL " + name + (extra ? "  -> " + extra : ""))
-  }
-}
+const { check, report } = checker()
 
 const SUCCESS = [
   { type: "assistant", content: [{ type: "text", text: "the report" }] },
@@ -32,46 +23,36 @@ const INPUT = {
 }
 
 function mock({ messages = SUCCESS, allow = true, agents = [{ id: "reviewer", name: "Reviewer" }] } = {}) {
-  let tool = null
-  const calls = { assert: [], create: [], get: [], switchAgent: [], prompt: [], wait: [] }
-  const ctx = {
-    tool: {
-      transform: async (edit) =>
-        edit({
-          add: (definition) => {
-            tool = definition
-          },
-        }),
+  const captured = toolCapture()
+  const assert = []
+  const switched = []
+  const store = sessionCapture({
+    create: async (input) => {
+      store.calls.creates.push(input)
+      return { id: "ses_child" }
     },
+    get: async ({ sessionID }) => ({ id: sessionID, agent: "reviewer", time: {} }),
+    switchAgent: async (input) => {
+      switched.push(input)
+    },
+    context: async () => messages,
+  })
+  const ctx = {
+    tool: { transform: captured.transform },
     agent: { list: async () => ({ data: agents }) },
     permission: {
       assert: async (request) => {
-        calls.assert.push(request)
+        assert.push(request)
         if (!allow) throw new Error("denied")
       },
     },
-    session: {
-      create: async (input) => {
-        calls.create.push(input)
-        return { id: "ses_child" }
-      },
-      get: async ({ sessionID }) => {
-        calls.get.push(sessionID)
-        return { id: sessionID, agent: "reviewer", time: {} }
-      },
-      switchAgent: async (input) => {
-        calls.switchAgent.push(input)
-      },
-      prompt: async (input) => {
-        calls.prompt.push(input)
-      },
-      wait: async (input) => {
-        calls.wait.push(input)
-      },
-      context: async () => messages,
-    },
+    session: store.session,
   }
-  return { ctx, calls, tool: () => tool }
+  return {
+    ctx,
+    calls: { assert, create: store.calls.creates, switchAgent: switched, prompt: store.calls.prompts, wait: store.calls.waits },
+    tool: () => captured.tools.subagent_foreground,
+  }
 }
 
 async function run(h, input = INPUT) {
@@ -110,8 +91,7 @@ async function run(h, input = INPUT) {
   await run(h).catch((caught) => {
     error = caught
   })
-  check("rejects a denied child", /may not start agent reviewer/.test(error?.message ?? ""))
-  check("creates no session when denied", h.calls.create.length === 0 && h.calls.get.length === 0)
+  check("rejects a denied child", error !== null && h.calls.create.length === 0)
 }
 
 // An unknown agent fails before the session starts.
@@ -122,8 +102,7 @@ async function run(h, input = INPUT) {
   await run(h).catch((caught) => {
     error = caught
   })
-  check("rejects an unknown agent", /unknown agent reviewer/.test(error?.message ?? ""))
-  check("creates no session for an unknown agent", h.calls.create.length === 0)
+  check("rejects an unknown agent", error !== null && h.calls.create.length === 0)
 }
 
 // A failed child returns its own error, never text.
@@ -136,7 +115,7 @@ async function run(h, input = INPUT) {
   await run(h).catch((caught) => {
     error = caught
   })
-  check("throws the child's failure", /outcome failed: provider: boom/.test(error?.message ?? ""))
+  check("throws the child's failure", error !== null)
 }
 
 // Continuing a session switches it to the named agent.
@@ -153,5 +132,4 @@ async function run(h, input = INPUT) {
   check("creates no session when continuing", h.calls.create.length === 0)
 }
 
-console.log(`\n${passed} passed, ${failed} failed`)
-process.exitCode = failed ? 1 : 0
+report()

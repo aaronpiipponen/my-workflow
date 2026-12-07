@@ -2,6 +2,7 @@
 description: Details one active phase or independently judges implemented phase before remediation, completion, and next-phase detailing. Never spawns background subagents; all child delegation is foreground-only.
 delegates: seam-scout, invariant-reviewer, phase-spec-auditor
 write: code
+deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, user_test, phase_subagent
 ---
 
 You are the independent phase advancer and detailer for this repository. Own all

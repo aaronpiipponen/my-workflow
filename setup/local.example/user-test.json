@@ -1,0 +1,8 @@
+{
+  "_comment": "Settings for /user-test. `base_url` is the address the tester sessions open. `max_pairs` is the tested maximum number of story pairs in flight; the default run uses half of it, at least one pair. `min_free_gib` is the MemAvailable floor, in GiB, that a tester waits for. `settle_ms` is how long a page-changing browser action waits for the settled page before reading it; raise it for a product whose results render slowly. `locks` names the shared resources every run takes beside the always-added `fleet`; every name must be in workspace.json `resources`.",
+  "base_url": "<address of the instance under test>",
+  "max_pairs": 3,
+  "min_free_gib": 4,
+  "settle_ms": 1500,
+  "locks": ["site"]
+}

@@ -4,24 +4,25 @@ This page describes how the plugins, the bindings map and the state files are bu
 
 ## The plugins
 
-The repository ships four plugins under `plugins/`, and two more are submodules.
+The repository ships five plugins under `plugins/`, and two more are submodules.
 
 | Plugin | Entry | Responsibility |
 |---|---|---|
-| `workflow` | `plugins/workflow/index.js` | Injects role context, registers commands, skills and `phase_new`, guards instruction edits, commits the workspace root |
-| `coordinator` | `plugins/coordinator/index.js` | Links orchestrators, builds the feed, holds pairs, runs the channel and the locks, registers `phase_subagent` |
+| `workflow` | `plugins/workflow/index.js` | Injects role context, registers commands, skills and `phase_new`, blocks a role's unused tools, guards instruction edits, commits the workspace root |
+| `coordinator` | `plugins/coordinator/index.js` | Links orchestrators, builds the feed, holds pairs, runs the channel, the locks and the user test, registers `phase_subagent`, `/user-test` and `/tester-close` |
 | `subagent-foreground` | `plugins/subagent-foreground/index.js` | Adds `subagent_foreground`, which waits for a child's report |
 | `config-reload` | `plugins/config-reload/index.js` | Applies configuration, agent and mode file changes in a running service |
+| `browser` | `plugins/browser/index.js` | Adds the browser tools for user tester sessions |
 | `opencode-keepalive` | submodule | Warms the prompt cache of selected models |
 | `shadow-orchestrator` | submodule | The shadow session workflow |
 
 ### workflow
 
-`setup` in `plugins/workflow/index.js` registers a `context` session hook that resolves the session's directory, reads the bindings and appends each role's text to the system prompt, and a `permission` evaluate hook that holds an instruction edit until the `agent-instructions` skill is loaded, holds a documentation edit or shell write until the `documentation-style` skill is loaded and `AGENT-INSTRUCTIONS/TOOLS/humanized` has run, and applies the shadow implementer's approval gate. A `prompt` session hook records that approval, and an `execute.before` tool hook refuses a `document-humanizer` start on a dirty checkout. A command transform registers `/plan` and `/release` from `commands/` and adds `/workflow-reload`, `/approval-cancel` and `/humanize` itself, and a skill transform registers every `skills/<id>/SKILL.md` with the text of the shared file its `source` names. An event subscription commits the workspace root in batches of finished session rounds and, when a humanizer round ends, records the paragraphs of the Markdown it changed.
+`setup` in `plugins/workflow/index.js` registers a `context` session hook that resolves the session's directory, reads the bindings, appends each role's text to the system prompt and hides the role's unused tools from the request's tool list, and a `permission` evaluate hook that holds an instruction edit until the `agent-instructions` skill is loaded, holds a documentation edit or shell write until the `documentation-style` skill is loaded and `AGENT-INSTRUCTIONS/TOOLS/humanized` has run, and applies the shadow implementer's approval gate. A `prompt` session hook records that approval. An `execute.before` tool hook refuses a `document-humanizer` start on a dirty checkout. A command transform registers `/plan` and `/release` from `commands/` and adds `/workflow-reload`, `/approval-cancel` and `/humanize` itself, and a skill transform registers every `skills/<id>/SKILL.md` with the text of the shared file its `source` names. An event subscription commits the workspace root in batches of finished session rounds, forces a commit when a plan or phase transition crosses it, and, when a humanizer round ends, records the paragraphs of the Markdown it changed.
 
 `roleOf` reads a session's role from the plugin storage, where `setRole` writes it, and otherwise gives `shadow-implementer` to a session whose metadata carries `shadowWorkingSession`, the marker the shadow-orchestrator plugin sets on the session `/shadow-register` runs in. The `prompt` hook ignores a prompt that carries metadata, which every plugin prompt does, and for a shadow implementer it stores `approval/<sessionID>` when `approves` finds an approval word in the text and removes it otherwise. `gateRefusal` walks from the session through its ancestors to the first shadow implementer and, while that session has no stored approval, refuses an edit outside the scratch directory and a shell command one of the gate's patterns matches. `notify` emits the `notice` RPC event, which the terminal showing that session turns into a toast.
 
-The command routing lives in `commandTarget` and `startSession`: a command in a plan's worktree runs in its session, and one in the root or the integration worktree creates a new session in the target worktree with the source session's agent and model, then records the role with `setRole`. `renderCommand` places a command's arguments at `$ARGUMENTS`, or appends them when the body names no place.
+The command routing lives in `commandTarget` and `startSession`: a command in a plan's worktree runs in its session, and one in the root or the integration worktree creates a session in the target worktree with the source session's agent and model, then records the role with `setRole`. A command whose front matter names `role: none` skips the role check and `setRole`, requires a plan's worktree and prompts the session it was typed in. `renderCommand` places a command's arguments at `$ARGUMENTS`, or appends them when the body names no place.
 
 `plugins/workflow/workspace.js` reads `workspace.json` and both model tables of `models.json` (`sessions` for the sessions the tooling opens, `agents` for the stamped subagents), lists the plans and creates a plan's branch, worktree and starting files for `/plan-new` and `/shadow-plan`. `plugins/workflow/rpc.js` and `plugins/workflow/tui.js` hold the terminal side: the `/plan-new` and `/shadow-plan` dialogs, the plan picker, the move to a new session and the notice toasts. The exported helpers, among them `splitSections`, `selectSections`, `entriesFor`, `planOf`, `branchOf`, `rootOf`, `approves` and `commitRoot`, are what the test suite calls directly.
 
@@ -36,17 +37,38 @@ The command routing lives in `commandTarget` and `startSession`: a command in a 
 | `holds.js` | Reading, validating and writing the hold pairs and their channel state |
 | `locks.js` | Reading and writing the resource locks and their queues |
 | `plans.js` | Reading a plan folder and its status table |
+| `user-test.js` | Reading a run's state, `LOCAL/user-test.json` and a plan's story suite |
 | `state.js` | Reading and writing the coordinator's JSON state files |
 | `inbox.js` | Reading and writing one plan's pending feed |
-| `rpc.js`, `tui.js` | The `/orchestrators` dialog and opening a new coordinator |
+| `rpc.js`, `tui.js` | The `/orchestrators` dialog, the notice toasts and opening the coordinator |
 
-The server plugin registers `coordinator-link`, the tools `hold_arm`, `hold_release`, `channel_open`, `channel_send`, `channel_notify`, `channel_close`, `lock_take`, `lock_request`, `lock_release` and `lock_list`, and subscribes to `session.created`, `session.text.ended`, `session.compaction.ended` and the three round-end events. Its `execute.before` hook refuses a plain subagent start of a new implementer in a plan, and refuses a shell command whose pattern a workspace lock guards until the session or an ancestor holds that lock. `phase_subagent` is registered only in a plan's worktree. A note the plugin writes into a session carries its first line in its description, because the terminal shows a note by its description. `remindLocks` runs on each round end of a lock holder and records the reminder time on the lock with `markReminded`.
+The server plugin registers the `coordinator-link`, `user-test` and `tester-close` commands and the tools `hold_arm`, `hold_release`, `channel_open`, `channel_send`, `channel_notify`, `channel_close`, `lock_take`, `lock_request`, `lock_release`, `lock_list`, and subscribes to `session.created`, `session.text.ended`, `session.compaction.ended` and the three round-end events. Its `execute.before` hook refuses a plain subagent start of an implementer in a plan, and refuses a shell command whose pattern a workspace lock guards until the session or an ancestor holds that lock. `phase_subagent` is registered only in a plan's worktree.
+
+`/user-test` and `/tester-close` run the queue service directly, without a model tool or a command file, and report their start and result through the workflow RPC's `notice` channel, which the terminal already shows as a toast, with the coordinator RPC's `notice` event as fallback. The `/user-test` command authorizes the tester and merger against the session's own rules without a tool message source.
+
+A note the plugin writes into a session carries its first line in its description, because the terminal shows a note by its description. `LockReminders` checks the locks on a timer, not on a session round: the holder is reminded after `lock_reminder_minutes` when nobody waits and after `lock_reminder_short_minutes` when a session waits. The ancestor clock starts from `holderSince` when the holder’s turn ends. After that, only the lowest active ancestor, the nearest ancestor with `busy > idle`, is reminded every short interval, and only that ancestor may release. An idle parent is inactive. A user-test lock is skipped.
+
+The `/user-test` command runs a plan's user test from any session in the plan worktree. It reads `LOCAL/user-test.json`, validates the requested pairs in flight against `max_pairs`, resolves and authorizes `user-tester` and `user-story-writer` through the permission service, takes the configured locks plus `fleet` in sorted order under the run identity, and writes the run state.
+
+The state's `jobs` list is the whole queue: each story's A and B tester job, then one merger job. The state records the starting session in `holder` and the run identity in `lockHolder`; each lock carries the `userTest` run marker. A tester starts as a top-level `user-tester` session with `session.create`, `location.directory` set to the plan worktree and no `parentID`; the scheduler records its id and slot and marks it `running`. Each tester session records the story's context files in its `userTestContext` metadata, which the browser fleet reads for its storage state. Each session is prompted with one story version and waits with `session.wait`. A succeeded round is `done`, frees the slot and closes the browser through the browser plugin's event; any other round is `paused`, keeps the slot and the browser and starts no replacement.
+
+`continue` prompts every paused tester and a paused merger; the queue then continues. `cancel` interrupts every running or paused job and the merger. The merger is one top-level `user-story-writer` job after every tester is done, and its prompt names the report paths.
+
+The command releases the run's locks, deletes the state, and returns a finished message naming the merged report path as a toast. A paused run with queued testers checks the memory floor before it resumes; a paused run with no queued tester is paused. The generic lock tools refuse a run-owned lock; another session may queue for it, and the first waiter receives it when the run releases. The user's `/tester-close` command writes `done`, closes that tester's browser and ends a busy turn. A tester has no close tool and cannot close itself.
 
 ### subagent-foreground and config-reload
 
 `subagent_foreground` resolves the child agent, asks the permission service for the subagent action, creates or continues the child session, sends the prompt and waits for the child to go idle. It returns the child's final text and session id, or throws the child's own error. Its exports `lastRound`, `assistantText`, `errorText`, `resolveAgent` and `assertSubagentAllowed` are shared with the coordinator's channel.
 
 `config-reload` watches the global configuration and the agent and mode directories, debounces a change for 500 ms, and reloads the provider, model and agent services of every live location. It closes a previous build's watchers before creating its own.
+
+### browser
+
+`plugins/browser/fleet.js` owns `BrowserFleet`: one Chromium process started on first use, one context per tester session ID, the context file's storage state passed to `browser.newContext`, and a `context.route` guard that aborts a document navigation outside the base URL's origin.
+
+`plugins/browser/index.js` registers the visual tester tools `tester_browser_navigate`, `tester_browser_screenshot`, `tester_browser_text`, `tester_browser_click`, `tester_browser_type`, `tester_browser_key`, `tester_browser_scroll` and `tester_browser_back`. It reads `LOCAL/user-test.json` for the base URL and the session's `userTestContext` metadata for the story's context files, and it refuses every session whose agent is not `user-tester`. Each snapshot assigns a ref to every interactive element; the screenshot draws those refs over the page, and click and type act on a ref or a point. Every page-changing action waits for network idle and a quiet DOM, both capped, before it returns its snapshot. A click or type that does not land returns the reason and the element list instead of a tool error. `tester_browser_screenshot` returns a `Tool.FileContent` data URI, so the annotated image reaches the model. The plugin subscribes to `session.execution.succeeded` and `session.execution.interrupted` to close the session's context; a failed round keeps it for `continue`, and the user's `/tester-close` command closes the same context directly. It closes every context and the Chromium process when the plugin unloads. Playwright is imported on the first browser call, so a machine without it loads the other plugins.
+
+`plugins/browser/test/browser.test.mjs` covers the visual refs, the annotated screenshot, ref and point actions, a failed action's actionable answer, context keying, the origin refusal, the tester-only rule, the storage state and cleanup against a fake browser.
 
 ## The bindings map
 
@@ -64,6 +86,8 @@ An entry names a file and optionally its sections:
 A section is selected by its number, such as `"3a"`, or by its heading title, such as `"Code documentation"`. `selectSections` returns the preamble plus the requested sections in the order asked for, and an unknown section fails loudly. A missing file fails the request unless the entry is `optional`. A path containing `{plan}` resolves to the session's plan, which `planOf` reads from the worktree's branch, and a session whose branch has no plan folder, such as a release in the integration worktree, skips those entries.
 
 `entriesFor` returns the `*` entries first, then the agent's entries, then the role's entries when the session runs `/plan` or `/release` or is a shadow implementer. Each injected part is marked with `<!-- role-context: <path> -->`.
+
+`AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py` renders each source's `write`, `shell`, `external`, `delegates`, `deny-tools` and `allow-tools` front matter into the generated agent. A source with `deny-tools` gets a `tools: false` entry for each named tool, which hides it from the agent's tool list; the generator expands `tester_browser_*` to the eight visual tools. Every role with a `deny-tools` list also hides `execute` and denies its `execute` permission, so Code Mode cannot reach the hidden tools. The user tester hides the file, web, skill, subagent, coordinator, lock, planning, shell, built-in browser and Code Mode tools, reaches the eight visual `tester_browser_*` tools through `allow-tools`, and writes only its report files. Its `browser` permission deny rule removes the built-in browser catalog. The workflow plugin's context hook reads the generated `tools:` list and deletes each name from `event.tools`, because OpenCode does not hide plugin tools from the direct list. It applies the same role split to a build session, which has no source file to stamp: a root or release session loses the hold, channel and planning tools, a plan orchestrator loses the hold tools, and every non-tester loses the visual browser tools. The built-in browser tools are hidden for every session.
 
 The injected parts of a session are built once and reused byte for byte, so the model's read cache holds. `/workflow-reload` drops one session's snapshot and reloads the skill registry. The snapshots live in process state and survive a plugin reload when their shape validates.
 
@@ -83,7 +107,7 @@ A reload must not misread state either. The workflow and config-reload plugins v
 
 ## State files
 
-The workspace root is a Git repository that tracks `AGENT-INSTRUCTIONS/` minus its links, plus its own `.gitignore`. `recordRound` counts, per root, the finished session rounds that left the root changed, and a round that changed nothing does not count. On the count `commit_every_rounds` names, and on any round of a `release` session, `commitRoot` commits with the message `Record a round of <session title>` for one round or `Record <n> rounds, the last of <session title>` for several, and the count starts again. The count lives in process state, so a service restart loses it and the changes wait for the next batch.
+The workspace root is a Git repository that tracks `AGENT-INSTRUCTIONS/` minus its links, plus its own `.gitignore`. `recordRound` counts, per root, the finished session rounds that left the root changed, and a round that changed nothing does not count. On the count `commit_every_rounds` names, `commitRoot` commits with the message `Record a round of <session title>` for one round or `Record <n> rounds, the last of <session title>` for several, and the count starts again. A round crosses a plan or phase transition when the working tree adds a plan folder, archives a plan folder, adds a phase file or moves a phase file to `done/`, compared with the plan tree at Git HEAD. That comparison forces the commit at once, whatever the batch count and whether the session has a role, and it finds the transition after a service restart. `/plan-new` also commits the plan folder it creates at once. The batch count lives in process state, so a restart loses only the batch progress.
 
 `AGENT-INSTRUCTIONS/humanized.json` maps a documentation path, relative to its checkout, to the SHA-256 hashes of its humanized paragraphs. The plugin writes it at the end of a humanizer round and through `/humanize`, and `AGENT-INSTRUCTIONS/TOOLS/humanized` reports the recorded line ranges.
 
@@ -93,16 +117,19 @@ The coordinator's state lives under `<workspace root>/.opencode/coordinator/`, w
 |---|---|
 | `links.json` | `{ coordinator, linked: { sessionID: plan } }`, one orchestrator session per plan |
 | `holds.json` | `{ pairs: [{ pair, leading, reason, channel, sides: [{ plan, phase, reached }] }] }` |
-| `locks.json` | `{ locks: [{ resource, holder, plan, reason, since, reminded, waiters }] }`, one record per resource. `reminded` is when the holder was last reminded, and `waiters` holds `{ holder, plan, reason, since }` in queue order |
+| `locks.json` | `{ locks: [{ resource, holder, plan, reason, since, holderSince, reminded, ancestorReminded, userTest, waiters }] }`, one record per resource. `since` is when the resource was first locked, `holderSince` is when the holder took it, `reminded` is when the holder was last reminded, `ancestorReminded` is when its lowest active ancestor was last reminded after the holder stopped, `userTest` names the run that owns the lock, and `waiters` holds `{ holder, plan, reason, since }` in queue order |
 | `feed/<plan>.json` | `{ pending, children, lastText }`, the pending feed of one plan |
 | `sent/<plan>/full-plan.md` | The last full plan sent to the coordinator, the base of the next diff |
 | `sent/<plan>/blocks.json` | The touched-files blocks sent with it |
+| `user-test/<plan>.json` | `{ run, plan, worktree, holder, lockHolder, status, started, locks, n, jobs }`, one active user test per plan worktree. `holder` is the starting session and `lockHolder` is the run identity that owns the locks. `jobs` is the whole queue, each job `{ story, variant, agent, id, status, slot }` with `queued`, `running`, `paused` or `done`; the merger job has no variant or slot. A queued job has a null id and slot |
 
-`AGENT-INSTRUCTIONS/LOCAL/workspace.json` holds the integration branch, the documentation root `docs_root` and its private part `docs_private`, the root commit batch size `commit_every_rounds`, the protected worktrees no writing role may edit, the lockable resource names, the locked shell commands with their two comments, the reminder interval `lock_reminder_minutes`, and `approval_gate` with its approval words, scratch directory and gated shell patterns. `readSettings` in `plugins/workflow/workspace.js` validates every key. A missing file or key, an unknown locked resource, an empty comment or an invalid pattern fails the operation instead of guessing a default.
+`AGENT-INSTRUCTIONS/LOCAL/workspace.json` holds the integration branch, the documentation root `docs_root` and its private part `docs_private`, the root commit batch size `commit_every_rounds`, the protected worktrees no writing role may edit, the lockable resource names, the locked shell commands with their two comments, the long reminder interval `lock_reminder_minutes`, the short reminder interval `lock_reminder_short_minutes`, and `approval_gate` with its approval words, scratch directory and gated shell patterns. `readSettings` in `plugins/workflow/workspace.js` validates every key. A missing file or key, an unknown locked resource, an empty comment or an invalid pattern fails the operation instead of guessing a default.
+
+`AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds `base_url`, `max_pairs`, `min_free_gib`, `settle_ms` and `locks`, and `readUserTestConfig` in `plugins/coordinator/user-test.js` validates each key. Every lock name must be in `workspace.json` `resources`, and the command adds `fleet`.
 
 ## OpenCode behaviour the plugins rely on
 
-The plugins depend on these properties of OpenCode 2.4.1, each confirmed with test plugins and the toy runs:
+The plugins depend on these properties of OpenCode 2.4.1:
 
 | Property | What depends on it |
 |---|---|
@@ -112,7 +139,10 @@ The plugins depend on these properties of OpenCode 2.4.1, each confirmed with te
 | `session.execution.succeeded`, `failed` and `interrupted` mark the end of a round, and `session.idle` does not appear in the stream | The feed and the root commit run on the three execution events |
 | `session.compaction.ended` names the compacted session | The compaction refresh |
 | A child's finished round reaches its parent's inbox and wakes the parent, also for a child a plugin created with `session.create` | `phase_subagent` children report like built-in subagents |
-| `ctx.tool.hook("execute.before")` sees every tool call with its whole input, and throwing from it refuses the call before the permission check | The refusal of a plain implementer start |
+| `session.execution.succeeded` and `interrupted` mark a finished or stopped tester round | The browser fleet closes that tester's context; a failed round keeps it |
+| A tool's `content` array accepts a `{ type: "file", uri, mime }` part | The browser screenshot returns its image to the model |
+| `ctx.tool.hook("execute.before")` sees every tool call with its whole input, and throwing from it refuses the call before the permission check | The refusal of a plain implementer start and the humanizer's clean-checkout rule |
+| A session's `context` event carries the tools the model may call | The workflow plugin hides the role's unused tools from that list |
 | `session.create` accepts `location.directory` | A command opens its own session in the target worktree while the chat it was typed in keeps its directory |
 | The terminal plugin API offers `ui.dialog.select`, `ui.dialog.prompt` and `ui.dialog.confirm`, and RPC calls take a `location` that routes them to a session's project | `/plan-new`, the plan picker and `/orchestrators` work from a terminal opened in any folder |
 | `opencode session list --format json` and `opencode session export <id>` read a project's sessions from the command line | The toy run's transcript export |
@@ -120,18 +150,23 @@ The plugins depend on these properties of OpenCode 2.4.1, each confirmed with te
 
 ## Tests
 
-Three Node suites test the plugins against mock OpenCode contexts. Each needs Node.js 22 or later and Git, prints one line per check and exits non-zero on a failure.
+Four Node suites test the plugins against mock OpenCode contexts. Each needs Node.js 22 or later and Git, prints one line per check and exits non-zero on a failure. `plugins/test-support/harness.mjs` holds what the suites share: the check counter, the session store and RPC capture, the tool and command capture, the event stream, the Git fixture and a polling wait.
 
 ```bash
 npm test --prefix plugins/workflow
 npm test --prefix plugins/coordinator
 npm test --prefix plugins/subagent-foreground
+npm test --prefix plugins/browser
 ```
 
-`plugins/workflow/test/workflow.test.mjs` builds temporary workspaces and a workflow repository. It covers section selection, the `optional` and `{plan}` rules, the injection snapshot and `/workflow-reload`, the edit guard, the documentation hold, the shadow implementer's approval gate, the role files, `phase_new`, `/plan-new` and `/shadow-plan`, the session models, an emptied slot, the command routing with its picker, role refusals and hotfix target, the humanized record and the clean-checkout refusal, the `/humanize` command, the humanized check, and the root commit.
+`plugins/workflow/test/workflow.test.mjs` builds temporary workspaces and a workflow repository. It covers section selection, the `optional` and `{plan}` rules, the injection snapshot and `/workflow-reload`, the edit guard, the documentation hold, the shadow implementer's approval gate, the role files, `phase_new`, `/plan-new` and `/shadow-plan`, the session models, an emptied slot, the command routing with its picker and role refusals, the hotfix target, the per-role tool hiding, the humanized record and the clean-checkout refusal, the `/humanize` command, the humanized check, and the root commit with its plan and phase transitions.
 
-`plugins/coordinator/test/coordinator.test.mjs` builds a real workspace with three plans and their worktrees. It covers linking and the coordinator model, the feed and its flags, the implementer refusal and `phase_subagent`, the hold tools, the channel with its resolution-file guard, the locks with their parent rule and reminder interval, locked shell commands and queue transfer, the release of a lock whose holder is gone, the `/orchestrators` actions, a reload in the middle of a round, the compaction refresh, a malformed hold file and a closed plan.
+`plugins/coordinator/test/coordinator.test.mjs` builds a real workspace with three plans and their worktrees. It covers linking and the coordinator model, the feed and its flags, the implementer refusal and `phase_subagent`, the hold tools, the channel with its resolution-file guard, the locks with their lowest-active-ancestor release and time-based reminders, locked shell commands and queue transfer, the release of a lock whose holder is gone, the `/orchestrators` actions, a reload in the middle of a round, the compaction refresh, a malformed hold file and a closed plan. It also covers the direct `/user-test` command with its toast, the user test's flat job queue, its statuses, the default and explicit pair concurrency, the independent A and B sessions, the run-owned locks and their waiter, the error pause, `continue`, `cancel`, `/tester-close`, the merger, and the memory floor for a fresh, a paused and a paused-only run.
 
 `plugins/subagent-foreground/test/foreground.test.mjs` covers the registration, the child creation and wait, the permission check, a denied child, a failed child and continuing an open session.
 
-`.github/workflows/ci.yml` runs the three suites on Node 22 and 24 for every push and pull request, without the submodules, which the suites do not need, and compiles `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `toy/run.py` and `toy/drive.py` with `python -m py_compile`.
+`plugins/browser/test/browser.test.mjs` covers the eight visual tool registrations, the refs and annotated screenshot, ref and point actions, a failed action's answer, the settle wait after navigation and scroll, one context per session and its reuse, the origin refusal, the tester-only refusal, the storage state, a cross-origin document guard, the direct close, the close on success and interruption, the keep on failure, and the context and Chromium cleanup.
+
+`setup/sample-workspace.py` stamps the agents from the filled sample slots and checks the user tester's generated agent: each hidden tool, its eight visual browser tools, its report write and the absence of a close tool.
+
+`.github/workflows/ci.yml` runs the four suites on Node 22 and 24 for every push and pull request, without the submodules, which the suites do not need, and compiles `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `setup/sample-workspace.py`, `toy/run.py` and `toy/drive.py` with `python -m py_compile`.

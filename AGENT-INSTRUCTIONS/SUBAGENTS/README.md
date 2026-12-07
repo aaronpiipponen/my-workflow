@@ -40,7 +40,10 @@ orchestrator retains product intent and workflow state.
 - Within serial plan orchestration, `phase-implementer` is sole implementation writer and
   `phase-advancer` is sole completion/remediation/detailing writer, including initial
   active-phase detail. Orchestrator creates scoped `full-plan.md`, then invokes these roles
-  serially and never delegates same phase to both concurrently.
+  serially and never delegates same phase to both concurrently. The orchestrator starts one
+  `user-story-writer` child after scoping to write the plan's user story suite, and the
+  `/user-test` command starts detached `user-tester` sessions and one `user-story-writer`
+  merge session.
 - `phase-implementer` may delegate only to read-only `phase-implementation-reviewer` sessions.
   `phase-advancer` may delegate only to its declared read-only
   scouts/reviewers/auditors. New tasks start fresh; continuations follow the session rules below.
@@ -140,6 +143,12 @@ tracked evidence, never bypass the reader boundary.
   blocked active phase, or audits implemented phase while reusing passing evidence on
   unchanged revision, prepares remediation or completion, and details exactly one next
   phase. Review mode runs after required user-specific test.
+- `user-story-writer` - OpenCode-only writer of one plan's user story suite, started by the plan
+  orchestrator after `full-plan.md` is scoped, and the merger of a finished `/user-test` run. It
+  writes only under the plan's `user-stories/`.
+- `user-tester` - OpenCode-only tester of one story version, started as a detached session by
+  `/user-test`. It acts as the person in the story through the visual browser fleet, writes only
+  its own report and never reads project files.
 
 ### The release
 
@@ -165,8 +174,11 @@ subscription provider lacks the requested model. Ask instead.
 Each canonical source has `description` frontmatter plus prompt body. OpenCode is the only harness.
 Read-only sources declare `access: read-only`; a writing source declares `write: <capability>`; a source that runs commands
 declares `shell: <capability>`; a source that writes outside the workspace declares
-`external: <capability>`; roles that delegate declare bounded `delegates`; `mode` defaults to
-`subagent`. The capability values live in the workspace's
+`external: <capability>`; a source that must not reach named tools declares `deny-tools`, which
+hides each named tool from the generated agent's tool list, and names any extra tools it reaches in
+`allow-tools`; roles that delegate declare bounded
+`delegates`; `mode` defaults to `subagent`, and a source that also runs as a top-level session
+declares `mode: all`. The capability values live in the workspace's
 `AGENT-INSTRUCTIONS/LOCAL/workflow.toml`; the generator expands each pattern, including its
 workspace-absolute form, and writes the model, the mode and every permission rule into generated
 frontmatter. A capability that does not exist in `workflow.toml` fails the stamp rather than

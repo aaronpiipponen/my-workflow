@@ -92,7 +92,7 @@ The command writes both halves' summaries once both hotfixes finish, or at the s
 
 ### The baseline
 
-The baseline is one plain session with no workflow plugin. It works in a checkout of the seed's `seed/main` branch with a standalone `AGENTS.md` and a `plans.md` that holds the three toy plans. The roadmap covers the three areas of the raytracer, their tests, and one documentation and README release at the end. Its final message ends with the line `ALL PLANS COMPLETE`.
+The baseline is one plain session with no workflow plugin. It works in a checkout of the seed's `seed/main` branch with a standalone `AGENTS.md` and a `plans.md` that holds the three toy plans. The plan covers the three areas of the raytracer, their tests, and one documentation and README release at the end. Its final message ends with the line `ALL PLANS COMPLETE`.
 
 ### Holds, channels and locks
 

@@ -2,10 +2,10 @@
 
 `setup/setup-workspace.py` copies every file here into `AGENT-INSTRUCTIONS/LOCAL/` in a workspace
 root, where it becomes the workspace's own, and never overwrites one afterwards. Every slot except this file,
-`workflow.toml`, `models.json`, `workspace.json` and `ui-reference.md` reaches agents by injection, `publish.md` into the
+`workflow.toml`, `models.json`, `workspace.json`, `user-test.json` and `ui-reference.md` reaches agents by injection, `publish.md` into the
 `/release` session and `shadow-implementer.md` into the shadow implementer; agents read `ui-reference.md` through the
 `ui-building` skill, and `/shadow-plan` also copies `shadow-scope.md` into a new shadow plan's `scope.md`. `project.md` is injected to every agent and is silent while
-empty; `workflow.toml`, `models.json` and `workspace.json` are read by the tooling.
+empty; `workflow.toml`, `models.json`, `workspace.json` and `user-test.json` are read by the tooling.
 
 The files are the root templates for the workspace's own files. A workspace fills its copies; this
 directory holds the unfilled structural form. `<...>` marks a fact only the workspace can supply.
@@ -25,7 +25,8 @@ file, not a template.
 |---|---|
 | `workflow.toml` | the named permission capabilities a role declares |
 | `models.json` | the model and variant each agent runs on, and each session the workflow opens for `/plan`, `/release` and `/shadow-plan` |
-| `workspace.json` | the integration branch, the documentation root and its private part, how many changed rounds go into one root commit, the shared resources plans lock one at a time, the shell commands each lock guards and how often a holder is reminded, and the shadow implementer's approval words, scratch directory and gated shell commands |
+| `workspace.json` | the integration branch, the documentation root and its private part, how many changed rounds go into one root commit, the shared resources plans lock one at a time, including the `fleet` resource every user test takes, the shell commands each lock guards and how often a holder is reminded, and the shadow implementer's approval words, scratch directory and gated shell commands |
+| `user-test.json` | the address under test, the tested maximum number of story pairs in flight, the memory floor a tester waits for, the page settle time before a browser action is read back, and the shared resources every user test takes beside `fleet` |
 | `project.md` | the workspace's own sources of truth, named for every agent |
 | `repo-rules-domain.md` | the workspace's product, hard invariants, code style and named exceptions |
 | `gates.md` | the verification gate commands and the conditional-gate table |

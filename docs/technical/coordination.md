@@ -68,7 +68,7 @@ A held plan can change. When a held phase leaves the status table or turns `not 
 
 ## Shared resources
 
-A workspace names its shared resources, such as a deployed instance, a worker machine or a heavy-job memory slot, in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`, and declares which shell commands each lock guards and how often a holder is reminded. These are the file's lock keys beside its integration branch:
+A workspace names its shared resources, such as a deployed instance, a worker machine or a heavy-job memory slot, in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`, and declares which shell commands each lock guards and the long and short intervals for a holder's reminder. These are the file's lock keys beside its integration branch:
 
 ```json
 {
@@ -89,13 +89,18 @@ A matching shell command is refused before it runs unless the session, or an anc
 
 A session takes a free lock with `lock_take` and a reason, and releases it with `lock_release` as soon as the work is done. `lock_request` takes a free lock or queues behind its holder, first in, first out. When the lock is released, the first waiting session receives it and is woken with `LOCK GRANTED`; a waiter whose session ended or was archived is dropped. `lock_list` shows the holder and the queue.
 
-A child session works under a lock its parent or an earlier ancestor holds, so an orchestrator can take a machine for its implementer. Only the holder or its parent releases a lock. While a lock is held, a `LOCK REMINDER` follows a round of its holder:
+A child session works under a lock its parent or an earlier ancestor holds, so an orchestrator can take a machine for its implementer. The holder always releases its own lock. After the holder stops, only its lowest active ancestor may release it. Reminders are time-based, not tied to a session round:
 
-- A child holder's round reminds its parent every time.
-- A top-level holder's round reminds the holder while another session waits for the lock.
-- Otherwise the holder is reminded once `lock_reminder_minutes` have passed since it took the lock or was last reminded.
+- The holder is reminded after the long interval `lock_reminder_minutes` when nobody waits.
+- The holder is reminded every short interval `lock_reminder_short_minutes` when another session waits.
+- A session is active while it is working (`busy > idle`). It is inactive when its turn ends. An idle parent counts as inactive.
+- While the holder runs, no ancestor is reminded.
+- The ancestor clock starts when the holder’s turn ends after it took the lock (`holderSince`). If it has not ended a turn since then, no ancestor is reminded.
+- After that, the lowest active ancestor is reminded every short interval until release. The ancestors above it are not reminded.
+- The same lowest active ancestor is the only ancestor that may release the lock. No other ancestor may.
+- A user-test lock sends no reminder and no session may release it.
 
-The reminder names the queue size when sessions wait. The terminal shows the reminder's first line as the note's label. A holder session that was deleted or archived can release nothing, so before any lock tool or locked command reads the locks, each lock whose holder is gone is released and handed to the first live waiter, who is woken with `LOCK GRANTED`.
+The reminder names the queue size when sessions wait. A user test holds its locks under its run identity, marked on each lock record as `userTest`, and the run state records that identity in `lockHolder`. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's success or cancel releases it. A pause keeps it. The terminal shows the reminder's first line as the note's label. A holder session that was deleted or archived can release nothing, so before any lock tool or locked command reads the locks, each lock whose holder is gone is released and handed to the first live waiter, who is woken with `LOCK GRANTED`.
 
 The hook guards only the commands declared in `locked_commands`. A command no entry matches, a direct edit, or a command a person runs outside OpenCode is not blocked.
 
@@ -104,7 +109,7 @@ The hook guards only the commands declared in `locked_commands`. A command no en
 | A resource the workspace does not name | Refused, with the workspace's resource list |
 | An empty reason | Refused |
 | A resource another session holds | Refused, naming the holder, its plan, the time and the reason |
-| A release by a session that is neither holder nor its parent | Refused, naming the holder |
+| A release by a session that is neither the holder nor an ancestor of it | Refused, naming the holder |
 | A matching shell command while the session does not hold the lock | Refused with the entry's comment, and the holder when another session holds it |
 
 ## Reliability

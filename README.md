@@ -42,8 +42,8 @@ The rules themselves live in this one repository and reach every workspace throu
 ## What exists in the project
 
 - `AGENT-INSTRUCTIONS/` holds the shared rules, the plan templates, the subagent sources and the SVG renderer and documentation tools every workspace links.
-- `commands/` holds the `/plan` and `/release` orchestrator prompts.
-- `plugins/` holds the runtime plugins: role context, coordination, foreground subagents, configuration reload, and the keepalive and shadow orchestrator submodules.
+- `commands/` holds the `/plan` and `/release` orchestrator prompts; the coordinator registers `/user-test` and `/tester-close` directly.
+- `plugins/` holds the runtime plugins: role context, coordination, foreground subagents, configuration reload, the browser fleet for user testers, and the keepalive and shadow orchestrator submodules.
 - `skills/` holds the procedure skills, whose content is the shared rule text itself.
 - `setup/` holds the machine and workspace setup scripts and the templates of each workspace's own slots.
 - `toy/` holds the toy project harness: creating, driving and recording test runs.
@@ -77,6 +77,10 @@ A real overlap becomes a hold pair: each plan stops before its overlapping phase
 
 A workspace names its shared resources, such as a deployed instance or a worker machine, and the shell commands each lock guards. A matching command is refused until the session or an ancestor holds the lock. A held lock can be queued for with `lock_request` and transfers to the first waiter on release, a reminder follows a lock that stays held, at once when another session waits and at most once per configured interval otherwise, and a lock whose session is gone is released.
 
+### User stories and user tests
+
+A plan carries a user story suite: for each user-visible outcome, an A story with the starting context and goal and a B story with detailed steps and expected results. The plan orchestrator starts one `user-story-writer` child after its full plan is scoped. The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree, and the direct command works one flat queue: each story's A and B tester jobs, then a merger job. Each tester is a detached session that drives the product in its own visual browser context, opens from the story's saved browser state when it has one, and acts on the numbered refs drawn over an annotated screenshot. A run takes the workspace's locks under its own run identity, including the fleet, and starts a tester only while enough memory is free. A tester that ends with an error is paused with its slot and browser, and `continue` resumes it. The merger writes one report that lists each problem as a candidate with a suggested kind, and the user approves or drops each one before remediation.
+
 ### Release, merge and hotfix
 
 A release reviews and fixes the public changes, merges the plan branch into the integration branch, resolves conflicts with earlier plans by their shared designs and done contracts, runs the gates and closes the plan. Its documentation work ends with a readability pass that restructures the pages without changing their facts. Releases run one at a time, and the user makes every public commit and push. `/release` in the integration worktree is a hotfix with no plan.
@@ -98,7 +102,7 @@ The [documentation](/docs/README.md) has the user guide, the technical pages, th
 | Layer | Technology | Role |
 |---|---|---|
 | Agent runtime | OpenCode 2.4.1 | Runs the orchestrator, coordinator and subagent sessions |
-| Plugins | Node.js 22, ES modules | Inject role context, coordinate plans, wait for children |
+| Plugins | Node.js 22, ES modules | Inject role context, coordinate plans, wait for children, drive a browser fleet |
 | Workflow text | Markdown and JSON | Rules, bindings, commands and skills |
 | Setup and toy harness | Python 3 | Machine wiring, workspace links, run creation, driving and recording |
 | Diagrams and logo | Hand-written SVG | Documentation visuals |

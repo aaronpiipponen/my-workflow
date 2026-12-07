@@ -75,5 +75,13 @@ export const Coordinator = {
         additionalProperties: false,
       },
     },
+    notice: {
+      schema: {
+        type: "object",
+        properties: { sessionID: { type: "string" }, message: { type: "string" } },
+        required: ["sessionID", "message"],
+        additionalProperties: false,
+      },
+    },
   },
 }

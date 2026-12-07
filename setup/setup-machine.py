@@ -11,11 +11,11 @@ global plugins off and on again.
 
 It does these things and nothing else:
 
-- checks that the two imported plugins are checked out (the submodules), and copies each plugin's
-  ``config.example.json`` to ``config.json`` when that file is absent;
+- checks that every plugin directory is checked out (the submodules included), and copies each
+  plugin's ``config.example.json`` to ``config.json`` when that file is absent;
 - creates the workflow plugin's ``bindings.json`` from its example when absent, because the list of
   governed workspaces is machine state;
-- adds the six local plugin entries to the global ``~/.config/opencode/opencode.json`` if they are
+- adds the seven local plugin entries to the global ``~/.config/opencode/opencode.json`` if they are
   missing, and removes a skills entry for this repository's ``skills/``, which the workflow plugin
   registers itself, after backing the file up.
 
@@ -60,6 +60,9 @@ PLUGINS = {
     },
     "coordinator": {
         "path": ROOT / "plugins" / "coordinator",
+    },
+    "browser": {
+        "path": ROOT / "plugins" / "browser",
     },
 }
 

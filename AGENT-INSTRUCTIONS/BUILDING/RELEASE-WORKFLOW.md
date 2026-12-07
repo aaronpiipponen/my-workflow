@@ -97,8 +97,10 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    `docs-pass.md` item is resolved or reported. See "Audit rounds" for which kind of round each
    repeat is.
 8. **Private push, merge and closure.** Push the plan's branch. When a plan is open and the user
-   approves each: merge the plan's branch into the integration branch, then close and archive the
-   plan (`../PLANS/README.md`, "Archive"), then push the integration branch. The integration branch
+   approves each: merge the plan's branch into the integration branch, then in the workspace root
+   move the plan's `user-stories/` folder with `git mv` to
+   `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/`, close and archive the plan
+   (`../PLANS/README.md`, "Archive"), then push the integration branch. The integration branch
    is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` and checked out in its own worktree, the
    sibling folder of the same name; merge there with `git merge --no-ff <plan>`. Other plans may
    have merged since this plan began, so the merge can conflict: resolve each conflict by the

@@ -73,8 +73,13 @@ export function readSettings(root) {
   if (!Number.isInteger(settings.commit_every_rounds) || settings.commit_every_rounds < 1) {
     throw new Error(`${file}: "commit_every_rounds" must be a whole number of rounds, 1 or more`)
   }
-  if (typeof settings.lock_reminder_minutes !== "number" || !(settings.lock_reminder_minutes > 0)) {
-    throw new Error(`${file}: "lock_reminder_minutes" must be a number of minutes above 0`)
+  for (const key of ["lock_reminder_minutes", "lock_reminder_short_minutes"]) {
+    if (typeof settings[key] !== "number" || !(settings[key] > 0)) {
+      throw new Error(`${file}: "${key}" must be a number of minutes above 0`)
+    }
+  }
+  if (settings.lock_reminder_short_minutes >= settings.lock_reminder_minutes) {
+    throw new Error(`${file}: "lock_reminder_short_minutes" must be shorter than "lock_reminder_minutes"`)
   }
   const gate = settings.approval_gate
   if (!gate || typeof gate !== "object" || Array.isArray(gate)) {

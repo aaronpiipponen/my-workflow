@@ -1,0 +1,17 @@
+{
+  "name": "opencode-browser",
+  "version": "0.1.0",
+  "description": "Headless Chromium browser tools for detached user tester sessions",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "scripts": {
+    "test": "node test/browser.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2"
+  },
+  "license": "MIT"
+}

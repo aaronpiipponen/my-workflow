@@ -7,9 +7,10 @@ Usage::
 The workspace check treats a slot that still equals its template as unfilled, which every freshly
 created workspace is. This script creates one in a temporary directory, fills each slot with
 placeholder values and the bound section headings, stamps the agents from those slots and then runs
-``setup-workspace.py --check`` on it. A failure there is a real defect in the links, the slot
-templates, the section bindings or the agent generation, and it is reported as this script's exit
-code. The temporary workspace is removed afterwards.
+``setup-workspace.py --check`` on it. It also reads the stamped user story tester and writer and
+checks the hidden tools and permissions their sources declare. A failure there is a real defect in the links, the
+slot templates, the section bindings or the agent generation, and it is reported as this script's
+exit code. The temporary workspace is removed afterwards.
 """
 
 from __future__ import annotations
@@ -45,8 +46,77 @@ PLACEHOLDERS = (
 )
 
 
+# The tools a user story tester must never reach, named by its `deny-tools` frontmatter.
+DENY_TOOLS = (
+    "read",
+    "glob",
+    "grep",
+    "webfetch",
+    "websearch",
+    "skill",
+    "subagent",
+    "subagent_foreground",
+    "hold_arm",
+    "hold_release",
+    "channel_open",
+    "channel_send",
+    "channel_notify",
+    "channel_close",
+    "lock_take",
+    "lock_request",
+    "lock_release",
+    "lock_list",
+    "phase_subagent",
+    "phase_new",
+    "user_test",
+    "shell",
+    "browser",
+    "execute",
+)
+# The visual browser tools the tester reaches.
+BROWSER_TOOLS = (
+    "tester_browser_navigate",
+    "tester_browser_click",
+    "tester_browser_type",
+    "tester_browser_screenshot",
+    "tester_browser_text",
+    "tester_browser_key",
+    "tester_browser_scroll",
+    "tester_browser_back",
+)
+
+
 def run(*args: str, cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, *args], cwd=cwd, text=True, capture_output=True)
+
+
+def agent_findings(workspace: Path) -> list[str]:
+    """Check the permissions stamped for the user story writer and tester."""
+    agents = workspace / ".opencode" / "agents"
+    tester = agents / "user-tester.md"
+    writer = agents / "user-story-writer.md"
+    if not tester.is_file() or not writer.is_file():
+        return ["NEEDS (the user story agents were not stamped)"]
+    findings = []
+    text = tester.read_text(encoding="utf-8")
+    for tool in DENY_TOOLS:
+        if tool == "browser":
+            if '  - action: browser\n    resource: "*"\n    effect: deny' not in text:
+                findings.append("NEEDS (user-tester does not hide the built-in browser)")
+            continue
+        if f"  {tool}: false" not in text:
+            findings.append(f"NEEDS (user-tester does not hide {tool})")
+    for tool in BROWSER_TOOLS:
+        if f'  - action: {tool}\n    resource: "*"\n    effect: allow' not in text:
+            findings.append(f"NEEDS (user-tester cannot reach {tool})")
+    if "tester_close" in text:
+        findings.append("NEEDS (user-tester can close itself)")
+    if 'resource: "AGENT-INSTRUCTIONS/PLANS/*/user-stories/*/*/report-*.md"' not in text:
+        findings.append("NEEDS (user-tester cannot edit its report)")
+    writer_text = writer.read_text(encoding="utf-8")
+    if "mode: all" not in writer_text or 'resource: "AGENT-INSTRUCTIONS/PLANS/*/user-stories/**"' not in writer_text:
+        findings.append("NEEDS (user-story-writer is missing its mode or its suite write)")
+    return findings
 
 
 def fill(workspace: Path) -> None:
@@ -65,6 +135,10 @@ def fill(workspace: Path) -> None:
         workflow = workflow.replace(placeholder, value)
     (local / "workflow.toml").write_text(workflow, encoding="utf-8")
     (local / "workspace.json").write_text("{}\n", encoding="utf-8")
+    (local / "user-test.json").write_text(
+        json.dumps({"base_url": "http://localhost:8080", "max_pairs": 2, "min_free_gib": 0.5, "locks": []}, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 def main() -> int:
@@ -96,6 +170,12 @@ def sample() -> int:
             sys.stderr.write(stamped.stdout + stamped.stderr)
             print("sample-workspace: stamping the agents failed", file=sys.stderr)
             return stamped.returncode
+        problems = agent_findings(workspace)
+        if problems:
+            for problem in problems:
+                print(problem)
+            print("sample-workspace: the stamped user story agents miss their permissions", file=sys.stderr)
+            return 1
         checked = run(str(SETUP / "setup-workspace.py"), "--check", str(workspace), cwd=WORKFLOW)
         failures = [line for line in checked.stdout.splitlines() if not line.startswith(("ok", "local", "unused"))]
         for line in failures:

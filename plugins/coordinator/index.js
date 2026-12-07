@@ -16,6 +16,7 @@ import path from "node:path"
 
 import { assertSubagentAllowed, assistantText, errorText, lastRound, resolveAgent } from "../subagent-foreground/index.js"
 import { branchOf, planOf, rootOf } from "../workflow/index.js"
+import { workflowNotice } from "../workflow/notify.js"
 import { coordinatorModel, readSettings } from "../workflow/workspace.js"
 import { planChanges, planSnapshot, reportSummary, unlistedFiles } from "./feed.js"
 import {
@@ -35,10 +36,21 @@ import {
   sidesOf,
 } from "./holds.js"
 import { readInbox, writeInbox } from "./inbox.js"
-import { describeLocks, markReminded, readLocks, releaseLock, requestLock, takeLock } from "./locks.js"
+import { describeLocks, isUserTestLock, readLocks, releaseLock, requestLock, takeLock } from "./locks.js"
 import { phaseStatuses, planDir } from "./plans.js"
+import { LockReminders, lowestActiveAncestor, REMINDER_CHECK_MS } from "./reminders.js"
 import { Coordinator } from "./rpc.js"
 import { linkSession, readLinks, sessionOfPlan, unlinkSession } from "./state.js"
+import {
+  availableMemoryGiB,
+  clearUserTest,
+  readUserTest,
+  readUserTestConfig,
+  storyPairs,
+  storyRoot,
+  userTestJobs,
+  writeUserTest,
+} from "./user-test.js"
 
 // Both subagent tools start a child; in a plan, `phase_subagent` starts every phase implementer.
 const SUBAGENT_TOOLS = new Set(["subagent", "subagent_foreground"])
@@ -70,9 +82,17 @@ export default {
       return { session, directory, root, plan: planOf(directory) }
     }
     // A note in a session's conversation that does not start a turn. The terminal shows only the
-    // description, so it carries the note's first line.
+    // description, so it carries the note's first line. Agent-state notes only: command results
+    // use notify, so they never enter a conversation.
     const note = (sessionID, text) =>
       ctx.session.synthetic({ sessionID, text, description: `coordinator: ${text.split("\n")[0]}`, resume: false })
+    // A result for the person, shown as a toast by the terminal showing the session. The workflow
+    // RPC channel already has that listener; the coordinator event is the fallback.
+    const notify = async (sessionID, message) => {
+      if (await workflowNotice(location, sessionID, message)) return
+      if (rpc?.events?.emit) await rpc.events.emit("notice", { sessionID, message })
+      else console.log(`coordinator: no terminal to show the notice for ${sessionID}: ${message}`)
+    }
     // A message that starts or queues a turn.
     const tell = (sessionID, text) => ctx.session.prompt({ sessionID, text, metadata: METADATA })
 
@@ -189,6 +209,9 @@ export default {
     // any lock is read, so an abandoned lock never blocks the workspace.
     const releaseAbandoned = async (root) => {
       for (const held of readLocks(root)) {
+        // A user test owns its locks under the run id, which is no session; only its own success or
+        // cancel path releases them.
+        if (isUserTestLock(held)) continue
         if (!(await gone(held.holder))) continue
         const waiters = await liveWaiters(held)
         const next = waiters.shift() ?? null
@@ -220,8 +243,9 @@ export default {
         const held = locks.find((lock) => lock.resource === resource)
         if (held && (held.holder === event.sessionID || ancestors.includes(held.holder))) continue
         if (held) {
+          const owner = held.userTest ? `user test ${held.userTest}` : `session ${held.holder}`
           refused.push(
-            `LOCK REQUIRED: "${resource}"\n${entry.comment_held}\nHeld by session ${held.holder} (plan ${held.plan ?? "none"}) since ${held.since}: ${held.reason}.`,
+            `LOCK REQUIRED: "${resource}"\n${entry.comment_held}\nHeld by ${owner} (plan ${held.plan ?? "none"}) since ${held.since}: ${held.reason}.`,
           )
         } else {
           refused.push(`LOCK REQUIRED: "${resource}"\n${entry.comment_free}`)
@@ -301,28 +325,21 @@ export default {
         save()
         await flush(locationRoot, locationPlan)
       }
-      await remindLocks(sessionID)
     }
-    // A child that ends a round still holding a lock always reminds its parent, which may have to
-    // release it. A session's own long work reminds it only while another session waits, or once per
-    // configured interval.
-    const remindLocks = async (sessionID) => {
-      const held = readLocks(locationRoot).filter((lock) => lock.holder === sessionID)
-      if (!held.length) return
-      const session = await info(sessionID)
-      if (session?.location?.directory !== location) return
-      const queued = held.reduce((count, lock) => count + (Array.isArray(lock.waiters) ? lock.waiters.length : 0), 0)
-      const now = new Date()
-      if (!session.parentID && !queued) {
-        const interval = readSettings(locationRoot).lock_reminder_minutes * 60_000
-        if (held.every((lock) => now - new Date(lock.reminded ?? lock.since) < interval)) return
-      }
-      markReminded(locationRoot, sessionID, now)
-      const names = held.map((lock) => `"${lock.resource}"`).join(", ")
-      const target = session.parentID ?? sessionID
-      const whose = session.parentID ? `Your child session ${sessionID} (${session.agent}) finished a round and still holds` : "You still hold"
-      const waiting = queued ? ` ${queued} session(s) are queued; releasing grants the first.` : ""
-      await note(target, `LOCK REMINDER: ${whose} ${names}. Release each with lock_release as soon as the work that needs it is done.${waiting}`)
+    let reminderTimer = null
+    if (locationRoot) {
+      const reminders = new LockReminders({
+        root: locationRoot,
+        location,
+        settings: () => readSettings(locationRoot),
+        existing,
+        liveWaiters,
+        note,
+      })
+      reminderTimer = setInterval(() => {
+        reminders.tick().catch((error) => console.error(`coordinator: lock reminder failed: ${error.message}`))
+      }, REMINDER_CHECK_MS)
+      reminderTimer.unref?.()
     }
     // A worktree whose plan was archived while no round of its orchestrator ended still holds the
     // link; its instance, which no longer finds the plan, closes it when it loads.
@@ -450,7 +467,38 @@ export default {
           } catch (error) {
             text = `The coordinator link failed: ${error.message}`
           }
-          await note(sessionID, text)
+          await notify(sessionID, text)
+        },
+      })
+      editor.add({
+        name: "user-test",
+        description:
+          "Run, resume or cancel this plan's user test. Without an argument it uses half of max_pairs, at least one pair.",
+        execute: async ({ sessionID, prompt }) => {
+          const argument = (prompt?.text ?? "").trim()
+          const mode = argument.toLowerCase()
+          let text
+          try {
+            if (mode === "continue") text = await continueUserTest({ sessionID })
+            else if (mode === "cancel") text = await cancelUserTest({ sessionID })
+            else text = await startUserTest(argument, { sessionID })
+          } catch (error) {
+            text = `The user test failed: ${error.message}`
+          }
+          await notify(sessionID, text)
+        },
+      })
+      editor.add({
+        name: "tester-close",
+        description: "Close this tester job, close its browser and end its turn",
+        execute: async ({ sessionID }) => {
+          let text
+          try {
+            text = await closeTester(sessionID)
+          } catch (error) {
+            text = `The tester close failed: ${error.message}`
+          }
+          await notify(sessionID, text)
         },
       })
     })
@@ -505,6 +553,418 @@ export default {
           `finishes. Send it any further detail or requirement with the subagent tool, agent ${HELD_AGENT} and sessionID ${created.id}.`,
         metadata: { sessionID: created.id, phase },
       }
+    }
+
+    // A user test takes the run's locks, starts detached tester sessions, waits for them and has the
+    // report merged. The state lives per plan worktree, so `continue` and `cancel` find the run.
+    const releaseRunLocks = async (root, holder, resources) => {
+      for (const resource of [...resources].reverse()) {
+        const held = readLocks(root).find((lock) => lock.resource === resource)
+        if (!held || held.holder !== holder) continue
+        const waiters = await liveWaiters(held)
+        const next = waiters.shift() ?? null
+        const { granted } = releaseLock(root, { resource, caller: holder, next, waiters })
+        if (granted) await grant(granted)
+      }
+    }
+    // Take every named lock in sorted order under the run's identity. The run owns them, so no
+    // session can release or transfer them.
+    const takeRunLocks = async (root, { names, plan, run }) => {
+      const { resources } = readSettings(root)
+      for (const resource of names) {
+        if (!resources.includes(resource)) {
+          throw new Error(`"${resource}" from LOCAL/user-test.json is not in workspace.json "resources"`)
+        }
+      }
+      const taken = []
+      try {
+        for (const resource of [...new Set(names)].sort()) {
+          takeLock(root, { resource, holder: run, plan, reason: `user test ${run}`, userTest: run })
+          taken.push(resource)
+        }
+      } catch (error) {
+        await releaseRunLocks(root, run, taken)
+        throw error
+      }
+      return taken
+    }
+    const testerPrompt = (story, suffix, reportPath, config, plan) => {
+      const lines = [
+        `Test the ${suffix} version of the user story ${story.story} for the ${plan} plan.`,
+        "",
+        suffix === "A" ? story.a : story.b,
+        "",
+        `Base URL: ${config.base_url}`,
+        ...(story.context.length
+          ? [
+              "",
+              `Browser context files, already loaded by the browser (do not read them):\n${story.context.map((file) => `- ${file}`).join("\n")}`,
+            ]
+          : []),
+        "",
+        `Write your report to \`${reportPath}\`, relative to this worktree.`,
+      ]
+      return lines.join("\n")
+    }
+    // The queue is one flat `jobs` list. The scheduler fills free tester slots from it, pauses on a
+    // failed job, starts the merger once every tester is done, and ends when the merger is done.
+    const jobWorktree = async (sessionID) => {
+      const workspace = await workspaceOf(sessionID)
+      if (!workspace.plan) throw new Error("/user-test runs only in a plan's worktree")
+      return workspace
+    }
+    const reportPathOf = (root, plan) => path.join(storyRoot(root, plan), "report.md")
+    const reportRelative = (plan) => path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", "report.md")
+    const mergerPrompt = ({ plan, stories, reportPath }) => {
+      const reports = stories.flatMap((story) => [
+        `- ${story.story} A: ${path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", story.story, "report-A.md")}`,
+        `- ${story.story} B: ${path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", story.story, "report-B.md")}`,
+      ])
+      return [
+        `Merge the user test reports for the ${plan} plan into ${reportPath}.`,
+        "",
+        "Report files:",
+        ...reports,
+        "",
+        "Read each report. Write the merged list exactly as the injected user-stories guidance shows.",
+      ].join("\n")
+    }
+    const pauseResult = (state) => {
+      const paused = state.jobs
+        .filter((job) => job.status === "paused")
+        .map((job) => (job.agent === "user-story-writer" ? "the merger" : `the ${job.variant} tester for ${job.story}`))
+      const reason = paused.length ? `: ${paused.join(", ")} ended with an error` : ""
+      return `User test ${state.run} paused${reason}. The run keeps its state and locks; run /user-test continue after the problem is fixed, or stop it with /user-test cancel.`
+    }
+    const freeSlot = (state) => {
+      const used = new Set(
+        state.jobs.filter((job) => job.agent === "user-tester" && job.slot !== null).map((job) => job.slot),
+      )
+      for (let slot = 0; slot < 2 * state.n; slot += 1) {
+        if (!used.has(slot)) return slot
+      }
+      throw new Error(`user test ${state.run} has no free tester slot`)
+    }
+    // One round has ended: success is done and frees the slot; any error is paused and keeps it. A
+    // manual close already wrote done, so its recorded status wins and the round changes nothing.
+    const settleTester = async (root, plan, id) => {
+      await ctx.session.wait({ sessionID: id })
+      const state = readUserTest(root, plan)
+      const job = state?.jobs.find((entry) => entry.id === id)
+      if (!state || job?.status !== "running") return
+      const { idle } = lastRound(await ctx.session.context({ sessionID: id }))
+      const succeeded = idle?.outcome === "succeeded"
+      if (succeeded) {
+        job.status = "done"
+        job.slot = null
+      } else {
+        job.status = "paused"
+      }
+      writeUserTest(root, plan, state)
+    }
+    const settleMerger = async (root, plan) => {
+      const state = readUserTest(root, plan)
+      const job = state?.jobs.find((entry) => entry.agent === "user-story-writer")
+      if (!state || job?.status !== "running") return
+      await ctx.session.wait({ sessionID: job.id })
+      const latest = readUserTest(root, plan)
+      if (!latest) return
+      const target = latest.jobs.find((entry) => entry.agent === "user-story-writer")
+      if (target?.status !== "running") return
+      const { idle } = lastRound(await ctx.session.context({ sessionID: target.id }))
+      target.status = idle?.outcome === "succeeded" ? "done" : "paused"
+      writeUserTest(root, plan, latest)
+    }
+    // Every started job has one waiting round; the scheduler waits on a race of them, so one settle
+    // never overwrites another's read of the state file.
+    const waits = new Map()
+    const watch = (id, settle) => {
+      if (waits.has(id)) return waits.get(id)
+      const promise = settle().finally(() => waits.delete(id))
+      waits.set(id, promise)
+      return promise
+    }
+    const startTester = async ({ root, plan, directory, config, state, job, story, agent }) => {
+      const created = await ctx.session.create({
+        agent: agent.id,
+        location: { directory },
+        title: `User test ${job.variant}: ${job.story}`,
+        metadata: { userTestContext: story.context },
+      })
+      if (!created?.id) throw new Error(`the ${job.variant} tester session for ${job.story} was not created`)
+      job.id = created.id
+      job.status = "running"
+      job.slot = freeSlot(state)
+      writeUserTest(root, plan, state)
+      await ctx.session.prompt({
+        sessionID: created.id,
+        text: testerPrompt(
+          story,
+          job.variant,
+          path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", job.story, `report-${job.variant}.md`),
+          config,
+          plan,
+        ),
+      })
+      watch(created.id, () => settleTester(root, plan, created.id))
+    }
+    const startMerger = async ({ root, plan, directory, state, stories, reportPath, agent }) => {
+      const job = state.jobs.find((entry) => entry.agent === "user-story-writer")
+      const created = await ctx.session.create({ agent: agent.id, location: { directory }, title: `User test merge: ${plan}` })
+      if (!created?.id) throw new Error("the merger session was not created")
+      job.id = created.id
+      job.status = "running"
+      writeUserTest(root, plan, state)
+      await ctx.session.prompt({ sessionID: created.id, text: mergerPrompt({ plan, stories, reportPath }) })
+      watch(created.id, () => settleMerger(root, plan))
+    }
+    const driveUserTest = async ({ root, plan, directory, config, state, stories, tester, writer }) => {
+      const byName = new Map(stories.map((story) => [story.story, story]))
+      const reportPath = reportPathOf(root, plan)
+      const reportRelative = path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", "report.md")
+      while (true) {
+        const current = readUserTest(root, plan)
+        if (!current) return { cancelled: true }
+        state = current
+        const testers = state.jobs.filter((job) => job.agent === "user-tester")
+        const merger = state.jobs.find((job) => job.agent === "user-story-writer")
+        const running = testers.filter((job) => job.status === "running")
+        const paused = testers.filter((job) => job.status === "paused")
+        const queued = testers.filter((job) => job.status === "queued")
+        let freed = false
+        for (const job of testers) {
+          if (job.status === "done" && job.slot !== null) {
+            job.slot = null
+            freed = true
+          }
+        }
+        if (freed) writeUserTest(root, plan, state)
+
+        // A paused run with queued testers still needs one to start, so the memory floor applies
+        // before the paused return; a paused run with nothing queued stays paused.
+        if (!running.length && queued.length && availableMemoryGiB() < config.min_free_gib) {
+          throw new Error(`MemAvailable is below min_free_gib (${config.min_free_gib} GiB); free memory before the user test`)
+        }
+        if (!running.length && paused.length) return { paused: true, state }
+
+        if (!running.length && !queued.length) {
+          if (merger.status === "queued") {
+            await startMerger({ root, plan, directory, state, stories, reportPath: reportRelative, agent: writer })
+            continue
+          }
+          if (merger.status === "paused") return { paused: true, state }
+          if (merger.status === "running") {
+            await watch(merger.id, () => settleMerger(root, plan))
+            continue
+          }
+          if (!existsSync(reportPath)) {
+            throw new Error(`the user test merger finished without writing ${reportPath}`)
+          }
+          await releaseRunLocks(root, state.lockHolder, state.locks ?? [])
+          clearUserTest(root, plan)
+          return { report: reportPath }
+        }
+
+        while (queued.length && running.length + paused.length < 2 * state.n) {
+          if (availableMemoryGiB() < config.min_free_gib) {
+            if (!running.length) {
+              throw new Error(`MemAvailable is below min_free_gib (${config.min_free_gib} GiB); free memory before the user test`)
+            }
+            break
+          }
+          const job = queued.shift()
+          const story = byName.get(job.story)
+          if (!story) throw new Error(`user test job names no story: ${job.story}`)
+          await startTester({ root, plan, directory, config, state, job, story, agent: tester })
+          running.push(job)
+        }
+        if (running.length) {
+          await Promise.race(running.map((job) => watch(job.id, () => settleTester(root, plan, job.id))))
+        }
+      }
+    }
+    // Stop every started job, release the run's locks and delete its state after a scheduler error.
+    const failUserTest = async (root, plan, state) => {
+      const current = readUserTest(root, plan)
+      for (const job of current?.jobs ?? []) {
+        if (!job.id || (job.status !== "running" && job.status !== "paused")) continue
+        try {
+          await ctx.session.interrupt({ sessionID: job.id })
+        } catch (failure) {
+          console.error(`coordinator: interrupting ${job.id} after the user test failed also failed: ${failure.message}`)
+        }
+      }
+      await releaseRunLocks(root, state.lockHolder, state.locks ?? [])
+      clearUserTest(root, plan)
+    }
+    // The /user-test command has no tool message context; authorize the child agent against the
+    // session's own permission rules, with the session's agent as the default.
+    const assertUserTestAgent = async (sessionID, child) => {
+      try {
+        await ctx.permission.assert({
+          sessionID,
+          action: "subagent",
+          resources: [child.id],
+          save: [child.id],
+        })
+      } catch (error) {
+        throw new Error(`/user-test may not start agent ${child.id}: ${errorText(error)}`, { cause: error })
+      }
+    }
+    const startUserTest = async (argument, context) => {
+      const { root, directory, plan } = await jobWorktree(context.sessionID)
+      const active = readUserTest(root, plan)
+      if (active) {
+        throw new Error(
+          `a user test is already running for ${plan} (${active.run}, started ${active.started}); use /user-test continue or /user-test cancel`,
+        )
+      }
+      const config = readUserTestConfig(root)
+      const text = (argument ?? "").trim()
+      const n = text ? Number(text) : Math.max(1, Math.floor(config.max_pairs / 2))
+      if (!/^\d+$/.test(text || "1") || n < 1) {
+        throw new Error('/user-test takes a story pair count, "continue" or "cancel"')
+      }
+      if (n > config.max_pairs) {
+        throw new Error(`N=${n} is above max_pairs=${config.max_pairs} in LOCAL/user-test.json`)
+      }
+      const stories = storyPairs(root, plan)
+      if (!stories.length) {
+        throw new Error(`no user stories under ${storyRoot(root, plan)}; write <epic>/<story>/A.md and B.md first`)
+      }
+      const tester = await resolveAgent(ctx, "user-tester")
+      await assertUserTestAgent(context.sessionID, tester)
+      const writer = await resolveAgent(ctx, "user-story-writer")
+      await assertUserTestAgent(context.sessionID, writer)
+      const run = `ut-${Date.now()}`
+      const names = [...new Set([...config.locks, "fleet"])]
+      const locks = await takeRunLocks(root, { names, plan, run })
+      const state = {
+        run,
+        plan,
+        worktree: directory,
+        holder: context.sessionID,
+        lockHolder: run,
+        status: "running",
+        started: new Date().toISOString(),
+        locks,
+        n,
+        jobs: userTestJobs(stories),
+      }
+      try {
+        writeUserTest(root, plan, state)
+        const pairCount = `${n} pair${n === 1 ? "" : "s"} in flight`
+        const storyCount = `${stories.length} stor${stories.length === 1 ? "y" : "ies"} queued`
+        await notify(context.sessionID, `User test ${run} started: ${pairCount}, ${storyCount}.`)
+        const result = await driveUserTest({ root, plan, directory, config, state, stories, tester, writer })
+        if (result.cancelled) return `User test ${run} was cancelled. Its partial reports stay beside the stories.`
+        if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
+        return `User test ${run} finished. Report: ${reportRelative(plan)}`
+      } catch (error) {
+        await failUserTest(root, plan, state)
+        throw error
+      }
+    }
+    const continueUserTest = async (context) => {
+      const { root, directory, plan } = await jobWorktree(context.sessionID)
+      const state = readUserTest(root, plan)
+      if (!state) throw new Error(`no user test is running for ${plan}; start one with /user-test`)
+      const paused = state.jobs.filter((job) => job.status === "paused")
+      if (!paused.length) throw new Error(`user test ${state.run} has no paused job to continue`)
+      const tester = await resolveAgent(ctx, "user-tester")
+      await assertUserTestAgent(context.sessionID, tester)
+      const writer = await resolveAgent(ctx, "user-story-writer")
+      await assertUserTestAgent(context.sessionID, writer)
+      for (const job of paused) {
+        job.status = "running"
+        writeUserTest(root, plan, state)
+        try {
+          await ctx.session.prompt({ sessionID: job.id, text: "continue" })
+        } catch (error) {
+          job.status = "paused"
+          writeUserTest(root, plan, state)
+          throw error
+        }
+      }
+      let result
+      try {
+        result = await driveUserTest({
+          root,
+          plan,
+          directory,
+          config: readUserTestConfig(root),
+          state,
+          stories: storyPairs(root, plan),
+          tester,
+          writer,
+        })
+      } catch (error) {
+        await failUserTest(root, plan, state)
+        throw error
+      }
+      if (result.cancelled) return `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
+      if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
+      return `User test ${state.run} finished. Report: ${reportRelative(plan)}`
+    }
+    const cancelUserTest = async (context) => {
+      const { root, plan } = await jobWorktree(context.sessionID)
+      const state = readUserTest(root, plan)
+      if (!state) throw new Error(`no user test is running for ${plan}`)
+      const gone = []
+      try {
+        for (const job of state.jobs) {
+          if (!job.id || (job.status !== "running" && job.status !== "paused")) continue
+          try {
+            await ctx.session.interrupt({ sessionID: job.id })
+          } catch (error) {
+            // A session that already ended has no round left to interrupt; the rest still must stop.
+            gone.push(job.id)
+            console.error(`coordinator: interrupting ${job.id} during cancel failed: ${error.message}`)
+          }
+        }
+      } finally {
+        await releaseRunLocks(root, state.lockHolder, state.locks ?? [])
+        clearUserTest(root, plan)
+      }
+      const already = gone.length ? ` Sessions already gone: ${gone.join(", ")}.` : ""
+      return `Cancelled user test ${state.run}; its partial reports stay beside the stories.${already}`
+    }
+    // The user's /tester-close command calls this directly. No tester tool exists, so a tester
+    // cannot close itself.
+    const closeTester = async (sessionID) => {
+      const { root, plan, session } = await workspaceOf(sessionID)
+      if (session?.agent !== "user-tester") throw new Error("/tester-close runs only in a user-tester session")
+      if (!plan) throw new Error("/tester-close runs only in a plan's worktree")
+      const state = readUserTest(root, plan)
+      if (!state) throw new Error(`no user test is running for ${plan}`)
+      const job = state.jobs.find((entry) => entry.agent === "user-tester" && entry.id === sessionID)
+      if (!job) throw new Error("this tester session is not a job of the run")
+      const closeBrowser = async () => {
+        try {
+          const { closeTesterBrowser } = await import("../browser/fleet.js")
+          await closeTesterBrowser(sessionID)
+        } catch (error) {
+          console.error(`coordinator: closing the tester browser of ${sessionID} failed: ${error.message}`)
+        }
+      }
+      // A second close on a finished job is a no-op, not another interrupt of an idle session.
+      if (job.status === "done") {
+        await closeBrowser()
+        return `The ${job.variant} tester for ${job.story} is already closed.`
+      }
+      job.status = "done"
+      writeUserTest(root, plan, state)
+      await closeBrowser()
+      // The command itself runs outside the tester's model turn. End a busy turn after the command
+      // result is delivered; a paused tester has no turn left to end.
+      if ((session?.time?.busy ?? 0) > (session?.time?.idle ?? 0)) {
+        setTimeout(() => {
+          ctx.session
+            .interrupt({ sessionID })
+            .catch((error) => console.error(`coordinator: ending the closed tester ${sessionID} failed: ${error.message}`))
+        }, 0)
+      }
+      return `Closed the ${job.variant} tester for ${job.story}; the run continues.`
     }
 
     await ctx.tool.transform((editor) => {
@@ -728,8 +1188,9 @@ export default {
               return `Granted: you may use "${result.lock.resource}" now, under the lock your parent session ${result.lock.holder} holds. That session releases it.`
             }
             const holder = result.lock
+            const owner = holder.userTest ? `user test ${holder.userTest}` : `session ${holder.holder}`
             return (
-              `Queued for "${resource}" behind session ${holder.holder} (plan ${holder.plan ?? "none"}) since ${holder.since}: ${holder.reason}. ` +
+              `Queued for "${resource}" behind ${owner} (plan ${holder.plan ?? "none"}) since ${holder.since}: ${holder.reason}. ` +
               `You are position ${result.position}; you will be woken with LOCK GRANTED when it is released.`
             )
           },
@@ -738,16 +1199,35 @@ export default {
       editor.add(
         tool(
           "lock_release",
-          "Release a resource lock this session or one of its children holds. The first waiting session receives it.",
+          "Release a resource lock this session holds, or a lock held by an inactive descendant when this session is its lowest active ancestor. The first waiting session receives it.",
           { resource: { type: "string", description: "Resource name." } },
           async ({ resource }, sessionID) => {
             const { root } = await workspaceOf(sessionID)
             await releaseAbandoned(root)
             const held = readLocks(root).find((lock) => lock.resource === resource)
-            const holderParent = held ? (await info(held.holder))?.parentID : undefined
+            if (isUserTestLock(held)) {
+              throw new Error(`"${resource}" belongs to user test ${held.userTest}; only the run's success or cancel releases it`)
+            }
+            const ancestors = []
+            if (held && held.holder !== sessionID) {
+              const holder = await existing(held.holder)
+              if (!holder) throw new Error(`the holder of "${resource}" is gone`)
+              if ((holder.time?.busy ?? 0) > (holder.time?.idle ?? 0)) {
+                throw new Error(`the holder of "${resource}" is still working; only it may release the lock`)
+              }
+              const holderSince = Date.parse(held.holderSince ?? held.since)
+              if (!(Number(holder.time?.idle ?? 0) > holderSince)) {
+                throw new Error(`the holder of "${resource}" has not ended a turn since taking the lock; only it may release the lock`)
+              }
+              const ancestor = await lowestActiveAncestor(holder, existing)
+              if (!ancestor || ancestor.id !== sessionID) {
+                throw new Error(`"${resource}" is held by an inactive descendant; only its lowest active ancestor may release it`)
+              }
+              ancestors.push(sessionID)
+            }
             const waiters = held ? await liveWaiters(held) : []
             const next = waiters.shift() ?? null
-            const { granted } = releaseLock(root, { resource, caller: sessionID, holderParent, next, waiters })
+            const { granted } = releaseLock(root, { resource, caller: sessionID, ancestors, next, waiters })
             if (!granted) return `Released "${resource}".`
             await grant(granted)
             return `Released "${resource}"; granted to session ${granted.holder}.`
@@ -763,6 +1243,9 @@ export default {
       )
     })
 
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      if (reminderTimer) clearInterval(reminderTimer)
+    }
   },
 }

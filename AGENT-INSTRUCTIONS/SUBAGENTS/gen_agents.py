@@ -4,7 +4,8 @@ Canonical prompts live in ``AGENT-INSTRUCTIONS/SUBAGENTS/<name>.md`` (shipped by
 workflow repository) and ``AGENT-INSTRUCTIONS/LOCAL/roles/<name>.md`` (roles a workspace adds
 for itself). Model assignments live in the workspace's ``AGENT-INSTRUCTIONS/LOCAL/models.json``. Permission patterns live in ``LOCAL/workflow.toml`` as named capabilities; a role
 names a capability and the generator expands it, including each pattern's absolute forms in the
-workspace root and in every worktree.
+workspace root and in every worktree. A role that names the tools it never uses in ``deny-tools``
+gets one deny rule for each, beside the write, shell and subagent capabilities it keeps.
 
 The agents are stamped into the workspace root's ``.opencode/agents/``, which OpenCode also reads
 for sessions in the worktrees below it.
@@ -83,6 +84,53 @@ def _delegates_for(metadata):
     return [value.strip() for value in metadata.get("delegates", "").split(",") if value.strip()]
 
 
+def _deny_tools_for(metadata):
+    return [value.strip() for value in metadata.get("deny-tools", "").split(",") if value.strip()]
+
+
+def _allow_tools_for(metadata):
+    return [value.strip() for value in metadata.get("allow-tools", "").split(",") if value.strip()]
+
+
+# The visual tool group a role's `deny-tools` names. The other groups in the role table are
+# written as their exact tool names, so only this wildcard needs expanding.
+TOOL_GROUPS = {
+    "tester_browser_*": [
+        "tester_browser_navigate",
+        "tester_browser_click",
+        "tester_browser_type",
+        "tester_browser_screenshot",
+        "tester_browser_text",
+        "tester_browser_key",
+        "tester_browser_scroll",
+        "tester_browser_back",
+    ],
+}
+
+
+def _hidden_tools_for(metadata):
+    """Expand a role's `deny-tools` into the exact tools its agent file hides.
+
+    Code Mode can reach a hidden tool unless the role hides `execute` too.
+    """
+    hidden = []
+    for tool in _deny_tools_for(metadata):
+        hidden.extend(TOOL_GROUPS.get(tool, [tool]))
+    if hidden:
+        hidden.append("execute")
+    return sorted(set(hidden))
+
+
+def _yaml_key(name):
+    return f'"{name}"' if any(character in name for character in "*?[]") else name
+
+
+def _validate_tool_patterns(name, tools):
+    for tool in tools:
+        if not re.fullmatch(r"[A-Za-z0-9_*-]+", tool):
+            raise ValueError(f"{name}.md: invalid tool name or pattern '{tool}'")
+
+
 PARTIAL_MARKER = re.compile(r"^<!-- partial: ([a-z0-9-]+) -->$", re.M)
 
 
@@ -145,8 +193,10 @@ def _expanded(patterns):
 
 
 def _permission_rule(action, resource, effect):
+    # `*` is a YAML alias marker, so the catch-all action is quoted.
+    rendered = '"*"' if action == "*" else action
     return [
-        f"  - action: {action}",
+        f"  - action: {rendered}",
         f'    resource: "{resource}"',
         f"    effect: {effect}",
     ]
@@ -239,9 +289,23 @@ def render_opencode(name, metadata, body, assignment, workflow):
         f"mode: {mode}",
         f"model: {model}",
     ]
+    hidden = _hidden_tools_for(metadata)
+    if hidden:
+        frontmatter.append("tools:")
+        for tool in hidden:
+            frontmatter.append(f"  {_yaml_key(tool)}: false")
     # OpenCode evaluates an ordered rule list and the last matching rule wins, so every
-    # catch-all deny precedes its specific allows.
+    # deny precedes the role's specific allows. The built-in browser is a Code Mode namespace;
+    # its `browser` deny rule removes the catalog from the agent.
     permissions = []
+    if "browser" in hidden:
+        permissions.extend(_permission_rule("browser", "*", "deny"))
+    if "execute" in hidden:
+        permissions.extend(_permission_rule("execute", "*", "deny"))
+    allowed_tools = _allow_tools_for(metadata)
+    _validate_tool_patterns(name, allowed_tools)
+    for tool in allowed_tools:
+        permissions.extend(_permission_rule(tool, "*", "allow"))
     if readonly:
         permissions.extend(_permission_rule("edit", "*", "deny"))
         permissions.extend(_permission_rule("write", "*", "deny"))

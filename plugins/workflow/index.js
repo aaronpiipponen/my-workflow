@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
 import { paragraphHash, paragraphs, readRecord, recordMarkdown, writeRecord } from "./humanized.js"
+import { setWorkflowNotice } from "./notify.js"
 import { Workflow } from "./rpc.js"
 import { createPlan, listPlans, readSettings, sessionModel } from "./workspace.js"
 
@@ -39,8 +40,42 @@ const HUMANIZER_TOOL = "AGENT-INSTRUCTIONS/TOOLS/humanized"
 const STYLE_GUIDE_FILE = "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md"
 const SUBAGENT_TOOLS = new Set(["subagent", "subagent_foreground"])
 const SHELL_TOOLS = new Set(["shell", "bash"])
-// The release closes plans, so its rounds are committed at once instead of in a batch.
-const RELEASE_ROLE = "release"
+const HOLD_TOOLS = ["hold_arm", "hold_release"]
+const CHANNEL_TOOLS = ["channel_open", "channel_send", "channel_notify", "channel_close"]
+const PHASE_TOOLS = ["phase_subagent", "phase_new"]
+// The workflow tools a build session does not see, by the role it runs.
+const HIDDEN_BUILD_TOOLS = {
+  root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "user_test", "execute"]),
+  plan: new Set([...HOLD_TOOLS, "user_test", "execute"]),
+  release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "user_test", "execute"]),
+}
+
+/** The tools a build session with `role` does not see. */
+export function hiddenBuildTools(role) {
+  const row = role === "plan" ? "plan" : role === "release" ? "release" : role ? null : "root"
+  return row ? HIDDEN_BUILD_TOOLS[row] : new Set()
+}
+
+const hiddenToolsCache = new Map()
+
+/** The tools a stamped agent's generated `tools:` list hides, read from its agent file. */
+export function hiddenToolsForAgent(root, agent) {
+  if (!agent) return new Set()
+  const file = path.join(root, ".opencode", "agents", `${agent}.md`)
+  if (!existsSync(file)) return new Set()
+  const stat = statSync(file)
+  const key = `${file}:${stat.mtimeMs}:${stat.size}`
+  if (hiddenToolsCache.has(key)) return hiddenToolsCache.get(key)
+  const text = readFileSync(file, "utf8")
+  const block = /^tools:\n([\s\S]*?)^(?:permissions:|---)/m.exec(text)?.[1] ?? ""
+  const tools = new Set()
+  for (const line of block.split("\n")) {
+    const match = /^  "?([^":]+)"?: false$/.exec(line)
+    if (match) tools.add(match[1])
+  }
+  hiddenToolsCache.set(key, tools)
+  return tools
+}
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/
 const SECTION_HEADING = /^##\s+(.+)$/
 const NUMBERED_HEADING = /^(\d+[a-z]?)\.\s+(.*)$/
@@ -416,6 +451,79 @@ export function loadEntry(workspace, entry, plan = null) {
   return selectSections(text, entry.sections, file)
 }
 
+/** Every tracked or untracked file under the workspace's plan folder, as repository paths. */
+export function planTree(root) {
+  const files = new Set()
+  const walk = (directory, prefix) => {
+    if (!existsSync(directory)) return
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const relative = `${prefix}/${entry.name}`
+      if (entry.isDirectory()) walk(path.join(directory, entry.name), relative)
+      else if (entry.isFile()) files.add(relative)
+    }
+  }
+  walk(path.join(root, "AGENT-INSTRUCTIONS", "PLANS"), "AGENT-INSTRUCTIONS/PLANS")
+  return files
+}
+
+/** The files under the plan folder at Git HEAD; an unborn HEAD holds none. */
+export function headPlanTree(root) {
+  try {
+    execFileSync("git", ["-C", root, "rev-parse", "--verify", "-q", "HEAD"], { stdio: "ignore" })
+  } catch {
+    return new Set()
+  }
+  const output = execFileSync("git", ["-C", root, "ls-tree", "-r", "--name-only", "HEAD", "--", "AGENT-INSTRUCTIONS/PLANS"], {
+    encoding: "utf8",
+  })
+  return new Set(output.split("\n").filter(Boolean))
+}
+
+/**
+ * The plan and phase transitions between Git HEAD and the working tree.
+ *
+ * A plan folder added, a plan folder archived, a phase file added and a phase file moved to
+ * `done/` each force a root commit. Comparing with HEAD keeps the trigger after a service restart.
+ */
+export function planTransitions(root) {
+  const head = headPlanTree(root)
+  const work = planTree(root)
+  const planName = (file) => /^AGENT-INSTRUCTIONS\/PLANS\/([^/]+)\//.exec(file)?.[1] ?? null
+  const planNames = (files) =>
+    new Set([...files].map(planName).filter((name) => name && name !== "archive" && name !== "shared"))
+  const headPlans = planNames(head)
+  const workPlans = planNames(work)
+  const phaseName = (file) => /^AGENT-INSTRUCTIONS\/PLANS\/([^/]+)\/phases\/([^/]+)\.md$/.exec(file)
+  const doneName = (file) => /^AGENT-INSTRUCTIONS\/PLANS\/([^/]+)\/phases\/done\/([^/]+)\.md$/.exec(file)
+  const phases = (files) => {
+    const result = new Set()
+    for (const file of files) {
+      const match = phaseName(file)
+      if (match && match[1] !== "archive" && match[1] !== "shared") result.add(`${match[1]}/${match[2]}`)
+    }
+    return result
+  }
+  const done = (files) => {
+    const result = new Set()
+    for (const file of files) {
+      const match = doneName(file)
+      if (match && match[1] !== "archive" && match[1] !== "shared") result.add(`${match[1]}/${match[2]}`)
+    }
+    return result
+  }
+  const transitions = []
+  if ([...workPlans].some((name) => !headPlans.has(name))) transitions.push("plan creation")
+  if ([...headPlans].some((name) => !workPlans.has(name) && work.has(`AGENT-INSTRUCTIONS/PLANS/archive/${name}/full-plan.md`))) {
+    transitions.push("plan closure")
+  }
+  const headPhases = phases(head)
+  const workPhases = phases(work)
+  if ([...workPhases].some((phase) => !headPhases.has(phase))) transitions.push("phase creation")
+  const workDone = done(work)
+  if ([...headPhases].some((phase) => !workPhases.has(phase) && workDone.has(phase))) transitions.push("phase compaction")
+  return transitions
+}
+
 /**
  * Commit every change in the workspace root, which keeps the plans' history.
  *
@@ -602,6 +710,15 @@ export default {
       const directory = await workspaceOf(event.sessionID)
       if (!directory || !governs(directory)) return
       const role = await roleOf(event.sessionID)
+      // The tool list is built per request; hide the tools this agent and role do not use.
+      if (event.tools) {
+        const root = rootOf(directory)
+        const hidden = event.agent === "build" ? hiddenBuildTools(role) : root ? hiddenToolsForAgent(root, event.agent) : new Set()
+        for (const name of Object.keys(event.tools)) {
+          if (name.startsWith("tester_browser_") && event.agent !== "user-tester") delete event.tools[name]
+          else if (hidden.has(name)) delete event.tools[name]
+        }
+      }
       const key = `${event.sessionID}|${directory}|${event.agent}|${role ?? ""}`
       let parts = injections.get(key)
       if (!parts) {
@@ -737,9 +854,9 @@ export default {
     const location = ctx.location?.directory ?? ""
 
     // Every plugin instance receives every session's events, so each counts only the sessions in its
-    // own location. The root is committed on every Nth round that changed it, and on every release
-    // round, since a release closes plans. Commits to one root run one at a time, since worktrees
-    // share the root; the count is per root for the same reason.
+    // own location. The root is committed on every Nth round that changed it, and at once when the
+    // round crosses a plan or phase transition. Commits to one root run one at a time, since
+    // worktrees share the root; the count is per root for the same reason.
     const commits = state.commits
     const rounds = state.rounds
     const recordRound = async (sessionID) => {
@@ -749,15 +866,18 @@ export default {
       if (!root) return
       const { stdout } = await run("git", ["-C", root, "status", "--porcelain"])
       if (!stdout.trim()) return
+      const transitions = planTransitions(root)
       const count = (rounds.get(root) ?? 0) + 1
-      const release = (await roleOf(sessionID)) === RELEASE_ROLE
-      if (!release && count < readSettings(root).commit_every_rounds) {
+      if (!transitions.length && count < readSettings(root).commit_every_rounds) {
         rounds.set(root, count)
         return
       }
       rounds.set(root, 0)
       const info = await ctx.session.get({ sessionID })
-      const message = count === 1 ? `Record a round of ${info?.title || sessionID}` : `Record ${count} rounds, the last of ${info?.title || sessionID}`
+      const title = info?.title || sessionID
+      const detail = transitions.length ? ` (${transitions.join(", ")})` : ""
+      const message =
+        count === 1 ? `Record a round of ${title}${detail}` : `Record ${count} rounds, the last of ${title}${detail}`
       const previous = commits.get(root) ?? Promise.resolve()
       const next = previous.then(() => commitRoot(root, message))
       // The chain only orders commits; this round's failure is reported through `await next`.
@@ -803,6 +923,7 @@ export default {
     // `/plan-new` and `/shadow-plan`, typed in the terminal UI, create a plan; the method answers
     // with a message, because a thrown error reaches the terminal UI without its text. A shadow plan
     // also opens the user's working session in its worktree, where they register the shadow.
+    let clearNotice = null
     if (typeof ctx.rpc?.register === "function") {
       rpc = await ctx.rpc.register(Workflow, {
         planNew: async ({ directory, name, kind = "plan" }) => {
@@ -813,6 +934,7 @@ export default {
             // Read before anything is created, so a missing model leaves no half-made plan.
             const model = kind === "shadow" ? sessionModel(root, SHADOW_IMPLEMENTER) : null
             const created = await createPlan(root, name.trim(), workflow, kind)
+            await commitRoot(root, `Create plan ${name.trim()}`)
             log(`${kind} ${name} created in ${created.worktree}`)
             const made = `branch ${name} from ${created.integration}, worktree ${created.worktree}`
             if (kind !== "shadow") return { message: `Created plan ${name}: ${made}. Start it with /plan ${name}.` }
@@ -826,6 +948,9 @@ export default {
           }
         },
       })
+      if (rpc?.events?.emit) {
+        clearNotice = setWorkflowNotice(location, (sessionID, message) => rpc.events.emit("notice", { sessionID, message }))
+      }
     }
 
     /**
@@ -907,28 +1032,37 @@ export default {
       const root = path.join(workflow, "commands")
       for (const name of readdirSync(root).filter((file) => file.endsWith(".md"))) {
         const file = path.join(root, name)
-        const role = name.slice(0, -".md".length)
+        const command = name.slice(0, -".md".length)
         const { fields } = parseFrontmatter(readFileSync(file, "utf8"), file)
         editor.add({
-          name: role,
+          name: command,
           description: fields.description,
           execute: async ({ sessionID, prompt, delivery }) => {
             const { body, fields } = parseFrontmatter(readFileSync(file, "utf8"), file)
-            if (fields.worktree !== "plan") {
-              const existing = await roleOf(sessionID)
-              if (existing) throw new Error(`this session already runs the ${existing} role; open a new chat for /${role}`)
-              await setRole(sessionID, role)
+            if (fields.role === "none") {
+              // A command that runs in the session it is typed in without owning it: the plan
+              // orchestrator stays the plan orchestrator, and only a plan's worktree has the state
+              // and the locks the command needs.
+              const directory = await workspaceOf(sessionID)
+              if (!planOf(directory)) throw new Error(`/${command} runs only in a plan's worktree`)
               await ctx.session.prompt({ ...prompt, sessionID, text: renderCommand(body, prompt.text), delivery })
               return
             }
-            const target = await commandTarget(sessionID, prompt.text, role)
+            if (fields.worktree !== "plan") {
+              const existing = await roleOf(sessionID)
+              if (existing) throw new Error(`this session already runs the ${existing} role; open a new chat for /${command}`)
+              await setRole(sessionID, command)
+              await ctx.session.prompt({ ...prompt, sessionID, text: renderCommand(body, prompt.text), delivery })
+              return
+            }
+            const target = await commandTarget(sessionID, prompt.text, command)
             if (!target) return
             if (target.here) {
-              await setRole(sessionID, role)
-              log(`role ${role} for ${sessionID}`)
+              await setRole(sessionID, command)
+              log(`role ${command} for ${sessionID}`)
               await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args), delivery })
             } else {
-              await startSession(sessionID, role, target, body, delivery)
+              await startSession(sessionID, command, target, body, delivery)
             }
           },
         })
@@ -1041,6 +1175,9 @@ export default {
       })
     })
 
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      clearNotice?.()
+    }
   },
 }

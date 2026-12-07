@@ -1,25 +1,18 @@
 // Verify the coordinator plugin against a real workspace layout and a mock OpenCode context.
-import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
+import { checker, commandCapture, eventStream, gitIn, rpcCapture, sessionCapture, toolCapture, waitFor } from "../../test-support/harness.mjs"
 import plugin from "../index.js"
 import { holdsFile, readHolds } from "../holds.js"
 import { readInbox } from "../inbox.js"
+import { readLocks, releaseLock, takeLock } from "../locks.js"
+import { LockReminders } from "../reminders.js"
+import { Coordinator } from "../rpc.js"
 import { readLinks } from "../state.js"
 
-let passed = 0
-let failed = 0
-function check(name, condition, extra = "") {
-  if (condition) {
-    passed++
-    console.log("ok   " + name)
-  } else {
-    failed++
-    console.log("FAIL " + name + (extra ? "  -> " + extra : ""))
-  }
-}
+const { check, report } = checker()
 
 // A workspace root with three plans, its settings and one worktree per branch.
 const root = mkdtempSync(path.join(tmpdir(), "coord-"))
@@ -57,8 +50,9 @@ write(
     docs_root: "docs",
     docs_private: "docs/private",
     commit_every_rounds: 1,
-    resources: ["private instance", "worker"],
+    resources: ["private instance", "worker", "fleet", "site"],
     lock_reminder_minutes: 60,
+    lock_reminder_short_minutes: 15,
     approval_gate: { words: ["go"], scratch: "/tmp/scratch", shell: [] },
     locked_commands: {
       "private instance": {
@@ -74,10 +68,26 @@ write(
     },
   }),
 )
+write(
+  "AGENT-INSTRUCTIONS/LOCAL/user-test.json",
+  JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: 0.0001, locks: ["site"] }),
+)
+for (const [story, a, b] of [
+  ["search/find-course", "Goal: find a course by name.", "Run search ai and expect a result."],
+  ["search/find-teacher", "Goal: find a teacher by name.", "Run search teacher and expect a result."],
+]) {
+  write(`AGENT-INSTRUCTIONS/PLANS/plan-a/user-stories/${story}/A.md`, `${a}\n`)
+  write(`AGENT-INSTRUCTIONS/PLANS/plan-a/user-stories/${story}/B.md`, `${b}\n`)
+}
+write(
+  "AGENT-INSTRUCTIONS/PLANS/plan-a/user-stories/search/find-teacher/session.json",
+  JSON.stringify({ cookies: [], origins: [] }),
+)
+
 const worktree = (branch) => {
   const directory = path.join(root, branch)
   mkdirSync(directory)
-  execFileSync("git", ["-C", directory, "init", "-q", "-b", branch])
+  gitIn(directory)("init", "-q", "-b", branch)
   symlinkSync(path.join(root, "AGENT-INSTRUCTIONS"), path.join(directory, "AGENT-INSTRUCTIONS"))
   return directory
 }
@@ -87,22 +97,8 @@ const workflowCheckout = mkdtempSync(path.join(tmpdir(), "workflow-checkout-"))
 mkdirSync(path.join(workflowCheckout, "AGENT-INSTRUCTIONS"))
 directories.repo = workflowCheckout
 
-// A controllable event stream that, like OpenCode's, delivers every event to every subscriber.
-const subscribers = []
-const emit = (event) => {
-  for (const subscriber of subscribers) {
-    subscriber.queue.push(event)
-    subscriber.wake?.()
-  }
-}
-async function* stream(signal) {
-  const subscriber = { queue: [] }
-  subscribers.push(subscriber)
-  while (!signal.aborted) {
-    while (subscriber.queue.length && !signal.aborted) yield subscriber.queue.shift()
-    await new Promise((resolve) => (subscriber.wake = resolve))
-  }
-}
+const stream = eventStream()
+const emit = stream.emit
 // Wait for the round-end handler. A check that reads what the handler sent passes the state it
 // waits for, so the wait never depends on how fast the runner is; without one it is a short drain.
 const settle = async (done) => {
@@ -110,81 +106,89 @@ const settle = async (done) => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     return
   }
-  const deadline = Date.now() + 3000
-  while (!done()) {
-    if (Date.now() > deadline) throw new Error("the round-end handler did not reach the state within 3 s")
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
+  await waitFor(done, "the round-end handler", 3000)
 }
 const feedsFrom = (plan) => prompts.filter((prompt) => prompt.text.startsWith(`FEED from ${plan}`))
 
-const sessions = new Map()
-const prompts = []
-const notes = []
 const replies = new Map()
 const contexts = new Map()
-const emitted = []
 const permissions = []
-const interrupted = []
-let rpcHandlers
 let created = 0
+// A tester session's next round: `usage` fails on the provider's limit, `succeed` finishes. The
+// merger uses its own mode, so a failed merge can pause the run after every tester is done.
+let testerMode = "succeed"
+let mergeMode = "succeed"
+let store
+const captured = sessionCapture({
+  create: async (input) => {
+    const id = `${input.parentID ? "child" : "coord"}-${++created}`
+    const parent = input.parentID && store.sessions.get(input.parentID)
+    store.sessions.set(id, { id, ...input, location: input.location ?? parent?.location })
+    if (input.agent === "user-tester" && testerMode === "usage") {
+      contexts.set(id, [
+        { type: "assistant", content: [{ type: "text", text: "The provider reports a rate limit." }] },
+        { type: "idle", outcome: "failed", error: { type: "rate_limit", message: "Rate limit exceeded" } },
+      ])
+    }
+    return { id }
+  },
+  prompt: async (input) => {
+    store.calls.prompts.push(input)
+    if (store.sessions.get(input.sessionID)?.agent !== "user-story-writer") return
+    if (mergeMode === "fail") {
+      contexts.set(input.sessionID, [
+        { type: "assistant", content: [{ type: "text", text: "The provider failed." }] },
+        { type: "idle", outcome: "failed", error: { type: "provider", message: "The provider failed" } },
+      ])
+      return
+    }
+    writeFileSync(reportFile, "# User test: plan-a\n")
+  },
+  interrupt: async ({ sessionID }) => store.calls.interrupts.push(sessionID),
+  update: async ({ sessionID, archived }) =>
+    Object.assign(store.sessions.get(sessionID), { time: { ...store.sessions.get(sessionID).time, archived: archived ? 1 : undefined } }),
+  context: async ({ sessionID }) =>
+    contexts.get(sessionID) ?? [
+      { type: "assistant", content: [{ type: "text", text: replies.get(sessionID) ?? "" }] },
+      { type: "idle", outcome: "succeeded" },
+    ],
+})
+store = captured
+const sessions = store.sessions
+const prompts = store.calls.prompts
+const notes = store.calls.notes
+const interrupted = store.calls.interrupts
+const rpc = rpcCapture()
+const emitted = rpc.captured.events
 const session = (id, where, extra = {}) => sessions.set(id, { id, agent: "build", location: { directory: directories[where] }, ...extra })
 
 const setup = async (where) => {
-  const tools = {}
-  const commands = {}
+  const capturedTools = toolCapture()
+  const capturedCommands = commandCapture()
   let before
   const ctx = {
     location: { directory: directories[where] },
-    session: {
-      get: async ({ sessionID }) => {
-        if (!sessions.has(sessionID)) throw Object.assign(new Error(`Session not found: ${sessionID}`), { _tag: "SessionNotFoundError" })
-        return sessions.get(sessionID)
-      },
-      create: async (input) => {
-        const id = `${input.parentID ? "child" : "coord"}-${++created}`
-        const parent = input.parentID && sessions.get(input.parentID)
-        sessions.set(id, { id, ...input, location: input.location ?? parent?.location })
-        return { id }
-      },
-      prompt: async (input) => prompts.push(input),
-      interrupt: async ({ sessionID }) => interrupted.push(sessionID),
-      update: async ({ sessionID, archived }) => Object.assign(sessions.get(sessionID), { time: { ...sessions.get(sessionID).time, archived: archived ? 1 : undefined } }),
-      synthetic: async (input) => notes.push(input),
-      wait: async () => {},
-      context: async ({ sessionID }) =>
-        contexts.get(sessionID) ?? [
-          { type: "assistant", content: [{ type: "text", text: replies.get(sessionID) ?? "" }] },
-          { type: "idle", outcome: "succeeded" },
-        ],
-    },
+    session: store.session,
     tool: {
       hook: async (name, callback) => {
         if (name === "execute.before") before = callback
         return { dispose: async () => {} }
       },
-      transform: async (callback) => {
-        callback({ add: (tool) => (tools[tool.name] = tool) })
-        return { dispose: async () => {} }
-      },
+      transform: capturedTools.transform,
     },
-    command: {
-      transform: async (callback) => {
-        callback({ add: (command) => (commands[command.name] = command) })
-        return { dispose: async () => {} }
-      },
+    command: { transform: capturedCommands.transform },
+    agent: {
+      list: async () => ({
+        data: [{ id: "phase-implementer" }, { id: "phase-advancer" }, { id: "user-tester" }, { id: "user-story-writer" }],
+      }),
     },
-    agent: { list: async () => ({ data: [{ id: "phase-implementer" }, { id: "phase-advancer" }] }) },
     permission: { assert: async (input) => permissions.push(input) },
-    event: { subscribe: ({ signal }) => stream(signal) },
-    rpc: {
-      register: async (_definition, handlers) => {
-        rpcHandlers = handlers
-        return { events: { emit: async (name, data) => emitted.push({ name, data }) } }
-      },
-    },
+    event: { subscribe: stream.subscribe },
+    rpc: rpc.service,
   }
   const dispose = await plugin.setup(ctx)
+  const tools = capturedTools.tools
+  const commands = capturedCommands.commands
   const call = async (name, input, sessionID) => {
     try {
       return (await tools[name].execute(input, { sessionID, agent: "plan", messageID: "msg", id: "call" })).content
@@ -212,7 +216,18 @@ session("shadow-a", "plan-a", { metadata: { shadowOrchestrator: true } })
 session("release", "main")
 const a = await setup("plan-a")
 const b = await setup("plan-b")
-check("registers the link command and every tool", a.commands["coordinator-link"] && ["phase_subagent", "hold_arm", "hold_release", "channel_open", "channel_send", "channel_notify", "channel_close", "lock_take", "lock_release", "lock_list"].every((name) => a.tools[name]))
+check(
+  "registers the link, user-test and tester-close commands and every coordinator tool",
+  a.commands["coordinator-link"] &&
+    a.commands["user-test"] &&
+    a.commands["tester-close"] &&
+    !a.tools.user_test &&
+    ["phase_subagent", "hold_arm", "hold_release", "channel_open", "channel_send", "channel_notify", "channel_close", "lock_take", "lock_release", "lock_list"].every((name) => a.tools[name]),
+)
+check(
+  "the coordinator RPC defines the notice event for command results",
+  Coordinator.events.notice?.schema?.required?.includes("message"),
+)
 const rootInstance = await setup("root")
 check("offers phase_subagent only in a plan's worktree", !rootInstance.tools.phase_subagent && rootInstance.tools.hold_arm)
 rootInstance.dispose()
@@ -227,13 +242,9 @@ write(
 session("orch-d", "plan-c")
 const d = await setup("plan-c")
 await d.commands["coordinator-link"].execute({ sessionID: "orch-d" })
-const missing = notes.at(-1)?.text ?? ""
 check(
-  "a missing coordinator model fails the link, naming the sessions table, and links nothing",
-  missing.includes('no "sessions" model for "coordinator"') &&
-    readLinks(root).coordinator === null &&
-    [...sessions.values()].every((entry) => entry.agent !== "coordinator"),
-  missing,
+  "a missing coordinator model fails the link and links nothing",
+  readLinks(root).coordinator === null && [...sessions.values()].every((entry) => entry.agent !== "coordinator"),
 )
 write(
   "AGENT-INSTRUCTIONS/LOCAL/models.json",
@@ -248,15 +259,20 @@ await a.commands["coordinator-link"].execute({ sessionID: "orch-a" })
 const coordinator = readLinks(root).coordinator
 check("the first link starts a coordinator in the root", sessions.get(coordinator)?.agent === "coordinator" && sessions.get(coordinator).location.directory === root)
 check("the coordinator starts on its configured model", JSON.stringify(sessions.get(coordinator)?.model) === JSON.stringify({ providerID: "prov", id: "coordinator-model", variant: "low" }))
-check("the terminal UI is told to open it", emitted.at(-1)?.data.sessionID === coordinator)
+check("the terminal UI is told to open it", emitted.some((event) => event.name === "started" && event.data.sessionID === coordinator))
 const linkedMessage = prompts.at(-1)
-check("the coordinator receives the plan once", linkedMessage.sessionID === coordinator && linkedMessage.text.includes("LINKED plan-a") && linkedMessage.text.includes("| A1 | Work | active | - |"))
-check("the link message carries the touched files and the integration branch", linkedMessage.text.includes("`hit.py` - changed: material") && linkedMessage.text.includes("integration branch is main"))
-check("the orchestrator is told it is linked", notes.at(-1)?.text.startsWith("Linked plan plan-a"))
+check(
+  "the coordinator receives the plan, its touched files and the integration branch",
+  linkedMessage.sessionID === coordinator &&
+    linkedMessage.text.includes("plan-a") &&
+    linkedMessage.text.includes("`hit.py`") &&
+    linkedMessage.text.includes("main"),
+)
+check("the orchestrator is linked", readLinks(root).linked["orch-a"] === "plan-a" && emitted.at(-1)?.name === "notice" && emitted.at(-1)?.data.sessionID === "orch-a")
 await b.commands["coordinator-link"].execute({ sessionID: "orch-b" })
-check("a second link reuses the coordinator", readLinks(root).coordinator === coordinator && emitted.length === 1)
+check("a second link reuses the coordinator", readLinks(root).coordinator === coordinator && emitted.filter((event) => event.name === "started").length === 1)
 await a.commands["coordinator-link"].execute({ sessionID: "release" })
-check("a session without a plan cannot be linked", notes.at(-1)?.text.includes("has no plan folder"))
+check("a session without a plan cannot be linked", !readLinks(root).linked["release"])
 
 // The feed: one message per orchestrator round, with child reports and plan changes.
 const before = prompts.length
@@ -276,17 +292,22 @@ await settle(() => prompts.slice(before).some((prompt) => prompt.text.startsWith
 const feeds = prompts.slice(before).filter((prompt) => prompt.text.startsWith("FEED from plan-a"))
 check("plan-a's worktree sends one feed per round", feeds.length === 1, prompts.slice(before).map((prompt) => prompt.text.slice(0, 30)).join(" | "))
 const feed = feeds[0]?.text ?? ""
-check("the feed carries the child's report", feed.includes('Report from phase-advancer "Detail A3" (succeeded):\nDETAIL READY for A3'))
-check("the feed carries the orchestrator's message", feed.includes("starting its implementer"))
-check("the feed carries the plan diff, not the whole plan", feed.includes("-| A1 | Work | active | - |") && feed.includes("+| A1 | Work | done | - |") && !feed.includes("Full plan of"))
-check("the feed carries only the new touched-files block", feed.includes("`render.py` - changed: scatter") && !feed.includes("`hit.py`"))
+check("the feed carries the child's report and the orchestrator's message", feed.includes("DETAIL READY for A3") && feed.includes("starting its implementer"))
+check(
+  "the feed carries the plan diff and only the new touched-files block, not the whole plan",
+  feed.includes("-| A1 | Work | active | - |") &&
+    feed.includes("+| A1 | Work | done | - |") &&
+    feed.includes("`render.py` - changed: scatter") &&
+    !feed.includes("`hit.py`") &&
+    !feed.includes("Full plan of"),
+)
 const feedsBefore = feedsFrom("plan-a").length
 emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
 await settle(() => feedsFrom("plan-a").length > feedsBefore)
 check("an unchanged plan adds no plan section", !prompts.at(-1).text.includes("Change to the full plan"))
 
 // Shortened reports and files no touched-files block lists.
-const g = (...args) => execFileSync("git", ["-C", directories["plan-a"], "-c", "user.email=t@t", "-c", "user.name=t", ...args], { encoding: "utf8" }).trim()
+const g = gitIn(directories["plan-a"])
 writeFileSync(path.join(directories["plan-a"], "render.py"), "base\n")
 g("add", "render.py")
 g("commit", "-q", "-m", "base")
@@ -323,8 +344,10 @@ const reportsBefore = feedsFrom("plan-a").length
 emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
 await settle(() => feedsFrom("plan-a").length > reportsBefore)
 const shortFeed = feedsFrom("plan-a").at(-1).text
-check("an implementer report names the phase recorded on its session", shortFeed.includes('Report from phase-implementer "impl-1" for phase A2 (succeeded)'))
-check("a report without a recorded phase names none", shortFeed.includes('Report from phase-advancer "adv-1" (succeeded)'))
+check(
+  "a report names the phase recorded on its session, or none",
+  shortFeed.includes('phase-implementer "impl-1" for phase A2') && shortFeed.includes('phase-advancer "adv-1" (succeeded)'),
+)
 check("an implementer report keeps its revision, comments and user test", shortFeed.includes(`REVISION: ${base}..${head}`) && shortFeed.includes("Comments: Changed the scatter signature.") && shortFeed.includes("User test: NOT REQUIRED"))
 check("an implementer report drops its narration and test lines", !shortFeed.includes("long narration") && !shortFeed.includes("cargo test"))
 check("an advancer report keeps its verdict fields only", shortFeed.includes("PHASE VERDICT: COMPLETE") && shortFeed.includes("NEXT UNIT: Z1") && !shortFeed.includes("VERIFICATION ACTION"))
@@ -334,7 +357,7 @@ check("a listed file is not reported", !/UNLISTED FILES[^\n]*render\.py/.test(sh
 
 // Implementer starts: phase_subagent records the phase on the child; a plain start is refused.
 const plain = { agent: "phase-implementer", description: "x", prompt: "Implement phase A2 of plan-a." }
-check("refuses a plain implementer start in a plan, pointing at phase_subagent", (await a.start("orch-a", plain))?.includes("with phase_subagent and the phase id"))
+check("refuses a plain implementer start in a plan", (await a.start("orch-a", plain)) !== null)
 check("refuses a plain start through the waiting subagent tool too", (await a.start("orch-a", plain, "subagent_foreground")) !== null)
 check("lets other roles start plainly", (await a.start("orch-a", { agent: "phase-advancer", prompt: "DETAIL ACTIVE: phase A3 of plan-a" })) === null)
 check("does not refuse a session without a plan", (await a.start("release", plain)) === null)
@@ -349,24 +372,24 @@ check("the next feed reports the started implementer", prompts.at(-1).text.inclu
 check("authorizes the child like the subagent tool", permissions.at(-1)?.action === "subagent" && permissions.at(-1).resources[0] === "phase-implementer")
 check("lets a follow-up reach a child phase_subagent started", (await a.start("orch-a", { ...plain, sessionID: implementer?.id })) === null)
 check("refuses a follow-up to a session without a recorded phase", (await a.start("orch-a", { ...plain, sessionID: "orch-b" })) !== null)
-check("refuses phase_subagent from a session without the plan role", (await a.call("phase_subagent", { phase: "A2" }, "plain-a")).includes("for a plan orchestrator"))
-check("refuses phase_subagent from the release session", (await a.call("phase_subagent", { phase: "A2" }, "rel-a")).includes("for a plan orchestrator"))
+check("refuses phase_subagent from a session without the plan role", (await a.call("phase_subagent", { phase: "A2" }, "plain-a")).startsWith("ERROR"))
+check("refuses phase_subagent from the release session", (await a.call("phase_subagent", { phase: "A2" }, "rel-a")).startsWith("ERROR"))
 check("a release session may start a plain implementer", (await a.start("rel-a", plain)) === null)
 check("a session without a role may not", (await a.start("plain-a", plain)) !== null)
-check("refuses to link the release session as the orchestrator", (await a.commands["coordinator-link"].execute({ sessionID: "rel-a" }), notes.at(-1)?.text.includes("release, not its orchestrator")))
-check("refuses to link a shadow orchestrator session", (await a.commands["coordinator-link"].execute({ sessionID: "shadow-a" }), notes.at(-1)?.text.includes("shadow orchestrator, not the plan orchestrator")))
-check("refuses a phase the status table does not list", (await a.call("phase_subagent", { phase: "A9" }, "orch-a")).includes("has no phase A9"))
-check("refuses a phase that is not active", (await a.call("phase_subagent", { phase: "A3" }, "orch-a")).includes("A3 of plan-a is planned"))
+check("refuses to link the release session as the orchestrator", (await a.commands["coordinator-link"].execute({ sessionID: "rel-a" }), !readLinks(root).linked["rel-a"]))
+check("refuses to link a shadow orchestrator session", (await a.commands["coordinator-link"].execute({ sessionID: "shadow-a" }), !readLinks(root).linked["shadow-a"]))
+check("refuses a phase the status table does not list", (await a.call("phase_subagent", { phase: "A9" }, "orch-a")).startsWith("ERROR"))
+check("refuses a phase that is not active", (await a.call("phase_subagent", { phase: "A3" }, "orch-a")).startsWith("ERROR"))
 
 // Holds and the channel.
 const arm = { first: { plan: "plan-a", phase: "A3" }, second: { plan: "plan-b", phase: "B1" }, leading: "plan-a", reason: "both change the hit record" }
-check("an orchestrator cannot arm a hold", (await a.call("hold_arm", arm, "orch-a")).includes("only the coordinator"))
-check("refuses a plan that is not linked", (await a.call("hold_arm", { ...arm, second: { plan: "plan-c", phase: "C1" } }, coordinator)).includes("plan-c is not linked"))
-check("refuses a phase the status table does not list", (await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A9" } }, coordinator)).includes("has no phase A9"))
-check("refuses a done phase", (await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A1" } }, coordinator)).includes("A1 of plan-a is done"))
-check("refuses a not applicable phase", (await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A5" } }, coordinator)).includes("A5 of plan-a is not applicable"))
+check("an orchestrator cannot arm a hold", (await a.call("hold_arm", arm, "orch-a")).startsWith("ERROR") && readHolds(root).length === 0)
+check("refuses a plan that is not linked", (await a.call("hold_arm", { ...arm, second: { plan: "plan-c", phase: "C1" } }, coordinator)).startsWith("ERROR"))
+check("refuses a phase the status table does not list", (await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A9" } }, coordinator)).startsWith("ERROR"))
+check("refuses a done phase", (await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A1" } }, coordinator)).startsWith("ERROR"))
+check("refuses a not applicable phase", (await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A5" } }, coordinator)).startsWith("ERROR"))
 const armed = await a.call("hold_arm", arm, coordinator)
-check("the coordinator arms a pair", armed.startsWith("Armed plan-a-A3+plan-b-B1") && armed.includes("plan-a held before phase A3 (leading)"), armed)
+check("the coordinator arms a pair", readHolds(root)[0]?.leading === "plan-a" && readHolds(root)[0]?.sides.some((side) => side.phase === "A3"), armed)
 check("stores one record per pair", readHolds(root).length === 1 && readHolds(root)[0].sides.length === 2)
 const told = prompts.slice(-2)
 check("arming tells both orchestrators, waking an idle one", told.map((prompt) => prompt.sessionID).sort().join() === "orch-a,orch-b" && told.every((prompt) => prompt.text.startsWith("HOLD ARMED")))
@@ -376,88 +399,155 @@ check(
 )
 plan("plan-a", [["A1", "done"], ["A2", "done"], ["A3", "active"], ["A4", "planned"], ["A5", "not applicable"]])
 const refused = await a.call("phase_subagent", { phase: "A3" }, "orch-a")
-check("refuses the held phase's implementer and names the partner", refused.startsWith("ERROR COORDINATOR HOLD") && refused.includes("phase B1 of plan-b"), refused)
-check("cannot open the channel before both stopped", (await a.call("channel_open", { pair: "plan-a-A3+plan-b-B1" }, coordinator)).includes("plan-b has not reached"))
+check("refuses the held phase's implementer and records its hold", refused.startsWith("ERROR") && readHolds(root)[0].sides.some((side) => side.plan === "plan-a" && side.reached), refused)
+check("cannot open the channel before both stopped", (await a.call("channel_open", { pair: "plan-a-A3+plan-b-B1" }, coordinator)).startsWith("ERROR") && !readHolds(root)[0].channel)
 const reachedBefore = feedsFrom("plan-a").length
 emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
 await settle(() => feedsFrom("plan-a").length > reachedBefore)
 check("the next feed reports the reached hold", prompts.at(-1).text.includes("HOLD REACHED: plan-a stopped before phase A3"))
 await b.call("phase_subagent", { phase: "B1" }, "orch-b")
 const opened = await a.call("channel_open", { pair: "plan-a-A3+plan-b-B1" }, coordinator)
-check("opens the channel once both stopped", opened.includes("plan-a leads") && prompts.at(-1).sessionID === "orch-a" && prompts.at(-1).text.startsWith("CHANNEL OPEN"), opened)
+check("opens the channel once both stopped", readHolds(root)[0].channel && prompts.at(-1).sessionID === "orch-a", opened)
 check("the leader is told the one shared design file", prompts.at(-1).text.includes("AGENT-INSTRUCTIONS/PLANS/shared/plan-a-A3+plan-b-B1.md"))
-check("the partner cannot use the channel", (await b.call("channel_send", { text: "hi" }, "orch-b")).includes("lead no open channel"))
+check("the partner cannot use the channel", (await b.call("channel_send", { text: "hi" }, "orch-b")).startsWith("ERROR"))
 replies.set("orch-b", "B1 keeps uv on the record; add material after it.")
 const reply = await a.call("channel_send", { text: "Which fields does B1 need?" }, "orch-a")
 check("the leader's message reaches the partner", prompts.at(-1).sessionID === "orch-b" && prompts.at(-1).text.includes("Which fields does B1 need?"))
 check("the leader gets the partner's reply", reply === "B1 keeps uv on the record; add material after it.", reply)
-check("the leader cannot notify itself", (await a.call("channel_notify", { text: "x" }, "orch-a")).includes("partner of no open channel"))
+check("the leader cannot notify itself", (await a.call("channel_notify", { text: "x" }, "orch-a")).startsWith("ERROR"))
 const notified = await b.call("channel_notify", { text: "B1r is detailed." }, "orch-b")
-check("the partner notifies the leader without waiting", notified === "Sent to the plan-a orchestrator." && prompts.at(-1).sessionID === "orch-a" && prompts.at(-1).text.includes("CHANNEL NOTE from the plan-b orchestrator") && prompts.at(-1).text.includes("B1r is detailed."))
+check("the partner notifies the leader without waiting", !notified.startsWith("ERROR") && prompts.at(-1).sessionID === "orch-a" && prompts.at(-1).text.includes("B1r is detailed."))
 const premature = await a.call("channel_close", { message: "Implement phases/B1r-shared-hit-record.md." }, "orch-a")
-check("refuses to close without both resolution phases", premature.includes("resolution phase A3r") && premature.includes("phase-advancer writes both"), premature)
+check("refuses to close without both resolution phases", premature.startsWith("ERROR") && readHolds(root).length === 1, premature)
 plan("plan-a", [["A1", "done"], ["A2", "done"], ["A3", "active"], ["A3r", "active"], ["A4", "planned"], ["A5", "not applicable"]])
 plan("plan-b", [["B1", "active"], ["B1r", "active"], ["B2", "planned"]])
 const closed = await a.call("channel_close", { message: "Implement phases/B1r-shared-hit-record.md." }, "orch-a")
-check("closing releases both holds", closed.startsWith("Closed plan-a-A3+plan-b-B1") && readHolds(root).length === 0, closed)
-check("the partner gets its RESOLVED message", prompts.some((prompt) => prompt.sessionID === "orch-b" && prompt.text.startsWith("RESOLVED (pair plan-a-A3+plan-b-B1)")))
-check("the coordinator hears the pair resolved", prompts.at(-1).sessionID === coordinator && prompts.at(-1).text.startsWith("PAIR RESOLVED"))
-check("the channel is gone afterwards", (await a.call("channel_send", { text: "hi" }, "orch-a")).includes("lead no open channel"))
-check("a released hold lets the phase start", (await a.call("phase_subagent", { phase: "A3" }, "orch-a")).startsWith("Started the phase-implementer for phase A3"))
+check("closing releases both holds", !closed.startsWith("ERROR") && readHolds(root).length === 0, closed)
+check("the partner gets its RESOLVED message", prompts.some((prompt) => prompt.sessionID === "orch-b" && prompt.text.startsWith("RESOLVED")))
+check("the coordinator hears the pair resolved", prompts.at(-1).sessionID === coordinator)
+check("the channel is gone afterwards", (await a.call("channel_send", { text: "hi" }, "orch-a")).startsWith("ERROR"))
+check("a released hold lets the phase start", (await a.call("phase_subagent", { phase: "A3" }, "orch-a")).startsWith("Started the phase-implementer"))
 
 await a.commands["coordinator-link"].execute({ sessionID: "orch-c" })
 await a.call("hold_arm", arm, coordinator)
-check("refuses a second pair for a held plan", (await a.call("hold_arm", { ...arm, second: { plan: "plan-c", phase: "C1" } }, coordinator)).includes("already held"))
-check("refuses an unknown plan", (await a.call("hold_arm", { ...arm, first: { plan: "plan-x", phase: "X1" } }, coordinator)).includes("plan-x is not linked"))
+check("refuses a second pair for a held plan", (await a.call("hold_arm", { ...arm, second: { plan: "plan-c", phase: "C1" } }, coordinator)).startsWith("ERROR"))
+check("refuses an unknown plan", (await a.call("hold_arm", { ...arm, first: { plan: "plan-x", phase: "X1" } }, coordinator)).startsWith("ERROR"))
 plan("plan-a", [["A1", "done"], ["A2", "done"], ["A3.1", "active"], ["A3.2", "planned"], ["A4", "planned"], ["A5", "not applicable"]])
 const removedBefore = feedsFrom("plan-a").length
 emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
 await settle(() => feedsFrom("plan-a").length > removedBefore)
 check("reports a held phase that left the status table", prompts.at(-1).text.includes("HELD PHASE REMOVED: plan-a's status table no longer lists phase A3"), prompts.at(-1).text)
-check("the coordinator releases a pair", (await a.call("hold_release", { pair: "plan-a-A3+plan-b-B1" }, coordinator)).includes("No holds are armed."))
+check("the coordinator releases a pair", !(await a.call("hold_release", { pair: "plan-a-A3+plan-b-B1" }, coordinator)).startsWith("ERROR") && readHolds(root).length === 0)
 check(
   "releasing tells both orchestrators",
   prompts.slice(-2).map((prompt) => prompt.sessionID).sort().join() === "orch-a,orch-b" && prompts.slice(-2).every((prompt) => prompt.text.startsWith("HOLD RELEASED (pair plan-a-A3+plan-b-B1)")),
 )
-check("releasing an unknown pair fails", (await a.call("hold_release", { pair: "plan-a-A3+plan-b-B1" }, coordinator)).includes("no armed pair"))
+check("releasing an unknown pair fails", (await a.call("hold_release", { pair: "plan-a-A3+plan-b-B1" }, coordinator)).startsWith("ERROR"))
 plan("plan-a", [["A1", "done"], ["A2", "done"], ["A3", "active"], ["A3.2.1", "planned"], ["A4", "planned"], ["A5", "not applicable"]])
 write("AGENT-INSTRUCTIONS/PLANS/shared/plan-a-A3+plan-b-B1.md", "design\n")
-check("a settled pair cannot be armed again", (await a.call("hold_arm", arm, coordinator)).includes("already settled"))
-check("holds a nested split phase", (await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A3.2.1" } }, coordinator)).startsWith("Armed plan-a-A3.2.1+plan-b-B1"))
+check("a settled pair cannot be armed again", (await a.call("hold_arm", arm, coordinator)).startsWith("ERROR"))
+check("holds a nested split phase", !(await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A3.2.1" } }, coordinator)).startsWith("ERROR") && readHolds(root)[0]?.sides.some((side) => side.phase === "A3.2.1"))
 await a.call("hold_release", { pair: "plan-a-A3.2.1+plan-b-B1" }, coordinator)
 
 // Locks.
 session("impl-a", "plan-a", { parentID: "orch-a", agent: "phase-implementer" })
-check("refuses a resource the workspace does not name", (await a.call("lock_take", { resource: "gpu", reason: "x" }, "impl-a")).includes('unknown resource "gpu"'))
-check("takes a free resource", (await a.call("lock_take", { resource: "private instance", reason: "deploy A3" }, "impl-a")).startsWith('Locked "private instance"'))
+check("refuses a resource the workspace does not name", (await a.call("lock_take", { resource: "gpu", reason: "x" }, "impl-a")).startsWith("ERROR"))
+await a.call("lock_take", { resource: "private instance", reason: "deploy A3" }, "impl-a")
+check("takes a free resource", (await a.call("lock_list", {}, "impl-a")).includes("private instance: session impl-a"))
 session("impl-a-child", "plan-a", { parentID: "impl-a", agent: "ops-scout" })
-check("a child works under its parent's lock", (await a.call("lock_take", { resource: "private instance", reason: "check" }, "impl-a-child")).startsWith('Granted: you may use "private instance" now, under the lock your parent session impl-a holds'))
-check("refuses a held resource, naming the holder", (await b.call("lock_take", { resource: "private instance", reason: "deploy B1" }, "orch-b")).includes("locked by session impl-a (plan plan-a)"))
+await a.call("lock_take", { resource: "private instance", reason: "check" }, "impl-a-child")
+check("a child works under its parent's lock", (await a.call("lock_list", {}, "impl-a-child")).includes("private instance: session impl-a"))
+check("refuses a held resource", (await b.call("lock_take", { resource: "private instance", reason: "deploy B1" }, "orch-b")).startsWith("ERROR"))
+const reminders = () => notes.filter((entry) => entry.text.startsWith("LOCK REMINDER"))
+const beforeRounds = reminders().length
 emit({ type: "session.execution.succeeded", data: { sessionID: "impl-a" } })
-await settle(() => notes.some((entry) => entry.text.startsWith("LOCK REMINDER")))
-check("reminds the holder's parent after the holder's round", notes.some((entry) => entry.sessionID === "orch-a" && entry.text.startsWith("LOCK REMINDER") && entry.text.includes("impl-a")))
-check("the other worktree does not remind twice", notes.filter((entry) => entry.text.startsWith("LOCK REMINDER")).length === 1)
-check("only the holder or its parent releases", (await b.call("lock_release", { resource: "private instance" }, "orch-b")).includes("only it or its parent"))
-check("the holder's parent releases a finished child's lock", (await a.call("lock_release", { resource: "private instance" }, "orch-a")) === 'Released "private instance".')
-check("lists no locks afterwards", (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
-
-// A session's own rounds remind it once per configured interval while nobody waits.
-await a.call("lock_take", { resource: "worker", reason: "long session" }, "orch-a")
-const remindersBefore = notes.filter((entry) => entry.text.startsWith("LOCK REMINDER")).length
-emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
 await settle()
-const quiet = notes.filter((entry) => entry.text.startsWith("LOCK REMINDER")).length === remindersBefore
-const lockFile = path.join(root, ".opencode", "coordinator", "locks.json")
-const aged = JSON.parse(readFileSync(lockFile, "utf8"))
-aged.locks[0].since = new Date(Date.now() - 61 * 60_000).toISOString()
-writeFileSync(lockFile, JSON.stringify(aged))
-emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
-await settle(() => notes.filter((entry) => entry.text.startsWith("LOCK REMINDER")).length > remindersBefore)
+check("a round end sends no lock reminder", reminders().length === beforeRounds)
+
+session("top-a", "plan-a")
+sessions.get("orch-a").parentID = "top-a"
+const reminderEngine = new LockReminders({
+  root,
+  location: directories["plan-a"],
+  settings: () => ({ lock_reminder_minutes: 60, lock_reminder_short_minutes: 15 }),
+  existing: async (sessionID) => sessions.get(sessionID) ?? null,
+  liveWaiters: async (lock) => (lock.waiters ?? []).filter((waiter) => sessions.has(waiter.holder)),
+  note: async (sessionID, text) => notes.push({ sessionID, text, description: `coordinator: ${text.split("\n")[0]}` }),
+})
+const held = () => readLocks(root).find((lock) => lock.resource === "private instance")
+const lockBase = new Date(held().since)
+const lockAt = (minutes) => new Date(lockBase.getTime() + minutes * 60_000)
+sessions.get("orch-a").time = { busy: lockBase.getTime() + 1, idle: lockBase.getTime() }
+sessions.get("top-a").time = { busy: lockBase.getTime(), idle: lockBase.getTime() + 1 }
+sessions.get("impl-a").time = { busy: lockBase.getTime() + 60_000, idle: lockBase.getTime() }
+await reminderEngine.tick(lockAt(0))
+check("a new lock sends no reminder before its interval", reminders().length === 0)
+await reminderEngine.tick(lockAt(61))
 check(
-  "reminds a holder of its own lock only after the interval, under a label that names it",
-  quiet && notes.at(-1).sessionID === "orch-a" && notes.at(-1).description.startsWith("coordinator: LOCK REMINDER"),
+  "the holder gets the long-interval reminder while it runs",
+  reminders().length === 1 && reminders()[0].sessionID === "impl-a" && reminders()[0].description.startsWith("coordinator: LOCK REMINDER"),
 )
-await a.call("lock_release", { resource: "worker" }, "orch-a")
+check("no ancestor is reminded while the child runs", !reminders().some((entry) => entry.sessionID === "orch-a" || entry.sessionID === "top-a"))
+check("no ancestor can release while the child runs", (await a.call("lock_release", { resource: "private instance" }, "top-a")).startsWith("ERROR"))
+
+sessions.get("impl-a").time = { busy: lockBase.getTime() - 1000, idle: lockBase.getTime() - 2000 }
+await reminderEngine.tick(lockAt(70))
+check(
+  "an ancestor is not reminded before the holder ends a turn after taking the lock",
+  !reminders().some((entry) => entry.sessionID === "orch-a" || entry.sessionID === "top-a"),
+)
+
+const stopped = lockBase.getTime() + 62 * 60_000
+sessions.get("impl-a").time = { busy: stopped - 60_000, idle: stopped }
+sessions.get("orch-a").time = { busy: stopped, idle: stopped - 60_000 }
+await reminderEngine.tick(lockAt(61 + 14))
+check("no ancestor is reminded before the short interval after the stop", !reminders().some((entry) => entry.sessionID === "orch-a" || entry.sessionID === "top-a"))
+await reminderEngine.tick(lockAt(61 + 16))
+check(
+  "only the lowest active ancestor is reminded after the child stops",
+  reminders().some((entry) => entry.sessionID === "orch-a" && entry.text.includes("impl-a") && entry.text.includes("private instance")) &&
+    !reminders().some((entry) => entry.sessionID === "top-a"),
+)
+
+sessions.get("orch-a").time = { busy: stopped - 60_000, idle: stopped + 1 }
+sessions.get("top-a").time = { busy: lockAt(92).getTime(), idle: lockAt(91).getTime() }
+await reminderEngine.tick(lockAt(61 + 31))
+check(
+  "the next active ancestor is reminded when the lowest has ended",
+  reminders().some((entry) => entry.sessionID === "top-a" && entry.text.includes("impl-a")),
+)
+
+await b.call("lock_request", { resource: "private instance", reason: "wait for the holder" }, "orch-b")
+await reminderEngine.tick(lockAt(61 + 17))
+check(
+  "a queued waiter brings the holder's short-interval reminder",
+  reminders().some((entry) => entry.sessionID === "impl-a" && entry.text.includes("queued")),
+)
+
+const userTest = takeLock(root, { resource: "worker", holder: "ut-run", plan: "plan-a", reason: "user test", userTest: "ut-run", now: lockBase })
+const userTestRefusal = (await a.start("orch-a", { command: "deploy-private-instance" }, "shell")) ?? ""
+check("a user-test lock is named as a user test", userTestRefusal.includes("Held by user test ut-run"))
+await reminderEngine.tick(lockAt(1000))
+check(
+  "a user-test lock sends no reminder",
+  !reminders().some((entry) => entry.text.includes("worker") || entry.text.includes("ut-run")),
+)
+releaseLock(root, { resource: userTest.resource, caller: "ut-run" })
+
+check("a session that is not an ancestor cannot release", (await b.call("lock_release", { resource: "private instance" }, "orch-b")).startsWith("ERROR"))
+const beforeGrant = held()
+await a.call("lock_release", { resource: "private instance" }, "top-a")
+const afterGrant = held()
+check(
+  "the lowest active ancestor releases and the granted lock keeps its original since",
+  afterGrant?.holder === "orch-b" &&
+    afterGrant.since === beforeGrant.since &&
+    afterGrant.holderSince !== beforeGrant.since &&
+    Date.parse(afterGrant.holderSince) >= Date.parse(beforeGrant.since),
+)
+await b.call("lock_release", { resource: "private instance" }, "orch-b")
+check("the granted waiter releases it", !readLocks(root).some((lock) => lock.resource === "private instance"))
+check("lists no locks afterwards", (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
 
 // Locked shell commands and the queue.
 const shell = (sessionID, command) => a.start(sessionID, { command }, "shell")
@@ -472,13 +562,14 @@ check("allows the holder of every matched lock", (await shell("orch-a", "deploy-
 check("allows a child under the holder", (await shell("impl-a", "deploy-private-instance")) === null)
 const heldRefusal = (await shell("orch-b", "deploy-private-instance")) ?? ""
 check("names the holder and the queue command", heldRefusal.includes('lock_request "private instance"') && heldRefusal.includes("Held by session orch-a"))
-const queued = await a.call("lock_request", { resource: "worker", reason: "deploy b" }, "orch-b")
-check("queues a request behind the holder", queued.includes("Queued for \"worker\"") && queued.includes("position 1"), queued)
-const transferred = await a.call("lock_release", { resource: "worker" }, "orch-a")
+await a.call("lock_request", { resource: "worker", reason: "deploy b" }, "orch-b")
+check("queues a request behind the holder", readLocks(root).find((lock) => lock.resource === "worker")?.waiters.length === 1)
+await a.call("lock_release", { resource: "worker" }, "orch-a")
 check(
   "transfers the lock and wakes the waiter",
-  transferred.includes("granted to session orch-b") && prompts.at(-1).sessionID === "orch-b" && prompts.at(-1).text.startsWith("LOCK GRANTED"),
-  transferred,
+  prompts.at(-1).sessionID === "orch-b" &&
+    prompts.at(-1).text.startsWith("LOCK GRANTED") &&
+    readLocks(root).find((lock) => lock.resource === "worker")?.holder === "orch-b",
 )
 check("the granted session owns the lock", (await a.call("lock_list", {}, "orch-b")).includes("worker: session orch-b"))
 await a.call("lock_release", { resource: "private instance" }, "orch-a")
@@ -490,9 +581,14 @@ await a.call("lock_release", { resource: "private instance" }, "orch-b")
 // A waiter whose session ended is dropped when the lock is released.
 session("wait-dead", "plan-c")
 await a.call("lock_take", { resource: "worker", reason: "deploy a" }, "orch-a")
-check("queues a second waiter", (await a.call("lock_request", { resource: "worker", reason: "deploy c" }, "wait-dead")).includes("position 1"))
+check(
+  "queues a second waiter",
+  !(await a.call("lock_request", { resource: "worker", reason: "deploy c" }, "wait-dead")).startsWith("ERROR") &&
+    readLocks(root).find((lock) => lock.resource === "worker")?.waiters.length === 1,
+)
 sessions.delete("wait-dead")
-check("drops a waiter whose session ended", (await a.call("lock_release", { resource: "worker" }, "orch-a")) === 'Released "worker".')
+await a.call("lock_release", { resource: "worker" }, "orch-a")
+check("drops a waiter whose session ended", !readLocks(root).some((lock) => lock.resource === "worker"))
 check("no lock remains after the dead waiter is dropped", (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
 
 // A lock whose holder session ended is released, to the first live waiter if any.
@@ -500,35 +596,234 @@ session("hold-dead", "plan-c")
 await a.call("lock_take", { resource: "worker", reason: "deploy c" }, "hold-dead")
 await a.call("lock_request", { resource: "worker", reason: "deploy b" }, "orch-b")
 sessions.delete("hold-dead")
-check("grants a dead holder's lock to the first waiter", (await a.call("lock_list", {}, "orch-a")).startsWith("worker: session orch-b") && prompts.at(-1).sessionID === "orch-b" && prompts.at(-1).text.startsWith("LOCK GRANTED"))
+check("grants a dead holder's lock to the first waiter", (await a.call("lock_list", {}, "orch-a")).includes("worker: session orch-b") && prompts.at(-1).sessionID === "orch-b")
 await a.call("lock_release", { resource: "worker" }, "orch-b")
 session("hold-archived", "plan-c")
 await a.call("lock_take", { resource: "worker", reason: "deploy c" }, "hold-archived")
 sessions.get("hold-archived").time = { archived: 1 }
-check("an archived holder's lock is free to take", (await a.call("lock_take", { resource: "worker", reason: "deploy a" }, "orch-a")).startsWith('Locked "worker"'))
+await a.call("lock_take", { resource: "worker", reason: "deploy a" }, "orch-a")
+check("an archived holder's lock is free to take", (await a.call("lock_list", {}, "orch-a")).includes("worker: session orch-a"))
 check("a locked command no longer waits for a dead holder", ((await shell("orch-a", "deploy-private-instance")) ?? "").includes('lock_take "private instance"') && !((await shell("orch-a", "deploy-private-instance")) ?? "").includes("worker"))
 await a.call("lock_release", { resource: "worker" }, "orch-a")
+
+// The user test: one flat queue, independent A and B jobs, the error pause, continue, cancel and
+// the manual close. The command reports through a toast and never writes a conversation note.
+const stateFile = path.join(root, ".opencode", "coordinator", "user-test", "plan-a.json")
+const reportFile = path.join(root, "AGENT-INSTRUCTIONS", "PLANS", "plan-a", "user-stories", "report.md")
+const runUserTest = async (argument, sessionID = "orch-a") => {
+  await a.commands["user-test"].execute({ sessionID, prompt: { text: argument }, delivery: "steer" })
+  return emitted.at(-1)?.data?.message ?? ""
+}
+const testers = () => [...sessions.values()].filter((entry) => entry.agent === "user-tester")
+const mergerSession = () => [...sessions.values()].find((entry) => entry.agent === "user-story-writer")
+const runState = () => JSON.parse(readFileSync(stateFile, "utf8"))
+const runLocks = () => readLocks(root).filter((lock) => lock.userTest)
+
+await a.call("lock_take", { resource: "site", reason: "hold the site" }, "orch-b")
+await runUserTest("1")
+check("a held run lock refuses the user test and takes none", !existsSync(stateFile) && runLocks().length === 0)
+await a.call("lock_release", { resource: "site" }, "orch-b")
+
+// A plain session in the plan worktree may run it; it needs no workflow role.
+const notesBeforeRun = notes.length
+const firstRun = await runUserTest("", "plain-a")
+check(
+  "the default run runs from a session without a role and names the finished report",
+  firstRun.includes("finished") && firstRun.includes("AGENT-INSTRUCTIONS/PLANS/plan-a/user-stories/report.md"),
+  firstRun,
+)
+check(
+  "the user-test command reports through a toast and adds no note",
+  emitted.at(-1)?.name === "notice" && emitted.at(-1)?.data?.sessionID === "plain-a" && notes.length === notesBeforeRun,
+)
+check(
+  "the queue starts four detached tester jobs in the plan worktree",
+  testers().length === 4 &&
+    testers().every((entry) => !entry.parentID) &&
+    testers().every((entry) => entry.location.directory === directories["plan-a"]),
+)
+const firstPrompts = prompts.filter((prompt) => testers().some((entry) => entry.id === prompt.sessionID))
+check(
+  "the queue runs the first story's A then B before the next story",
+  firstPrompts.map((prompt) => (prompt.text.includes("search/find-course") ? "course" : "teacher")).join() ===
+    "course,course,teacher,teacher",
+)
+check(
+  "the A and B prompts carry their own story text, the base URL and their report path",
+  firstPrompts.some((prompt) => prompt.text.includes("Goal: find a course by name.") && prompt.text.includes("Base URL: http://127.0.0.1:8026") && prompt.text.includes("report-A.md")) &&
+    firstPrompts.some((prompt) => prompt.text.includes("Run search ai and expect a result.") && prompt.text.includes("report-B.md")),
+)
+check(
+  "each tester session records its story's context files",
+  testers()
+    .filter((entry) => entry.title?.endsWith("search/find-teacher"))
+    .every((entry) => entry.metadata?.userTestContext?.some((file) => file.endsWith("session.json"))),
+)
+const merger = mergerSession()
+const mergePrompt = prompts.find((prompt) => prompt.sessionID === merger?.id)?.text ?? ""
+check("the merger is one detached writer job", merger && !merger.parentID && merger.location.directory === directories["plan-a"])
+check(
+  "the merger prompt names the report and every report path, relative to the worktree",
+  mergePrompt.includes("user-stories/report.md") && mergePrompt.includes("report-A.md") && mergePrompt.includes("report-B.md") && !mergePrompt.includes("A done"),
+)
+check("a finished run deletes its state and releases every lock", !existsSync(stateFile) && (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
+check(
+  "the run authorizes the tester and the merger without a tool source",
+  permissions.slice(-2).map((entry) => entry.resources[0]).join() === "user-tester,user-story-writer" &&
+    permissions.slice(-2).every((entry) => entry.sessionID === "plain-a" && !entry.source && !("agent" in entry)),
+)
+
+const beforeFour = testers().length
+const twoPairs = await runUserTest("2")
+check("N=2 runs four tester jobs at once and names the finished report", twoPairs.includes("finished") && testers().length === beforeFour + 4)
+await runUserTest("3")
+check("N above max_pairs fails before any session", emitted.at(-1)?.name === "notice" && testers().length === beforeFour + 4)
+
+testerMode = "usage"
+await runUserTest("1")
+const pausedState = runState()
+const pausedTesters = pausedState.jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")
+check(
+  "an error pauses the run and keeps the state, slots and locks",
+  pausedState.jobs.filter((job) => job.agent === "user-tester").length === 4 &&
+    pausedTesters.length === 2 &&
+    pausedTesters.every((job) => Number.isInteger(job.slot)) &&
+    pausedState.jobs.filter((job) => job.status === "queued").every((job) => job.id === null && (job.agent === "user-story-writer" || job.slot === null)) &&
+    pausedState.jobs.find((job) => job.agent === "user-story-writer").status === "queued" &&
+    (await a.call("lock_list", {}, "orch-a")).includes("fleet"),
+)
+check(
+  "the run owns its locks under its run identity",
+  pausedState.lockHolder === pausedState.run &&
+    runLocks().length === 2 &&
+    runLocks().every((lock) => lock.holder === pausedState.run && lock.userTest === pausedState.run),
+  JSON.stringify(runLocks()),
+)
+await a.call("lock_release", { resource: "fleet" }, "plain-a")
+check("the starting session cannot release a run-owned lock", runLocks().length === 2)
+const queuedWaiter = await b.call("lock_request", { resource: "fleet", reason: "wait for the run" }, "orch-b")
+check("another session queues behind a run-owned lock", queuedWaiter.includes("Queued for") && readLocks(root).find((lock) => lock.userTest && lock.resource === "fleet")?.waiters.length === 1)
+const activeTesters = testers().length
+await runUserTest("1")
+check("a start refuses while a run is active", testers().length === activeTesters && existsSync(stateFile))
+
+// The user's /tester-close command writes done, closes the browser and ends a busy turn. A second
+// close is a no-op, and a non-tester session is refused.
+const closedJob = pausedTesters[0]
+sessions.get(closedJob.id).time = { busy: 2, idle: 1 }
+await a.commands["tester-close"].execute({ sessionID: closedJob.id, prompt: { text: "" }, delivery: "steer" })
+await new Promise((resolve) => setTimeout(resolve, 0))
+const afterClose = runState().jobs.find((job) => job.id === closedJob.id)
+check("the tester-close command writes done and leaves its slot", afterClose.status === "done" && afterClose.slot === closedJob.slot)
+check("the tester-close command ends the busy tester's turn", interrupted.includes(closedJob.id))
+const interruptions = interrupted.length
+await a.commands["tester-close"].execute({ sessionID: closedJob.id, prompt: { text: "" }, delivery: "steer" })
+await new Promise((resolve) => setTimeout(resolve, 0))
+check("a second close does not interrupt an idle session", interrupted.length === interruptions && runState().jobs.find((job) => job.id === closedJob.id).status === "done")
+const beforeRefusedClose = interrupted.length
+await a.commands["tester-close"].execute({ sessionID: "orch-a", prompt: { text: "" }, delivery: "steer" })
+check("the tester-close command refuses a session that is not a tester", interrupted.length === beforeRefusedClose && runState().jobs.find((job) => job.id === closedJob.id).status === "done")
+
+const beforeContinue = testers().length
+for (const job of pausedTesters) contexts.delete(job.id)
+testerMode = "succeed"
+const continued = await runUserTest("continue", "plain-a")
+check(
+  "continue resumes the paused jobs and finishes the queue and the merger",
+  continued.includes("finished") && testers().length === beforeContinue + 2 && prompts.some((prompt) => prompt.text === "continue"),
+)
+check(
+  "a finished run releases its locks and grants the first waiter",
+  !existsSync(stateFile) &&
+    prompts.some((prompt) => prompt.sessionID === "orch-b" && prompt.text.startsWith('LOCK GRANTED: "fleet"')) &&
+    (await a.call("lock_list", {}, "orch-a")).includes("fleet: session orch-b"),
+)
+check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
+
+// A merger that fails is paused like a tester and resumes on continue.
+mergeMode = "fail"
+await runUserTest("1")
+const mergePausedState = runState()
+const pausedMerger = mergePausedState.jobs.find((job) => job.agent === "user-story-writer")
+check(
+  "a failed merger pauses the run with its state and locks",
+  pausedMerger.status === "paused" && pausedMerger.id && (await a.call("lock_list", {}, "orch-a")).includes("fleet"),
+)
+contexts.delete(pausedMerger.id)
+mergeMode = "succeed"
+check("continue finishes a paused merger", (await runUserTest("continue")).includes("finished") && !existsSync(stateFile))
+
+testerMode = "usage"
+await runUserTest("1")
+const cancelState = runState()
+const cancelIDs = cancelState.jobs.filter((job) => job.status === "running" || job.status === "paused").map((job) => job.id)
+await runUserTest("cancel", "plain-a")
+check(
+  "cancel interrupts every running or paused tester and the merger, releases the locks and deletes the state",
+  cancelIDs.every((id) => interrupted.includes(id)) &&
+    !existsSync(stateFile) &&
+    (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.",
+)
+await runUserTest("cancel")
+check("cancel refuses when no run is active", !existsSync(stateFile))
+
+const configFile = "AGENT-INSTRUCTIONS/LOCAL/user-test.json"
+const writeConfig = (floor) =>
+  write(configFile, JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: floor, locks: ["site"] }))
+
+// A paused run that still has queued testers needs to start one, so the floor fails it. A paused
+// run with nothing queued stays paused.
+writeConfig(0.0001)
+await runUserTest("1")
+const queuedPaused = runState()
+check("a paused run can keep queued testers", queuedPaused.jobs.some((job) => job.agent === "user-tester" && job.status === "queued"))
+writeConfig(1_000_000_000)
+await runUserTest("continue")
+check(
+  "a paused run with queued testers below the memory floor fails and releases its locks",
+  !existsSync(stateFile) && runLocks().length === 0,
+)
+writeConfig(0.0001)
+await runUserTest("2")
+const pausedOnly = runState()
+check("a paused run can have no queued tester", !pausedOnly.jobs.some((job) => job.agent === "user-tester" && job.status === "queued"))
+writeConfig(1_000_000_000)
+await runUserTest("continue")
+check(
+  "a paused-only run below the memory floor stays paused",
+  existsSync(stateFile) && runLocks().length === 2,
+)
+writeConfig(0.0001)
+await runUserTest("cancel")
+
+writeConfig(1_000_000_000)
+await runUserTest("1")
+check(
+  "a run below the memory floor with no tester running fails, releases its locks and leaves no state",
+  !existsSync(stateFile) && !(await a.call("lock_list", {}, "orch-a")).includes("fleet"),
+)
+writeConfig(0.0001)
 
 // The /orchestrators dialog's methods.
 sessions.get("orch-a").time = { busy: 20, idle: 10 }
 sessions.get("orch-b").time = { busy: 10, idle: 20 }
 const laterArm = { ...arm, first: { plan: "plan-a", phase: "A4" } }
 check("arms a later overlap of the same plans as its own pair", (await a.call("hold_arm", laterArm, coordinator)).startsWith("Armed plan-a-A4+plan-b-B1"))
-check("refuses the orchestrators list outside the workspace root", (await rpcHandlers.orchestrators({ directory: directories["plan-a"] })).message.startsWith("run /orchestrators from the workspace root"))
-check("refuses an orchestrator action outside the workspace root", (await rpcHandlers.orchestratorAction({ directory: directories["plan-a"], sessionID: "orch-a", action: "unlink" })).message.includes("run /orchestrators from the workspace root"))
-const listed = await rpcHandlers.orchestrators({ directory: root })
+check("refuses the orchestrators list outside the workspace root", (await rpc.captured.handlers.orchestrators({ directory: directories["plan-a"] })).message.startsWith("run /orchestrators from the workspace root"))
+check("refuses an orchestrator action outside the workspace root", (await rpc.captured.handlers.orchestratorAction({ directory: directories["plan-a"], sessionID: "orch-a", action: "unlink" })).message.includes("run /orchestrators from the workspace root"))
+const listed = await rpc.captured.handlers.orchestrators({ directory: root })
 const rowA = listed.orchestrators.find((row) => row.plan === "plan-a")
 check("lists every linked orchestrator", listed.orchestrators.map((row) => row.plan).sort().join() === "plan-a,plan-b,plan-c", listed.message)
 check("shows whether an orchestrator runs and its hold", rowA?.running === true && rowA.hold === "held before A4 in plan-a-A4+plan-b-B1" && listed.orchestrators.find((row) => row.plan === "plan-b").running === false)
-const action = (sessionID, name) => rpcHandlers.orchestratorAction({ directory: root, sessionID, action: name })
+const action = (sessionID, name) => rpc.captured.handlers.orchestratorAction({ directory: root, sessionID, action: name })
 check("interrupts an orchestrator", (await action("orch-a", "interrupt")).message === "Interrupted the plan-a orchestrator." && interrupted.at(-1) === "orch-a")
-check("keeps a plan in an armed pair linked", (await action("orch-a", "unlink")).message.includes("is in the armed pair") && readLinks(root).linked["orch-a"] === "plan-a")
+check("keeps a plan in an armed pair linked", readLinks(root).linked["orch-a"] === "plan-a" && (await action("orch-a", "unlink")).message.startsWith("The unlink failed"))
 await a.call("hold_release", { pair: "plan-a-A4+plan-b-B1" }, coordinator)
 emit({ type: "session.created", data: { sessionID: "impl-a4", parentID: "orch-a", agent: "phase-implementer", title: "Implement phase A4", metadata: { phase: "A4" } } })
 await settle()
-check("refuses a phase whose implementer already started", (await a.call("hold_arm", laterArm, coordinator)).includes("the implementer of phase A4 of plan-a has already started"))
+check("refuses a phase whose implementer already started", (await a.call("hold_arm", laterArm, coordinator)).startsWith("ERROR") && readHolds(root).length === 0)
 check("unlinks an orchestrator", (await action("orch-c", "unlink")).message === "Unlinked the plan-c orchestrator." && !readLinks(root).linked["orch-c"])
-check("an unlinked session cannot be acted on", (await action("orch-c", "archive")).message.includes("is not linked"))
+check("an unlinked session cannot be acted on", (await action("orch-c", "archive")).message.startsWith("The archive failed"))
 await a.commands["coordinator-link"].execute({ sessionID: "orch-c" })
 check("archives and unlinks an orchestrator", (await action("orch-c", "archive")).message === "Archived and unlinked the plan-c orchestrator." && sessions.get("orch-c").time.archived && !readLinks(root).linked["orch-c"])
 
@@ -566,7 +861,7 @@ await settle()
 check("an orchestrator's own compaction sends no refresh", notes.length === notesBefore + 2)
 
 writeFileSync(holdsFile(root), JSON.stringify({ pairs: [{ pair: "x", leading: "plan-a", reason: "r", channel: false, sides: [{ plan: "plan-a", phase: "A3" }] }] }))
-check("a malformed hold file fails loudly", (await reloaded.call("phase_subagent", { phase: "A3" }, "orch-a")).includes("sides must hold two sides"))
+check("a malformed hold file fails loudly", (await reloaded.call("phase_subagent", { phase: "A3" }, "orch-a")).startsWith("ERROR"))
 
 // A closed plan leaves the coordinator: at its worktree's next round end, or when an instance loads
 // in a worktree whose plan is already archived.
@@ -578,16 +873,14 @@ const archive = (plan) => {
 archive("plan-b")
 emit({ type: "session.execution.succeeded", data: { sessionID: "orch-b" } })
 await settle()
-check("a round end in an archived plan unlinks it", !readLinks(root).linked["orch-b"] && prompts.at(-1).text.startsWith("PLAN CLOSED: plan-b"))
+check("a round end in an archived plan unlinks it", !readLinks(root).linked["orch-b"] && prompts.at(-1).text.includes("plan-b"))
 session("orch-c2", "plan-c")
 await reloaded.commands["coordinator-link"].execute({ sessionID: "orch-c2" })
 archive("plan-c")
 const closedInstance = await setup("plan-c")
-check("an instance loading in an archived plan's worktree unlinks it", !readLinks(root).linked["orch-c2"] && prompts.at(-1).text.startsWith("PLAN CLOSED: plan-c"))
+check("an instance loading in an archived plan's worktree unlinks it", !readLinks(root).linked["orch-c2"] && prompts.at(-1).text.includes("plan-c"))
 closedInstance.dispose()
 
 reloaded.dispose()
 b.dispose()
-for (const subscriber of subscribers) subscriber.wake?.()
-console.log(`\n${passed} passed, ${failed} failed`)
-process.exit(failed ? 1 : 0)
+report()

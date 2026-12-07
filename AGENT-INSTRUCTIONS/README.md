@@ -87,7 +87,9 @@ unless the user has already said to write the changes.
   with `source` naming the shared file, and a short guidance paragraph. The plugin registers the
   skill with that file's text as its content, so the skill never copies the rule.
 - A workflow command is `commands/<name>.md`; the plugin registers it and marks the session's role
-  `<name>`. Its body holds the orchestration rules only, never a list of files to read.
+  `<name>`. A command whose front matter names `role: none` runs in the session it is typed in and
+  requires a plan's worktree. Its body holds the orchestration rules only, never a list of files to
+  read.
 - A tool earns its place only where it beats prose, and a script where a tool would only wrap one
   shell command.
 - Keep the shared text free of paths the setup does not guarantee. The guaranteed set is
