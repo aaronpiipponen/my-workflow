@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { checker, commandCapture, eventStream, gitIn, rpcCapture, sessionCapture, toolCapture, waitFor } from "../../test-support/harness.mjs"
+import { registerBrowserCloser } from "../../shared/browser-close.js"
 import plugin from "../index.js"
 import { holdsFile, readHolds } from "../holds.js"
 import { readInbox } from "../inbox.js"
@@ -11,6 +12,7 @@ import { readLocks, releaseLock, takeLock } from "../locks.js"
 import { LockReminders } from "../reminders.js"
 import { Coordinator } from "../rpc.js"
 import { readLinks } from "../state.js"
+import { storyPairs, userTestJobs } from "../user-test.js"
 
 const { check, report } = checker()
 
@@ -117,14 +119,19 @@ let created = 0
 // A tester session's next round: `usage` fails on the provider's limit, `succeed` finishes. The
 // merger uses its own mode, so a failed merge can pause the run after every tester is done.
 let testerMode = "succeed"
+let createMode = "ok"
 let mergeMode = "succeed"
 let store
 const captured = sessionCapture({
   create: async (input) => {
+    if (createMode === "fail-tester" && input.agent === "user-tester") {
+      throw new Error("the tester session could not be created")
+    }
     const id = `${input.parentID ? "child" : "coord"}-${++created}`
     const parent = input.parentID && store.sessions.get(input.parentID)
     store.sessions.set(id, { id, ...input, location: input.location ?? parent?.location })
-    if (input.agent === "user-tester" && testerMode === "usage") {
+    const failFirstStory = testerMode === "fail-a" && input.title === "User test A: search/find-course"
+    if (input.agent === "user-tester" && (testerMode === "usage" || failFirstStory)) {
       contexts.set(id, [
         { type: "assistant", content: [{ type: "text", text: "The provider reports a rate limit." }] },
         { type: "idle", outcome: "failed", error: { type: "rate_limit", message: "Rate limit exceeded" } },
@@ -694,7 +701,9 @@ check(
 )
 check(
   "the run owns its locks under its run identity",
-  pausedState.lockHolder === pausedState.run &&
+  pausedState.run &&
+    !("lockHolder" in pausedState) &&
+    !("status" in pausedState) &&
     runLocks().length === 2 &&
     runLocks().every((lock) => lock.holder === pausedState.run && lock.userTest === pausedState.run),
   JSON.stringify(runLocks()),
@@ -740,6 +749,22 @@ check(
 )
 check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
 
+// A paused tester holds its slot and its browser, so a success in the other slot frees it for the
+// next queued tester.
+testerMode = "fail-a"
+const beforePausedSlot = testers().length
+const slotPaused = await runUserTest("1")
+const slotJobs = runState().jobs.filter((job) => job.agent === "user-tester")
+check(
+  "a free slot takes the next queued tester while another tester is paused",
+  slotPaused.includes("paused") &&
+    slotJobs.filter((job) => job.status === "paused").length === 1 &&
+    slotJobs.filter((job) => job.status === "done").length === 3 &&
+    testers().length === beforePausedSlot + 4,
+)
+testerMode = "succeed"
+await runUserTest("cancel")
+
 // A merger that fails is paused like a tester and resumes on continue.
 mergeMode = "fail"
 await runUserTest("1")
@@ -753,14 +778,43 @@ contexts.delete(pausedMerger.id)
 mergeMode = "succeed"
 check("continue finishes a paused merger", (await runUserTest("continue")).includes("finished") && !existsSync(stateFile))
 
+// A tester session that cannot start pauses the run instead of failing it: the state, the locks
+// and the queued job stay, and continue drives the queue.
+createMode = "fail-tester"
+const beforeStartFailure = testers().length
+const startFailed = await runUserTest("1")
+const pausedByStart = runState()
+const pausedByStartLocks = runLocks().length
+createMode = "ok"
+const resumedStart = await runUserTest("continue")
+check(
+  "a session start failure pauses the run and keeps its state and locks, and continue resumes it",
+  startFailed.includes("paused") &&
+    startFailed.includes("the tester session could not be created") &&
+    pausedByStart.jobs
+      .filter((job) => job.agent === "user-tester")
+      .every((job) => job.status === "queued" && job.id === null && job.slot === null) &&
+    pausedByStartLocks === 2 &&
+    resumedStart.includes("finished") &&
+    !existsSync(stateFile) &&
+    testers().length === beforeStartFailure + 4,
+)
+
 testerMode = "usage"
 await runUserTest("1")
 const cancelState = runState()
 const cancelIDs = cancelState.jobs.filter((job) => job.status === "running" || job.status === "paused").map((job) => job.id)
+const closes = []
+for (const id of cancelIDs) registerBrowserCloser(id, async () => closes.push(id))
+registerBrowserCloser(closedJob.id, async () => closes.push(closedJob.id))
+registerBrowserCloser("other-session", async () => closes.push("other-session"))
 await runUserTest("cancel", "plain-a")
 check(
-  "cancel interrupts every running or paused tester and the merger, releases the locks and deletes the state",
+  "cancel interrupts every running or paused tester and the merger, closes its testers' browsers and no other session's, releases the locks and deletes the state",
   cancelIDs.every((id) => interrupted.includes(id)) &&
+    cancelIDs.every((id) => closes.includes(id)) &&
+    !closes.includes(closedJob.id) &&
+    !closes.includes("other-session") &&
     !existsSync(stateFile) &&
     (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.",
 )
@@ -771,8 +825,10 @@ const configFile = "AGENT-INSTRUCTIONS/LOCAL/user-test.json"
 const writeConfig = (floor) =>
   write(configFile, JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: floor, locks: ["site"] }))
 
-// A paused run that still has queued testers needs to start one, so the floor fails it. A paused
-// run with nothing queued stays paused.
+// A paused tester holds its slot, so a run with queued testers and no free slot starts nothing and
+// stays paused below the floor. Closing the paused testers frees their slots, so the next continue
+// tries a queued tester and fails the run below the floor. A run that cannot start its first tester
+// fails at once.
 writeConfig(0.0001)
 await runUserTest("1")
 const queuedPaused = runState()
@@ -780,20 +836,21 @@ check("a paused run can keep queued testers", queuedPaused.jobs.some((job) => jo
 writeConfig(1_000_000_000)
 await runUserTest("continue")
 check(
-  "a paused run with queued testers below the memory floor fails and releases its locks",
+  "a paused run whose slots are all held by paused testers stays paused below the memory floor",
+  existsSync(stateFile) && runLocks().length === 2 && runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused").length === 2,
+)
+for (const job of runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")) {
+  await a.commands["tester-close"].execute({ sessionID: job.id, prompt: { text: "" }, delivery: "steer" })
+}
+await runUserTest("continue")
+check(
+  "a run with a free slot and a queued tester below the memory floor fails and releases its locks",
   !existsSync(stateFile) && runLocks().length === 0,
 )
 writeConfig(0.0001)
 await runUserTest("2")
 const pausedOnly = runState()
 check("a paused run can have no queued tester", !pausedOnly.jobs.some((job) => job.agent === "user-tester" && job.status === "queued"))
-writeConfig(1_000_000_000)
-await runUserTest("continue")
-check(
-  "a paused-only run below the memory floor stays paused",
-  existsSync(stateFile) && runLocks().length === 2,
-)
-writeConfig(0.0001)
 await runUserTest("cancel")
 
 writeConfig(1_000_000_000)
@@ -803,6 +860,43 @@ check(
   !existsSync(stateFile) && !(await a.call("lock_list", {}, "orch-a")).includes("fleet"),
 )
 writeConfig(0.0001)
+
+// A run whose process restarted with a tester job marked `running` settles it from that session's
+// last round: continue watches it, starts the queued testers and runs the merger.
+testerMode = "succeed"
+const restartJobs = userTestJobs(storyPairs(root, "plan-a"))
+restartJobs[0].id = "restarted-a"
+restartJobs[0].status = "running"
+restartJobs[0].slot = 0
+sessions.set("restarted-a", {
+  id: "restarted-a",
+  agent: "user-tester",
+  location: { directory: directories["plan-a"] },
+  title: "User test A: search/find-course",
+})
+writeFileSync(
+  stateFile,
+  JSON.stringify({
+    run: "ut-restart",
+    plan: "plan-a",
+    worktree: directories["plan-a"],
+    holder: "plain-a",
+    started: new Date().toISOString(),
+    locks: [],
+    n: 1,
+    jobs: restartJobs,
+  }),
+)
+const firstStoryJobs = () => testers().filter((entry) => entry.title === "User test A: search/find-course").length
+const restartedA = firstStoryJobs()
+const restartedInstance = await setup("plan-a")
+await restartedInstance.commands["user-test"].execute({ sessionID: "plain-a", prompt: { text: "continue" }, delivery: "steer" })
+const restartedRun = emitted.at(-1)?.data?.message ?? ""
+check(
+  "continue drives a run whose jobs were left running by a restart",
+  restartedRun.includes("finished") && !existsSync(stateFile) && firstStoryJobs() === restartedA,
+)
+restartedInstance.dispose()
 
 // The /orchestrators dialog's methods.
 sessions.get("orch-a").time = { busy: 20, idle: 10 }

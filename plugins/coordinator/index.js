@@ -45,9 +45,11 @@ import { linkSession, readLinks, sessionOfPlan, unlinkSession } from "./state.js
 import {
   availableMemoryGiB,
   clearUserTest,
+  freeTesterSlot,
   readUserTest,
   storyPairs,
   storyRoot,
+  updateUserTest,
   userTestJobs,
   writeUserTest,
 } from "./user-test.js"
@@ -61,6 +63,14 @@ const FEED_EVENTS = ["session.created", "session.text.ended", "session.compactio
 // How many of an orchestrator's latest user and assistant messages a refresh after compaction sends.
 const REFRESH_MESSAGES = 20
 const METADATA = { coordinator: true }
+
+// The user tests this process drives. One process drives one run of one plan worktree at a time,
+// and the key names the workspace root and the plan.
+const driving = new Set()
+const runKey = (root, plan) => `${root}\n${plan}`
+
+/** The error a user test raises when free memory is below `min_free_gib` with no tester running. */
+class MemoryFloorError extends Error {}
 
 export default {
   id: "coordinator",
@@ -613,15 +623,21 @@ export default {
       if (!workspace.plan) throw new Error("/user-test runs only in a plan's worktree")
       return workspace
     }
-    const reportPathOf = (root, plan) => path.join(storyRoot(root, plan), "report.md")
-    const reportRelative = (plan) => path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", "report.md")
-    const mergerPrompt = ({ plan, stories, reportPath }) => {
+    // The merged report's absolute and worktree-relative paths, and one story report's relative
+    // path, so the prompts, the result messages and the finished check name the same files.
+    const mergedReport = (root, plan) => {
+      const file = path.join(storyRoot(root, plan), "report.md")
+      return { file, relative: path.relative(root, file) }
+    }
+    const storyReport = (root, plan, story, variant) =>
+      path.relative(root, path.join(storyRoot(root, plan), story, `report-${variant}.md`))
+    const mergerPrompt = (root, plan, stories, report) => {
       const reports = stories.flatMap((story) => [
-        `- ${story.story} A: ${path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", story.story, "report-A.md")}`,
-        `- ${story.story} B: ${path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", story.story, "report-B.md")}`,
+        `- ${story.story} A: ${storyReport(root, plan, story.story, "A")}`,
+        `- ${story.story} B: ${storyReport(root, plan, story.story, "B")}`,
       ])
       return [
-        `Merge the user test reports for the ${plan} plan into ${reportPath}.`,
+        `Merge the user test reports for the ${plan} plan into ${report}.`,
         "",
         "Report files:",
         ...reports,
@@ -629,51 +645,42 @@ export default {
         "Read each report. Write the merged list exactly as the injected user-stories guidance shows.",
       ].join("\n")
     }
-    const pauseResult = (state) => {
+    const pauseResult = (state, error) => {
       const paused = state.jobs
         .filter((job) => job.status === "paused")
         .map((job) => (job.agent === "user-story-writer" ? "the merger" : `the ${job.variant} tester for ${job.story}`))
-      const reason = paused.length ? `: ${paused.join(", ")} ended with an error` : ""
+      const reason = error ? `: ${error.message}` : paused.length ? `: ${paused.join(", ")} ended with an error` : ""
       return `User test ${state.run} paused${reason}. The run keeps its state and locks; run /user-test continue after the problem is fixed, or stop it with /user-test cancel.`
-    }
-    const freeSlot = (state) => {
-      const used = new Set(
-        state.jobs.filter((job) => job.agent === "user-tester" && job.slot !== null).map((job) => job.slot),
-      )
-      for (let slot = 0; slot < 2 * state.n; slot += 1) {
-        if (!used.has(slot)) return slot
-      }
-      throw new Error(`user test ${state.run} has no free tester slot`)
     }
     // One round has ended: success is done and frees the slot; any error is paused and keeps it. A
     // manual close already wrote done, so its recorded status wins and the round changes nothing.
     const settleTester = async (root, plan, id) => {
-      await ctx.session.wait({ sessionID: id })
       const state = readUserTest(root, plan)
-      const job = state?.jobs.find((entry) => entry.id === id)
-      if (!state || job?.status !== "running") return
+      if (state?.jobs.find((entry) => entry.id === id)?.status !== "running") return
+      await ctx.session.wait({ sessionID: id })
       const { idle } = lastRound(await ctx.session.context({ sessionID: id }))
-      const succeeded = idle?.outcome === "succeeded"
-      if (succeeded) {
-        job.status = "done"
-        job.slot = null
-      } else {
-        job.status = "paused"
-      }
-      writeUserTest(root, plan, state)
+      updateUserTest(root, plan, (latest) => {
+        const job = latest.jobs.find((entry) => entry.id === id)
+        if (job?.status !== "running") return
+        if (idle?.outcome === "succeeded") {
+          job.status = "done"
+          job.slot = null
+        } else {
+          job.status = "paused"
+        }
+      })
     }
     const settleMerger = async (root, plan) => {
       const state = readUserTest(root, plan)
       const job = state?.jobs.find((entry) => entry.agent === "user-story-writer")
-      if (!state || job?.status !== "running") return
+      if (job?.status !== "running") return
       await ctx.session.wait({ sessionID: job.id })
-      const latest = readUserTest(root, plan)
-      if (!latest) return
-      const target = latest.jobs.find((entry) => entry.agent === "user-story-writer")
-      if (target?.status !== "running") return
-      const { idle } = lastRound(await ctx.session.context({ sessionID: target.id }))
-      target.status = idle?.outcome === "succeeded" ? "done" : "paused"
-      writeUserTest(root, plan, latest)
+      const { idle } = lastRound(await ctx.session.context({ sessionID: job.id }))
+      updateUserTest(root, plan, (latest) => {
+        const target = latest.jobs.find((entry) => entry.agent === "user-story-writer")
+        if (target?.status !== "running") return
+        target.status = idle?.outcome === "succeeded" ? "done" : "paused"
+      })
     }
     // Every started job has one waiting round; the scheduler waits on a race of them, so one settle
     // never overwrites another's read of the state file.
@@ -684,7 +691,21 @@ export default {
       waits.set(id, promise)
       return promise
     }
-    const startTester = async ({ root, plan, directory, config, state, job, story, agent }) => {
+    // Pause a started job whose prompt failed; it keeps its id and, for a tester, its slot.
+    const pauseStarted = (root, plan, id) =>
+      updateUserTest(root, plan, (latest) => {
+        const job = latest.jobs.find((entry) => entry.id === id)
+        if (job?.status === "running") job.status = "paused"
+      })
+    // Stop a session whose run was cancelled between its start and the write of its job.
+    const abandon = (id) =>
+      ctx.session
+        .interrupt({ sessionID: id })
+        .catch((error) => console.error(`coordinator: stopping the session ${id} of a cancelled user test failed: ${error.message}`))
+    // Start one queued tester into a free slot. The session is created first because its id is what
+    // the job records: a failure before it exists leaves the job queued, and a failed prompt pauses
+    // the started job with the id and slot it took.
+    const startTester = async ({ root, plan, directory, config, job, story, agent }) => {
       const created = await ctx.session.create({
         agent: agent.id,
         location: { directory },
@@ -692,110 +713,133 @@ export default {
         metadata: { userTestContext: story.context },
       })
       if (!created?.id) throw new Error(`the ${job.variant} tester session for ${job.story} was not created`)
-      job.id = created.id
-      job.status = "running"
-      job.slot = freeSlot(state)
-      writeUserTest(root, plan, state)
-      await ctx.session.prompt({
-        sessionID: created.id,
-        text: testerPrompt(
-          story,
-          job.variant,
-          path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", job.story, `report-${job.variant}.md`),
-          config,
-          plan,
-        ),
+      const updated = updateUserTest(root, plan, (latest) => {
+        const entry = latest.jobs.find(
+          (candidate) => candidate.agent === "user-tester" && candidate.story === job.story && candidate.variant === job.variant,
+        )
+        const slot = freeTesterSlot(latest)
+        if (slot === null) throw new Error(`user test ${latest.run} has no free tester slot`)
+        entry.id = created.id
+        entry.status = "running"
+        entry.slot = slot
       })
+      if (!updated) return abandon(created.id)
+      try {
+        await ctx.session.prompt({
+          sessionID: created.id,
+          text: testerPrompt(story, job.variant, storyReport(root, plan, job.story, job.variant), config, plan),
+        })
+      } catch (error) {
+        await pauseStarted(root, plan, created.id)
+        throw error
+      }
       watch(created.id, () => settleTester(root, plan, created.id))
     }
-    const startMerger = async ({ root, plan, directory, state, stories, reportPath, agent }) => {
-      const job = state.jobs.find((entry) => entry.agent === "user-story-writer")
+    const startMerger = async ({ root, plan, directory, stories, report, agent }) => {
       const created = await ctx.session.create({ agent: agent.id, location: { directory }, title: `User test merge: ${plan}` })
       if (!created?.id) throw new Error("the merger session was not created")
-      job.id = created.id
-      job.status = "running"
-      writeUserTest(root, plan, state)
-      await ctx.session.prompt({ sessionID: created.id, text: mergerPrompt({ plan, stories, reportPath }) })
+      const updated = updateUserTest(root, plan, (latest) => {
+        const job = latest.jobs.find((entry) => entry.agent === "user-story-writer")
+        job.id = created.id
+        job.status = "running"
+      })
+      if (!updated) return abandon(created.id)
+      try {
+        await ctx.session.prompt({ sessionID: created.id, text: mergerPrompt(root, plan, stories, report) })
+      } catch (error) {
+        await pauseStarted(root, plan, created.id)
+        throw error
+      }
       watch(created.id, () => settleMerger(root, plan))
     }
     const driveUserTest = async ({ root, plan, directory, config, state, stories, tester, writer }) => {
       const byName = new Map(stories.map((story) => [story.story, story]))
-      const reportPath = reportPathOf(root, plan)
-      const reportRelative = path.join("AGENT-INSTRUCTIONS", "PLANS", plan, "user-stories", "report.md")
+      const report = mergedReport(root, plan)
       while (true) {
-        const current = readUserTest(root, plan)
-        if (!current) return { cancelled: true }
-        state = current
+        // A done tester frees its slot here, including one a manual /tester-close marked done.
+        state = updateUserTest(root, plan, (latest) => {
+          for (const job of latest.jobs) {
+            if (job.agent === "user-tester" && job.status === "done") job.slot = null
+          }
+        })
+        if (!state) return { cancelled: true }
+
+        // Fill every free slot with the next queued tester in suite order. A paused tester keeps
+        // its slot and its browser; a slot another tester frees takes the next queued tester.
+        while (true) {
+          state = readUserTest(root, plan)
+          if (!state) return { cancelled: true }
+          const next = state.jobs.find((job) => job.agent === "user-tester" && job.status === "queued")
+          if (!next || freeTesterSlot(state) === null) break
+          if (availableMemoryGiB() < config.min_free_gib) {
+            if (state.jobs.some((job) => job.agent === "user-tester" && job.status === "running")) break
+            throw new MemoryFloorError(`MemAvailable is below min_free_gib (${config.min_free_gib} GiB); free memory before the user test`)
+          }
+          const story = byName.get(next.story)
+          if (!story) throw new Error(`user test job names no story: ${next.story}`)
+          await startTester({ root, plan, directory, config, job: next, story, agent: tester })
+        }
+
         const testers = state.jobs.filter((job) => job.agent === "user-tester")
         const merger = state.jobs.find((job) => job.agent === "user-story-writer")
         const running = testers.filter((job) => job.status === "running")
-        const paused = testers.filter((job) => job.status === "paused")
-        const queued = testers.filter((job) => job.status === "queued")
-        let freed = false
-        for (const job of testers) {
-          if (job.status === "done" && job.slot !== null) {
-            job.slot = null
-            freed = true
-          }
-        }
-        if (freed) writeUserTest(root, plan, state)
-
-        // A paused run with queued testers still needs one to start, so the memory floor applies
-        // before the paused return; a paused run with nothing queued stays paused.
-        if (!running.length && queued.length && availableMemoryGiB() < config.min_free_gib) {
-          throw new Error(`MemAvailable is below min_free_gib (${config.min_free_gib} GiB); free memory before the user test`)
-        }
-        if (!running.length && paused.length) return { paused: true, state }
-
-        if (!running.length && !queued.length) {
-          if (merger.status === "queued") {
-            await startMerger({ root, plan, directory, state, stories, reportPath: reportRelative, agent: writer })
-            continue
-          }
-          if (merger.status === "paused") return { paused: true, state }
-          if (merger.status === "running") {
-            await watch(merger.id, () => settleMerger(root, plan))
-            continue
-          }
-          if (!existsSync(reportPath)) {
-            throw new Error(`the user test merger finished without writing ${reportPath}`)
-          }
-          await releaseRunLocks(root, state.lockHolder, state.locks ?? [])
-          clearUserTest(root, plan)
-          return { report: reportPath }
-        }
-
-        while (queued.length && running.length + paused.length < 2 * state.n) {
-          if (availableMemoryGiB() < config.min_free_gib) {
-            if (!running.length) {
-              throw new Error(`MemAvailable is below min_free_gib (${config.min_free_gib} GiB); free memory before the user test`)
-            }
-            break
-          }
-          const job = queued.shift()
-          const story = byName.get(job.story)
-          if (!story) throw new Error(`user test job names no story: ${job.story}`)
-          await startTester({ root, plan, directory, config, state, job, story, agent: tester })
-          running.push(job)
-        }
         if (running.length) {
           await Promise.race(running.map((job) => watch(job.id, () => settleTester(root, plan, job.id))))
+          continue
         }
+        // Nothing runs: a queued tester left means every slot is held by a paused tester.
+        if (testers.some((job) => job.status === "queued" || job.status === "paused")) return { paused: true, state }
+        if (merger.status === "queued") {
+          await startMerger({ root, plan, directory, stories, report: report.relative, agent: writer })
+          continue
+        }
+        if (merger.status === "paused") return { paused: true, state }
+        if (merger.status === "running") {
+          await watch(merger.id, () => settleMerger(root, plan))
+          continue
+        }
+        if (!existsSync(report.file)) throw new Error(`the user test merger finished without writing ${report.file}`)
+        await releaseRunLocks(root, state.run, state.locks ?? [])
+        clearUserTest(root, plan)
+        return { report: report.file }
       }
     }
-    // Stop every started job, release the run's locks and delete its state after a scheduler error.
-    const failUserTest = async (root, plan, state) => {
-      const current = readUserTest(root, plan)
-      for (const job of current?.jobs ?? []) {
+    // Stop every started job of a run and close its testers' browsers. One failure does not stop
+    // the rest; the failed ids are returned so the caller can name them.
+    const stopRunJobs = async (state) => {
+      const gone = []
+      const unclosed = []
+      for (const job of state.jobs) {
         if (!job.id || (job.status !== "running" && job.status !== "paused")) continue
         try {
           await ctx.session.interrupt({ sessionID: job.id })
-        } catch (failure) {
-          console.error(`coordinator: interrupting ${job.id} after the user test failed also failed: ${failure.message}`)
+        } catch (error) {
+          gone.push(job.id)
+          console.error(`coordinator: interrupting ${job.id} failed: ${error.message}`)
         }
       }
-      await releaseRunLocks(root, state.lockHolder, state.locks ?? [])
+      for (const job of state.jobs) {
+        if (job.agent !== "user-tester" || !job.id || (job.status !== "running" && job.status !== "paused")) continue
+        try {
+          await closeTesterBrowser(job.id)
+        } catch (error) {
+          unclosed.push(job.id)
+          console.error(`coordinator: closing the tester browser of ${job.id} failed: ${error.message}`)
+        }
+      }
+      return { gone, unclosed }
+    }
+    // Stop every started job, release the run's locks and delete its state after a scheduler error;
+    // the reports written so far stay beside the stories. The error names any session or browser
+    // that would not stop, so the command's failure message carries it.
+    const failUserTest = async (root, plan, state, error) => {
+      const current = readUserTest(root, plan) ?? state
+      const stopped = await stopRunJobs(current)
+      await releaseRunLocks(root, current.run, current.locks ?? [])
       clearUserTest(root, plan)
+      const gone = stopped.gone.length ? ` Sessions already gone: ${stopped.gone.join(", ")}.` : ""
+      const unclosed = stopped.unclosed.length ? ` Tester browsers that could not be closed: ${stopped.unclosed.join(", ")}.` : ""
+      if (gone || unclosed) error.message = `${error.message}.${gone}${unclosed}`
     }
     // The /user-test command has no tool message context; authorize the child agent against the
     // session's own permission rules, with the session's agent as the default.
@@ -844,51 +888,65 @@ export default {
         plan,
         worktree: directory,
         holder: context.sessionID,
-        lockHolder: run,
-        status: "running",
         started: new Date().toISOString(),
         locks,
         n,
         jobs: userTestJobs(stories),
       }
+      const key = runKey(root, plan)
+      let written = false
+      driving.add(key)
       try {
         writeUserTest(root, plan, state)
+        written = true
         const pairCount = `${n} pair${n === 1 ? "" : "s"} in flight`
         const storyCount = `${stories.length} stor${stories.length === 1 ? "y" : "ies"} queued`
         await notify(context.sessionID, `User test ${run} started: ${pairCount}, ${storyCount}.`)
         const result = await driveUserTest({ root, plan, directory, config, state, stories, tester, writer })
         if (result.cancelled) return `User test ${run} was cancelled. Its partial reports stay beside the stories.`
         if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
-        return `User test ${run} finished. Report: ${reportRelative(plan)}`
+        return `User test ${run} finished. Report: ${mergedReport(root, plan).relative}`
       } catch (error) {
-        await failUserTest(root, plan, state)
-        throw error
+        // Only a run that never reached its state file, or one that lost its memory floor, leaves
+        // nothing behind; any other error keeps the run and its browsers for continue.
+        if (!written || error instanceof MemoryFloorError) {
+          await failUserTest(root, plan, state, error)
+          throw error
+        }
+        return pauseResult(readUserTest(root, plan) ?? state, error)
+      } finally {
+        driving.delete(key)
       }
     }
+    // Continue every paused job and drive the queue again after an error, a memory stop, or a
+    // restart that left jobs `running`.
     const continueUserTest = async (context) => {
       const { root, directory, plan } = await jobWorktree(context.sessionID)
+      const key = runKey(root, plan)
+      if (driving.has(key)) throw new Error(`this process is already driving the ${plan} user test; wait for it to pause or finish`)
       const state = readUserTest(root, plan)
       if (!state) throw new Error(`no user test is running for ${plan}; start one with /user-test`)
-      const paused = state.jobs.filter((job) => job.status === "paused")
-      if (!paused.length) throw new Error(`user test ${state.run} has no paused job to continue`)
       const tester = await resolveAgent(ctx, "user-tester")
       await assertUserTestAgent(context.sessionID, tester)
       const writer = await resolveAgent(ctx, "user-story-writer")
       await assertUserTestAgent(context.sessionID, writer)
-      for (const job of paused) {
-        job.status = "running"
-        writeUserTest(root, plan, state)
-        try {
-          await ctx.session.prompt({ sessionID: job.id, text: "continue" })
-        } catch (error) {
-          job.status = "paused"
-          writeUserTest(root, plan, state)
-          throw error
-        }
-      }
-      let result
+      const cancelled = () => `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
+      driving.add(key)
       try {
-        result = await driveUserTest({
+        for (const job of state.jobs.filter((entry) => entry.status === "paused")) {
+          const marked = updateUserTest(root, plan, (latest) => {
+            const entry = latest.jobs.find((candidate) => candidate.id === job.id)
+            if (entry?.status === "paused") entry.status = "running"
+          })
+          if (!marked) return cancelled()
+          try {
+            await ctx.session.prompt({ sessionID: job.id, text: "continue" })
+          } catch (error) {
+            await pauseStarted(root, plan, job.id)
+            return pauseResult(readUserTest(root, plan) ?? state, error)
+          }
+        }
+        const result = await driveUserTest({
           root,
           plan,
           directory,
@@ -898,36 +956,33 @@ export default {
           tester,
           writer,
         })
+        if (result.cancelled) return cancelled()
+        if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
+        return `User test ${state.run} finished. Report: ${mergedReport(root, plan).relative}`
       } catch (error) {
-        await failUserTest(root, plan, state)
-        throw error
+        if (error instanceof MemoryFloorError) {
+          await failUserTest(root, plan, state, error)
+          throw error
+        }
+        return pauseResult(readUserTest(root, plan) ?? state, error)
+      } finally {
+        driving.delete(key)
       }
-      if (result.cancelled) return `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
-      if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
-      return `User test ${state.run} finished. Report: ${reportRelative(plan)}`
     }
     const cancelUserTest = async (context) => {
       const { root, plan } = await jobWorktree(context.sessionID)
       const state = readUserTest(root, plan)
       if (!state) throw new Error(`no user test is running for ${plan}`)
-      const gone = []
+      let stopped = { gone: [], unclosed: [] }
       try {
-        for (const job of state.jobs) {
-          if (!job.id || (job.status !== "running" && job.status !== "paused")) continue
-          try {
-            await ctx.session.interrupt({ sessionID: job.id })
-          } catch (error) {
-            // A session that already ended has no round left to interrupt; the rest still must stop.
-            gone.push(job.id)
-            console.error(`coordinator: interrupting ${job.id} during cancel failed: ${error.message}`)
-          }
-        }
+        stopped = await stopRunJobs(state)
       } finally {
-        await releaseRunLocks(root, state.lockHolder, state.locks ?? [])
+        await releaseRunLocks(root, state.run, state.locks ?? [])
         clearUserTest(root, plan)
       }
-      const already = gone.length ? ` Sessions already gone: ${gone.join(", ")}.` : ""
-      return `Cancelled user test ${state.run}; its partial reports stay beside the stories.${already}`
+      const already = stopped.gone.length ? ` Sessions already gone: ${stopped.gone.join(", ")}.` : ""
+      const unclosed = stopped.unclosed.length ? ` Tester browsers that could not be closed: ${stopped.unclosed.join(", ")}.` : ""
+      return `Cancelled user test ${state.run}; its partial reports stay beside the stories.${already}${unclosed}`
     }
     // The user's /tester-close command calls this directly. No tester tool exists, so a tester
     // cannot close itself.
@@ -951,8 +1006,10 @@ export default {
         await closeBrowser()
         return `The ${job.variant} tester for ${job.story} is already closed.`
       }
-      job.status = "done"
-      writeUserTest(root, plan, state)
+      updateUserTest(root, plan, (latest) => {
+        const entry = latest.jobs.find((candidate) => candidate.agent === "user-tester" && candidate.id === sessionID)
+        if (entry) entry.status = "done"
+      })
       await closeBrowser()
       // The command itself runs outside the tester's model turn. End a busy turn after the command
       // result is delivered; a paused tester has no turn left to end.

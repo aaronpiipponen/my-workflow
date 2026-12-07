@@ -27,6 +27,21 @@ export function writeUserTest(root, plan, state) {
   writeState(userTestFile(root, plan), state)
 }
 
+/**
+ * Apply one change to a plan worktree's run state and write it back in one synchronous step.
+ *
+ * `change` mutates the state read from disk and must stay synchronous: an `await` between the read
+ * and the write lets another change overwrite this one, so a settle and a `/tester-close` never
+ * overwrite each other. Returns the written state, or null when the run is gone.
+ */
+export function updateUserTest(root, plan, change) {
+  const state = readUserTest(root, plan)
+  if (!state) return null
+  change(state)
+  writeUserTest(root, plan, state)
+  return state
+}
+
 /** Delete one plan worktree's run state. */
 export function clearUserTest(root, plan) {
   const file = userTestFile(root, plan)
@@ -88,6 +103,19 @@ export function userTestJobs(stories) {
   }
   jobs.push({ agent: "user-story-writer", id: null, status: "queued" })
   return jobs
+}
+
+/**
+ * Return the lowest tester slot no job holds, or null when every slot is taken.
+ *
+ * A running or paused tester holds its slot and its browser, so the run has `2 * n` slots in all.
+ */
+export function freeTesterSlot(state) {
+  const used = new Set(state.jobs.filter((job) => job.agent === "user-tester" && job.slot !== null).map((job) => job.slot))
+  for (let slot = 0; slot < 2 * state.n; slot += 1) {
+    if (!used.has(slot)) return slot
+  }
+  return null
 }
 
 /** Return `MemAvailable` from Linux `/proc/meminfo`, in GiB. */
