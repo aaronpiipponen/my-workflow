@@ -12,9 +12,24 @@ SETTINGS = Path(__file__).resolve().parent / "toy.json"
 COSTS = Path(__file__).resolve().parent / "costs.json"
 
 
-def settings():
-    """Read `toy/toy.json` into typed paths and values."""
-    raw = json.loads(SETTINGS.read_text(encoding="utf-8"))
+def validate(raw):
+    """Validate one settings object and return typed paths and values.
+
+    Every key the harness reads must be present with the right type. The first fault stops the
+    command with a message naming the settings file and the key.
+    """
+    if not isinstance(raw, dict):
+        raise SystemExit(f"{SETTINGS} must hold one JSON object")
+    for key in ("seed", "runs", "public_repo", "scratch", "model"):
+        if not isinstance(raw.get(key), str):
+            raise SystemExit(f"{SETTINGS}: {key} must be a string")
+    for key in ("denied_plugins", "branches"):
+        value = raw.get(key)
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            raise SystemExit(f"{SETTINGS}: {key} must be a list of strings")
+    replies = raw.get("auto_replies")
+    if not isinstance(replies, int) or isinstance(replies, bool) or replies < 1:
+        raise SystemExit(f"{SETTINGS}: auto_replies must be a positive whole number")
     return {
         "seed": Path(raw["seed"]).expanduser(),
         "runs": Path(raw["runs"]).expanduser(),
@@ -27,8 +42,18 @@ def settings():
     }
 
 
+def settings():
+    """Read `toy/toy.json` into typed paths and values."""
+    return validate(json.loads(SETTINGS.read_text(encoding="utf-8")))
+
+
+def rates_off_peak():
+    """Report whether `toy/costs.json` marks its rates as off-peak."""
+    return bool(json.loads(COSTS.read_text(encoding="utf-8")).get("off_peak"))
+
+
 def cost_rates(model):
-    """The configured off-peak rates for a model, in dollars per million tokens."""
+    """The configured rates for a model, in dollars per million tokens."""
     key = f"{model['providerID']}/{model['id']}"
     models = json.loads(COSTS.read_text(encoding="utf-8"))["models"]
     if key not in models:

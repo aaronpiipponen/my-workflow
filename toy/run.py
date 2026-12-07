@@ -41,8 +41,8 @@ this repository's plugins. It drives the single session, writes its summary, rec
 `baseline/main`, lists it first in the seed's runs table on `main`, and deletes the folder. The
 baseline never becomes the seed's `main` code. `main` keeps the code of the run the seed publishes.
 A baseline session that is already complete is finalized without a model turn. The seed keeps one
-baseline, so the command refuses when `baseline/main` exists. The template in `toy/baseline/` is the
-rerunnable input.
+baseline: recording a baseline replaces `baseline/main` and refreshes the seed's published README.
+The template in `toy/baseline/` is the rerunnable input.
 
 `discard <n>` deletes a test pair and `discard baseline` a test baseline checkout without recording
 either, so the next `new` reuses a discarded run number.
@@ -273,7 +273,8 @@ def unregister(run):
 
 
 def record_pair(pair, result):
-    """Write both summaries and run data, record both halves, publish `main` and delete the pair."""
+    """Write both summaries and run data, record both halves, publish `main` when the pair did not
+    stall, and delete the pair."""
     config = settings()
     exports = {}
     for half in ("serial", "parallel"):
@@ -282,7 +283,8 @@ def record_pair(pair, result):
         exports[half] = write_summary(pair / half, recorded, started=result["started"], ended=ended, stall=result["stall"])
     for half in ("serial", "parallel"):
         record_half(pair / half, f"{pair.name}/{half}", exports[half], config)
-    publish_main(config["seed"], f"{pair.name}/parallel/main")
+    if not result["stall"]:
+        publish_main(config["seed"], f"{pair.name}/parallel/main")
     for half in ("serial", "parallel"):
         unregister(pair / half)
     shutil.rmtree(pair)
@@ -299,7 +301,7 @@ def drive_and_record(pair):
         stall = result["stall"]
         print(
             f"The seed records run {number} as stalled at {stall['half']} {stall['key']} session "
-            f"{stall['session']}; {pair} is deleted."
+            f"{stall['session']} ({stall['reason']}); {pair} is deleted. `main` is left unchanged."
         )
         return 1
     print(
@@ -328,22 +330,22 @@ def resume(number):
 def baseline():
     config = settings()
     seed = config["seed"]
-    if "baseline/main" in seed_refs(seed):
-        raise SystemExit("the seed already records baseline/main; the baseline is recorded once")
+    replaced = "baseline/main" in seed_refs(seed)
     run = baseline_run()
     result = drive_baseline(run)
     exports = write_summary(run, Run(run).sessions, started=result["started"], ended=result["ended"], stall=result["stall"])
     record_baseline(run, exports, config)
     unregister(run)
     shutil.rmtree(run)
+    replaced_note = ", replacing the recorded baseline/main" if replaced else ""
     if result["result"] == "stalled":
         stall = result["stall"]
         print(
-            f"The seed records the baseline as stalled at {stall['key']} session {stall['session']}; "
-            f"{run} is deleted."
+            f"The seed records the baseline as stalled at {stall['key']} session {stall['session']}"
+            f"{replaced_note}; {run} is deleted."
         )
         return 1
-    print(f"The seed records the baseline as baseline/main and keeps its `main`; {run} is deleted.")
+    print(f"The seed records the baseline as baseline/main{replaced_note} and keeps its `main`; {run} is deleted.")
     return 0
 
 

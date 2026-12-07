@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from service import export_session, session_created, sessions_in
-from settings import cost_rates, settings, token_cost
+from settings import cost_rates, rates_off_peak, settings, token_cost
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 PUBLIC_README = WORKFLOW / "toy" / "public-readme.md"
@@ -104,11 +104,25 @@ def summary_model(infos):
 
 
 def session_end(info):
-    return info["time"].get("idle", info["time"]["updated"])
+    """The session's idle time, else its updated time; a session with neither fails loudly."""
+    times = info.get("time") or {}
+    if times.get("idle") is not None:
+        return times["idle"]
+    if times.get("updated") is not None:
+        return times["updated"]
+    raise SystemExit(f"session {info.get('id')} has neither an idle nor an updated time")
+
+
+def cost_note():
+    """The summary's line on how the cost is priced."""
+    note = "Cost uses the four configured rates of the run's model. Uncached write includes reasoning."
+    if rates_off_peak():
+        note += " Those rates are the configured off-peak rates. A peak-hour run costs twice them."
+    return note
 
 
 def render_summary(name, infos, started, ended, end_label, clock_label, stall=None, baseline=False):
-    """Build a run summary from its sessions and the configured off-peak token rates."""
+    """Build a run summary from its sessions and the configured token rates."""
     model = summary_model(infos)
     rates = cost_rates(model)
     model_label = f"{model['providerID']}/{model['id']}"
@@ -150,7 +164,8 @@ def render_summary(name, infos, started, ended, end_label, clock_label, stall=No
     if stall:
         rows += [
             "",
-            f"Stalled: `{stall['half']}` half at `{stall['key']}` (session {stall['session']})",
+            f"Stalled: `{stall['half']}` half at `{stall['key']}` (session {stall['session']}). "
+            f"Reason: {stall['reason']}.",
             "",
             "```text",
             stall["last_message"],
@@ -160,7 +175,7 @@ def render_summary(name, infos, started, ended, end_label, clock_label, stall=No
         rows += ["", "The summary covers the baseline session, through completion."]
     else:
         rows += ["", "The summary covers this half's plans, releases, coordinator and documentation hotfix."]
-    rows += ["", "Cost uses the configured four rates. Uncached write includes reasoning. The DeepSeek rates are off-peak. A peak-hour run costs twice this."]
+    rows += ["", cost_note()]
     return "\n".join(rows) + "\n"
 
 
@@ -405,16 +420,14 @@ def record_half(half, prefix, exports, config):
 
 
 def record_baseline(baseline, exports, config):
-    """Commit the baseline's transcripts, summary and run data, record it under `baseline/main` and
-    list it in the seed's published README."""
+    """Commit the baseline's transcripts, summary and run data, record it under `baseline/main`
+    (overwriting that branch), and list it in the seed's published README."""
     seed = config["seed"]
-    if "baseline/main" in seed_refs(seed):
-        raise SystemExit("the seed already records baseline/main; the baseline is recorded once")
     commit_transcripts(baseline, exports, [])
     # The checkout ignores the summary, the run data and the runtime state; the record keeps them.
     git("add", "-f", "transcripts", "run-summary.md", "run-data.json", cwd=baseline)
     if git("status", "--porcelain", cwd=baseline).strip():
         git("commit", "-q", "-m", "Record the end of the baseline", cwd=baseline)
     root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
-    git("fetch", "-q", "--no-tags", str(baseline), f"refs/heads/{root_branch}:refs/heads/baseline/main", cwd=seed)
+    git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/baseline/main", cwd=seed)
     refresh_main_readme(seed)

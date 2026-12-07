@@ -98,16 +98,20 @@ def descendant_running(session, active=None):
 
     A background subagent is a session of its own, so its parent can be idle while the work
     continues. The driver waits for the whole chain; the subagent's completion resumes the parent
-    itself, and only then can the parent's next message be answered.
+    itself, and only then can the parent's next message be answered. Each session's parent is read
+    once per call, so several active children sharing a chain cost one read per session.
     """
     active = active_sessions() if active is None else active
+    parents = {}
     for child in active:
         seen = set()
         parent = child
         while parent and parent not in seen:
             seen.add(parent)
-            info = (api("get", f"/api/session/{parent}") or {}).get("data") or {}
-            parent = info.get("parentID")
+            if parent not in parents:
+                info = (api("get", f"/api/session/{parent}") or {}).get("data") or {}
+                parents[parent] = info.get("parentID")
+            parent = parents[parent]
             if parent == session:
                 return True
     return False

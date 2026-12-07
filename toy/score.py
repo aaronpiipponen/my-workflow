@@ -604,11 +604,14 @@ def export(seed, measured_path, folder, branches):
 
 
 def main(argv):
-    seed = settings()["seed"]
     if argv[:1] == ["measure"]:
         args, out = argv[1:], None
         if args[:1] == ["--out"]:
+            if len(args) < 2:
+                print(__doc__.split("\n\n")[1], file=sys.stderr)
+                return 2
             out, args = Path(args[1]), args[2:]
+        seed = settings()["seed"]
         results = []
         for branch in args or recorded_branches(seed):
             print(f"Measuring {branch}...", file=sys.stderr)
@@ -620,6 +623,7 @@ def main(argv):
             sys.stdout.write(text)
         return 0
     if argv[:1] == ["export"] and len(argv) >= 2:
+        seed = settings()["seed"]
         args = argv[2:]
         measured = None
         if args[:1] == ["--measured"]:

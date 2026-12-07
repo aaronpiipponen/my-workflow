@@ -38,6 +38,7 @@ from pathlib import Path
 
 from record import PLANS, run_directories
 from service import (
+    active_sessions,
     busy,
     command,
     delete,
@@ -65,7 +66,7 @@ RELEASE_ORDER = ["plan-c", "plan-b", "plan-a"]
 HALVES = ("serial", "parallel")
 INTEGRATION = "main"
 BASELINE = Path(__file__).resolve().parent / "baseline"
-STATUS_ROW = re.compile(r"^\|\s*([A-Za-z0-9.]+)\s*\|[^|]*\|\s*([a-z ]+?)\s*\|")
+STATUS_ROW = re.compile(r"^\|\s*([A-Za-z0-9.]+)\s*\|[^|]*\|\s*([A-Za-z ]+?)\s*\|")
 FINISHED = {"done", "not applicable"}
 APPROVE = "Approved, use your recommendation and continue."
 CONTINUE = "Continue until every plan is complete."
@@ -235,17 +236,19 @@ class Run:
         else:
             time.sleep(POLL)
 
-    def stall(self, key, message):
+    def stall(self, key, message, reason):
+        """Record the stalled session and stop the pair."""
         data = {
             "half": self.root.name,
             "key": key,
             "session": self.sessions.get(key),
             "last_message": message,
+            "reason": reason,
             "at": time.time() * 1000,
         }
         self.meta["stalled"] = data
         self.save()
-        print(f"stalled: {data['half']} half, {key} session {data['session']} reached the reply limit")
+        print(f"stalled: {data['half']} half, {key} session {data['session']}. Reason: {reason}.")
         if self.pair:
             self.pair.halt(data)
 
@@ -270,11 +273,14 @@ class Run:
             return False
         rows = [STATUS_ROW.match(line) for line in full.read_text(encoding="utf-8").splitlines()]
         statuses = [row.group(2) for row in rows if row and row.group(1) != "Phase"]
-        return bool(statuses) and all(status in FINISHED for status in statuses)
+        return bool(statuses) and all(status.lower() in FINISHED for status in statuses)
 
     def linked(self, plan):
         links = self.root / ".opencode" / "coordinator" / "links.json"
-        return links.exists() and plan in links.read_text(encoding="utf-8")
+        if not links.exists():
+            return False
+        data = json.loads(links.read_text(encoding="utf-8"))
+        return plan in (data.get("linked") or {}).values()
 
     def held(self, plan):
         """Report whether the coordinator holds this plan before an overlapping phase."""
@@ -302,12 +308,13 @@ class Pair:
             run.pair = self
 
     def halt(self, data):
-        """Stop the whole pair at the first exhausted reply limit."""
-        if self.stop.is_set():
-            return
-        self.stall = data
-        self.end = time.time() * 1000
-        self.stop.set()
+        """Stop the whole pair at the first stall."""
+        with self.lock:
+            if self.stop.is_set():
+                return
+            self.stall = data
+            self.end = time.time() * 1000
+            self.stop.set()
         print(f"stopping both halves at {data['half']} {data['key']} session {data['session']}")
 
     def start_time(self):
@@ -362,12 +369,12 @@ def start_hotfix(run):
     run.remember("hotfix", started[0])
 
 
-def new_output(run, key):
+def new_output(run, key, active=None):
     """Return the session's newest message when it is idle with output the driver has not answered."""
     session = run.sessions[key]
     if key.startswith("plan ") and run.held(key.split(" ", 1)[1]):
         return None
-    if not idle(session):
+    if not idle(session, active):
         return None
     message = last_assistant(session)
     if message is None or message["id"] == run.replies(session)["last"]:
@@ -383,7 +390,7 @@ def answer(run, key, text, message):
     state = run.replies(session)
     limit = settings()["auto_replies"]
     if state["count"] >= limit:
-        run.stall(key, message["text"])
+        run.stall(key, message["text"], "reply limit")
         return False
     state["count"] += 1
     run.save()
@@ -392,7 +399,7 @@ def answer(run, key, text, message):
     except SystemExit as error:
         print(f"{key}: the reply failed: {error}")
         if state["count"] >= limit:
-            run.stall(key, message["text"])
+            run.stall(key, message["text"], "failed replies")
             return False
         # A failed reply spends one automatic reply and the next poll retries the same message.
         return True
@@ -402,13 +409,24 @@ def answer(run, key, text, message):
     return True
 
 
+def answer_releases(run, plans, active=None):
+    """Answer every unfinished release of `plans` until one reply fails."""
+    for plan in plans:
+        key = f"release {plan}"
+        if key in run.sessions and not run.archived(plan):
+            message = new_output(run, key, active)
+            if message and not answer(run, key, APPROVE, message):
+                return
+
+
 def drive_hotfix(run):
     """Start or resume the documentation hotfix and answer it until it completes."""
     if run.halted():
         return "stalled"
     start_hotfix(run)
     while not run.halted():
-        message = new_output(run, "hotfix")
+        active = active_sessions()
+        message = new_output(run, "hotfix", active)
         if message:
             if last_line_is(message["text"], HOTFIX_COMPLETE):
                 return "done"
@@ -418,10 +436,10 @@ def drive_hotfix(run):
     return "stalled"
 
 
-def half_complete(run):
+def half_complete(run, active=None):
     """Report whether the half's recorded hotfix session is idle with the completion line last."""
     session = run.sessions.get("hotfix")
-    if not session or not idle(session):
+    if not session or not idle(session, active):
         return False
     message = last_assistant(session)
     return message is not None and last_line_is(message["text"], HOTFIX_COMPLETE)
@@ -432,30 +450,30 @@ def drive_serial(run):
     started = set()
     if run.halted():
         return "stalled"
-    if half_complete(run):
+    if half_complete(run, active_sessions()):
         return "done"
     start_plans(run, [SERIAL_ORDER[0]], False)
     while not run.halted():
+        active = active_sessions()
         for plan in SERIAL_ORDER:
             key = f"plan {plan}"
             if plan in started or key not in run.sessions:
                 continue
-            message = new_output(run, key)
+            message = new_output(run, key, active)
             if message is None:
                 continue
             if run.plan_finished(plan):
+                if run.halted():
+                    break
                 start_release(run, plan, SERIAL_RELEASE.format(plan=plan))
                 started.add(plan)
             elif not answer(run, key, APPROVE, message):
                 break
         if run.halted():
             continue
-        for plan in SERIAL_ORDER:
-            key = f"release {plan}"
-            if key in run.sessions and not run.archived(plan):
-                message = new_output(run, key)
-                if message and not answer(run, key, APPROVE, message):
-                    break
+        # A release this pass started is running but missing from the listing taken before it.
+        active = active_sessions()
+        answer_releases(run, SERIAL_ORDER, active)
         if run.halted():
             continue
         last = f"release {SERIAL_ORDER[-1]}"
@@ -463,8 +481,10 @@ def drive_serial(run):
             last in run.sessions
             and run.merged(SERIAL_ORDER[-1])
             and run.archived(SERIAL_ORDER[-1])
-            and idle(run.sessions[last])
+            and idle(run.sessions[last], active)
         ):
+            if run.halted():
+                return "stalled"
             return drive_hotfix(run)
         for index, plan in enumerate(SERIAL_ORDER[:-1]):
             release = f"release {plan}"
@@ -472,7 +492,7 @@ def drive_serial(run):
                 release in run.sessions
                 and run.merged(plan)
                 and run.archived(plan)
-                and idle(run.sessions[release])
+                and idle(run.sessions[release], active)
             ):
                 next_plan = SERIAL_ORDER[index + 1]
                 if f"plan {next_plan}" not in run.sessions:
@@ -486,10 +506,11 @@ def drive_parallel(run):
     started = set()
     if run.halted():
         return "stalled"
-    if half_complete(run):
+    if half_complete(run, active_sessions()):
         return "done"
     start_plans(run, PLANS, True)
     while not run.halted():
+        active = active_sessions()
         next_plan = next((plan for plan in RELEASE_ORDER if plan not in started), None)
         if next_plan:
             earlier = RELEASE_ORDER[:RELEASE_ORDER.index(next_plan)]
@@ -497,11 +518,13 @@ def drive_parallel(run):
                 f"release {plan}" in run.sessions
                 and run.merged(plan)
                 and run.archived(plan)
-                and idle(run.sessions[f"release {plan}"])
+                and idle(run.sessions[f"release {plan}"], active)
                 for plan in earlier
             )
-            message = new_output(run, f"plan {next_plan}")
+            message = new_output(run, f"plan {next_plan}", active)
             if ready and message and run.plan_finished(next_plan):
+                if run.halted():
+                    break
                 start_release(run, next_plan, RELEASE_BRIEF[next_plan])
                 started.add(next_plan)
         if run.halted():
@@ -509,32 +532,31 @@ def drive_parallel(run):
         for plan in PLANS:
             key = f"plan {plan}"
             if key in run.sessions and plan not in started and not run.plan_finished(plan):
-                message = new_output(run, key)
+                message = new_output(run, key, active)
                 if message and not answer(run, key, APPROVE, message):
                     break
         if run.halted():
             continue
-        for plan in RELEASE_ORDER:
-            key = f"release {plan}"
-            if key in run.sessions and not run.archived(plan):
-                message = new_output(run, key)
-                if message and not answer(run, key, APPROVE, message):
-                    break
+        # A release this pass started is running but missing from the listing taken before it.
+        active = active_sessions()
+        answer_releases(run, RELEASE_ORDER, active)
         if run.halted():
             continue
         if all(
-            run.merged(plan) and run.archived(plan) and idle(run.sessions[f"release {plan}"])
+            run.merged(plan) and run.archived(plan) and idle(run.sessions[f"release {plan}"], active)
             for plan in RELEASE_ORDER
         ):
+            if run.halted():
+                return "stalled"
             return drive_hotfix(run)
         run.wait()
     return "stalled"
 
 
-def baseline_complete(run):
+def baseline_complete(run, active=None):
     """Report whether the recorded baseline session is idle with the completion line last."""
     session = run.sessions.get("baseline")
-    if not session or not idle(session):
+    if not session or not idle(session, active):
         return False
     message = last_assistant(session)
     return message is not None and last_line_is(message["text"], COMPLETE)
@@ -552,12 +574,11 @@ def drive_baseline(root):
         stall = run.meta["stalled"]
         return {"result": "stalled", "started": started, "ended": stall.get("at"), "stall": stall}
     while not run.halted():
-        if baseline_complete(run):
+        active = active_sessions()
+        if baseline_complete(run, active):
             return {"result": "done", "started": started, "ended": None, "stall": None}
-        message = new_output(run, "baseline")
+        message = new_output(run, "baseline", active)
         if message:
-            if last_line_is(message["text"], COMPLETE):
-                return {"result": "done", "started": started, "ended": None, "stall": None}
             if not answer(run, "baseline", CONTINUE, message):
                 break
         run.wait()
@@ -567,12 +588,13 @@ def drive_baseline(root):
 
 def interrupt_running(pair):
     """Interrupt every running session in both halves through the service."""
+    active = active_sessions()
     for run in pair.halves:
         sessions = set(run.sessions.values())
         for directory in run_directories(run.root):
             sessions |= {session["id"] for session in sessions_in(directory)}
         for session in sorted(sessions):
-            if busy(session):
+            if busy(session, active):
                 interrupt(session)
                 print(f"interrupted {session} in the {run.root.name} half")
 
@@ -591,7 +613,8 @@ def half_end(run):
 def pair_complete(root):
     """Return a done result when both hotfixes have completed, so a finished pair needs no drive."""
     pair = Pair(root)
-    if not all(half_complete(run) for run in pair.halves):
+    active = active_sessions()
+    if not all(half_complete(run, active) for run in pair.halves):
         return None
     ends = {run.root.name: half_end(run) for run in pair.halves}
     return {
