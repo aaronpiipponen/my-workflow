@@ -122,6 +122,8 @@ let created = 0
 // A tester session's next round: `usage` fails on the provider's limit, `succeed` finishes. The
 // merger uses its own mode, so a failed merge can pause the run after every tester is done.
 let testerMode = "succeed"
+// `steer` starts the first created tester on a turn the user interrupted and records its id.
+let steeredID = null
 let createMode = "ok"
 // `fail-tester-once` fails the next tester's first prompt, as a provider refusing the admission.
 let promptMode = "ok"
@@ -152,6 +154,14 @@ const captured = sessionCapture({
         { type: "assistant", content: [{ type: "text", text: "The provider reports a rate limit." }] },
         { type: "idle", outcome: "failed", error: { type: "rate_limit", message: "Rate limit exceeded" } },
       ])
+    }
+    if (input.agent === "user-tester" && testerMode === "steer") {
+      contexts.set(id, [
+        { type: "assistant", content: [{ type: "text", text: "The user typed a new message." }] },
+        { type: "idle", outcome: "interrupted" },
+      ])
+      steeredID = id
+      testerMode = "succeed"
     }
     return { id }
   },
@@ -652,13 +662,33 @@ await runUserTest("1")
 check("a held run lock refuses the user test and takes none", !existsSync(stateFile) && runLocks().length === 0)
 await a.call("lock_release", { resource: "site" }, "orch-b")
 
-// A plain session in the plan worktree may run it; it needs no workflow role.
+// A plain session in the plan worktree may run it; it needs no workflow role. The first tester's
+// turn is interrupted by a message the user types, and its next turn succeeds: the interruption is
+// no result, so the run keeps that tester and settles it from the next round.
 const notesBeforeRun = notes.length
 const permissionsBeforeRun = permissions.length
-const firstRun = await runUserTest("", "plain-a")
+testerMode = "steer"
+const firstRunPending = runUserTest("", "plain-a")
+await waitFor(() => {
+  if (!existsSync(stateFile)) return false
+  const state = runState()
+  return (
+    steeredID &&
+    state.jobs.filter((job) => job.agent === "user-tester").length === 4 &&
+    state.jobs.filter((job) => job.agent === "user-tester" && job.status === "done").length === 3 &&
+    state.jobs.find((job) => job.id === steeredID)?.status === "running"
+  )
+}, "the steered tester's only running turn")
+contexts.delete(steeredID)
+emit({ type: "session.execution.succeeded", data: { sessionID: steeredID } })
+const firstRun = await firstRunPending
+const firstMerger = mergerSession()
 check(
-  "the default run runs from a session without a role and names the finished report",
-  firstRun.includes("finished") && firstRun.includes("AGENT-INSTRUCTIONS/PLANS/plan-a/user-stories/report.md"),
+  "the default run runs from a session without a role, settles a steered tester on its next successful round and names the finished report",
+  firstRun.includes("finished") &&
+    firstRun.includes("AGENT-INSTRUCTIONS/PLANS/plan-a/user-stories/report.md") &&
+    testerCloses.includes(steeredID) &&
+    firstMerger !== undefined,
   firstRun,
 )
 check(
@@ -752,14 +782,26 @@ const activeTesters = testers().length
 await runUserTest("1")
 check("a start refuses while a run is active", testers().length === activeTesters && existsSync(stateFile))
 
-// The user's /tester-close command writes done, closes the browser and ends a busy turn. A second
-// close is a no-op, and a non-tester session is refused.
+// The user's /tester-close command writes done, closes the browser, ends a busy turn and advances
+// the run to its next queued testers without prompting the closed one. A second close is a no-op,
+// and a non-tester session is refused.
 const closedJob = pausedTesters[0]
 sessions.get(closedJob.id).time = { busy: 2, idle: 1 }
+const closedPrompts = prompts.filter((prompt) => prompt.sessionID === closedJob.id).length
+const beforeClosedTesters = testers().length
+testerMode = "succeed"
 await a.commands["tester-close"].execute({ sessionID: closedJob.id, prompt: { text: "" }, delivery: "steer" })
 await new Promise((resolve) => setTimeout(resolve, 0))
 const afterClose = runState().jobs.find((job) => job.id === closedJob.id)
-check("the tester-close command writes done and leaves its slot", afterClose.status === "done" && afterClose.slot === closedJob.slot)
+check(
+  "the tester-close command writes done, closes the browser, sends the tester no prompt and starts the next queued testers",
+  afterClose.status === "done" &&
+    afterClose.slot === null &&
+    testerCloses.includes(closedJob.id) &&
+    testers().length === beforeClosedTesters + 2 &&
+    prompts.filter((prompt) => prompt.sessionID === closedJob.id).length === closedPrompts,
+  JSON.stringify({ afterClose, started: testers().length - beforeClosedTesters }),
+)
 check("the tester-close command ends the busy tester's turn", interrupted.includes(closedJob.id))
 const interruptions = interrupted.length
 await a.commands["tester-close"].execute({ sessionID: closedJob.id, prompt: { text: "" }, delivery: "steer" })
@@ -769,13 +811,21 @@ const beforeRefusedClose = interrupted.length
 await a.commands["tester-close"].execute({ sessionID: "orch-a", prompt: { text: "" }, delivery: "steer" })
 check("the tester-close command refuses a session that is not a tester", interrupted.length === beforeRefusedClose && runState().jobs.find((job) => job.id === closedJob.id).status === "done")
 
+// The resumed tester's previous round ended failed; its settlement accepts only the round the
+// `continue` prompt starts, so the old failure does not pause it again.
 const beforeContinue = testers().length
-for (const job of pausedTesters) contexts.delete(job.id)
 testerMode = "succeed"
-const continued = await runUserTest("continue", "plain-a")
+const continuedRun = runUserTest("continue", "plain-a")
+await waitFor(
+  () => prompts.some((prompt) => prompt.sessionID === pausedTesters[1].id && prompt.text === "continue"),
+  "the resumed tester's continue prompt",
+)
+contexts.delete(pausedTesters[1].id)
+emit({ type: "session.execution.succeeded", data: { sessionID: pausedTesters[1].id } })
+const continued = await continuedRun
 check(
-  "continue resumes the paused jobs, finishes the queue and the merger and closes the succeeded tester",
-  continued.includes("finished") && testers().length === beforeContinue + 2 && prompts.some((prompt) => prompt.text === "continue") && testerCloses.includes(pausedTesters[1].id),
+  "continue resumes the paused job, settles it from the round after its prompt, finishes the queue and the merger and closes the succeeded tester",
+  continued.includes("finished") && testers().length === beforeContinue && prompts.some((prompt) => prompt.text === "continue") && testerCloses.includes(pausedTesters[1].id),
 )
 check(
   "a finished run releases its locks and grants the first waiter",
@@ -786,20 +836,27 @@ check(
 check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
 
 // A paused tester holds its slot and its browser, so a success in the other slot frees it for the
-// next queued tester.
+// next queued tester. Closing that paused tester advances the run to the merger.
 testerMode = "fail-a"
 const beforePausedSlot = testers().length
 const slotPaused = await runUserTest("1")
 const slotJobs = runState().jobs.filter((job) => job.agent === "user-tester")
+const slotPausedJob = slotJobs.find((job) => job.status === "paused")
+const slotPrompts = prompts.filter((prompt) => prompt.sessionID === slotPausedJob.id).length
+const mergersBeforeClose = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
+testerMode = "succeed"
+await a.commands["tester-close"].execute({ sessionID: slotPausedJob.id, prompt: { text: "" }, delivery: "steer" })
+const mergersAfterClose = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
 check(
-  "a free slot takes the next queued tester while another tester is paused",
+  "a free slot takes the next queued tester while another tester is paused, and closing that tester advances the run to one merger without prompting it",
   slotPaused.includes("paused") &&
     slotJobs.filter((job) => job.status === "paused").length === 1 &&
     slotJobs.filter((job) => job.status === "done").length === 3 &&
-    testers().length === beforePausedSlot + 4,
+    testers().length === beforePausedSlot + 4 &&
+    !existsSync(stateFile) &&
+    mergersAfterClose === mergersBeforeClose + 1 &&
+    prompts.filter((prompt) => prompt.sessionID === slotPausedJob.id).length === slotPrompts,
 )
-testerMode = "succeed"
-await runUserTest("cancel")
 
 // A merger that fails is paused like a tester and resumes on continue.
 mergeMode = "fail"
@@ -812,7 +869,14 @@ check(
 )
 contexts.delete(pausedMerger.id)
 mergeMode = "succeed"
-check("continue finishes a paused merger", (await runUserTest("continue")).includes("finished") && !existsSync(stateFile))
+const mergerContinue = runUserTest("continue")
+await waitFor(
+  () => prompts.some((prompt) => prompt.sessionID === pausedMerger.id && prompt.text === "continue"),
+  "the resumed merger's continue prompt",
+)
+emit({ type: "session.execution.succeeded", data: { sessionID: pausedMerger.id } })
+const mergerContinued = await mergerContinue
+check("continue finishes a paused merger", mergerContinued.includes("finished") && !existsSync(stateFile))
 
 // A tester session that cannot start pauses the run instead of failing it: the state, the locks
 // and the queued job stay, and continue drives the queue.
@@ -887,7 +951,17 @@ await runUserTest("1")
 const queuedPaused = runState()
 check("a paused run can keep queued testers", queuedPaused.jobs.some((job) => job.agent === "user-tester" && job.status === "queued"))
 writeConfig(1_000_000_000)
-await runUserTest("continue")
+const floorContinue = runUserTest("continue")
+await waitFor(
+  () =>
+    existsSync(stateFile) &&
+    runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "running").length === 2,
+  "the resumed testers' turns",
+)
+for (const job of runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "running")) {
+  emit({ type: "session.execution.failed", data: { sessionID: job.id } })
+}
+await floorContinue
 check(
   "a paused run whose slots are all held by paused testers stays paused below the memory floor",
   existsSync(stateFile) &&
@@ -895,19 +969,52 @@ check(
     runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused").length === 2 &&
     runClosers.get(queuedPaused.run)?.closed !== true,
 )
-for (const job of runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")) {
-  await a.commands["tester-close"].execute({ sessionID: job.id, prompt: { text: "" }, delivery: "steer" })
-}
-await runUserTest("continue")
+// Closing one paused tester frees its slot, and the close drives the queued tester below the
+// memory floor, which fails the run rather than leaving it paused.
+const [floorPaused] = runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")
+await a.commands["tester-close"].execute({ sessionID: floorPaused.id, prompt: { text: "" }, delivery: "steer" })
 check(
-  "a run with a free slot and a queued tester below the memory floor fails, closes its browser and releases its locks",
+  "a close that frees a slot for a queued tester below the memory floor fails the run, closes its browser and releases its locks",
   !existsSync(stateFile) && runLocks().length === 0 && runClosers.get(queuedPaused.run)?.closed === true,
 )
 writeConfig(0.0001)
 await runUserTest("2")
 const pausedOnly = runState()
-check("a paused run can have no queued tester", !pausedOnly.jobs.some((job) => job.agent === "user-tester" && job.status === "queued"))
-await runUserTest("cancel")
+const pausedOnlyJobs = pausedOnly.jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")
+const interruptedOnly = pausedOnlyJobs[0]
+const mergersBeforeDriver = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
+contexts.set(interruptedOnly.id, [
+  { type: "assistant", content: [{ type: "text", text: "The user typed a new message." }] },
+  { type: "idle", outcome: "interrupted" },
+])
+for (const job of pausedOnlyJobs.slice(1)) contexts.delete(job.id)
+const drivenContinue = runUserTest("continue")
+await waitFor(
+  () =>
+    existsSync(stateFile) &&
+    runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "running").length === 4,
+  "the resumed testers' turns",
+)
+for (const job of pausedOnlyJobs.slice(1)) {
+  emit({ type: "session.execution.succeeded", data: { sessionID: job.id } })
+}
+await waitFor(() => {
+  const state = runState()
+  return (
+    state.jobs.filter((job) => job.agent === "user-tester" && job.status === "done").length === 3 &&
+    state.jobs.filter((job) => job.agent === "user-tester" && job.status === "running").length === 1
+  )
+}, "the driven run to wait on one tester")
+await a.commands["tester-close"].execute({ sessionID: interruptedOnly.id, prompt: { text: "" }, delivery: "steer" })
+const drivenResult = await drivenContinue
+const mergersAfterDriver = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
+check(
+  "a paused run can have no queued tester, and a close while the run is driven advances it through exactly one merger",
+  !pausedOnly.jobs.some((job) => job.agent === "user-tester" && job.status === "queued") &&
+    drivenResult.includes("finished") &&
+    !existsSync(stateFile) &&
+    mergersAfterDriver === mergersBeforeDriver + 1,
+)
 
 writeConfig(1_000_000_000)
 await runUserTest("1")

@@ -70,6 +70,13 @@ const METADATA = { coordinator: true }
 // previous load is driving.
 const DRIVING = Symbol.for("my-workflow.coordinator.user-test-driving")
 const driving = (globalThis[DRIVING] ??= new Set())
+// The round-end waiters, the round counts and the driver waiters of the user tests this process
+// drives. They live on the process with `driving`, so a reload wakes the settlements the previous
+// load started.
+const ROUND_END_WAITERS = Symbol.for("my-workflow.coordinator.user-test-round-end-waiters")
+const ROUND_COUNTS = Symbol.for("my-workflow.coordinator.user-test-round-counts")
+const RESUMED_ROUNDS = Symbol.for("my-workflow.coordinator.user-test-resumed-rounds")
+const ADVANCE_WAITERS = Symbol.for("my-workflow.coordinator.user-test-advance-waiters")
 const runKey = (root, plan) => `${root}\n${plan}`
 
 /** The error a user test raises when free memory is below `min_free_gib` with no tester running. */
@@ -296,6 +303,32 @@ export default {
       )
     })
 
+    // A settlement reads its session's last round and waits only when that round ended interrupted:
+    // the user's message started a new turn, which is no result. The round-end events the feed
+    // handles wake these waiters, so nothing polls the session.
+    const roundEnds = (globalThis[ROUND_END_WAITERS] ??= new Map())
+    // The round-end count per session. A `continue` prompt records the count, so its settlement
+    // accepts an outcome only from a round end that follows the prompt.
+    const rounds = (globalThis[ROUND_COUNTS] ??= new Map())
+    const wakeRoundEnd = (sessionID) => {
+      const waiters = roundEnds.get(sessionID)
+      if (!waiters) return
+      roundEnds.delete(sessionID)
+      for (const resolve of waiters) resolve()
+    }
+    // The round count when a resumed job received its `continue` prompt; its older round is not a
+    // result for that settlement.
+    const resumedAt = (globalThis[RESUMED_ROUNDS] ??= new Map())
+    // A /tester-close marks a job done while its run's driver waits for a settlement. The close
+    // wakes that driver to re-read the state, or drives the run itself when this process has none.
+    const advances = (globalThis[ADVANCE_WAITERS] ??= new Map())
+    const wakeAdvance = (key) => {
+      const waiters = advances.get(key)
+      if (!waiters) return
+      advances.delete(key)
+      for (const resolve of waiters) resolve()
+    }
+
     // Each worktree's instance feeds its own plan and reminds its own sessions of their locks, so
     // no event is handled twice; every instance receives every session's events.
     const controller = new AbortController()
@@ -322,6 +355,11 @@ export default {
         return
       }
       const outcome = event.type.slice("session.execution.".length)
+      // A settlement of this session may be waiting for its next round; the event itself is the
+      // wake, and the feed handling below adds no result of its own. Only a resumed job's session
+      // carries a count, so the map stays as small as the runs that need it.
+      if (rounds.has(sessionID)) rounds.set(sessionID, rounds.get(sessionID) + 1)
+      wakeRoundEnd(sessionID)
       const child = inbox.children[sessionID]
       if (child) {
         const report = inbox.lastText[sessionID] ?? "(no text)"
@@ -670,34 +708,84 @@ export default {
         console.error(`coordinator: closing the tester browser of ${id} failed: ${error.message}`)
       }
     }
+    // A settlement reads its session's last round once, and again after each of its round-end
+    // events, until that round ended succeeded or failed. A running round, an interrupted turn, or
+    // no round yet is no result, so it waits for the next event rather than polling. A resumed
+    // job's previous round is not a result either: its settlement accepts an outcome only from the
+    // first round end after its `continue` prompt. `wanted` stops a settlement whose job a
+    // /tester-close finished.
+    const roundEnded = (sessionID) => {
+      let wake
+      const promise = new Promise((resolve) => (wake = resolve))
+      const waiters = roundEnds.get(sessionID) ?? new Set()
+      waiters.add(wake)
+      roundEnds.set(sessionID, waiters)
+      return {
+        promise,
+        forget: () => {
+          waiters.delete(wake)
+          if (!waiters.size && roundEnds.get(sessionID) === waiters) roundEnds.delete(sessionID)
+        },
+      }
+    }
+    const settleSession = async (sessionID, wanted) => {
+      const resumedAtRound = resumedAt.get(sessionID)
+      resumedAt.delete(sessionID)
+      while (true) {
+        // Register before reading, so a round end that arrives during the read wakes it.
+        const { promise, forget } = roundEnded(sessionID)
+        try {
+          const { idle } = lastRound(await ctx.session.context({ sessionID }))
+          const fresh = resumedAtRound === undefined || (rounds.get(sessionID) ?? 0) > resumedAtRound
+          if (fresh && idle?.outcome === "succeeded") return "succeeded"
+          if (fresh && idle?.outcome === "failed") return "failed"
+          if (!wanted()) return null
+          await promise
+        } finally {
+          forget()
+        }
+      }
+    }
+    const testerRunning = (root, plan, id) =>
+      readUserTest(root, plan)?.jobs.find((entry) => entry.id === id)?.status === "running"
     const settleTester = async (root, plan, id) => {
-      const state = readUserTest(root, plan)
-      if (state?.jobs.find((entry) => entry.id === id)?.status !== "running") return
-      await ctx.session.wait({ sessionID: id })
-      const { idle } = lastRound(await ctx.session.context({ sessionID: id }))
-      const latest = updateUserTest(root, plan, (latest) => {
+      if (!testerRunning(root, plan, id)) return
+      const outcome = await settleSession(id, () => testerRunning(root, plan, id))
+      if (!outcome) return
+      let closed = false
+      updateUserTest(root, plan, (latest) => {
         const job = latest.jobs.find((entry) => entry.id === id)
         if (job?.status !== "running") return
-        if (idle?.outcome === "succeeded") {
+        if (outcome === "succeeded") {
           job.status = "done"
           job.slot = null
+          closed = true
         } else {
           job.status = "paused"
         }
       })
-      if (latest?.jobs.find((entry) => entry.id === id)?.status === "done") await closeTesterContext(id)
+      if (closed) {
+        rounds.delete(id)
+        resumedAt.delete(id)
+        await closeTesterContext(id)
+      }
     }
     const settleMerger = async (root, plan) => {
-      const state = readUserTest(root, plan)
-      const job = state?.jobs.find((entry) => entry.agent === "user-story-writer")
+      const mergerRunning = () =>
+        readUserTest(root, plan)?.jobs.find((entry) => entry.agent === "user-story-writer")?.status === "running"
+      const job = readUserTest(root, plan)?.jobs.find((entry) => entry.agent === "user-story-writer")
       if (job?.status !== "running") return
-      await ctx.session.wait({ sessionID: job.id })
-      const { idle } = lastRound(await ctx.session.context({ sessionID: job.id }))
+      const outcome = await settleSession(job.id, mergerRunning)
+      if (!outcome) return
       updateUserTest(root, plan, (latest) => {
         const target = latest.jobs.find((entry) => entry.agent === "user-story-writer")
         if (target?.status !== "running") return
-        target.status = idle?.outcome === "succeeded" ? "done" : "paused"
+        target.status = outcome === "succeeded" ? "done" : "paused"
       })
+      if (outcome === "succeeded") {
+        rounds.delete(job.id)
+        resumedAt.delete(job.id)
+      }
     }
     // Every started job has one waiting round; the scheduler waits on a race of them, so one settle
     // never overwrites another's read of the state file.
@@ -707,6 +795,29 @@ export default {
       const promise = settle().finally(() => waits.delete(id))
       waits.set(id, promise)
       return promise
+    }
+    // The driver waits for a settlement, and a /tester-close of another job of its run wakes it to
+    // re-read the state instead of leaving it on a job that is done.
+    const driveOn = async (key, promises) => {
+      let wake
+      const woken = new Promise((resolve) => (wake = resolve))
+      const waiters = advances.get(key) ?? new Set()
+      waiters.add(wake)
+      advances.set(key, waiters)
+      try {
+        await Promise.race([...promises, woken])
+      } finally {
+        waiters.delete(wake)
+        if (!waiters.size && advances.get(key) === waiters) advances.delete(key)
+      }
+    }
+    // Forget a run's resume marks and round counts; its jobs are done, gone or cancelled.
+    const forgetResumed = (state) => {
+      for (const job of state?.jobs ?? []) {
+        if (!job.id) continue
+        rounds.delete(job.id)
+        resumedAt.delete(job.id)
+      }
     }
     // Pause a resumed job whose `continue` prompt failed; it keeps its id and, for a tester, its slot.
     const pauseStarted = (root, plan, id) =>
@@ -783,6 +894,7 @@ export default {
       watch(created.id, () => settleMerger(root, plan))
     }
     const driveUserTest = async ({ root, plan, directory, config, state, stories, tester, writer }) => {
+      const key = runKey(root, plan)
       const byName = new Map(stories.map((story) => [story.story, story]))
       const report = mergedReport(root, plan)
       while (true) {
@@ -814,7 +926,10 @@ export default {
         const merger = state.jobs.find((job) => job.agent === "user-story-writer")
         const running = testers.filter((job) => job.status === "running")
         if (running.length) {
-          await Promise.race(running.map((job) => watch(job.id, () => settleTester(root, plan, job.id))))
+          await driveOn(
+            key,
+            running.map((job) => watch(job.id, () => settleTester(root, plan, job.id))),
+          )
           continue
         }
         // Nothing runs: a queued tester left means every slot is held by a paused tester.
@@ -825,12 +940,13 @@ export default {
         }
         if (merger.status === "paused") return { paused: true, state }
         if (merger.status === "running") {
-          await watch(merger.id, () => settleMerger(root, plan))
+          await driveOn(key, [watch(merger.id, () => settleMerger(root, plan))])
           continue
         }
         if (!existsSync(report.file)) throw new Error(`the user test merger finished without writing ${report.file}`)
         await releaseRunLocks(root, state.run, state.locks ?? [])
         const failure = await closeRunContext(state.run)
+        forgetResumed(state)
         clearUserTest(root, plan)
         return { report: report.file, failure }
       }
@@ -882,6 +998,7 @@ export default {
       const current = readUserTest(root, plan) ?? state
       const failures = [await stopRunJobs(current), await closeRunContext(current.run)].join("")
       await releaseRunLocks(root, current.run, current.locks ?? [])
+      forgetResumed(current)
       clearUserTest(root, plan)
       if (failures) error.message = `${error.message}.${failures}`
     }
@@ -947,6 +1064,17 @@ export default {
         driving.delete(key)
       }
     }
+    // Everything one drive of a plan's run needs: its worktree, its config, its story pairs and the
+    // two child agents. `/user-test continue` and `/tester-close` both advance a run with it.
+    const userTestDrive = async (root, plan, directory) => ({
+      root,
+      plan,
+      directory,
+      config: readUserTestConfig(root),
+      stories: storyPairs(root, plan),
+      tester: await resolveAgent(ctx, "user-tester"),
+      writer: await resolveAgent(ctx, "user-story-writer"),
+    })
     // Continue every paused job and drive the queue again after an error, a memory stop, or a
     // restart that left jobs `running`.
     const continueUserTest = async (context) => {
@@ -955,37 +1083,39 @@ export default {
       if (driving.has(key)) throw new Error(`this process is already driving the ${plan} user test; wait for it to pause or finish`)
       const state = readUserTest(root, plan)
       if (!state) throw new Error(`no user test is running for ${plan}; start one with /user-test`)
-      const tester = await resolveAgent(ctx, "user-tester")
-      const writer = await resolveAgent(ctx, "user-story-writer")
       const cancelled = () => `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
+      // Register before resolving the agents, so a /tester-close in the meantime sees this driver.
       driving.add(key)
       try {
+        // Resolve the drive before any job is resumed, so a failed agent or config read leaves
+        // every paused job paused and resumable.
+        const drive = await userTestDrive(root, plan, directory)
         // A job whose `continue` fails stays paused; the others resume and the queue is driven, so
         // no resumed job is left running without a driver.
         let resumeError = null
-        for (const job of state.jobs.filter((entry) => entry.status === "paused")) {
+        for (const candidate of state.jobs.filter((entry) => entry.status === "paused")) {
+          // A /tester-close may have finished this job while the drive setup above ran.
+          const job = readUserTest(root, plan)?.jobs.find((entry) => entry.id === candidate.id)
+          if (job?.status !== "paused") continue
           const marked = updateUserTest(root, plan, (latest) => {
             const entry = latest.jobs.find((candidate) => candidate.id === job.id)
             if (entry?.status === "paused") entry.status = "running"
           })
           if (!marked) return cancelled()
+          // The job's previous round ended failed; only a round end after this prompt is its result.
+          const mark = rounds.get(job.id) ?? 0
+          rounds.set(job.id, mark)
+          resumedAt.set(job.id, mark)
+
           try {
             await ctx.session.prompt({ sessionID: job.id, text: "continue" })
           } catch (error) {
+            resumedAt.delete(job.id)
             pauseStarted(root, plan, job.id)
             resumeError ??= error
           }
         }
-        const result = await driveUserTest({
-          root,
-          plan,
-          directory,
-          config: readUserTestConfig(root),
-          state,
-          stories: storyPairs(root, plan),
-          tester,
-          writer,
-        })
+        const result = await driveUserTest({ ...drive, state })
         if (result.cancelled) return cancelled()
         if (result.paused) return pauseResult(readUserTest(root, plan) ?? state, resumeError)
         return `User test ${state.run} finished. Report: ${mergedReport(root, plan).relative}${result.failure ?? ""}`
@@ -1008,14 +1138,42 @@ export default {
         failures = [await stopRunJobs(state), await closeRunContext(state.run)].join("")
       } finally {
         await releaseRunLocks(root, state.run, state.locks ?? [])
+        forgetResumed(state)
         clearUserTest(root, plan)
       }
       return `Cancelled user test ${state.run}; its partial reports stay beside the stories.${failures}`
     }
+    // Advance a run after one of its jobs ended without a round end. A driver that waits
+    // re-reads the state; otherwise this process drives the next queued tester or the merger.
+    // Returns the drive's result text when it drove and null when it only woke the running driver.
+    const advanceUserTest = async (root, plan, directory) => {
+      const key = runKey(root, plan)
+      if (driving.has(key)) {
+        wakeAdvance(key)
+        return null
+      }
+      const state = readUserTest(root, plan)
+      if (!state) return null
+      driving.add(key)
+      try {
+        const result = await driveUserTest({ ...(await userTestDrive(root, plan, directory)), state })
+        if (result.cancelled) return `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
+        if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
+        return `User test ${state.run} finished. Report: ${mergedReport(root, plan).relative}${result.failure ?? ""}`
+      } catch (error) {
+        if (error instanceof MemoryFloorError) {
+          await failUserTest(root, plan, state, error)
+          throw error
+        }
+        return pauseResult(readUserTest(root, plan) ?? state, error)
+      } finally {
+        driving.delete(key)
+      }
+    }
     // The user's /tester-close command calls this directly. No tester tool exists, so a tester
     // cannot close itself.
     const closeTester = async (sessionID) => {
-      const { root, plan, session } = await workspaceOf(sessionID)
+      const { root, directory, plan, session } = await workspaceOf(sessionID)
       if (session?.agent !== "user-tester") throw new Error("/tester-close runs only in a user-tester session")
       if (!plan) throw new Error("/tester-close runs only in a plan's worktree")
       const state = readUserTest(root, plan)
@@ -1031,7 +1189,11 @@ export default {
         const entry = latest.jobs.find((candidate) => candidate.agent === "user-tester" && candidate.id === sessionID)
         if (entry) entry.status = "done"
       })
+      rounds.delete(sessionID)
+      resumedAt.delete(sessionID)
       await closeTesterContext(sessionID)
+      // A settlement that waited for this tester's next round stops; the close is its result.
+      wakeRoundEnd(sessionID)
       // The command itself runs outside the tester's model turn. End a busy turn after the command
       // result is delivered; a paused tester has no turn left to end.
       if ((session?.time?.busy ?? 0) > (session?.time?.idle ?? 0)) {
@@ -1041,7 +1203,11 @@ export default {
             .catch((error) => console.error(`coordinator: ending the closed tester ${sessionID} failed: ${error.message}`))
         }, 0)
       }
-      return `Closed the ${job.variant} tester for ${job.story}; the run continues.`
+      // The run moves on from wherever it is: a running driver re-reads the state, and otherwise
+      // this close drives the next queued tester or the merger.
+      const advanced = await advanceUserTest(root, plan, directory)
+      const closed = `Closed the ${job.variant} tester for ${job.story}`
+      return advanced ? `${closed}. ${advanced}` : `${closed}; the run continues.`
     }
 
     await ctx.tool.transform((editor) => {
