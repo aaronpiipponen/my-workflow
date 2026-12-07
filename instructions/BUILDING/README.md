@@ -21,6 +21,9 @@ plugin delivers. This README maps the area to its file and says how the file rea
   that scope, run the gate and compress to `phases/done/`. Injected into the phase implementer and
   advancer and the `/plan` session. Authoring and detailing phases is a separate activity in
   `../PLANNING/`.
+- **`MY-WORKFLOW.md`** — working on the workflow itself: where the workflow and its workspace are,
+  what the plugin holds, shared versus workspace-owned files, small fixes on `main` and bigger
+  changes as plans, the checks and the commit. The `my-workflow` skill.
 - **`DEBUGGING.md`** — scientific debugging loop for bugs, flakes and unexplained behavior:
   predict, observe, resolve, narrow, fix, verify without guessing. The `debugging` skill.
 - **`UI-BUILDING.md`** — building user interface: reuse a reference element before inventing one,

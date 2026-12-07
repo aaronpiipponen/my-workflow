@@ -8,7 +8,7 @@
 // `/release` also receives that role's files, and so does a shadow implementer: the working session
 // beside a shadow orchestrator, whose edits and writes wait for the person's approval word. The
 // plugin registers commands and skills, holds instruction edits and writes until the
-// `agent-instructions` skill is loaded, holds documentation edits and writes until the
+// `my-workflow` skill is loaded, holds documentation edits and writes until the
 // `documentation-style` skill and the humanizer tool have run, refuses shell writes to the
 // instruction tree, refuses a user tester subagent, refuses a humanizer start on a dirty checkout,
 // grows the humanized record at a
@@ -35,7 +35,7 @@ const STATE_KEY = Symbol.for("opencode.workflow.state")
 const STATE_VERSION = 2
 const ROUND_ENDS = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"]
 const run = promisify(execFile)
-const README_SKILL = "agent-instructions"
+const WORKFLOW_SKILL = "my-workflow"
 const COORDINATOR_AGENT = "coordinator"
 const SHADOW_IMPLEMENTER = "shadow-implementer"
 const HUMANIZER_AGENT = "document-humanizer"
@@ -89,7 +89,7 @@ const SECTION_HEADING = /^##\s+(.+)$/
 const NUMBERED_HEADING = /^(\d+[a-z]?)\.\s+(.*)$/
 const PHASE_FENCE = /```markdown\n([\s\S]*?)```/g
 // The edit tool writes through the shared-text symlinks and holds an edit until the
-// `agent-instructions` skill is loaded. A shell command that names an instruction file and writes
+// `my-workflow` skill is loaded. A shell command that names an instruction file and writes
 // is refused. A command that reaches such a file through the tool's workdir without naming it is
 // left to `setup-workspace.py --check`. The plan folders, each holding its plan's scope and
 // handoff, are working state.
@@ -621,7 +621,7 @@ function processState() {
   const next = {
     version: STATE_VERSION,
     roles: usable && previous.roles instanceof Map ? previous.roles : new Map(),
-    readme: usable && previous.readme instanceof Set ? previous.readme : new Set(),
+    workflowSkills: usable && previous.workflowSkills instanceof Set ? previous.workflowSkills : new Set(),
     docsSkills: usable && previous.docsSkills instanceof Set ? previous.docsSkills : new Set(),
     humanizedRuns: usable && previous.humanizedRuns instanceof Set ? previous.humanizedRuns : new Set(),
     injections: previous?.injections instanceof Map ? previous.injections : new Map(),
@@ -679,7 +679,7 @@ export default {
 
     const state = processState()
     const roles = state.roles
-    const readmeLoaded = state.readme
+    const workflowSkillLoaded = state.workflowSkills
     const docsLoaded = state.docsSkills
     const humanizedRuns = state.humanizedRuns
     const injections = state.injections
@@ -809,7 +809,7 @@ export default {
       if (parts.length) event.system.push(...parts)
     })
 
-    // Hold instruction edits until the session has loaded the `agent-instructions` skill, and
+    // Hold instruction edits until the session has loaded the `my-workflow` skill, and
     // documentation edits until it has loaded `documentation-style` and run the humanizer tool.
     const hasSkill = async (sessionID, id, loaded) => {
       if (loaded.has(sessionID)) return true
@@ -818,7 +818,7 @@ export default {
       if (found) loaded.add(sessionID)
       return found
     }
-    const hasReadme = (sessionID) => hasSkill(sessionID, README_SKILL, readmeLoaded)
+    const hasWorkflowSkill = (sessionID) => hasSkill(sessionID, WORKFLOW_SKILL, workflowSkillLoaded)
     const hasDocsSkill = (sessionID) => hasSkill(sessionID, DOCS_SKILL, docsLoaded)
     const hasRunHumanized = async (sessionID) => {
       if (humanizedRuns.has(sessionID)) return true
@@ -880,11 +880,11 @@ export default {
         const root = rootOf(directory) ?? directory
         const files = event.resources.map((file) => path.resolve(directory, file))
         const held = files.some((file) => isInstructionPath(file, directory, workflow, root))
-        if (held && !(await hasReadme(event.sessionID))) {
+        if (held && !(await hasWorkflowSkill(event.sessionID))) {
           event.effect = "deny"
           event.message =
-            `Load the \`${README_SKILL}\` skill before editing the workflow instructions, then retry ` +
-            "this edit. It says which rule belongs in the shared text and which in the workspace's LOCAL/."
+            `Load the \`${WORKFLOW_SKILL}\` skill before editing the workflow instructions, then retry ` +
+            "this edit. It says what is shared, what the workspace owns and how workflow changes are made."
           return
         }
         const docsRoot = readSettings(root).docs_root
@@ -909,12 +909,13 @@ export default {
           if (!directory || !governs(directory)) continue
           event.effect = "deny"
           // Name the missing skill so the retry does not need a second refusal.
-          const skill = (await hasReadme(event.sessionID))
-            ? ""
-            : `Load the \`${README_SKILL}\` skill first; the edit tool holds instruction edits until it is loaded. `
+          const skill = (await hasWorkflowSkill(event.sessionID))
+            ? `The \`${WORKFLOW_SKILL}\` skill says what is shared, what the workspace owns and how workflow changes are made. `
+            : `Load the \`${WORKFLOW_SKILL}\` skill first; it says what is shared, what the workspace owns and how workflow changes are made, and the edit tool holds instruction edits until it is loaded. `
           event.message =
             "Write workflow instruction files with the edit tool, not the shell. " +
             skill +
+            "Then retry with the edit tool. " +
             "The shared text is delivered as symlinks that a shell writer can replace with a regular " +
             "file. Plan folders, with their scope and handoff, and product code are not restricted."
           continue

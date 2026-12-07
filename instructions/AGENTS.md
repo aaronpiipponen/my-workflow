@@ -73,10 +73,11 @@ list. The workflow plugin delivers them:
 - **Skills, on demand.** Procedures that only some work needs are skills whose content is the shared
   text itself: debugging, documentation style, documentation workflow, the root README guide, the
   logo, UI building, plan authoring, phase detailing, phase remediation, user stories, the shadow
-  orchestrator and `agent-instructions`. Load the matching skill when the work starts.
-- **Held edits.** An edit under `AGENT-INSTRUCTIONS/` outside `PLANS/`, or to `AGENTS.md`, is held
-  until the session has loaded the `agent-instructions` skill, which says which rule belongs in the
-  shared text and which in the workspace's `LOCAL/`.
+  orchestrator and `my-workflow`. Load the matching skill when the work starts.
+- **Held edits.** An edit to workflow material (the workflow repository, or a workspace's
+  `AGENT-INSTRUCTIONS/` outside `PLANS/` or its `AGENTS.md`) is held until the session has loaded
+  the `my-workflow` skill, which says what is shared, what the workspace owns and how a workflow
+  change is made.
 
 Working state is read, not injected: the plan named for the work (`AGENT-INSTRUCTIONS/PLANS/`, where
 a completed plan moves to `PLANS/archive/`), and the canonical subagents and their allowed use in

@@ -524,24 +524,24 @@ check("a file the agent already gets is not repeated", roleText.split("current s
 const skill = roled.captured.skills.find((entry) => entry.id === "debugging")
 check("a skill carries its guidance and the shared text", skill?.content.includes("Follow the loop.") && skill.content.includes("debugging loop text"))
 
-// Check that instruction edits are held until the agent-instructions skill is loaded.
+// Check that instruction edits are held until the my-workflow skill is loaded.
 const edit = async (sessionID, file) => {
   const event = { sessionID, action: "edit", resources: [file], effect: "allow" }
   await roled.captured.evaluate(event)
   return event
 }
 const held = await edit("e1", path.join(roots.main, "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md"))
-check("holds an instruction edit before the skill is loaded", held.effect === "deny" && /agent-instructions/.test(held.message))
+check("holds an instruction edit before the skill is loaded", held.effect === "deny" && /my-workflow/.test(held.message))
 check("leaves plan files editable", (await edit("e1", path.join(roots.main, "AGENT-INSTRUCTIONS/PLANS/x/full-plan.md"))).effect === "allow")
 check("holds an edit named through the root's real folder", isInstructionPath("/r/AGENT-INSTRUCTIONS/LOCAL/gates.md", "/r/plan-a", "/w", "/r"))
 check("leaves product files editable", (await edit("e1", path.join(roots.main, "src/app.py"))).effect === "allow")
 roled.captured.messages.push({
   type: "assistant",
-  content: [{ type: "tool", name: "skill", state: { status: "completed", input: { id: "agent-instructions" } } }],
+  content: [{ type: "tool", name: "skill", state: { status: "completed", input: { id: "my-workflow" } } }],
 })
 check("allows the edit once the model has loaded the skill", (await edit("e1", path.join(roots.main, "AGENTS.md"))).effect === "allow")
 check("allows the edit in a session whose user attached the skill", (await (async () => {
-  roled.captured.messages.splice(0, roled.captured.messages.length, { type: "skill", skill: "agent-instructions" })
+  roled.captured.messages.splice(0, roled.captured.messages.length, { type: "skill", skill: "my-workflow" })
   return edit("e2", path.join(roots.main, "AGENTS.md"))
 })()).effect === "allow")
 
