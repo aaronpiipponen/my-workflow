@@ -6,12 +6,13 @@
 // The context hook builds each agent's injected text once per session and reuses it byte-for-byte,
 // so a file edit reaches the session only on `/workflow-reload`. A session started with `/plan` or
 // `/release` also receives that role's files, and so does a shadow implementer: the working session
-// beside a shadow orchestrator, whose edits wait for the person's approval word. The plugin
-// registers commands and skills, holds instruction edits until the `agent-instructions` skill is
-// loaded, holds documentation edits until the `documentation-style` skill and the humanizer tool
-// have run, refuses shell writes to the instruction tree, refuses a humanizer start on a dirty
-// checkout, records the Markdown a humanizer changed at its round end, and commits the workspace
-// root every few rounds that changed it. The pure helpers are exported for the test suite.
+// beside a shadow orchestrator, whose edits and writes wait for the person's approval word. The
+// plugin registers commands and skills, holds instruction edits and writes until the
+// `agent-instructions` skill is loaded, holds documentation edits and writes until the
+// `documentation-style` skill and the humanizer tool have run, refuses shell writes to the
+// instruction tree, refuses a humanizer start on a dirty checkout, grows the humanized record at a
+// humanizer's round end, and commits the workspace root every few rounds that changed it. The pure
+// helpers are exported for the test suite.
 
 import { execFile, execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
@@ -22,7 +23,7 @@ import { promisify } from "node:util"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
 import { setWorkflowNotice } from "../shared/notify.js"
 import { readSettings, sessionModel } from "../shared/settings.js"
-import { paragraphHash, paragraphs, readRecord, recordMarkdown, writeRecord } from "./humanized.js"
+import { insideDocs, paragraphHash, paragraphs, readRecord, recordMarkdown, unionHashes, writeRecord } from "./humanized.js"
 import { Workflow } from "./rpc.js"
 import { createPlan, listPlans } from "./workspace.js"
 
@@ -42,6 +43,8 @@ const HUMANIZER_TOOL = "AGENT-INSTRUCTIONS/TOOLS/humanized"
 const STYLE_GUIDE_FILE = "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md"
 const SUBAGENT_TOOLS = new Set(["subagent", "subagent_foreground"])
 const SHELL_TOOLS = new Set(["shell", "bash"])
+// The permission actions that name files the tool writes, whose targets every hold judges alike.
+const EDIT_ACTIONS = new Set(["edit", "write"])
 const HOLD_TOOLS = ["hold_arm", "hold_release"]
 const CHANNEL_TOOLS = ["channel_open", "channel_send", "channel_notify", "channel_close"]
 const PHASE_TOOLS = ["phase_subagent", "phase_new"]
@@ -199,13 +202,90 @@ function segmentWrites(segment, matches) {
     return tokens.slice(1).find((token) => !token.startsWith("-") && matches(token)) ?? null
   }
   const interpreter = tokens.some((token) => INTERPRETER.test(token))
-  return interpreter && WRITE_CODE.test(segment) && matches(segment) ? segment : null
+  if (!interpreter || !WRITE_CODE.test(segment)) return null
+  const literals = [
+    ...[...segment.matchAll(/'([^']*)'/g)].map((match) => match[1]),
+    ...[...segment.matchAll(/"([^"]*)"/g)].map((match) => match[1]),
+  ]
+  return literals.concat(tokens).find((candidate) => matches(candidate)) ?? null
+}
+
+/** Collect the text of every `$( ... )` and backtick substitution the shell expands. */
+function substitutions(command) {
+  const found = []
+  let quote = null
+  for (let index = 0; index < command.length; index += 1) {
+    const character = command[index]
+    if (quote === "'") {
+      if (character === "'") quote = null
+      continue
+    }
+    if (quote === '"') {
+      if (character === '"') {
+        quote = null
+        continue
+      }
+    } else if (character === "'" || character === '"') {
+      quote = character
+      continue
+    }
+    if (character === "$" && command[index + 1] === "(") {
+      const end = closingParen(command, index + 2)
+      if (end < 0) continue
+      found.push(command.slice(index + 2, end))
+      index = end
+      continue
+    }
+    if (character === "`") {
+      const end = command.indexOf("`", index + 1)
+      if (end < 0) continue
+      found.push(command.slice(index + 1, end))
+      index = end
+    }
+  }
+  return found
+}
+
+/** Return the index of the `)` that closes a substitution opening before `start`, or -1. */
+function closingParen(command, start) {
+  let depth = 1
+  let quote = null
+  for (let index = start; index < command.length; index += 1) {
+    const character = command[index]
+    if (quote) {
+      if (character === quote) quote = null
+      continue
+    }
+    if (character === "'" || character === '"') {
+      quote = character
+      continue
+    }
+    if (character === "(") depth += 1
+    else if (character === ")") {
+      depth -= 1
+      if (depth === 0) return index
+    }
+  }
+  return -1
 }
 
 /** Return the first path a shell command writes that matches, or null. */
 export function writesPath(command, matches) {
+  // An unquoted heredoc body expands its substitutions when the shell reads it.
+  for (const match of command.matchAll(HEREDOC)) {
+    const [, quote, , body] = match
+    if (quote) continue
+    for (const inner of substitutions(body)) {
+      const target = writesPath(inner, matches)
+      if (target) return target
+    }
+  }
   // Judge the commands, not the heredoc bodies they feed to a redirection.
   const commands = command.replace(HEREDOC, (match, quote, name, body) => match.replace(body, ""))
+  for (const inner of substitutions(commands)) {
+    const target = writesPath(inner, matches)
+    if (target) return target
+  }
   for (const segment of segments(commands)) {
     const target = segmentWrites(segment, matches)
     if (target) return target
@@ -216,6 +296,26 @@ export function writesPath(command, matches) {
 /** Report whether a shell command writes a file in the instruction tree. */
 export function writesInstructions(command) {
   return writesPath(command, (path) => INSTRUCTION_FILE.test(path)) !== null
+}
+
+/** Report whether a shell command runs the humanizer tool. */
+function runsHumanized(command) {
+  for (const segment of segments(command)) {
+    const tokens = words(segment)
+    let start = 0
+    while (start < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[start])) start += 1
+    const [first, second] = tokens.slice(start)
+    if (!first) continue
+    if (isHumanizerPath(first)) return true
+    if (first === "node" && second && isHumanizerPath(second)) return true
+  }
+  return false
+}
+
+/** Report whether a word names the humanizer tool, relative or absolute. */
+function isHumanizerPath(word) {
+  const clean = word.replace(/\/+$/, "")
+  return clean === HUMANIZER_TOOL || clean === `./${HUMANIZER_TOOL}` || clean.endsWith(`/${HUMANIZER_TOOL}`)
 }
 
 /**
@@ -325,15 +425,6 @@ export function parseFrontmatter(text, file) {
     fields[line.slice(0, colon).trim()] = line.slice(colon + 1).trim()
   }
   return { fields, body: text.slice(match[0].length).trim() }
-}
-
-/**
- * Report whether a file, absolute or relative to the checkout, lies inside the checkout's
- * documentation root. A `docs` folder in any other place, such as another repository, is outside.
- */
-export function insideDocs(file, checkout, docsRoot) {
-  const relative = path.relative(path.resolve(checkout, docsRoot), path.resolve(checkout, file))
-  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)
 }
 
 /** Return the refusal for an edit or a shell write under the documentation root. */
@@ -628,6 +719,16 @@ export default {
       else log(`no terminal to show the notice for ${sessionID}: ${message}`)
     }
 
+    /** Wrap a command's execute so its failure reaches the person as a toast instead of a thrown error. */
+    const commandFailure = (name, execute) => async (input) => {
+      try {
+        return await execute(input)
+      } catch (error) {
+        await notify(input.sessionID, `/${name} failed: ${error.message}`)
+        return undefined
+      }
+    }
+
     // A shadow implementer edits only after the person's approval word, which lasts until their next
     // message. A plugin's prompt carries metadata and is not the person's message.
     const approvalKey = (sessionID) => `approval/${sessionID}`
@@ -660,15 +761,16 @@ export default {
       "the cause of the problem, how you understand what they want and the end state they want, and " +
       "how you plan to fix it. Ask about anything unclear. Then wait: the user approves with one of " +
       "the words "
-    // A blocked edit outside the scratch directory, or a blocked shell command; null when allowed.
+    // A blocked edit or write outside the scratch directory, or a blocked shell command; null when allowed.
     const gateRefusal = async (event, directory) => {
-      if (event.action !== "edit" && event.action !== "shell") return null
+      const isEdit = EDIT_ACTIONS.has(event.action)
+      if (!isEdit && event.action !== "shell") return null
       if (!(await unapprovedImplementer(event.sessionID))) return null
       const root = rootOf(directory)
       if (!root) return null
       const gate = readSettings(root).approval_gate
       const words = gate.words.map((word) => `"${word}"`).join(" or ")
-      if (event.action === "edit") {
+      if (isEdit) {
         const outside = event.resources.some((file) => !isPathPrefix(pathSegments(gate.scratch), pathSegments(path.resolve(directory, file))))
         return outside ? `${GATE_MESSAGE}${words}. Scratch files for probing may go in ${gate.scratch}.` : null
       }
@@ -729,7 +831,7 @@ export default {
               SHELL_TOOLS.has(part.name) &&
               part.state?.status === "completed" &&
               typeof part.state.input?.command === "string" &&
-              part.state.input.command.includes(HUMANIZER_TOOL),
+              runsHumanized(part.state.input.command),
           ),
       )
       if (found) humanizedRuns.add(sessionID)
@@ -753,7 +855,7 @@ export default {
 
     // A rename over a symlink detaches the workspace from the workflow while the text looks right.
     await ctx.permission.hook("evaluate", async (event) => {
-      if (event.action === "edit" || event.action === "shell") {
+      if (EDIT_ACTIONS.has(event.action) || event.action === "shell") {
         const directory = await workspaceOf(event.sessionID)
         const refusal = directory && governs(directory) ? await gateRefusal(event, directory) : null
         if (refusal) {
@@ -762,7 +864,7 @@ export default {
           return
         }
       }
-      if (event.action === "edit") {
+      if (EDIT_ACTIONS.has(event.action)) {
         const directory = await workspaceOf(event.sessionID)
         if (!directory || !governs(directory)) return
         const root = rootOf(directory) ?? directory
@@ -865,14 +967,16 @@ export default {
       if (!directory || directory !== location) return
       const root = rootOf(directory)
       if (!root) return
-      if (recordMarkdown(root, directory)) log(`recorded humanized Markdown in ${root}`)
+      if (recordMarkdown(root, directory, readSettings(root).docs_root)) log(`recorded humanized Markdown in ${root}`)
     }
     const controller = new AbortController()
     if (location && typeof ctx.event?.subscribe === "function") {
       ;(async () => {
         for await (const event of ctx.event.subscribe({ types: ROUND_ENDS, signal: controller.signal })) {
-          recordRound(event.data.sessionID).catch((error) => log(`root commit failed: ${error.message}`))
-          recordHumanized(event.data.sessionID).catch((error) => log(`humanized record failed: ${error.message}`))
+          const { sessionID } = event.data
+          // The record is written before the root commit stages it.
+          await recordHumanized(sessionID).catch((error) => log(`humanized record failed: ${error.message}`))
+          recordRound(sessionID).catch((error) => log(`root commit failed: ${error.message}`))
         }
       })().catch((error) => {
         if (!controller.signal.aborted) log(`event stream ended: ${error.message}`)
@@ -1009,7 +1113,7 @@ export default {
         editor.add({
           name: command,
           description: fields.description,
-          execute: async ({ sessionID, prompt, delivery }) => {
+          execute: commandFailure(command, async ({ sessionID, prompt, delivery }) => {
             const { body, fields } = parseFrontmatter(readFileSync(file, "utf8"), file)
             if (fields.role === "none") {
               // A command that runs in the session it is typed in without owning it: the plan
@@ -1036,7 +1140,7 @@ export default {
             } else {
               await startSession(sessionID, command, target, body, delivery)
             }
-          },
+          }),
         })
       }
       // Apply a batch of edits once: both actions change the system prompt and void its cache.
@@ -1045,29 +1149,29 @@ export default {
         description: "Apply workflow instruction edits from disk now, instead of on the next session.",
         // Only the invoking session's snapshot is dropped: clearing every session's would change the
         // system prompt of every running session at once and void all of their read caches.
-        execute: async ({ sessionID }) => {
+        execute: commandFailure("workflow-reload", async ({ sessionID }) => {
           for (const key of injections.keys()) if (key.startsWith(`${sessionID}|`)) injections.delete(key)
           await ctx.skill.reload()
           log(`injection reloaded for ${sessionID}; skills reloaded`)
           await notify(sessionID, "Workflow instructions and skills reloaded for this session.")
-        },
+        }),
       })
       editor.add({
         name: "approval-cancel",
         description: "Withdraw the approval word you gave this shadow implementer session.",
-        execute: async ({ sessionID }) => {
+        execute: commandFailure("approval-cancel", async ({ sessionID }) => {
           if ((await roleOf(sessionID)) !== SHADOW_IMPLEMENTER) {
             await notify(sessionID, "This session is not a shadow implementer; it has no approval to withdraw.")
             return
           }
           await ctx.storage.remove(approvalKey(sessionID))
           await notify(sessionID, "Approval withdrawn. Edits wait for your next approval word.")
-        },
+        }),
       })
       editor.add({
         name: "humanize",
         description: "Record one documentation file as fully humanized, without starting an agent.",
-        execute: async ({ sessionID, prompt }) => {
+        execute: commandFailure("humanize", async ({ sessionID, prompt }) => {
           const text = (prompt?.text ?? "").trim()
           if (!text) {
             await notify(sessionID, "usage: /humanize <docs file>")
@@ -1078,20 +1182,19 @@ export default {
           if (!root) throw new Error("this session is not in a workspace")
           const settings = readSettings(root)
           const absolute = path.resolve(directory, text)
-          const docsRoot = path.resolve(directory, settings.docs_root)
-          const relative = path.relative(docsRoot, absolute)
-          if (relative.startsWith("..") || path.isAbsolute(relative)) {
+          if (!insideDocs(absolute, directory, settings.docs_root)) {
             throw new Error(`${text} is outside the documentation root ${settings.docs_root}`)
           }
           if (!absolute.endsWith(".md")) throw new Error(`${text} is not a Markdown file`)
           if (!existsSync(absolute)) throw new Error(`${text} does not exist`)
           const key = path.relative(directory, absolute).split(path.sep).join("/")
           const record = readRecord(root)
-          record[key] = paragraphs(readFileSync(absolute, "utf8")).map((block) => paragraphHash(block.text))
+          const hashes = paragraphs(readFileSync(absolute, "utf8")).map((block) => paragraphHash(block.text))
+          record[key] = unionHashes(record[key] ?? [], hashes)
           writeRecord(root, record)
           log(`humanized ${key}`)
           await notify(sessionID, `Recorded ${key} as fully humanized.`)
-        },
+        }),
       })
     })
 

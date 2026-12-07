@@ -1,41 +1,40 @@
 #!/usr/bin/env node
 // Report which documentation paragraphs are humanized, from the per-file hash record.
 //
-// Usage: humanized [--check] [<file>...]
+// Usage: humanized [--check | --prune | --json] [<file>...]
 // With no argument, print every Markdown file under the workspace's documentation root and
-// whether it is fully, partly or not humanized. With files, print JSON mapping each file to its
-// 1-based inclusive humanized line ranges. `--check` prints each file under the documentation root
-// outside the private set that is not fully humanized and exits non-zero.
+// whether it is fully, partly or not humanized. With files, print each file's state as one line.
+// `--json` with files prints JSON mapping each file to its 1-based inclusive humanized line ranges.
+// `--prune` drops every recorded hash that no integration or plan worktree still holds.
+// `--check` prints each file under the documentation root outside the private set that is not
+// fully humanized and exits non-zero.
 
 import { execFileSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
-import { humanizedLines, paragraphHash, paragraphs, readRecord } from "../../plugins/workflow/humanized.js"
+import { rootOf } from "../../plugins/shared/location.js"
+import { readSettings } from "../../plugins/shared/settings.js"
+import { humanizedLines, paragraphHash, paragraphs, readRecord, writeRecord } from "../../plugins/workflow/humanized.js"
+import { listPlans } from "../../plugins/workflow/workspace.js"
 
-const options = { check: false, files: [] }
+const options = { check: false, json: false, prune: false, files: [] }
 for (const argument of process.argv.slice(2)) {
   if (argument === "--check") options.check = true
+  else if (argument === "--json") options.json = true
+  else if (argument === "--prune") options.prune = true
   else if (argument.startsWith("--")) throw new Error(`unknown option ${argument}`)
   else options.files.push(argument)
 }
 if (options.check && options.files.length) throw new Error("--check takes no file arguments")
+if (options.prune && (options.check || options.files.length)) {
+  throw new Error("--prune takes no file arguments and does not combine with --check")
+}
+if (options.json && !options.files.length) throw new Error("--json takes file arguments")
 
 const checkout = execFileSync("git", ["-C", process.cwd(), "rev-parse", "--show-toplevel"], {
   encoding: "utf8",
 }).trim()
-
-function workspaceSettings() {
-  const file = path.join(checkout, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json")
-  if (!existsSync(file)) throw new Error(`${file} is missing`)
-  const settings = JSON.parse(readFileSync(file, "utf8"))
-  for (const key of ["docs_root", "docs_private"]) {
-    if (typeof settings[key] !== "string" || !settings[key].trim()) {
-      throw new Error(`${file}: "${key}" must name a directory relative to the checkout`)
-    }
-  }
-  return settings
-}
 
 function markdownFiles(directory) {
   const found = []
@@ -52,8 +51,8 @@ function rangesText(ranges) {
   return ranges.map(([start, end]) => (start === end ? `${start}` : `${start}-${end}`)).join(", ")
 }
 
-function fileState(file, record) {
-  const key = path.relative(checkout, file).split(path.sep).join("/")
+function fileState(file, record, root = checkout) {
+  const key = path.relative(root, file).split(path.sep).join("/")
   const recorded = new Set(record[key] ?? [])
   const humanized = []
   const pending = []
@@ -70,21 +69,66 @@ function stateText(state) {
   return `partly humanized (humanized lines ${rangesText(state.humanized)}; not humanized lines ${rangesText(state.pending)})`
 }
 
-if (options.files.length) {
-  const record = readRecord(checkout)
-  const result = {}
-  for (const file of options.files) {
-    const absolute = path.resolve(file)
-    if (!existsSync(absolute)) throw new Error(`${file}: no such file`)
-    const fileRoot = execFileSync("git", ["-C", path.dirname(absolute), "rev-parse", "--show-toplevel"], {
-      encoding: "utf8",
-    }).trim()
-    const key = path.relative(fileRoot, absolute).split(path.sep).join("/")
-    result[file] = humanizedLines(readFileSync(absolute, "utf8"), record[key] ?? [])
+if (options.prune) {
+  const root = rootOf(checkout)
+  if (!root) throw new Error(`${checkout} has no AGENT-INSTRUCTIONS link; run --prune from a workspace checkout`)
+  const { integration } = readSettings(root)
+  // Without the integration worktree every merged page would look unheld and lose its hashes.
+  const integrationCheckout = path.join(root, integration)
+  if (!existsSync(integrationCheckout)) {
+    throw new Error(`the integration worktree ${integrationCheckout} is missing; --prune keeps the record unchanged`)
   }
-  console.log(JSON.stringify(result))
+  const checkouts = [integrationCheckout, ...listPlans(root).map((plan) => path.join(root, plan))].filter((directory) =>
+    existsSync(directory),
+  )
+  const record = readRecord(root)
+  const pruned = {}
+  let removedHashes = 0
+  let removedKeys = 0
+  for (const [key, hashes] of Object.entries(record)) {
+    const current = new Set()
+    for (const directory of checkouts) {
+      const file = path.join(directory, ...key.split("/"))
+      if (!existsSync(file)) continue
+      for (const block of paragraphs(readFileSync(file, "utf8"))) current.add(paragraphHash(block.text))
+    }
+    const kept = hashes.filter((hash) => current.has(hash))
+    removedHashes += hashes.length - kept.length
+    if (!kept.length) {
+      removedKeys += 1
+      continue
+    }
+    pruned[key] = kept
+  }
+  writeRecord(root, pruned)
+  const plural = (count, singular, many) => `${count} ${count === 1 ? singular : many}`
+  console.log(`removed ${plural(removedHashes, "hash", "hashes")} and ${plural(removedKeys, "key", "keys")}`)
+} else if (options.files.length) {
+  const record = readRecord(checkout)
+  if (options.json) {
+    const result = {}
+    for (const file of options.files) {
+      const absolute = path.resolve(file)
+      if (!existsSync(absolute)) throw new Error(`${file}: no such file`)
+      const fileRoot = execFileSync("git", ["-C", path.dirname(absolute), "rev-parse", "--show-toplevel"], {
+        encoding: "utf8",
+      }).trim()
+      const key = path.relative(fileRoot, absolute).split(path.sep).join("/")
+      result[file] = humanizedLines(readFileSync(absolute, "utf8"), record[key] ?? [])
+    }
+    console.log(JSON.stringify(result))
+  } else {
+    for (const file of options.files) {
+      const absolute = path.resolve(file)
+      if (!existsSync(absolute)) throw new Error(`${file}: no such file`)
+      const fileRoot = execFileSync("git", ["-C", path.dirname(absolute), "rev-parse", "--show-toplevel"], {
+        encoding: "utf8",
+      }).trim()
+      console.log(`${file}: ${stateText(fileState(absolute, record, fileRoot))}`)
+    }
+  }
 } else {
-  const settings = workspaceSettings()
+  const settings = readSettings(checkout)
   const docsRoot = path.join(checkout, settings.docs_root)
   if (!existsSync(docsRoot)) throw new Error(`${docsRoot} is missing`)
   const privateRoot = settings.docs_private.replace(/\/+$/, "")

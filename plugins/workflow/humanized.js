@@ -11,6 +11,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 /**
+ * Report whether a file, absolute or relative to the checkout, lies inside the checkout's
+ * documentation root. A `docs` folder in any other place, such as another repository, is outside.
+ */
+export function insideDocs(file, checkout, docsRoot) {
+  const relative = path.relative(path.resolve(checkout, docsRoot), path.resolve(checkout, file))
+  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)
+}
+
+/**
  * Split Markdown text into its paragraph blocks, each with its 1-based line range.
  *
  * A fenced code block is one block, whatever blank lines it holds.
@@ -99,14 +108,26 @@ export function writeRecord(root, record) {
   writeFileSync(file, `${JSON.stringify(ordered, null, 2)}\n`)
 }
 
+/** Return the existing hashes followed by each new hash, without duplicating any hash. */
+export function unionHashes(existing, hashes) {
+  const seen = new Set(existing)
+  const added = []
+  for (const hash of hashes) {
+    if (seen.has(hash)) continue
+    seen.add(hash)
+    added.push(hash)
+  }
+  return [...existing, ...added]
+}
+
 /**
- * Record every paragraph of the Markdown files a humanizer changed in a checkout.
+ * Add the paragraph hashes of the Markdown files a humanizer changed in a checkout.
  *
- * Reads the working tree against HEAD, so a change made through any tool counts. A renamed file
- * is recorded under its destination path and its source entry is dropped; a deleted file's entry
- * is dropped. Returns whether the record changed.
+ * Reads the working tree against HEAD, so a change made through any tool counts. Only files under
+ * `docsRoot` are recorded. The record only grows: a hash or a key is never removed, and a rename's
+ * source and a deleted file keep their entry. Returns whether the record changed.
  */
-export function recordMarkdown(root, directory) {
+export function recordMarkdown(root, directory, docsRoot) {
   const status = execFileSync(
     "git",
     ["-C", directory, "status", "--porcelain=v1", "-z", "--untracked-files=all"],
@@ -120,24 +141,17 @@ export function recordMarkdown(root, directory) {
     if (!entry) continue
     const code = entry.slice(0, 2)
     const pathname = entry.slice(3)
-    if (code[0] === "R" || code[0] === "C") {
-      const source = parts[(index += 1)]
-      if (code[0] === "R" && source && record[source] !== undefined) {
-        delete record[source]
-        touched = true
-      }
-    }
+    // A rename or copy names its source next; the source keeps its own entry.
+    if (code[0] === "R" || code[0] === "C") index += 1
     if (!pathname.endsWith(".md")) continue
-    if (code.includes("D")) {
-      if (record[pathname] !== undefined) {
-        delete record[pathname]
-        touched = true
-      }
-      continue
-    }
+    if (code.includes("D")) continue
     const file = path.join(directory, pathname)
-    if (!existsSync(file)) continue
-    record[pathname] = paragraphs(readFileSync(file, "utf8")).map((block) => paragraphHash(block.text))
+    if (!existsSync(file) || !insideDocs(file, directory, docsRoot)) continue
+    const existing = record[pathname] ?? []
+    const hashes = paragraphs(readFileSync(file, "utf8")).map((block) => paragraphHash(block.text))
+    const union = unionHashes(existing, hashes)
+    if (union.length === existing.length) continue
+    record[pathname] = union
     touched = true
   }
   if (touched) writeRecord(root, record)

@@ -1,6 +1,6 @@
 // Verify the workflow plugin against a mock OpenCode context.
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -15,10 +15,19 @@ import plugin, {
   selectSections,
   splitSections,
 } from "../index.js"
-import { paragraphHash, paragraphs, readRecord, writeRecord } from "../humanized.js"
+import { paragraphHash, paragraphs, readRecord, recordMarkdown, writeRecord } from "../humanized.js"
 import { workflowNotice } from "../../shared/notify.js"
 
 const { check, report } = checker()
+const humanizedTool = path.resolve(
+  path.dirname(new URL(import.meta.url).pathname),
+  "..",
+  "..",
+  "..",
+  "AGENT-INSTRUCTIONS",
+  "TOOLS",
+  "humanized",
+)
 
 const RULES = [
   "# Rules",
@@ -424,16 +433,26 @@ const evaluate = async (sessionID, command, directory = roots.main) => {
   }
   const say = (text, metadata) => gated.captured.prompt({ sessionID: "si", messageID: "m", prompt: { text }, metadata, delivery: "steer" })
   await say("ok, fix it")
-  const before = [await ask("edit", path.join(roots.main, "app.py")), await ask("edit", "/tmp/scratch/probe.mjs"), await ask("shell", "git commit -m x"), await ask("shell", "node /tmp/scratch/probe.mjs")]
+  const before = [
+    await ask("edit", path.join(roots.main, "app.py")),
+    await ask("edit", "/tmp/scratch/probe.mjs"),
+    await ask("shell", "git commit -m x"),
+    await ask("shell", "node /tmp/scratch/probe.mjs"),
+    await ask("write", path.join(roots.main, "app.py")),
+  ]
   await say("Go")
   await say("LOCK GRANTED", { coordinator: true })
-  const approved = [await ask("edit", path.join(roots.main, "app.py")), await ask("shell", "git commit -m x")]
+  const approved = [
+    await ask("edit", path.join(roots.main, "app.py")),
+    await ask("shell", "git commit -m x"),
+    await ask("write", path.join(roots.main, "app.py")),
+  ]
   await gated.captured.commands.find((command) => command.name === "approval-cancel").execute({ sessionID: "si" })
   const cancelled = await ask("edit", path.join(roots.main, "app.py"))
   check(
     "a shadow implementer edits only between its approval word and the person's next message",
-    before.join() === "deny,allow,deny,allow" &&
-      approved.join() === "allow,allow" &&
+    before.join() === "deny,allow,deny,allow,deny" &&
+      approved.join() === "allow,allow,allow" &&
       cancelled === "deny" &&
       gated.captured.events.some((event) => event.name === "notice" && event.data.message.startsWith("Edits approved")),
   )
@@ -581,10 +600,20 @@ check("phase_new refuses to overwrite an existing phase", duplicateThrew)
   check("allows the humanizer on a clean checkout", allowed)
   const humanize = human.captured.commands.find((command) => command.name === "humanize")
   writeFileSync(path.join(root, "docs", "c.md"), "# C\n\nLine.\n")
+  const staleHash = paragraphHash("A paragraph that no longer exists.")
+  writeRecord(root, { "docs/c.md": [staleHash] })
   await humanize.execute({ sessionID: "h1", prompt: { text: "docs/c.md" }, delivery: "steer" })
+  await humanize.execute({ sessionID: "h1", prompt: { text: "docs/missing.md" }, delivery: "steer" })
+  const recorded = readRecord(root)["docs/c.md"]
+  const expected = paragraphs("# C\n\nLine.\n").map((block) => paragraphHash(block.text))
   check(
-    "records a named file as fully humanized",
-    readRecord(root)["docs/c.md"]?.length === paragraphs("# C\n\nLine.\n").length,
+    "records a named file as fully humanized, keeps its old hashes and reports a bad path as a toast",
+    recorded.includes(staleHash) &&
+      expected.every((hash) => recorded.includes(hash)) &&
+      recorded.length === expected.length + 1 &&
+      human.captured.events.some(
+        (event) => event.name === "notice" && event.data.message === "/humanize failed: docs/missing.md does not exist",
+      ),
   )
 }
 
@@ -599,12 +628,21 @@ check("phase_new refuses to overwrite an existing phase", duplicateThrew)
   })
   await plugin.setup(held.ctx)
   held.captured.directories.set("d1", root)
-  const edit = async (sessionID, agent) => {
-    const event = { sessionID, agent, action: "edit", resources: [path.join(root, "docs", "guide.md")], effect: "allow" }
+  const touch = async (sessionID, agent, action) => {
+    const event = { sessionID, agent, action, resources: [path.join(root, "docs", "guide.md")], effect: "allow" }
     await held.captured.evaluate(event)
     return event.effect
   }
-  check("holds a documentation edit until the style skill and the humanized tool run", (await edit("d1", "build")) === "deny")
+  const edit = (sessionID, agent) => touch(sessionID, agent, "edit")
+  const shell = async (sessionID, command) => {
+    const event = { sessionID, agent: "build", action: "shell", resources: [command], effect: "allow" }
+    await held.captured.evaluate(event)
+    return event.effect
+  }
+  check(
+    "holds a documentation edit and a write until the style skill and the humanized tool run",
+    (await edit("d1", "build")) === "deny" && (await touch("d1", "build", "write")) === "deny",
+  )
   held.captured.messages.push({ type: "skill", skill: "documentation-style" })
   check("still holds the edit until the humanized tool runs", (await edit("d1", "build")) === "deny")
   held.captured.messages.push({
@@ -636,9 +674,8 @@ check("phase_new refuses to overwrite an existing phase", duplicateThrew)
   })
   check("allows the style-guide agent once it runs the humanized tool", (await edit("d3", "doc-writer")) === "allow")
   held.captured.messages.length = 0
-  const event = { sessionID: "d4", agent: "build", action: "shell", resources: ["echo x >> docs/guide.md"], effect: "allow" }
-  await held.captured.evaluate(event)
-  check("holds a shell write under the documentation root", event.effect === "deny")
+  const empty = await shell("d4", "echo x >> docs/guide.md")
+  check("holds a shell write under the documentation root", empty === "deny")
   const elsewhere = path.join(tmpdir(), "other-repository", "docs", "page.md")
   const outside = [
     { sessionID: "d5", agent: "build", action: "edit", resources: [elsewhere], effect: "allow" },
@@ -646,6 +683,45 @@ check("phase_new refuses to overwrite an existing phase", duplicateThrew)
   ]
   for (const outsideEvent of outside) await held.captured.evaluate(outsideEvent)
   check("leaves a docs folder outside the checkout's documentation root alone", outside.every((entry) => entry.effect === "allow"))
+
+  const python = await shell("d6", `python3 -c "open('docs/guide.md','w').write('x')"`)
+  const source = await shell("d6", `python3 -c "open('src/a.py','w')"`)
+  const substitution = await shell("d6", `echo "$(cp a.md docs/x.md)"`)
+  const quoted = await shell("d6", `echo '$(cp a.md docs/x.md)'`)
+  const heredoc = await shell("d6", "cat <<EOF\ntext $(cp a.md docs/h.md)\nEOF")
+  const quotedHeredoc = await shell("d6", "cat <<'EOF'\ntext $(cp a.md docs/h.md)\nEOF")
+  check(
+    "a python one-liner and a command substitution writing a docs file are held",
+    python === "deny" &&
+      source === "allow" &&
+      substitution === "deny" &&
+      quoted === "allow" &&
+      heredoc === "deny" &&
+      quotedHeredoc === "allow",
+  )
+
+  held.captured.messages.push({ type: "skill", skill: "documentation-style" })
+  for (const command of ["cat AGENT-INSTRUCTIONS/TOOLS/humanized", "sed -n '1,5p' AGENT-INSTRUCTIONS/TOOLS/humanized"]) {
+    held.captured.messages.push({
+      type: "assistant",
+      content: [{ type: "tool", name: "shell", state: { status: "completed", input: { command } } }],
+    })
+  }
+  const reads = await edit("d7", "build")
+  held.captured.messages.push({
+    type: "assistant",
+    content: [
+      {
+        type: "tool",
+        name: "shell",
+        state: { status: "completed", input: { command: "node AGENT-INSTRUCTIONS/TOOLS/humanized docs/guide.md" } },
+      },
+    ],
+  })
+  check(
+    "reading the humanized tool does not satisfy the docs hold, running it does",
+    reads === "deny" && (await edit("d7", "build")) === "allow",
+  )
 }
 
 // The humanized check names every file the release gate needs humanized and skips the private set.
@@ -654,23 +730,14 @@ check("phase_new refuses to overwrite an existing phase", duplicateThrew)
   mkdirSync(path.join(root, "docs", "private"), { recursive: true })
   writeFileSync(path.join(root, "docs", "public.md"), "# Public\n\nOne.\n\nTwo.\n")
   writeFileSync(path.join(root, "docs", "private", "secret.md"), "# Private\n\nNot humanized.\n")
-  const tool = path.resolve(
-    path.dirname(new URL(import.meta.url).pathname),
-    "..",
-    "..",
-    "..",
-    "AGENT-INSTRUCTIONS",
-    "TOOLS",
-    "humanized",
-  )
-  const runTool = () => {
+  const runTool = (...args) => {
     try {
-      return { code: 0, output: execFileSync(tool, ["--check"], { cwd: root, encoding: "utf8" }) }
+      return { code: 0, output: execFileSync(humanizedTool, args, { cwd: root, encoding: "utf8" }) }
     } catch (error) {
       return { code: error.status, output: String(error.stdout ?? "") }
     }
   }
-  const first = runTool()
+  const first = runTool("--check")
   check(
     "fails the release gate for a file that is not fully humanized",
     first.code !== 0 && first.output.includes("docs/public.md"),
@@ -678,7 +745,67 @@ check("phase_new refuses to overwrite an existing phase", duplicateThrew)
   check("skips the private documentation set", !first.output.includes("docs/private"))
   const publicText = readFileSync(path.join(root, "docs", "public.md"), "utf8")
   writeRecord(root, { "docs/public.md": paragraphs(publicText).map((block) => paragraphHash(block.text)) })
-  check("passes the release gate when every public page is humanized", runTool().code === 0)
+  const textRun = runTool("docs/public.md")
+  const jsonRun = runTool("--json", "docs/public.md")
+  check(
+    "passes the release gate and reports a named file as text and as JSON",
+    runTool("--check").code === 0 &&
+      textRun.output.trim() === "docs/public.md: fully humanized" &&
+      JSON.stringify(JSON.parse(jsonRun.output)) === JSON.stringify({ "docs/public.md": [[1, 1], [3, 3], [5, 5]] }),
+  )
+}
+
+// The humanized record only grows, and --prune drops the hashes no workspace checkout still holds.
+{
+  const root = mkdtempSync(path.join(tmpdir(), "wf-prune-"))
+  const instructions = path.join(root, "AGENT-INSTRUCTIONS")
+  mkdirSync(path.join(instructions, "LOCAL"), { recursive: true })
+  mkdirSync(path.join(instructions, "PLANS", "plan-x"), { recursive: true })
+  writeFileSync(
+    path.join(instructions, "LOCAL", "workspace.json"),
+    JSON.stringify({
+      integration: "main",
+      docs_root: "docs",
+      docs_private: "docs/private",
+      commit_every_rounds: 1,
+      resources: [],
+      lock_reminder_minutes: 60,
+      lock_reminder_short_minutes: 15,
+      approval_gate: { words: ["go"], scratch: "/tmp/scratch", shell: [] },
+    }),
+  )
+  const checkout = (directory, branch, page) => {
+    mkdirSync(path.join(directory, "docs"), { recursive: true })
+    execFileSync("git", ["-C", directory, "init", "-q", "-b", branch])
+    writeFileSync(path.join(directory, "docs", "page.md"), page)
+    writeFileSync(path.join(directory, "note.md"), "# Outside docs\n")
+    symlinkSync(instructions, path.join(directory, "AGENT-INSTRUCTIONS"))
+  }
+  const integration = path.join(root, "main")
+  const plan = path.join(root, "plan-x")
+  const alpha = "# Alpha\n\nSame.\n\nSame.\n"
+  const beta = "# Beta\n\nOnly beta.\n"
+  checkout(integration, "main", alpha)
+  checkout(plan, "plan-x", beta)
+  const alphaHashes = [...new Set(paragraphs(alpha).map((block) => paragraphHash(block.text)))]
+  const betaHashes = [...new Set(paragraphs(beta).map((block) => paragraphHash(block.text)))]
+  recordMarkdown(root, integration, "docs")
+  recordMarkdown(root, plan, "docs")
+  const grown = readRecord(root)
+  writeRecord(root, { ...grown, "docs/gone.md": [paragraphHash("Gone.")] })
+  rmSync(path.join(plan, "docs", "page.md"))
+  const output = execFileSync(humanizedTool, ["--prune"], { cwd: plan, encoding: "utf8" })
+  const pruned = readRecord(root)
+  check(
+    "the humanized record keeps both versions of a page and --prune drops hashes no checkout still has",
+    grown["docs/page.md"].length === alphaHashes.length + betaHashes.length &&
+      grown["note.md"] === undefined &&
+      pruned["docs/page.md"].length === alphaHashes.length &&
+      alphaHashes.every((hash) => pruned["docs/page.md"].includes(hash)) &&
+      betaHashes.every((hash) => !pruned["docs/page.md"].includes(hash)) &&
+      pruned["docs/gone.md"] === undefined &&
+      output.trim() === "removed 3 hashes and 1 key",
+  )
 }
 
 // A workspace root with a project repository, the integration branch's worktree and the plan
@@ -756,6 +883,7 @@ const runCommand = async (command, sessionID, text) => {
     return error.message
   }
 }
+const lastNotice = () => spaced.captured.events.filter((event) => event.name === "notice").at(-1)?.data.message ?? ""
 
 check(
   "/plan without a name opens the plan picker",
@@ -766,7 +894,7 @@ check(
   })(),
 )
 const unknownPlan = await runCommand(planCommand, "p1", "plan-y")
-check("/plan with an unknown plan fails visibly", unknownPlan !== null && !spaced.captured.created && !prompts.length)
+check("/plan with an unknown plan reports a toast", unknownPlan === null && lastNotice().startsWith("/plan failed:") && !spaced.captured.created && !prompts.length)
 const planned = await runCommand(planCommand, "p1", "plan-x build the thing")
 check(
   "/plan in the root starts a new session in the plan's worktree",
@@ -777,18 +905,18 @@ check("/plan records the plan role on the new session and leaves the root chat a
 check("/plan opens the new session", spaced.captured.events.at(-1)?.name === "started" && spaced.captured.events.at(-1).data.sessionID === "new-1")
 check("/plan's new session runs on the workspace's plan model", JSON.stringify(spaced.captured.models.get("new-1")) === JSON.stringify({ providerID: "prov", id: "plan-model", variant: "high" }))
 const secondPlan = await runCommand(planCommand, "new-1", "more")
-check("/plan refuses a session that already runs a role", secondPlan !== null && spaced.captured.created === 1)
+check("/plan refuses a session that already runs a role with a toast", secondPlan === null && spaced.captured.created === 1 && lastNotice().startsWith("/plan failed:"))
 spaced.captured.directories.set("p2", path.join(space, "plan-x"))
 const here = await runCommand(planCommand, "p2", "more")
 check("/plan in a plan's worktree runs in the session", here === null && spaced.captured.created === 1 && last().sessionID === "p2" && last().text === "Act as plan orchestrator. This plan: more")
 spaced.captured.directories.set("p3", space)
 spaced.captured.agents.set("p3", "coordinator")
 const coord = await runCommand(planCommand, "p3", "plan-x")
-check("/plan refuses the coordinator", coord !== null && spaced.captured.created === 1)
+check("/plan refuses the coordinator with a toast", coord === null && spaced.captured.created === 1 && lastNotice().startsWith("/plan failed:"))
 spaced.captured.directories.set("p3s", path.join(space, "plan-x"))
 spaced.captured.metadata.set("p3s", { shadowOrchestrator: true })
 const shadowChat = await runCommand(releaseCommand, "p3s", "")
-check("/release refuses a shadow orchestrator's session in a plan's worktree", shadowChat !== null && !spaced.captured.metadata.get("p3s")?.workflowRole)
+check("/release refuses a shadow orchestrator's session with a toast", shadowChat === null && lastNotice().startsWith("/release failed:") && !spaced.captured.metadata.get("p3s")?.workflowRole)
 
 const mainTree = path.join(space, "main")
 git(path.join(space, "project.git"), "worktree", "add", "-q", "../main", "main")
@@ -833,7 +961,7 @@ git(path.join(space, "project.git"), "worktree", "add", "-q", "-b", "other", "..
 symlinkSync(path.join(space, "AGENT-INSTRUCTIONS"), path.join(otherTree, "AGENT-INSTRUCTIONS"))
 spaced.captured.directories.set("p8", otherTree)
 const random = await runCommand(releaseCommand, "p8", "")
-check("/release refuses a worktree that is neither", random !== null && spaced.captured.created === 4)
+check("/release refuses a worktree that is neither with a toast", random === null && lastNotice().startsWith("/release failed:") && spaced.captured.created === 4)
 
 // /shadow-plan: the filled one-phase templates, the workspace's own fence, and the working session.
 writeFileSync(path.join(space, "AGENT-INSTRUCTIONS", "LOCAL", "shadow-scope.md"), "## This workspace's shadow plan rules\n\nNever edit TODO.md.\n")
@@ -859,9 +987,14 @@ writeFileSync(modelsFile, JSON.stringify({ agents: {}, sessions: { release: sess
 spaced.captured.directories.set("p9", space)
 const createdBefore = spaced.captured.created
 const noPlanModel = await runCommand(planCommand, "p9", "plan-x")
-check("/plan without a plan model fails", noPlanModel !== null && spaced.captured.created === createdBefore)
+check("/plan without a plan model reports a toast", noPlanModel === null && spaced.captured.created === createdBefore && lastNotice().startsWith("/plan failed:"))
 writeFileSync(modelsFile, JSON.stringify({ agents: {}, sessions: { ...sessionModels, plan: { model: "no-provider" } } }))
-check("a model without a provider fails", (await runCommand(planCommand, "p9", "plan-x")) !== null && spaced.captured.created === createdBefore)
+check(
+  "a model without a provider reports a toast",
+  (await runCommand(planCommand, "p9", "plan-x")) === null &&
+    spaced.captured.created === createdBefore &&
+    lastNotice().startsWith("/plan failed:"),
+)
 check("shadow-plan refuses an unknown kind", !(await spaced.captured.rpc.planNew({ directory: space, name: "z", kind: "other" })).message.startsWith("Created"))
 
 // Check that the workspace root's changes are committed, and an unchanged root makes no commit.

@@ -108,7 +108,7 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    When the overlapping work of one plan is already done, that plan's done contract fixes the shape
    the other branch adapts to. Two done phases are reconciled here from their contracts, because no
    hold can settle them. Report to the user any conflict neither source covers instead of choosing
-   a side. After the merge, run the fast
+   a side. After the merge, run `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, then the fast
    gate and every conditional gate the merged files touch (`AGENT-INSTRUCTIONS/LOCAL/gates.md`) and
    `AGENT-INSTRUCTIONS/TOOLS/humanized --check` over the documentation root minus the private set in
    the integration worktree. Fix a gate failure there only on the user's word, and send a page the
