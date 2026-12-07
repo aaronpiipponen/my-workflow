@@ -27,7 +27,7 @@ SETUP = Path(__file__).resolve().parent
 WORKFLOW = SETUP.parent
 TEMPLATES = SETUP / "local.example"
 
-sys.path.insert(0, str(WORKFLOW / "AGENT-INSTRUCTIONS" / "SUBAGENTS"))
+sys.path.insert(0, str(WORKFLOW / "instructions" / "SUBAGENTS"))
 from gen_agents import TOOL_GROUPS  # noqa: E402
 
 # The rules slot is bound by section number, so a filled copy keeps those headings and adds the

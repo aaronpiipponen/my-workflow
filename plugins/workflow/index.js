@@ -450,13 +450,16 @@ export function renderCommand(body, args) {
  * workspace root's real folder or the workflow repository.
  */
 export function isInstructionPath(file, workspace, workflow, root = workspace) {
-  const inside = (root) => {
+  const inside = (root, folder) => {
     const relative = path.relative(root, file).split(path.sep)
-    return (
-      relative[0] === "AGENT-INSTRUCTIONS" && relative.length > 1 && !WORKING_STATE.test(relative[1])
-    )
+    return relative[0] === folder && relative.length > 1 && !WORKING_STATE.test(relative[1])
   }
-  return path.relative(workspace, file) === "AGENTS.md" || inside(workspace) || inside(root) || inside(workflow)
+  return (
+    path.relative(workspace, file) === "AGENTS.md" ||
+    inside(workspace, "AGENT-INSTRUCTIONS") ||
+    inside(root, "AGENT-INSTRUCTIONS") ||
+    inside(workflow, "instructions")
+  )
 }
 
 /** Read every workflow skill: its front matter, guidance and source file. */

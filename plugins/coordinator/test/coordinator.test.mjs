@@ -96,7 +96,7 @@ const worktree = (branch) => {
 const directories = { "plan-a": worktree("plan-a"), "plan-b": worktree("plan-b"), "plan-c": worktree("plan-c"), main: worktree("main"), root }
 // A checkout of the workflow repository itself: an instruction tree, but no workspace settings.
 const workflowCheckout = mkdtempSync(path.join(tmpdir(), "workflow-checkout-"))
-mkdirSync(path.join(workflowCheckout, "AGENT-INSTRUCTIONS"))
+mkdirSync(path.join(workflowCheckout, "instructions"))
 directories.repo = workflowCheckout
 
 const stream = eventStream()

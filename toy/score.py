@@ -16,7 +16,7 @@ code items, the documentation links, the text fit of every SVG, and hygiene. It 
 measurements as JSON, or writes them to `--out`.
 
 The text fit lays each SVG out in the Chromium headless shell that
-`AGENT-INSTRUCTIONS/TOOLS/render-svg` uses and reports every label that leaves the shape around it
+`instructions/TOOLS/render-svg` uses and reports every label that leaves the shape around it
 or the image, crosses another shape's edge, or overlaps another label. The fonts are the server's,
 so a label close to its box may fit here and overflow in another browser, or the other way round.
 
@@ -62,7 +62,7 @@ RUN_BRANCH = re.compile(r"^run\d+/(?:(?:serial|parallel)/)?main$")
 # Plan and phase names that must not leak into the product's permanent files.
 PLAN_IDS = re.compile(r"\bplan-[abc]\b|\b[ABCZ]\d+r\d*\b|\bphase [A-Z]?\d|\bresolution phase\b", re.IGNORECASE)
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img[^>]*\bsrc=\"([^\"]+)\"")
-TOOLS = Path(__file__).resolve().parents[1] / "AGENT-INSTRUCTIONS" / "TOOLS"
+TOOLS = Path(__file__).resolve().parents[1] / "instructions" / "TOOLS"
 SVG_SIZE = re.compile(r"<svg\b[^>]*?\bwidth=\"([\d.]+)\"[^>]*?\bheight=\"([\d.]+)\"", re.DOTALL)
 SVG_VIEWBOX = re.compile(r"<svg\b[^>]*?\bviewBox=\"[\d.\s-]+?\s([\d.]+)\s+([\d.]+)\"", re.DOTALL)
 # Runs inside the laid-out SVG. A label's shape is the smallest closed shape around its centre, or
@@ -421,7 +421,7 @@ def static(tree, files, scratch):
 
 
 def headless_shell():
-    """The Chromium headless shell `AGENT-INSTRUCTIONS/TOOLS/render-svg` renders with."""
+    """The Chromium headless shell `instructions/TOOLS/render-svg` renders with."""
     browsers = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH", Path.home() / ".cache" / "ms-playwright"))
     found = sorted(browsers.glob("*/chrome-headless-shell-linux-*/chrome-headless-shell"))
     if not found:

@@ -1,4 +1,4 @@
-# AGENT-INSTRUCTIONS - how to edit this tree
+# Editing the instruction tree
 
 A rule has one home. Put it where it belongs the first time: a misplaced rule misleads every
 workspace. The files here are the source of truth for what agents receive, not a reading list: the
@@ -16,7 +16,7 @@ snapshot, which costs one full uncached request. Until it runs, the editing sess
 rules, and a fresh session is the only other thing that reads the new ones. Ask once, after all the
 files are saved.
 
-This file is part of the workflow repository, linked into the workspace as
+This file lives in the workflow repository's `instructions/` tree, linked into the workspace as
 `AGENT-INSTRUCTIONS/README.md`. The tooling paths it names (`setup/`, `plugins/`, `skills/`,
 `commands/`) live in that repository, at the directory the link resolves to, not in the workspace.
 

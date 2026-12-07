@@ -127,7 +127,7 @@ def run_config(run, denied, scratch):
         "permissions": [
             {"action": "external_directory", "resource": "*", "effect": "deny"},
             {"action": "external_directory", "resource": f"{run}/*", "effect": "allow"},
-            {"action": "external_directory", "resource": f"{WORKFLOW / 'AGENT-INSTRUCTIONS'}/*", "effect": "allow"},
+            {"action": "external_directory", "resource": f"{WORKFLOW / 'instructions'}/*", "effect": "allow"},
             {"action": "external_directory", "resource": f"{scratch}/*", "effect": "allow"},
         ],
     }

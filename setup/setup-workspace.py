@@ -46,7 +46,7 @@ import sys
 from pathlib import Path
 
 WORKFLOW = Path(__file__).resolve().parents[1]
-SHARED = WORKFLOW / "AGENT-INSTRUCTIONS"
+SHARED = WORKFLOW / "instructions"
 TEMPLATES = Path(__file__).resolve().parent / "local.example"
 BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.default.json"
 PROJECT = "project.git"

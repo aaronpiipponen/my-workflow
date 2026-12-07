@@ -41,7 +41,7 @@ The rules themselves live in this one repository and reach every workspace throu
 
 ## What exists in the project
 
-- `AGENT-INSTRUCTIONS/` holds the shared rules, the plan templates, the subagent sources and the SVG renderer and documentation tools every workspace links.
+- `instructions/` holds the shared rules, the plan templates, the subagent sources and the SVG renderer and documentation tools every workspace links as its `AGENT-INSTRUCTIONS/`.
 - `commands/` holds the `/plan` and `/release` orchestrator prompts, and the coordinator registers `/user-test` and `/tester-close` directly.
 - `plugins/` holds the runtime plugins: role context, coordination, foreground subagents, configuration reload, the browser fleet for user testers, and the keepalive and shadow orchestrator submodules.
 - `skills/` holds the procedure skills, whose content is the shared rule text itself.
@@ -87,7 +87,7 @@ A release reviews and fixes the public changes, merges the plan branch into the 
 
 ### Shared rules, skills and guides
 
-A bindings map decides which shared rules each role receives, and the workflow plugin injects them once per session so the model's read cache holds. Procedures that only some work needs are skills carrying the shared text itself, and the documentation, README and logo guides govern every page, diagram and logo. `AGENT-INSTRUCTIONS/TOOLS/render-svg` renders each visual for inspection, `AGENT-INSTRUCTIONS/TOOLS/humanized` reports the paragraphs a readability pass marked as humanized, and edits to the shared rules wait until the session has loaded the `agent-instructions` skill.
+A bindings map decides which shared rules each role receives, and the workflow plugin injects them once per session so the model's read cache holds. Procedures that only some work needs are skills carrying the shared text itself, and the documentation, README and logo guides govern every page, diagram and logo. `instructions/TOOLS/render-svg` renders each visual for inspection, `instructions/TOOLS/humanized` reports the paragraphs a readability pass marked as humanized, and edits to the shared rules wait until the session has loaded the `agent-instructions` skill.
 
 ### Toy runs
 
@@ -122,7 +122,7 @@ A workspace with parallel plans, where the user works with the orchestrators and
 
 ### Repository layout
 
-- [`AGENT-INSTRUCTIONS/`](/AGENT-INSTRUCTIONS) holds the shared rules, plan templates, subagent sources, the SVG renderer and the documentation tools.
+- [`instructions/`](/instructions) holds the shared rules, plan templates, subagent sources, the SVG renderer and the documentation tools.
 - [`commands/`](/commands) holds the orchestrator prompts.
 - [`plugins/`](/plugins) holds the runtime plugins.
 - [`skills/`](/skills) holds the procedure skills.
@@ -147,7 +147,7 @@ Requirements:
 - Python 3 with its standard library.
 - OpenCode 2.4.1 or later.
 
-1. Clone the repository with its submodules. The result is a checkout with `plugins/`, `AGENT-INSTRUCTIONS/`, `commands/`, `skills/`, `setup/`, `toy/` and `docs/`.
+1. Clone the repository with its submodules. The result is a checkout with `plugins/`, `instructions/`, `commands/`, `skills/`, `setup/`, `toy/` and `docs/`.
 
    ```bash
    git clone --recurse-submodules https://github.com/aaronpiipponen/my-workflow.git my-workflow

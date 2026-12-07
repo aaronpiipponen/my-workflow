@@ -25,7 +25,7 @@ const humanizedTool = path.resolve(
   "..",
   "..",
   "..",
-  "AGENT-INSTRUCTIONS",
+  "instructions",
   "TOOLS",
   "humanized",
 )
@@ -104,9 +104,9 @@ function workspace(shape = {}) {
 function workflowRepo() {
   const root = mkdtempSync(path.join(tmpdir(), "wf-repo-"))
   const files = {
-    "AGENT-INSTRUCTIONS/BUILDING/DEBUGGING.md": "debugging loop text\n",
+    "instructions/BUILDING/DEBUGGING.md": "debugging loop text\n",
     "skills/debugging/SKILL.md":
-      "---\nname: Debugging\ndescription: Diagnose bugs.\nsource: AGENT-INSTRUCTIONS/BUILDING/DEBUGGING.md\n---\n\nFollow the loop.\n",
+      "---\nname: Debugging\ndescription: Diagnose bugs.\nsource: instructions/BUILDING/DEBUGGING.md\n---\n\nFollow the loop.\n",
     "commands/release.md": "---\ndescription: Release\nworktree: plan\n---\n\nAct as release orchestrator. $ARGUMENTS\n",
     "commands/plan.md": "---\ndescription: Plan\nworktree: plan\n---\n\nAct as plan orchestrator. This plan: $ARGUMENTS\n",
     // Links each worktree's `AGENT-INSTRUCTIONS` to the root, the part of the real setup script a
@@ -547,7 +547,7 @@ check("allows the edit in a session whose user attached the skill", (await (asyn
 
 check("orders entries star, agent, role", entriesFor({ agents: { "*": [{ file: "a" }], x: [{ file: "b" }] }, roles: { r: [{ file: "c" }] } }, "x", "r").map((e) => e.file).join() === "a,b,c")
 check("appends arguments when the body names no place", renderCommand("Body", "extra") === "Body\n\nextra")
-check("treats the workflow repository's instructions as instruction paths", isInstructionPath("/w/AGENT-INSTRUCTIONS/README.md", "/c", "/w"))
+check("treats the workflow repository's instructions as instruction paths", isInstructionPath("/w/instructions/README.md", "/c", "/w"))
 
 const sections = splitSections(RULES)
 check("splits numbered sections", ["0", "1", "2", "3"].every((id) => sections.sections.has(id)))
@@ -858,7 +858,7 @@ writeFileSync(path.join(seed, "app.py"), "print(1)\n")
 git(seed, "add", "app.py")
 git(seed, "commit", "-q", "-m", "start")
 git(space, "clone", "-q", "--bare", seed, "project.git")
-const templates = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..", "..", "..", "AGENT-INSTRUCTIONS", "PLANNING", "plan-templates")
+const templates = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..", "..", "..", "instructions", "PLANNING", "plan-templates")
 for (const name of ["full-plan.md", "scope.md", "handoff.md"].flatMap((file) => [file, `shadow/${file}`])) {
   const target = path.join(space, "AGENT-INSTRUCTIONS", "PLANNING", "plan-templates", name)
   mkdirSync(path.dirname(target), { recursive: true })
