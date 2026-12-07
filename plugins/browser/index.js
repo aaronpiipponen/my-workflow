@@ -1,16 +1,15 @@
 // Register the visual browser tools for detached user tester sessions.
 //
-// One headless Chromium serves the workspace, and each tester session gets a context keyed by its
-// session id. A snapshot lists the interactive elements with a stable ref and the screenshot draws
-// those refs over the page, so the tester acts on what it sees instead of guessing CSS selectors.
-// Navigation stays on the origin of base_url in LOCAL/user-test.json. The context closes when the
-// tester's round succeeds or is interrupted, and stays open while it is paused.
+// One headless Chromium serves each user-test run, and each tester session gets a context keyed by
+// its session id inside that run. A snapshot lists the interactive elements with a stable ref and
+// the screenshot draws those refs over the page, so the tester acts on what it sees instead of
+// guessing CSS selectors. Navigation stays on the origin of base_url in LOCAL/user-test.json. The
+// coordinator closes a tester's context when its round becomes done, and closes the run's Chromium
+// when the run finishes, is cancelled or fails; a paused tester keeps its browser.
 
 import { rootOf } from "../shared/location.js"
 import { readUserTestConfig } from "../shared/settings.js"
 import { BrowserFleet, snapshotText } from "./fleet.js"
-
-const EVENTS = ["session.execution.succeeded", "session.execution.interrupted"]
 
 // The plugin's own loader keeps Playwright out of the module graph, so a machine without the
 // dependency loads every other plugin and reports the missing browser on the first browser call.
@@ -35,31 +34,27 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
     id: "browser",
 
     async setup(ctx) {
-      // The terminal UI loads the same entry without session, tool or event services.
-      if (
-        typeof ctx?.tool?.transform !== "function" ||
-        typeof ctx?.session?.get !== "function" ||
-        typeof ctx?.event?.subscribe !== "function"
-      ) {
+      // The terminal UI loads the same entry without session or tool services.
+      if (typeof ctx?.tool?.transform !== "function" || typeof ctx?.session?.get !== "function") {
         return
       }
 
       const fleet = new BrowserFleet({ launch, log })
       const testerSession = async (sessionID) => {
         const session = await ctx.session.get({ sessionID })
-        if (session?.agent !== "user-tester") {
-          throw new Error("the browser tools are available only to a user-tester session")
-        }
-        const directory = session.location?.directory
+        const directory = session?.location?.directory
         const root = directory && rootOf(directory)
         if (!root) throw new Error("the browser tools run only in a workspace")
+        const run = session.metadata?.userTestRun
+        if (typeof run !== "string" || !run) throw new Error("the browser tools need the user test run of this tester session")
         const config = readUserTestConfig(root)
         const contextFiles = Array.isArray(session.metadata?.userTestContext) ? session.metadata.userTestContext : []
         return {
           sessionID,
+          run,
           agent: session.agent,
           baseURL: config.base_url,
-          settleMs: config.settle_ms ?? 1000,
+          settleMs: config.settle_ms,
           contextFiles,
         }
       }
@@ -141,6 +136,17 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
         )
         editor.add(
           tool(
+            "tester_browser_upload",
+            "Put one of the story's context files into a file input on the page, by the ref of the input or of the control that opens the file picker. Returns the new page state and element list; an unknown file or a failed target returns the reason and the current list instead of a tool error.",
+            {
+              ref: { type: "string", description: "The ref of the file input, or of the control that opens the file picker, from the latest snapshot, for example e3." },
+              file: { type: "string", description: "The file name of one of the story's context files." },
+            },
+            async (input, sessionID) => actionText(await fleet.upload(await testerSession(sessionID), input), `Uploaded ${input.file} to ${input.ref}.`),
+          ),
+        )
+        editor.add(
+          tool(
             "tester_browser_key",
             "Press one key, such as Enter, Tab, Escape or ArrowDown. Returns the new page state and element list.",
             { key: { type: "string", description: "A Playwright key name." } },
@@ -155,7 +161,8 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
               direction: { type: "string", enum: ["up", "down"], description: "The scroll direction." },
               amount: { type: "number", description: "Pixels to scroll; defaults to 600." },
             },
-            async ({ direction, amount }, sessionID) => snapshotText(await fleet.scroll(await testerSession(sessionID), { direction, amount })),
+            async ({ direction, amount }, sessionID) => actionText(await fleet.scroll(await testerSession(sessionID), { direction, amount }), `Scrolled ${direction}.`),
+            ["direction"],
           ),
         )
         editor.add(
@@ -165,27 +172,14 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
             {},
             async (_input, sessionID) => {
               const result = await fleet.back(await testerSession(sessionID))
-              return `${result.moved ? "Went back." : "There is no earlier page."}\n\n${snapshotText(result.snapshot)}`
+              const what = result.error ? `Going back did not land: ${result.error}` : result.moved ? "Went back." : "There is no earlier page."
+              return `${what}\n\n${snapshotText(result.snapshot)}`
             },
           ),
         )
       })
 
-      const controller = new AbortController()
-      ;(async () => {
-        for await (const event of ctx.event.subscribe({ types: EVENTS, signal: controller.signal })) {
-          try {
-            await fleet.close(event.data.sessionID)
-          } catch (error) {
-            log.error(`browser: closing the context of ${event.data.sessionID} failed: ${error.message}`)
-          }
-        }
-      })().catch((error) => {
-        if (!controller.signal.aborted) log.error(`browser: event stream ended: ${error.message}`)
-      })
-
       return async () => {
-        controller.abort()
         await fleet.closeAll()
       }
     },

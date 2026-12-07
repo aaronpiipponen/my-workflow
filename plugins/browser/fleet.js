@@ -1,21 +1,24 @@
-// Run one headless Chromium and one isolated browser context per user tester session.
+// Run one headless Chromium per user-test run and one isolated browser context per tester session.
 //
 // The tester drives a visual page: every snapshot lists the interactive elements with a stable ref,
 // the screenshot draws those refs over the page, and click and type act on a ref or on a point. A
-// context is keyed by its tester session id, opens from the story's Playwright storage state, and
-// keeps document navigation on the configured base URL's origin.
+// context is keyed by its tester session id inside its run, opens empty, and keeps document
+// navigation on the configured base URL's origin. A run's Chromium closes when the run ends.
 
-import { readFileSync } from "node:fs"
 import path from "node:path"
 
-import { clearBrowserClosers, registerBrowserCloser, unregisterBrowserCloser } from "../shared/browser-close.js"
+import {
+  registerBrowserCloser,
+  registerRunCloser,
+  unregisterBrowserCloser,
+  unregisterRunCloser,
+} from "../shared/browser-close.js"
 
 const TESTER = "user-tester"
-const GRACE_MS = 500
 const NETWORK_QUIET_MS = 300
 const DOM_QUIET_MS = 150
 const DOM_CAP_MS = 1000
-const SETTLE_CAP_MS = 3500
+const NETWORK_CAP_MS = 3500
 const ELEMENT_LIMIT = 80
 const ACTION_TIMEOUT_MS = 5000
 const INTERACTIVE = [
@@ -70,31 +73,6 @@ export function allowedURL(input, base) {
   return url.href
 }
 
-/**
- * Return the Playwright storage state from a story's context files.
- *
- * A story has at most one JSON context file, and it is a storage-state object with `cookies` and
- * `origins` arrays. A story with no context file returns undefined.
- */
-export function storageState(files) {
-  const json = files.filter((file) => path.extname(file).toLowerCase() === ".json")
-  if (json.length > 1) {
-    throw new Error(`the story has more than one JSON context file: ${json.join(", ")}`)
-  }
-  if (!json.length) return undefined
-  const [file] = json
-  let state
-  try {
-    state = JSON.parse(readFileSync(file, "utf8"))
-  } catch (error) {
-    throw new Error(`${file} is not readable JSON: ${error.message}`)
-  }
-  if (!state || typeof state !== "object" || !Array.isArray(state.cookies) || !Array.isArray(state.origins)) {
-    throw new Error(`${file} is not a Playwright storage-state file with cookies and origins arrays`)
-  }
-  return state
-}
-
 // A document request outside the base origin is refused before the page loads it.
 async function blockNavigation(route, origin) {
   const request = route.request()
@@ -109,17 +87,48 @@ async function blockNavigation(route, origin) {
   return route.continue()
 }
 
+// Mark the page's largest visible scrollable container and describe its position. The product may
+// scroll an inner panel, not the document, so the tester's scroll action moves the reported one.
+function markScroller() {
+  const visible = (element) => {
+    const style = getComputedStyle(element)
+    const rect = element.getBoundingClientRect()
+    return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0
+  }
+  document.querySelectorAll("[data-tester-scroller]").forEach((node) => node.removeAttribute("data-tester-scroller"))
+  const scrollables = [document.scrollingElement, ...document.querySelectorAll("*")].filter(
+    (element, index) =>
+      element &&
+      (index === 0 || (element !== document.documentElement && element !== document.body)) &&
+      element.scrollHeight > element.clientHeight + 1 &&
+      visible(element),
+  )
+  scrollables.sort((left, right) => right.scrollHeight - left.scrollHeight)
+  const scroller = scrollables[0] ?? document.scrollingElement
+  if (scroller && scroller !== document.scrollingElement) scroller.setAttribute("data-tester-scroller", "main")
+  return {
+    scrollY: Math.round(scroller?.scrollTop ?? 0),
+    scrollHeight: Math.round(scroller?.scrollHeight ?? document.documentElement.scrollHeight),
+    scroller:
+      scroller === document.scrollingElement
+        ? "document"
+        : scroller?.getAttribute("aria-label") || scroller?.id || scroller?.tagName?.toLowerCase() || "document",
+  }
+}
+
 /** Every interactive element with a stable ref and its viewport box. */
 async function inspect(page) {
+  const place = await page.evaluate(markScroller)
   return page.evaluate(
-    ({ selector, limit }) => {
+    ({ selector, limit, place }) => {
       document.querySelectorAll("[data-tester-ref]").forEach((node) => node.removeAttribute("data-tester-ref"))
       const visible = (element) => {
         const style = getComputedStyle(element)
         const rect = element.getBoundingClientRect()
         return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0
       }
-      const nodes = [...document.querySelectorAll(selector)].filter(visible).slice(0, limit)
+      const matched = [...document.querySelectorAll(selector)].filter(visible)
+      const nodes = matched.slice(0, limit)
       const elements = nodes.map((element, index) => {
         const ref = `e${index + 1}`
         element.setAttribute("data-tester-ref", ref)
@@ -146,30 +155,18 @@ async function inspect(page) {
           disabled: Boolean(element.disabled) || element.getAttribute("aria-disabled") === "true",
         }
       })
-      // The product may scroll an inner panel, not the document. Report the largest visible
-      // scrollable container; the small incidental panel under the pointer is not the page.
-      document.querySelectorAll("[data-tester-scroller]").forEach((node) => node.removeAttribute("data-tester-scroller"))
-      const scrollables = [document.scrollingElement, ...document.querySelectorAll("*")].filter(
-        (element, index) =>
-          element &&
-          (index === 0 || (element !== document.documentElement && element !== document.body)) &&
-          element.scrollHeight > element.clientHeight + 1 &&
-          visible(element),
-      )
-      scrollables.sort((left, right) => right.scrollHeight - left.scrollHeight)
-      const scroller = scrollables[0] ?? document.scrollingElement
-      if (scroller && scroller !== document.scrollingElement) scroller.setAttribute("data-tester-scroller", "main")
       return {
         url: location.href,
         title: document.title,
-        scrollY: Math.round(scroller?.scrollTop ?? 0),
-        scrollHeight: Math.round(scroller?.scrollHeight ?? document.documentElement.scrollHeight),
-        scroller: scroller === document.scrollingElement ? "document" : scroller?.getAttribute("aria-label") || scroller?.id || scroller?.tagName?.toLowerCase() || "document",
+        scrollY: place.scrollY,
+        scrollHeight: place.scrollHeight,
+        scroller: place.scroller,
         viewport: { width: innerWidth, height: innerHeight },
         elements,
+        more: matched.length - nodes.length,
       }
     },
-    { selector: INTERACTIVE, limit: ELEMENT_LIMIT },
+    { selector: INTERACTIVE, limit: ELEMENT_LIMIT, place },
   )
 }
 
@@ -213,19 +210,23 @@ export function snapshotText(snapshot) {
     const place = element.inView ? "" : ", off-screen"
     lines.push(`- ${element.ref}: ${kind} "${element.label}" at (${element.x},${element.y}) ${element.w}x${element.h}${state}${place}`)
   }
+  if (snapshot.more > 0) {
+    lines.push(`- ... ${snapshot.more} more interactive elements not listed; scroll to see them`)
+  }
   return lines.join("\n")
 }
 
 // Wait until the page has stopped changing before returning a snapshot from a page-changing
-// action. The request tracker catches a fetch that starts after the action; the quiet window
-// waits for it to finish and for the render that follows. Every wait is capped, so a page that
-// never settles still returns.
+// action. The configured grace runs first, then a network quiet window with its own cap, then a DOM
+// quiet window with its own cap, so a page that never settles still returns.
 async function settle(page, record) {
+  // A navigation can tear the page down mid-wait, and the following read reports the new page.
+  await page.waitForTimeout(record.settleMs).catch(() => {})
   const started = Date.now()
-  await page.waitForTimeout(record.settleMs ?? GRACE_MS).catch(() => {})
-  while (Date.now() - started < SETTLE_CAP_MS) {
+  while (Date.now() - started < NETWORK_CAP_MS) {
     const { pending, last } = record.activity
     if (pending === 0 && Date.now() - last >= NETWORK_QUIET_MS) break
+    // A navigation can tear the page down mid-wait, and the following read reports the new page.
     await page.waitForTimeout(50).catch(() => {})
   }
   await page
@@ -254,6 +255,7 @@ async function settle(page, record) {
         }),
       { quietMs: DOM_QUIET_MS, capMs: DOM_CAP_MS },
     )
+    // A navigation can tear the page down mid-wait, and the following read reports the new page.
     .catch(() => {})
 }
 
@@ -263,42 +265,69 @@ function actionError(error) {
     .replace(/^[\w.]+:\s*/, "")
 }
 
-/** One Chromium process and one context per user tester session. */
+/** One Chromium per user-test run and one context per tester session inside its run. */
 export class BrowserFleet {
   constructor({ launch, log = console }) {
     this.launchBrowser = launch
     this.log = log
-    this.browser = null
-    this.contexts = new Map()
+    this.runs = new Map()
   }
 
-  /** Return the one Chromium process, starting it on the first call. */
-  async ensureBrowser() {
-    if (this.browser) return this.browser
-    this.browser = await this.launchBrowser()
-    if (typeof this.browser.on === "function") {
-      this.browser.on("disconnected", () => {
-        this.browser = null
-        this.contexts.clear()
-      })
+  /** The bookkeeping of one run: its Chromium, its in-flight launch and its contexts. */
+  runEntry(run) {
+    let entry = this.runs.get(run)
+    if (!entry) {
+      entry = { browser: null, launching: null, contexts: new Map(), opening: new Map() }
+      this.runs.set(run, entry)
     }
-    return this.browser
+    return entry
+  }
+
+  /** Return the run's Chromium, starting one launch for parallel first calls. */
+  async ensureBrowser(run) {
+    const entry = this.runEntry(run)
+    if (entry.browser) return entry.browser
+    if (entry.launching) return entry.launching
+    entry.launching = (async () => {
+      const browser = await this.launchBrowser()
+      entry.browser = browser
+      registerRunCloser(run, () => this.closeRun(run))
+      if (typeof browser.on === "function") browser.on("disconnected", () => this.dropRun(run))
+      return browser
+    })()
+    try {
+      return await entry.launching
+    } finally {
+      entry.launching = null
+    }
   }
 
   /**
    * Return the session's context, creating it on the first call.
    *
-   * The session carries the tester's agent, base URL and context files. A failed first navigation
-   * closes the context instead of leaving it half-open.
+   * The session carries its run, agent, base URL, settle grace and context files. Two parallel
+   * first calls open one context. A failed first navigation closes the context instead of leaving
+   * it half-open.
    */
-  async open({ sessionID, agent, baseURL: address, settleMs = GRACE_MS, contextFiles = [] }) {
-    assertTester(agent)
-    const existing = this.contexts.get(sessionID)
+  async open(session) {
+    assertTester(session.agent)
+    const entry = this.runEntry(session.run)
+    const existing = entry.contexts.get(session.sessionID)
     if (existing) return existing
-    const base = baseURL(address)
-    const state = storageState(contextFiles)
-    const browser = await this.ensureBrowser()
-    const context = await browser.newContext(state ? { storageState: state } : {})
+    const pending = entry.opening.get(session.sessionID) ?? this.createContext(entry, session)
+    entry.opening.set(session.sessionID, pending)
+    try {
+      return await pending
+    } finally {
+      entry.opening.delete(session.sessionID)
+    }
+  }
+
+  /** Open one session's empty context inside its run and load the base address. */
+  async createContext(entry, session) {
+    const base = baseURL(session.baseURL)
+    const browser = await this.ensureBrowser(session.run)
+    const context = await browser.newContext()
     await context.route("**/*", (route) => blockNavigation(route, base.origin))
     const page = await context.newPage()
     const activity = { pending: 0, last: Date.now() }
@@ -317,14 +346,14 @@ export class BrowserFleet {
       activity.pending = Math.max(0, activity.pending - 1)
       touch()
     })
-    const record = { context, page, base, origin: base.origin, activity, settleMs }
-    this.contexts.set(sessionID, record)
-    registerBrowserCloser(sessionID, () => this.close(sessionID))
+    const record = { context, page, base, activity, settleMs: session.settleMs }
+    entry.contexts.set(session.sessionID, record)
+    registerBrowserCloser(session.sessionID, () => this.close(session.run, session.sessionID))
     try {
       await page.goto(base.href, { waitUntil: "domcontentloaded" })
       await settle(page, record)
     } catch (error) {
-      await this.close(sessionID)
+      await this.close(session.run, session.sessionID)
       throw error
     }
     return record
@@ -338,12 +367,18 @@ export class BrowserFleet {
     return inspect(record.page)
   }
 
-  /** Go back one history entry and return the page's snapshot. */
+  /** Go back one history entry and return the page's snapshot and any failure reason. */
   async back(session) {
     const record = await this.open(session)
-    const response = await record.page.goBack({ waitUntil: "domcontentloaded" }).catch(() => null)
+    let moved = false
+    let error = null
+    try {
+      moved = (await record.page.goBack({ waitUntil: "domcontentloaded" })) !== null
+    } catch (failure) {
+      error = actionError(failure)
+    }
     await settle(record.page, record)
-    return { snapshot: await inspect(record.page), moved: Boolean(response) }
+    return { snapshot: await inspect(record.page), moved, error }
   }
 
   /** Click a ref, or a viewport point, and return the page's snapshot and any failure reason. */
@@ -395,6 +430,48 @@ export class BrowserFleet {
     return { snapshot: await inspect(record.page), error }
   }
 
+  /**
+   * Put one of the story's context files into a file input and return the snapshot.
+   *
+   * The ref names either the file input itself, or the control that opens the file picker: a
+   * product often hides its real input behind a "Choose file" button, which then has the only ref.
+   */
+  async upload(session, { ref, file }) {
+    const record = await this.open(session)
+    let error = null
+    try {
+      if (!/^e\d+$/.test(ref)) throw new Error(`"${ref}" is not an element ref; call tester_browser_text to see the current refs`)
+      const name = path.basename(file)
+      const available = session.contextFiles ?? []
+      const match = available.find((candidate) => path.basename(candidate) === name)
+      if (!match) {
+        const names = available.map((candidate) => path.basename(candidate))
+        throw new Error(
+          names.length
+            ? `"${file}" is not one of the story's context files; available: ${names.join(", ")}`
+            : `"${file}" is not one of the story's context files, and the story has none`,
+        )
+      }
+      const target = record.page.locator(`[data-tester-ref="${ref}"]`)
+      const fileInput = await target.evaluate((element) => element instanceof HTMLInputElement && element.type === "file", undefined, {
+        timeout: ACTION_TIMEOUT_MS,
+      })
+      if (fileInput) {
+        await target.setInputFiles(match, { timeout: ACTION_TIMEOUT_MS })
+      } else {
+        const [chooser] = await Promise.all([
+          record.page.waitForEvent("filechooser", { timeout: ACTION_TIMEOUT_MS }),
+          target.click({ timeout: ACTION_TIMEOUT_MS }),
+        ])
+        await chooser.setFiles(match)
+      }
+      await settle(record.page, record)
+    } catch (failure) {
+      error = actionError(failure)
+    }
+    return { snapshot: await inspect(record.page), error }
+  }
+
   /** Press one key and return the page's snapshot. */
   async key(session, key) {
     const record = await this.open(session)
@@ -408,20 +485,22 @@ export class BrowserFleet {
     return { snapshot: await inspect(record.page), error }
   }
 
-  /** Scroll the page and return its snapshot. */
+  /** Scroll the page and return its snapshot and any failure reason. */
   async scroll(session, { direction, amount = 600 }) {
     const record = await this.open(session)
     const delta = direction === "up" ? -Math.abs(amount) : Math.abs(amount)
-    // The first inspect marks the largest visible scrollable container; scroll that same one.
-    await inspect(record.page)
-    await record.page
-      .evaluate((step) => {
+    let error = null
+    try {
+      await record.page.evaluate(markScroller)
+      await record.page.evaluate((step) => {
         const target = document.querySelector('[data-tester-scroller="main"]') ?? document.scrollingElement
         target?.scrollBy(0, step)
       }, delta)
-      .catch(() => {})
-    await settle(record.page, record)
-    return inspect(record.page)
+      await settle(record.page, record)
+    } catch (failure) {
+      error = actionError(failure)
+    }
+    return { snapshot: await inspect(record.page), error }
   }
 
   /** Return the page's visible text with the interactive elements. */
@@ -446,32 +525,65 @@ export class BrowserFleet {
     return { image, url: record.page.url(), text: snapshotText(snapshot) }
   }
 
-  /** Close one session's context. A missing context is already closed. */
-  async close(sessionID) {
+  /** Close one session's context inside its run. A missing context is already closed. */
+  async close(run, sessionID) {
     unregisterBrowserCloser(sessionID)
-    const record = this.contexts.get(sessionID)
+    const entry = this.runs.get(run)
+    const record = entry?.contexts.get(sessionID)
     if (!record) return
-    this.contexts.delete(sessionID)
+    entry.contexts.delete(sessionID)
     await record.context.close()
   }
 
-  /** Close every context and the Chromium process, logging a cleanup failure. */
-  async closeAll() {
-    clearBrowserClosers()
-    for (const sessionID of [...this.contexts.keys()]) {
+  /** Forget a run whose Chromium disconnected: its contexts and their closers are gone with it. */
+  dropRun(run) {
+    const entry = this.runs.get(run)
+    if (!entry) return
+    for (const sessionID of entry.contexts.keys()) unregisterBrowserCloser(sessionID)
+    entry.contexts.clear()
+    entry.browser = null
+    unregisterRunCloser(run)
+  }
+
+  /** Close one run's contexts and its Chromium. A missing run is already closed. */
+  async closeRun(run) {
+    unregisterRunCloser(run)
+    const entry = this.runs.get(run)
+    if (!entry) return
+    this.runs.delete(run)
+    let failure = null
+    for (const [sessionID, record] of [...entry.contexts]) {
+      unregisterBrowserCloser(sessionID)
+      entry.contexts.delete(sessionID)
       try {
-        await this.close(sessionID)
+        await record.context.close()
       } catch (error) {
-        this.log.error(`browser: closing the context of ${sessionID} failed: ${error.message}`)
+        failure ??= error
       }
     }
-    if (!this.browser) return
-    const browser = this.browser
-    this.browser = null
-    try {
-      await browser.close()
-    } catch (error) {
-      this.log.error(`browser: closing Chromium failed: ${error.message}`)
+    const browser = entry.browser
+    entry.browser = null
+    if (browser) {
+      try {
+        await browser.close()
+      } catch (error) {
+        failure ??= error
+      }
+    }
+    if (failure) throw failure
+  }
+
+  /**
+   * Close every run's Chromium and its contexts, logging a cleanup failure. Each run's close
+   * removes only this fleet's own closers; another location's fleet keeps its entries.
+   */
+  async closeAll() {
+    for (const run of [...this.runs.keys()]) {
+      try {
+        await this.closeRun(run)
+      } catch (error) {
+        this.log.error(`browser: closing the browser of ${run} failed: ${error.message}`)
+      }
     }
   }
 }

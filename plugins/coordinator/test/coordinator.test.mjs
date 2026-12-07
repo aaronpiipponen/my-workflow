@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { checker, commandCapture, eventStream, gitIn, rpcCapture, sessionCapture, toolCapture, waitFor } from "../../test-support/harness.mjs"
-import { registerBrowserCloser } from "../../shared/browser-close.js"
+import { registerBrowserCloser, registerRunCloser } from "../../shared/browser-close.js"
 import plugin from "../index.js"
 import { holdsFile, readHolds } from "../holds.js"
 import { readInbox } from "../inbox.js"
@@ -115,6 +115,10 @@ const feedsFrom = (plan) => prompts.filter((prompt) => prompt.text.startsWith(`F
 const replies = new Map()
 const contexts = new Map()
 const permissions = []
+// Each created tester records its session's close and its run's close, so the suite sees which
+// round ends close a browser.
+const testerCloses = []
+const runClosers = new Map()
 let created = 0
 // A tester session's next round: `usage` fails on the provider's limit, `succeed` finishes. The
 // merger uses its own mode, so a failed merge can pause the run after every tester is done.
@@ -132,6 +136,17 @@ const captured = sessionCapture({
     const id = `${input.parentID ? "child" : "coord"}-${++created}`
     const parent = input.parentID && store.sessions.get(input.parentID)
     store.sessions.set(id, { id, ...input, location: input.location ?? parent?.location })
+    const run = input.metadata?.userTestRun
+    if (input.agent === "user-tester") {
+      registerBrowserCloser(id, async () => testerCloses.push(id))
+      if (run && !runClosers.has(run)) {
+        const record = { closed: false }
+        runClosers.set(run, record)
+        registerRunCloser(run, async () => {
+          record.closed = true
+        })
+      }
+    }
     const failFirstStory = testerMode === "fail-a" && input.title === "User test A: search/find-course"
     if (input.agent === "user-tester" && (testerMode === "usage" || failFirstStory)) {
       contexts.set(id, [
@@ -662,15 +677,24 @@ check(
     "course,course,teacher,teacher",
 )
 check(
-  "the A and B prompts carry their own story text, the base URL and their report path",
+  "the A and B prompts carry their own story text, the base URL, their report path and their uploadable files",
   firstPrompts.some((prompt) => prompt.text.includes("Goal: find a course by name.") && prompt.text.includes("Base URL: http://127.0.0.1:8026") && prompt.text.includes("report-A.md")) &&
-    firstPrompts.some((prompt) => prompt.text.includes("Run search ai and expect a result.") && prompt.text.includes("report-B.md")),
+    firstPrompts.some((prompt) => prompt.text.includes("Run search ai and expect a result.") && prompt.text.includes("report-B.md")) &&
+    firstPrompts
+      .filter((prompt) => prompt.text.includes("search/find-teacher"))
+      .every(
+        (prompt) =>
+          prompt.text.includes("Files you can upload with tester_browser_upload:\n- session.json") &&
+          !prompt.text.includes("already loaded"),
+      ) &&
+    firstPrompts.filter((prompt) => prompt.text.includes("search/find-course")).every((prompt) => !prompt.text.includes("Files you can upload")),
 )
 check(
-  "each tester session records its story's context files",
+  "each tester session records its story's context files and its run",
   testers()
     .filter((entry) => entry.title?.endsWith("search/find-teacher"))
-    .every((entry) => entry.metadata?.userTestContext?.some((file) => file.endsWith("session.json"))),
+    .every((entry) => entry.metadata?.userTestContext?.some((file) => file.endsWith("session.json"))) &&
+    testers().every((entry) => entry.metadata?.userTestRun && firstRun.includes(entry.metadata.userTestRun)),
 )
 const merger = mergerSession()
 const mergePrompt = prompts.find((prompt) => prompt.sessionID === merger?.id)?.text ?? ""
@@ -679,7 +703,11 @@ check(
   "the merger prompt names the report and every report path, relative to the worktree",
   mergePrompt.includes("user-stories/report.md") && mergePrompt.includes("report-A.md") && mergePrompt.includes("report-B.md") && !mergePrompt.includes("A done"),
 )
-check("a finished run deletes its state and releases every lock", !existsSync(stateFile) && (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
+const firstRunId = testers()[0].metadata.userTestRun
+check(
+  "a finished run deletes its state, releases every lock and closes its browser",
+  !existsSync(stateFile) && (await a.call("lock_list", {}, "orch-a")) === "No resource is locked." && runClosers.get(firstRunId)?.closed === true,
+)
 check(
   "the run authorizes the tester and the merger without a tool source",
   permissions.slice(-2).map((entry) => entry.resources[0]).join() === "user-tester,user-story-writer" &&
@@ -697,10 +725,12 @@ await runUserTest("1")
 const pausedState = runState()
 const pausedTesters = pausedState.jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")
 check(
-  "an error pauses the run and keeps the state, slots and locks",
+  "an error pauses the run and keeps the state, slots and locks, closing no browser",
   pausedState.jobs.filter((job) => job.agent === "user-tester").length === 4 &&
     pausedTesters.length === 2 &&
     pausedTesters.every((job) => Number.isInteger(job.slot)) &&
+    pausedTesters.every((job) => !testerCloses.includes(job.id)) &&
+    runClosers.get(pausedState.run)?.closed !== true &&
     pausedState.jobs.filter((job) => job.status === "queued").every((job) => job.id === null && (job.agent === "user-story-writer" || job.slot === null)) &&
     pausedState.jobs.find((job) => job.agent === "user-story-writer").status === "queued" &&
     (await a.call("lock_list", {}, "orch-a")).includes("fleet"),
@@ -744,8 +774,8 @@ for (const job of pausedTesters) contexts.delete(job.id)
 testerMode = "succeed"
 const continued = await runUserTest("continue", "plain-a")
 check(
-  "continue resumes the paused jobs and finishes the queue and the merger",
-  continued.includes("finished") && testers().length === beforeContinue + 2 && prompts.some((prompt) => prompt.text === "continue"),
+  "continue resumes the paused jobs, finishes the queue and the merger and closes the succeeded tester",
+  continued.includes("finished") && testers().length === beforeContinue + 2 && prompts.some((prompt) => prompt.text === "continue") && testerCloses.includes(pausedTesters[1].id),
 )
 check(
   "a finished run releases its locks and grants the first waiter",
@@ -832,11 +862,12 @@ registerBrowserCloser(closedJob.id, async () => closes.push(closedJob.id))
 registerBrowserCloser("other-session", async () => closes.push("other-session"))
 await runUserTest("cancel", "plain-a")
 check(
-  "cancel interrupts every running or paused tester and the merger, closes its testers' browsers and no other session's, releases the locks and deletes the state",
+  "cancel interrupts every running or paused tester and the merger, closes its testers' and run's browsers and no other session's, releases the locks and deletes the state",
   cancelIDs.every((id) => interrupted.includes(id)) &&
     cancelIDs.every((id) => closes.includes(id)) &&
     !closes.includes(closedJob.id) &&
     !closes.includes("other-session") &&
+    runClosers.get(cancelState.run)?.closed === true &&
     !existsSync(stateFile) &&
     (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.",
 )
@@ -859,15 +890,18 @@ writeConfig(1_000_000_000)
 await runUserTest("continue")
 check(
   "a paused run whose slots are all held by paused testers stays paused below the memory floor",
-  existsSync(stateFile) && runLocks().length === 2 && runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused").length === 2,
+  existsSync(stateFile) &&
+    runLocks().length === 2 &&
+    runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused").length === 2 &&
+    runClosers.get(queuedPaused.run)?.closed !== true,
 )
 for (const job of runState().jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")) {
   await a.commands["tester-close"].execute({ sessionID: job.id, prompt: { text: "" }, delivery: "steer" })
 }
 await runUserTest("continue")
 check(
-  "a run with a free slot and a queued tester below the memory floor fails and releases its locks",
-  !existsSync(stateFile) && runLocks().length === 0,
+  "a run with a free slot and a queued tester below the memory floor fails, closes its browser and releases its locks",
+  !existsSync(stateFile) && runLocks().length === 0 && runClosers.get(queuedPaused.run)?.closed === true,
 )
 writeConfig(0.0001)
 await runUserTest("2")

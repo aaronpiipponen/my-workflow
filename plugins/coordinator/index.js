@@ -14,7 +14,7 @@
 import { existsSync } from "node:fs"
 import path from "node:path"
 
-import { closeTesterBrowser } from "../shared/browser-close.js"
+import { closeRunBrowser, closeTesterBrowser } from "../shared/browser-close.js"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
 import { workflowNotice } from "../shared/notify.js"
 import { coordinatorModel, readSettings, readUserTestConfig } from "../shared/settings.js"
@@ -611,7 +611,7 @@ export default {
         ...(story.context.length
           ? [
               "",
-              `Browser context files, already loaded by the browser (do not read them):\n${story.context.map((file) => `- ${file}`).join("\n")}`,
+              `Files you can upload with tester_browser_upload:\n${story.context.map((file) => `- ${path.basename(file)}`).join("\n")}`,
             ]
           : []),
         "",
@@ -657,12 +657,21 @@ export default {
     }
     // One round has ended: success is done and frees the slot; any error is paused and keeps it. A
     // manual close already wrote done, so its recorded status wins and the round changes nothing.
+    // The coordinator owns every close, so a done tester's context closes here and a paused tester
+    // keeps its browser for continue.
+    const closeTesterContext = async (id) => {
+      try {
+        await closeTesterBrowser(id)
+      } catch (error) {
+        console.error(`coordinator: closing the tester browser of ${id} failed: ${error.message}`)
+      }
+    }
     const settleTester = async (root, plan, id) => {
       const state = readUserTest(root, plan)
       if (state?.jobs.find((entry) => entry.id === id)?.status !== "running") return
       await ctx.session.wait({ sessionID: id })
       const { idle } = lastRound(await ctx.session.context({ sessionID: id }))
-      updateUserTest(root, plan, (latest) => {
+      const latest = updateUserTest(root, plan, (latest) => {
         const job = latest.jobs.find((entry) => entry.id === id)
         if (job?.status !== "running") return
         if (idle?.outcome === "succeeded") {
@@ -672,6 +681,7 @@ export default {
           job.status = "paused"
         }
       })
+      if (latest?.jobs.find((entry) => entry.id === id)?.status === "done") await closeTesterContext(id)
     }
     const settleMerger = async (root, plan) => {
       const state = readUserTest(root, plan)
@@ -721,12 +731,12 @@ export default {
     // Start one queued tester into a free slot. The session is created first because its id is what
     // the job records: a failure before it exists leaves the job queued, and a failed first prompt
     // puts the job back in the queue.
-    const startTester = async ({ root, plan, directory, config, job, story, agent }) => {
+    const startTester = async ({ root, plan, directory, config, run, job, story, agent }) => {
       const created = await ctx.session.create({
         agent: agent.id,
         location: { directory },
         title: `User test ${job.variant}: ${job.story}`,
-        metadata: { userTestContext: story.context },
+        metadata: { userTestContext: story.context, userTestRun: run },
       })
       if (!created?.id) throw new Error(`the ${job.variant} tester session for ${job.story} was not created`)
       const updated = updateUserTest(root, plan, (latest) => {
@@ -793,7 +803,7 @@ export default {
           }
           const story = byName.get(next.story)
           if (!story) throw new Error(`user test job names no story: ${next.story}`)
-          await startTester({ root, plan, directory, config, job: next, story, agent: tester })
+          await startTester({ root, plan, directory, config, run: state.run, job: next, story, agent: tester })
         }
 
         const testers = state.jobs.filter((job) => job.agent === "user-tester")
@@ -816,8 +826,20 @@ export default {
         }
         if (!existsSync(report.file)) throw new Error(`the user test merger finished without writing ${report.file}`)
         await releaseRunLocks(root, state.run, state.locks ?? [])
+        const failure = await closeRunContext(state.run)
         clearUserTest(root, plan)
-        return { report: report.file }
+        return { report: report.file, failure }
+      }
+    }
+    // Close one run's Chromium from the coordinator. The returned text names a failure so the
+    // command's result carries it, and an empty string means the browser closed.
+    const closeRunContext = async (run) => {
+      try {
+        await closeRunBrowser(run)
+        return ""
+      } catch (error) {
+        console.error(`coordinator: closing the browser of user test ${run} failed: ${error.message}`)
+        return ` The browser of user test ${run} could not be closed.`
       }
     }
     // Stop every started job of a run and close its testers' browsers. One failure does not stop
@@ -854,7 +876,7 @@ export default {
     // that would not stop, so the command's failure message carries it.
     const failUserTest = async (root, plan, state, error) => {
       const current = readUserTest(root, plan) ?? state
-      const failures = await stopRunJobs(current)
+      const failures = [await stopRunJobs(current), await closeRunContext(current.run)].join("")
       await releaseRunLocks(root, current.run, current.locks ?? [])
       clearUserTest(root, plan)
       if (failures) error.message = `${error.message}.${failures}`
@@ -923,7 +945,7 @@ export default {
         const result = await driveUserTest({ root, plan, directory, config, state, stories, tester, writer })
         if (result.cancelled) return `User test ${run} was cancelled. Its partial reports stay beside the stories.`
         if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
-        return `User test ${run} finished. Report: ${mergedReport(root, plan).relative}`
+        return `User test ${run} finished. Report: ${mergedReport(root, plan).relative}${result.failure ?? ""}`
       } catch (error) {
         // Only a run that never reached its state file, or one that lost its memory floor, leaves
         // nothing behind; any other error keeps the run and its browsers for continue.
@@ -979,7 +1001,7 @@ export default {
         })
         if (result.cancelled) return cancelled()
         if (result.paused) return pauseResult(readUserTest(root, plan) ?? state, resumeError)
-        return `User test ${state.run} finished. Report: ${mergedReport(root, plan).relative}`
+        return `User test ${state.run} finished. Report: ${mergedReport(root, plan).relative}${result.failure ?? ""}`
       } catch (error) {
         if (error instanceof MemoryFloorError) {
           await failUserTest(root, plan, state, error)
@@ -996,7 +1018,7 @@ export default {
       if (!state) throw new Error(`no user test is running for ${plan}`)
       let failures = ""
       try {
-        failures = await stopRunJobs(state)
+        failures = [await stopRunJobs(state), await closeRunContext(state.run)].join("")
       } finally {
         await releaseRunLocks(root, state.run, state.locks ?? [])
         clearUserTest(root, plan)
@@ -1013,23 +1035,16 @@ export default {
       if (!state) throw new Error(`no user test is running for ${plan}`)
       const job = state.jobs.find((entry) => entry.agent === "user-tester" && entry.id === sessionID)
       if (!job) throw new Error("this tester session is not a job of the run")
-      const closeBrowser = async () => {
-        try {
-          await closeTesterBrowser(sessionID)
-        } catch (error) {
-          console.error(`coordinator: closing the tester browser of ${sessionID} failed: ${error.message}`)
-        }
-      }
       // A second close on a finished job is a no-op, not another interrupt of an idle session.
       if (job.status === "done") {
-        await closeBrowser()
+        await closeTesterContext(sessionID)
         return `The ${job.variant} tester for ${job.story} is already closed.`
       }
       updateUserTest(root, plan, (latest) => {
         const entry = latest.jobs.find((candidate) => candidate.agent === "user-tester" && candidate.id === sessionID)
         if (entry) entry.status = "done"
       })
-      await closeBrowser()
+      await closeTesterContext(sessionID)
       // The command itself runs outside the tester's model turn. End a busy turn after the command
       // result is delivered; a paused tester has no turn left to end.
       if ((session?.time?.busy ?? 0) > (session?.time?.idle ?? 0)) {

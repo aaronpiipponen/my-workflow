@@ -104,6 +104,7 @@ TOOL_GROUPS = {
         "tester_browser_key",
         "tester_browser_scroll",
         "tester_browser_back",
+        "tester_browser_upload",
     ],
 }
 

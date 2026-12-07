@@ -160,10 +160,8 @@ export function readUserTestConfig(root) {
   if (!Array.isArray(settings.locks) || settings.locks.some((name) => typeof name !== "string" || !name.trim())) {
     throw new Error(`${file}: "locks" must be a list of resource names`)
   }
-  if (
-    settings.settle_ms !== undefined &&
-    (!Number.isInteger(settings.settle_ms) || settings.settle_ms < 0 || settings.settle_ms > 10_000)
-  ) {
+  if (settings.settle_ms === undefined) settings.settle_ms = 1000
+  if (!Number.isInteger(settings.settle_ms) || settings.settle_ms < 0 || settings.settle_ms > 10_000) {
     throw new Error(`${file}: "settle_ms" must be a whole number of milliseconds from 0 to 10000`)
   }
   return settings
