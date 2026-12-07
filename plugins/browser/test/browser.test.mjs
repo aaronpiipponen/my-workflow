@@ -115,6 +115,8 @@ function fakeBrowser() {
                 calls.cleared = true
                 return undefined
               }
+              // The visible-text walk reads only painted text; the fixture body is its answer.
+              if (source.includes("checkVisibility")) return "fixture body"
               return false
             },
             locator: (selector) => ({

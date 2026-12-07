@@ -1,8 +1,9 @@
 // Run one headless Chromium per user-test run and one isolated browser context per tester session.
 //
 // The tester drives a visual page: every snapshot lists the interactive elements with a stable ref,
-// the screenshot draws those refs over the page, and click and type act on a ref or on a point. A
-// context is keyed by its tester session id inside its run, opens empty, and keeps document
+// the screenshot draws those refs over the page, and click and type act on a ref or on a point. Only
+// elements the page actually paints count, so a control a closed panel hides is neither listed nor
+// drawn. A context is keyed by its tester session id inside its run, opens empty, and keeps document
 // navigation on the configured base URL's origin. A run's Chromium closes when the run ends.
 
 import path from "node:path"
@@ -122,10 +123,35 @@ async function inspect(page) {
   return page.evaluate(
     ({ selector, limit, place }) => {
       document.querySelectorAll("[data-tester-ref]").forEach((node) => node.removeAttribute("data-tester-ref"))
+      // A control a closed disclosure hides still has a layout box, so a nonzero rect is not
+      // enough: the element must be painted (opacity and visibility included) and not clipped
+      // away by a scrolling or overflow-hidden ancestor.
       const visible = (element) => {
         const style = getComputedStyle(element)
         const rect = element.getBoundingClientRect()
-        return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0
+        if (style.display === "none" || style.visibility === "hidden" || rect.width <= 0 || rect.height <= 0) return false
+        if (typeof element.checkVisibility === "function" && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+        let left = rect.left
+        let top = rect.top
+        let right = rect.right
+        let bottom = rect.bottom
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          const parentStyle = getComputedStyle(parent)
+          const clipsX = parentStyle.overflowX !== "visible"
+          const clipsY = parentStyle.overflowY !== "visible"
+          if (!clipsX && !clipsY) continue
+          const box = parent.getBoundingClientRect()
+          if (clipsX) {
+            left = Math.max(left, box.left)
+            right = Math.min(right, box.right)
+          }
+          if (clipsY) {
+            top = Math.max(top, box.top)
+            bottom = Math.min(bottom, box.bottom)
+          }
+          if (right - left <= 0 || bottom - top <= 0) return false
+        }
+        return true
       }
       const matched = [...document.querySelectorAll(selector)].filter(visible)
       const nodes = matched.slice(0, limit)
@@ -507,7 +533,29 @@ export class BrowserFleet {
   async text(session) {
     const record = await this.open(session)
     const snapshot = await inspect(record.page)
-    const body = await record.page.innerText("body")
+    const body = await record.page.evaluate(() => {
+      const skipped = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG"])
+      const parts = []
+      const walk = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const value = node.textContent.trim()
+          if (value) parts.push(value)
+          return
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return
+        const element = node
+        if (skipped.has(element.tagName)) return
+        // A closed disclosure keeps its text in the DOM at opacity 0; only painted text is read.
+        if (
+          typeof element.checkVisibility === "function" &&
+          !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        )
+          return
+        for (const child of element.childNodes) walk(child)
+      }
+      walk(document.body)
+      return parts.join("\n")
+    })
     return `${body || "(the page body has no text)"}\n\n${snapshotText(snapshot)}`
   }
 
