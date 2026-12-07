@@ -23,7 +23,7 @@ Start with:
 
 - the one phase the status table in `full-plan.md` marks `active` (or the one being promoted to `active`);
 - that phase's scoped entry and its neighbors from `full-plan.md`;
-- the frozen contracts in `done/` that earlier phases left;
+- the frozen contracts in `phases/done/` that earlier phases left;
 - any user answers to open questions;
 - current application tree and product docs, with the repository map and the area READMEs under
   `docs/` as the index;
@@ -71,8 +71,8 @@ prompt them (fresh sessions, the `Symbol evidence` table, delta-scoped re-audit)
 
 ## 3. Required output shape
 
-Write a single phase using the skeleton in **`AGENT-INSTRUCTIONS/PLANNING/phase-template.md`**. Copy that
-template into `AGENT-INSTRUCTIONS/PLANS/<slug>/phases/<id>-<title>.md` and fill every
+Write a single phase using the skeleton in **`AGENT-INSTRUCTIONS/PLANNING/phase-template.md`**. Create
+`AGENT-INSTRUCTIONS/PLANS/<slug>/phases/<id>-<title>.md` with the `phase_new` tool and fill every
 placeholder from current code. The sections are, in order: heading + `Status` /
 `Depends on` / `Scope` / `Gate level` / `Simplicity statement`; `Current state (verified)`; `Read first (do not invent)`;
 `Build plan`; `Callers / wiring to update`; `Config / schema / migrations`; `Touched files`;
@@ -94,7 +94,7 @@ writes.
 ## 3a. Gate levels
 
 Every detailed phase must choose exactly one gate level. The level controls the minimum
-review/verification required before the phase can be compressed to `done/` and the next
+review/verification required before the phase can be compressed to `phases/done/` and the next
 phase can start. For product phases, higher risk always wins; when unsure, choose the stricter
 level.
 
@@ -389,7 +389,7 @@ experiment brief instead needs only the fields in §3a `experiment`.
       gates are justified, and every slow gate has one owner and no duplicate rerun.
 - [ ] A `User test` section either says separate acceptance is not required or gives concrete
       steps, expected results, and correct `agent`/`user` executor.
-- [ ] The gate includes compressing to `done/<id>.md` and flipping status row once
+- [ ] The gate includes compressing to `phases/done/<id>-<title>.md` and flipping status row once
       declared acceptance executor supplies passing evidence.
 
 ---

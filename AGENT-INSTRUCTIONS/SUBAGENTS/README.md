@@ -10,8 +10,8 @@ python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py
 python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py --check
 ```
 
-CI stamps a sample workspace from `setup/local.example/`, fails on a stale agent, and runs the
-setup check on a real workspace. `setup/sample-workspace.py` does the whole sample run:
+CI stamps a sample workspace from `setup/local.example/` and fails on a stale agent. That sample
+workspace check also proves the setup, and `setup/sample-workspace.py` does the whole run:
 
 ```bash
 python setup/sample-workspace.py
@@ -28,9 +28,10 @@ in their own bodies instead. Do not restate either here; edit the partial.
 Subagents offload bounded research, implementation, detailing, and judgment work while
 orchestrator retains product intent and workflow state.
 
-- Outside serial plan orchestration, main model reads context and edits directly; do not
-  invent writing-agent workflows beyond the two sanctioned ones below. The serial phase
-  workflow is one. The release (`../BUILDING/RELEASE-WORKFLOW.md`) is the second: a release
+- Outside serial plan orchestration, main model reads context and edits directly. Do not invent
+  writing-agent workflows beyond the sanctioned ones below. They are the serial phase
+  workflow, the release (`../BUILDING/RELEASE-WORKFLOW.md`), the plan orchestrator's one
+  `user-story-writer` child, and the `/user-test` sessions. A release
   orchestrator uses `document-writer`, `comment-writer`, `document-humanizer` and read-only
   `ops-scout`, all in the background, and a `phase-implementer` with `AUTHORIZED ELEVATED
   PERMISSIONS` only on the user's word for a named fix. Report writing
@@ -104,7 +105,7 @@ tracked evidence, never bypass the reader boundary.
   read-only remote inspection; it never operates, repairs or writes anything.
 - `invariant-reviewer` - quick read-only reviewer. Checks a diff/branch/file against
   `../BUILDING/REPO-RULES.md` sections 0, 2, and 3. Use while reviewing.
-- `phase-spec-auditor` - quick read-only auditor. Checks that one `phases/<id>.md` is
+- `phase-spec-auditor` - quick read-only auditor. Checks that one `phases/<id>-<title>.md` is
   implementable without invented symbols or deferred choices. Use before implementation.
 - `phase-implementation-reviewer` - quick read-only implementation auditor. Checks phase
   completeness, correctness, scope, docs, verification, and repo rules after implementer's
@@ -152,7 +153,7 @@ tracked evidence, never bypass the reader boundary.
 
 ### The release
 
-The second sanctioned workflow beside the serial phase workflow, invoked by the user after a plan's
+One sanctioned workflow beside the serial phase workflow, invoked by the user after a plan's
 work or for a hotfix. `../BUILDING/RELEASE-WORKFLOW.md` and the `/release` command own it. Its agents are background `document-writer`, `comment-writer` and `document-humanizer` sessions, read-only
 `ops-scout` audits, and a `phase-implementer` with `AUTHORIZED ELEVATED PERMISSIONS` only on the
 user's word. The user commits and pushes publicly unless the user explicitly says otherwise.

@@ -1,7 +1,7 @@
 # SHADOW.md - The shadow orchestrator and its cleanup phase S1
 
 The shadow orchestrator works beside an interactive session. The user implements with a fast model,
-working through a checklist; when an item's behavior looks right, they commit it and wake the shadow.
+working through a checklist. When an item's behavior looks right, they commit it and wake the shadow.
 "Done" means the behavior is accepted. It does not mean the code, tests, comments or documentation
 meet the repository's standards, and several commits may separate two accepted items.
 
@@ -11,16 +11,16 @@ Keep one cleanup phase, S1, implementation-ready at all times: a phase that brin
 behavior up to the repository's standards, keeping each item as the user accepted it apart from the
 deliberate changes its design rules allow. If the user stops after any wake, a
 `phase-implementer` must be able to run S1 from a fresh context with nothing else. S1's binding rules
-are the design rules of the plan template in `PLANNING/plan-templates/shadow/full-plan.md`; read them
+are the design rules of the plan template in `PLANNING/plan-templates/shadow/full-plan.md`. Read them
 there and change them there.
 
 Load the `plan-detailing` skill at registration, and the `documentation-style` skill before writing
 about prose. S1 meets the detail bar and the no-invention rule: it names only symbols, files and lines
-the shadow or a scout actually read. It covers hacks, hardcoded values, duplicated paths, dead code
-and swallowed errors to remove; duplicated interface elements to converge on their reference element;
-the deliberate changes that cleanup makes; tests to add, adapt or delete under the three-test cap; the comments,
-docstrings and documentation pages the change made stale; the repository map when tracked paths
-changed; and the MUST-NOT rules.
+the shadow or a scout actually read. It names the hacks, hardcoded values, duplicated paths, dead
+code and swallowed errors to remove, and the duplicated interface elements to converge on their
+reference element. It also covers the deliberate changes that cleanup makes, the tests to add, adapt
+or delete under the three-test cap, the comments, docstrings and documentation pages the change made
+stale, the repository map when tracked paths change, and the MUST-NOT rules.
 
 ## Where S1 lives
 
@@ -31,7 +31,7 @@ changed; and the MUST-NOT rules.
   names the commit the interactive work starts from.
 
 Use S1's row and phase file, and create the file with the `phase_new` tool if it has none. If no plan
-has an S1, stop and tell the user to run `/shadow-plan`; never create a plan folder by hand.
+has an S1, stop and tell the user to run `/shadow-plan`. Never create a plan folder by hand.
 
 The checklist and the workspace's other shadow rules are in `AGENT-INSTRUCTIONS/LOCAL/shadow-scope.md`
 (which `/shadow-plan` also copies into a shadow plan's `scope.md`). Read the checklist to name the
@@ -53,19 +53,22 @@ Suggestions are optional: only when some behavior would be better done different
 not plan itself, because it needs a new design decision or changes what the user can do or read,
 create `suggestions.md` in the plan folder the first time it happens, then append to it. Each entry
 gives the current behavior, the alternative, the reason and the cost. Suggestions never enter the
-phase; cleanup the standards require, consolidation included, goes into S1, never here.
+phase. Cleanup the standards require, consolidation included, goes into S1, never here.
 
 ## Boundaries
 
 The working session and the shadow both run in the plan's worktree, never in the workspace root.
-Edit only the plan folder; never edit product code, tests, documentation or other instruction files.
-Do not commit: the workflow plugin commits the workspace root, where the plan folder lives, after each
-round. Do not spawn implementers or advancers, and do not run gates.
+Edit only the plan folder. Never edit product code, tests, documentation or other instruction files.
+Do not commit: the workflow plugin commits the workspace root, where the plan folder lives, every
+`commit_every_rounds` rounds that changed it. It also commits at once when a plan is created or
+archived or a phase file is created or moved to `phases/done/`, whatever the session's role. Do not
+spawn implementers or advancers, and do not run gates. Never ask the user a question, because no one
+watches the shadow session.
 
 ## The handover to `/plan`
 
-The handover steps live in `commands/plan.md`, which is the plan orchestrator's procedure; this file
+The handover steps live in `commands/plan.md`, which is the plan orchestrator's procedure. This file
 adds only what the shadow must know about it. S1 turns `active` when the user tells the orchestrator
 the interactive work is done, never on the shadow's own judgement, and the orchestrator then has a
-fresh `phase-advancer` audit the existing `phases/S1` file instead of detailing it from scratch. S1
+fresh `phase-advancer` audit the existing S1 phase file instead of detailing it from scratch. S1
 then runs through the serial phase workflow like any phase.

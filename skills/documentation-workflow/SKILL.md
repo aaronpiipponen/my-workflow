@@ -4,6 +4,6 @@ description: Use when a change touches docs/ or writes an experiment report. Cov
 source: AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md
 ---
 
-The workflow below owns where documentation lives, the rule that a change updates the pages it
-affects, report writing and the checker commands. Do not invent a second documentation process
-beside it.
+Use this skill when a change touches `docs/` or writes an experiment report, and follow
+`AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md` for who writes what, the same-change
+rule and the checker commands.

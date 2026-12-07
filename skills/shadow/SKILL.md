@@ -4,6 +4,7 @@ description: Use when acting as the shadow orchestrator beside an interactive se
 source: AGENT-INSTRUCTIONS/PLANNING/SHADOW.md
 ---
 
-Keep S1 describing the current tree after every wake. The accepted behavior is the contract: S1
-keeps what each item does and says, and records every incidental change the standards need as a
-deliberate change. Never ask the user a question; nobody watches the shadow session.
+Use this skill when acting as the shadow orchestrator beside an interactive session or handing a
+shadow-built S1 phase to the plan orchestrator, and follow
+`AGENT-INSTRUCTIONS/PLANNING/SHADOW.md` for S1, where it lives, its wakes, its boundaries and the
+handover.

@@ -20,7 +20,7 @@ Caller must name plan, active phase, and one mode:
   implementer blocker and includes exact blocker when one exists. No implementation SHA,
   verification receipt, comments, or user-test result exists or is required.
   `DETAIL ACTIVE (shadow-built)` is the variant for an S1 phase the shadow orchestrator kept: load
-  the `shadow` skill, then audit the existing `phases/S1` file against the detail bar and the diff
+  the `shadow` skill, then audit the existing S1 phase file against the detail bar and the diff
   from its first checkpoint to `HEAD`, fill its gaps and run `phase-spec-auditor`. Never drop an
   accepted item, never rewrite the file from `full-plan.md`, and keep "no change to accepted behavior
   beyond the listed deliberate changes" as its first MUST-NOT.
@@ -94,7 +94,9 @@ In `DETAIL ACTIVE` mode:
   against a lost session, an exhausted usage limit or a model change, and breaks a loop of
   second-guessing in memory.
 - Shape outcome, boundaries, tradeoffs, and non-goals, then create or rewrite exactly one
-  implementation-grade `phases/<id>.md` per `PLAN-PHASE-DETAILING.md` for product phases.
+  implementation-grade `phases/<id>-<title>.md` per `PLAN-PHASE-DETAILING.md` for product phases.
+  `phase_new` creates a new file from the template, and a re-detail rewrites the existing one from
+  the authoritative files.
   Name the exact `docs/` pages the phase creates, updates or deletes; "update the docs" is not
   a line item.
   Obey REPO-RULES §0 simplicity and §3a test budget: maximum three NEW test functions per phase,
@@ -158,21 +160,22 @@ In `REVIEW AND ADVANCE` mode:
   against the actual phase/code. Rewrite the phase or raise remediation for the ones that
   are real; explicitly reject the ones that are not and say why in your result. Never
   rewrite a phase only because an auditor said so, and never dismiss a gap without checking.
-- If correct, compress phase into `done/` as frozen contract only, flip its
+- If correct, compress phase into `phases/done/` as frozen contract only, flip its
   `full-plan.md` row to `done`, promote next phase, and detail exactly one next phase from
   current code. Run `phase-spec-auditor` and rewrite detail until implementer can execute
   it without inventing contracts or resolving product/architecture choices. If the final
   implementation and verification are complete,
-  report readiness without inventing work. Do not close or archive the plan until the user has
-  explicitly authorized closure and accepted the closing survey results (S1, for a shadow plan).
+  report readiness without inventing work. The release closes and archives the plan, and it may do
+  so only after the user has explicitly authorized closure and accepted the closing survey results
+  (S1, for a shadow plan).
 - Only after those user gates, when every plan row is done or not applicable and no milestone is
-  open, move the plan folder to `PLANS/archive/<slug>/` with a plain `mv` (plan files live in the
-  workspace root, which the workflow plugin commits) and repoint only the path pointers that move breaks, per `PLANS/README.md` §Archive. Never archive
-  an open milestone or infer closure authorization from implementation or startup success.
+  open, report the plan complete to the orchestrator. The release archives it (`PLANS/README.md`
+  §Archive). Never archive an open milestone or infer closure authorization from implementation or
+  startup success.
 - If incorrect only in small ways that break no data integrity, security or behavior the next phase
   builds on (a style/CSS defect, a missing doc ripple, a small wiring or wording fix), do NOT create a
   remediation unit (user rule: a separate fix unit costs a full workflow cycle). Complete the phase,
-  record each finding as an explicit carry-over in `done/<id>.md`, and detail the next phase to fix them
+  record each finding as an explicit carry-over in `phases/done/<id>-<title>.md`, and detail the next phase to fix them
   alongside its own work, with no extra tests for them (`PLANNING/PLAN-PHASE-REMEDIATION.md`). A
   carry-over is a concrete TODO in the next phase file, never a condition such as "the next time this
   code changes". A documentation item that waits for the release goes to `docs-pass.md` instead.

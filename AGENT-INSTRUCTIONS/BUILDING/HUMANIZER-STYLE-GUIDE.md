@@ -120,10 +120,10 @@ These bind every line you write:
 
 ## Humanized paragraphs and whole files
 
-`AGENT-INSTRUCTIONS/TOOLS/humanized <file>` prints the line ranges of a file's paragraphs that are
-already humanized, and with no argument it lists the state of the whole documentation. Leave the
-wording of humanized paragraphs as it is unless their content is stale, out of scope, or the brief
-tells you to edit them.
+`AGENT-INSTRUCTIONS/TOOLS/humanized <file>` prints one readable line for the file, and `--json`
+prints its humanized line ranges. With no argument it lists the state of the whole documentation.
+Leave the wording of humanized paragraphs as it is unless their content is stale, out of scope, or
+the brief tells you to edit them.
 
 Once you edit a file, the whole file counts as humanized, whatever you changed. Finish every file
 you touch: read it whole and make all of it readable. Do not touch a file you do not mean to finish.

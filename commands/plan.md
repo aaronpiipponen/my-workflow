@@ -141,9 +141,11 @@ through the loop below and resume the same advancer with the resolved decision. 
 **User stories.** Once `full-plan.md` is scoped, start one `user-story-writer` child with the
 `subagent` tool to write the plan's user story suite under
 `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/`. The writer works from `full-plan.md` and the plan's
-scope; the `user-stories` skill holds the suite and merged-list rules. I run `/user-test` in this
-chat when I want the suite tested. The command runs the testers detached and returns the merged
-list. Present that list to me for approval.
+scope. The `user-stories` skill holds the suite and merged-list rules. I run `/user-test` in this
+chat when I want the suite tested. The command runs the testers detached and leaves the merged
+report at `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md`. It tells you nothing. I read
+that report, approve or drop each problem and hand the approved list to you, as
+`PLANNING/USER-STORIES.md` states.
 
 **A shadow-built S1.** When a shadow orchestrator kept phase S1 beside my interactive work, S1
 turns `active` only when I tell you the interactive work is done. Then flip its row to `active` and
@@ -219,7 +221,7 @@ ends; you never close or archive it yourself.
 new pages; splitting existing pages belongs to the release. When an item is explicitly deferred to
 the release instead (by a phase document, a child report, you or me), record it in
 `AGENT-INSTRUCTIONS/PLANS/<plan>/docs-pass.md`, the one list of such deferrals, with its file and
-what is wrong. Never leave a deferral only in a `done/` contract, a phase file or the chat. Create
+what is wrong. Never leave a deferral only in a `phases/done/` contract, a phase file or the chat. Create
 the file when the first deferral appears.
 
 **Waiting.** Cache warming is automatic. Add a temporary wake entry only for a concrete action,
@@ -258,7 +260,7 @@ link yourself. Once linked:
   the integration branch and resolve the textual conflicts by the shared design.
   Then spawn **one** fresh `phase-advancer`: `DETAIL RESOLUTION: Pair <pair>. Plans <plan> (held
   phase <id>) and <partner> (held phase <id>). Shared design: PLANS/shared/<pair>.md. Write both
-  resolution phases: <plan>/phases/<id>r-... and <partner>/phases/<id>r-....` The partner writes no
+  resolution phases: <plan>/phases/<id>r-<title>.md and <partner>/phases/<id>r-<title>.md.` The partner writes no
   phase file. Run your acceptance check on both resolution phase files. If either file is missing,
   send the advancer again; do not wait for the partner and do not call `channel_close`. When both
   pass, call `channel_close` with a message naming the partner's resolution phase file, then continue

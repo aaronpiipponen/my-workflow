@@ -4,5 +4,7 @@ description: Use before editing anything under AGENT-INSTRUCTIONS/ outside PLANS
 source: AGENT-INSTRUCTIONS/README.md
 ---
 
-Edits to the instruction tree are held until this skill is loaded. Decide the home of each rule
-by the table below before editing, and ask the user when more than one home fits.
+Edits to the instruction tree are held until this skill is loaded, so use it before editing anything
+under `AGENT-INSTRUCTIONS/` outside `PLANS/`, or `AGENTS.md`, and follow
+`AGENT-INSTRUCTIONS/README.md` for which rule belongs in the shared text and which in the
+workspace's `LOCAL/`.

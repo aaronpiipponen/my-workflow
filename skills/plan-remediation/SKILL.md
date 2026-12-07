@@ -4,6 +4,6 @@ description: Use when a phase landed but failed verification, or its contract tu
 source: AGENT-INSTRUCTIONS/PLANNING/PLAN-PHASE-REMEDIATION.md
 ---
 
-Keep the parts that passed, fix the steps at full grade, and leave the status row `active`
-until the retest passes. Do not split the phase to make it fit, weaken an assertion, or turn a
-failure into a smaller success.
+Use this skill when a phase landed but failed verification or its contract turned out wrong, and
+follow `AGENT-INSTRUCTIONS/PLANNING/PLAN-PHASE-REMEDIATION.md` for the in-place re-detail of that
+same phase.

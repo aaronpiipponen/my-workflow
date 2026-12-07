@@ -4,5 +4,6 @@ description: Use before writing or editing any governed prose (a docs page, READ
 source: AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md
 ---
 
-The guide below is binding even when the change does not touch `docs/`. Run its self-check on
-what you wrote, and do not invent a house style where the guide already names one.
+Use this skill before writing or editing any governed prose, whether or not the change touches
+`docs/`, and follow `AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md` for the binding
+text rules.

@@ -3,7 +3,7 @@
 ## The one rule that matters most
 
 *NEVER* blindly trust built infrastructure or documents. This repository is new and
-will evolve; if you find a problem during a session, surface it immediately and offer
+will evolve. If you find a problem during a session, surface it immediately and offer
 clean solutions. Never silently defer or ignore a discovered problem.
 
 **Do not tape things together.** Do not get something "just about working" by
@@ -39,7 +39,7 @@ feature work correctly for its intended use and *realistic* inputs, but keep rob
 proportional to actual risk. Do NOT recursively chase edge cases, speculative failure
 modes, or hypothetical misuse unless a requirement, observed bug, likely data condition,
 security boundary, or data-loss risk makes them *ACTUALLY* relevant. **Fail loudly** means errors
-must not be swallowed or replaced with fabricated fallback behavior; it does *NOT* mean
+must not be swallowed or replaced with fabricated fallback behavior. It does *NOT* mean
 every possible failure needs prevention, recovery logic, or a custom error path. An
 uncommon unsupported case SHOULD raise a clear error and stop. ALWAYS prefer one simple,
 authoritative path over defensive layers, duplicated checks, redundant abstractions, and
@@ -51,7 +51,7 @@ extra robustness.
 
 The workspace's own sources are named in `AGENT-INSTRUCTIONS/LOCAL/project.md`: the product
 overview, the requirements, the repository map, the area documentation and any other file this
-workflow treats as product-owned. Read the section a change touches before changing behaviour,
+workflow treats as product-owned. Read the section a change touches before changing behavior,
 and update a source in the same change that makes it wrong.
 
 ## Authority
@@ -62,40 +62,41 @@ links to agent material.
 
 ## How the workflow reaches you
 
-The workflow's rule files are the source of truth for what agents receive; they are not a reading
+The workflow's rule files are the source of truth for what agents receive. They are not a reading
 list. The workflow plugin delivers them:
 
 - **Injected every request.** Each session receives its role's rules in the system prompt. The main
   chat agent receives the repository rules (`AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md`), the
   workspace's domain invariants and the scope fence. Each subagent receives its own sections, and a
   session started with `/plan` or `/release` also receives that orchestrator's procedure. Pasting a
-  command's text does not start its role; run the command.
+  command's text does not start its role. Run the command.
 - **Skills, on demand.** Procedures that only some work needs are skills whose content is the shared
   text itself: debugging, documentation style, documentation workflow, the root README guide, the
-  logo, UI building, plan authoring, phase detailing, phase remediation, the shadow orchestrator and
-  `agent-instructions`. Load the matching skill when the work starts.
+  logo, UI building, plan authoring, phase detailing, phase remediation, user stories, the shadow
+  orchestrator and `agent-instructions`. Load the matching skill when the work starts.
 - **Held edits.** An edit under `AGENT-INSTRUCTIONS/` outside `PLANS/`, or to `AGENTS.md`, is held
   until the session has loaded the `agent-instructions` skill, which says which rule belongs in the
   shared text and which in the workspace's `LOCAL/`.
 
-Working state is read, not injected: the plan named for the work (`AGENT-INSTRUCTIONS/PLANS/`; a
-completed plan moves to `PLANS/archive/`), and the canonical subagents and their allowed use in
+Working state is read, not injected: the plan named for the work (`AGENT-INSTRUCTIONS/PLANS/`, where
+a completed plan moves to `PLANS/archive/`), and the canonical subagents and their allowed use in
 `AGENT-INSTRUCTIONS/SUBAGENTS/README.md`. Writing subagents are forbidden except the named agents
-and the two sanctioned workflows defined there: the serial phase workflow and the release.
+and the sanctioned workflows defined there: the serial phase workflow, the release, the plan's one
+`user-story-writer` child and the `/user-test` sessions.
 
 Each plan works in its own Git worktree, on a branch named after the plan. `AGENT-INSTRUCTIONS/` is
 a link to the workspace root, shared by every worktree, and is not part of the project repository:
 never stage, commit or move plan files with Git from a worktree. The workflow plugin commits the
 root as sessions work. Code edits stay inside the claimed scope of
-`AGENT-INSTRUCTIONS/PLANS/<plan>/scope.md`; documentation and planning edits remain allowed.
-`AGENT-INSTRUCTIONS/PLANS/<plan>/handoff.md` is the plan orchestrator's living handoff; child
+`AGENT-INSTRUCTIONS/PLANS/<plan>/scope.md`. Documentation and planning edits remain allowed.
+`AGENT-INSTRUCTIONS/PLANS/<plan>/handoff.md` is the plan orchestrator's living handoff. Child
 agents do not read or edit it.
 
 If a task conflicts with these instructions, stop and ask.
 
 Resume an interrupted or unfinished subagent in its exact session when continuing its authorized
 task. A subagent that skipped part of its own workflow is unfinished. No additional user approval is needed for that continuation. Resuming a fully finished
-subagent requires explicit user approval; otherwise use a fresh session for follow-up work.
+subagent requires explicit user approval. Otherwise use a fresh session for follow-up work.
 Preserve user stop instructions, unresolved user-owned decisions, hard invariants and tool
 boundaries. Report an actual tool refusal accurately instead of inventing one or silently
 substituting a replacement child.

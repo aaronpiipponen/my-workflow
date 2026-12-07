@@ -16,7 +16,7 @@ Follow REPO-RULES §0 (simplicity, no legacy support) and §3a (test budget). Th
 When the findings are small and do not break data integrity, security, or a behavior the next phase
 builds on (for example a CSS/style defect, a missing doc ripple, a small wording or wiring fix), do not
 create a remediation unit: complete the phase, record each finding as an explicit carry-over in its
-`done/<id>.md`, and detail the next phase so it fixes them alongside its own work, without extra tests for
+`phases/done/<id>-<title>.md`, and detail the next phase so it fixes them alongside its own work, without extra tests for
 them. Use in-place remediation only when a finding is substantial or the next phase cannot safely
 build on the current state.
 
@@ -25,7 +25,7 @@ REPO-RULES §0a binding rule, by rewriting the brief. Hardcoding, duplication, m
 docs in experiment code are not findings.
 
 It applies after detailing/implementation, before `../BUILDING/WORKING-FROM-PLANS.md`
-resumes on the rewritten phase. The phase stays `active` throughout; remediation is not a
+resumes on the rewritten phase. The phase stays `active` throughout. Remediation is not a
 new phase id.
 
 > **Output target:** the SAME `phases/<id>-<title>.md` file, rewritten in place to the
@@ -41,7 +41,7 @@ new phase id.
 - the prior revision-bound verification receipt and tested commit SHA;
 - traces/logs the system already records for the affected path (do not add new instrumentation
   before reading what exists);
-- the frozen contracts in `done/` that this phase must still honor;
+- the frozen contracts in `phases/done/` that this phase must still honor;
 - current code, read directly — the implementation changed the tree since the phase was written.
 
 ---
@@ -67,7 +67,7 @@ Same no-invention bar as detailing. You must read the actual code paths, not the
    support, speculative recovery, defensive re-checks and validator matrices. Defects outside
    the phase's changed code are reported to the orchestrator as a one-line note, not fixed here.
 6. If a root cause requires a design decision the original phase did not settle (e.g. which
-   authority backs an action), refer it to the orchestrator; do not pick silently.
+   authority backs an action), refer it to the orchestrator. Do not pick silently.
 
 If code and the phase's claimed behavior disagree, that disagreement IS a finding — record it.
 
@@ -111,7 +111,7 @@ Apply the no-invention protocol of `PLAN-PHASE-DETAILING.md` §6 in full, with t
   (repro script, live query, measured value). "Likely" or "probably" means the research is unfinished.
 - Already-correct code is a valid finding: make the chunk VERIFY-ONLY with a re-test instead of inventing a change.
 - If the root cause depends on an unresolved product/authority/UX choice, refer it to the
-  orchestrator (per §2.6); never push that decision down to the implementer.
+  orchestrator (per §2.6). Never push that decision down to the implementer.
 
 ---
 
@@ -125,8 +125,8 @@ Apply the no-invention protocol of `PLAN-PHASE-DETAILING.md` §6 in full, with t
 - When failure came from separate acceptance, extend original `User test` into a **retest** section:
   re-run exact failing steps from evidence and state precise pass result. Otherwise acceptance may
   remain `Not required - automated phase gates prove acceptance`.
-- Keep the original phase's `Completion checklist (gate)` shape; its boxes now cover the fixes,
-  the latent defects, and the tech-debt cleanup, plus the affected `docs/` pages, the affected gates, the commit, and the compress-to-`done/` step
+- Keep the original phase's `Completion checklist (gate)` shape. Its boxes now cover the fixes,
+  the latent defects, and the tech-debt cleanup, plus the affected `docs/` pages, the affected gates, the commit, and the compress-to-`phases/done/` step
   (`../BUILDING/DOCUMENTATION-WORKFLOW.md`).
 
 ---
@@ -164,5 +164,5 @@ The reader must still be able to implement the whole remaining phase from this o
       which the remediation shares with the original phase: no new test function once that phase
       used its three, unless the user (or the orchestrator in autonomous mode) approved it;
       retest mirrors original failing steps when separate acceptance failed.
-- [ ] Gate includes fix, latent-defect and tech-debt boxes, focused/affected gates, docs/commit, and compress-to-`done/` without repeating unrelated slow gates.
+- [ ] Gate includes fix, latent-defect and tech-debt boxes, focused/affected gates, docs/commit, and compress-to-`phases/done/` without repeating unrelated slow gates.
 - [ ] Still one `phases/<id>-<title>.md` file; `full-plan.md` row still `active`.

@@ -7,7 +7,7 @@ these rules apply.
 
 ## 1. Plan execution rules
 
-- **Load the right files, and only those.** A plan is a folder `AGENT-INSTRUCTIONS/PLANS/<slug>/`. For a work session read `full-plan.md` (top matter + design rules + the phase status table) plus the one `phases/<id>.md` file the status table marks `active`, and any `done/<id>.md` frozen contracts it depends on. Do not load the whole plan history or other phase files — that bounded context is what keeps a weak model from forgetting and hallucinating. Re-read these before each session and periodically during long ones; treat the phase file's file lists, signatures, and MUST NOT rules as binding.
+- **Load the right files, and only those.** A plan is a folder `AGENT-INSTRUCTIONS/PLANS/<slug>/`. For a work session read `full-plan.md` (top matter + design rules + the phase status table) plus the one `phases/<id>-<title>.md` file the status table marks `active`, and any `phases/done/<id>-<title>.md` frozen contracts it depends on. Do not load the whole plan history or other phase files — that bounded context is what keeps a weak model from forgetting and hallucinating. Re-read these before each session and periodically during long ones; treat the phase file's file lists, signatures, and MUST NOT rules as binding.
 - **The status table is the source of truth for progress.** Exactly one phase is `active`. Do not start a phase the table has not promoted.
 - **Orchestrator big-picture pass:** on takeover, read the product requirements and relevant product/
   architecture documentation directly, not through a scout. Before each implementation, read the
@@ -26,10 +26,10 @@ these rules apply.
   Agent executes required acceptance when current tools/environment can run and observe it.
   Stop for user confirmation only when test requires user-only capability named in
   `VERIFICATION-COMMITS-DEPLOY.md` §3. After required evidence exists, compress phase into
-  `done/<id>.md` (frozen contract only) and flip status table row to `done`. Keep
-  `done/<id>.md` to **decisions, invariants, and contract guarantees** later phases depend on,
+  `phases/done/<id>-<title>.md` (frozen contract only) and flip status table row to `done`. Keep
+  `phases/done/<id>-<title>.md` to **decisions, invariants, and contract guarantees** later phases depend on,
   not duplicated signatures/config values: current source owns
-  those (one source of truth - REPO-RULES §0b).
+  those (one source of truth, REPO-RULES §0b).
 - **Know the phase kind.** A phase with gate level `experiment` is disposable experiment work
   (REPO-RULES §0a): it carries a short brief, not an implementation-grade spec. Follow the brief's
   question, fixed inputs, values to try, run steps and budget; choose mechanics and iterate on the

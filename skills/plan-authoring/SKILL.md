@@ -4,6 +4,6 @@ description: Use when turning requirements into a new plan. Covers scoping, the 
 source: AGENT-INSTRUCTIONS/PLANNING/PLAN-AUTHORING-SCOPING.md
 ---
 
-Author `PLANS/<slug>/full-plan.md` first and keep phases scoped but vague. One phase is
-`active` at a time and only the active phase gets a phase document, created just before it is
-built. Do not detail phases while scoping, and do not pull later scope forward.
+Use this skill when turning requirements into a new plan, and follow
+`AGENT-INSTRUCTIONS/PLANNING/PLAN-AUTHORING-SCOPING.md` for scoping, the full-plan shape and the
+phase status table.

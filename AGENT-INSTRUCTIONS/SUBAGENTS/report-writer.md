@@ -15,7 +15,7 @@ write against the sources and sends fixes back to you.
 ## What you may read
 
 You may freely read any recorded experiment evidence you need, beyond the files the brief names:
-benchmark notes, `done/` contracts and experiment notes of every plan under
+benchmark notes, `phases/done/` contracts and experiment notes of every plan under
 `AGENT-INSTRUCTIONS/PLANS/` (the archived plans under `AGENT-INSTRUCTIONS/PLANS/archive/` included),
 and the experiment code and raw results in the experiment directory (its archive included). You may
 read product source, configuration examples and the existing pages under `docs/` to understand what
@@ -27,7 +27,7 @@ title or from another report.
 The reports are public pages. A reader has none of the sources you read.
 
 - Never name, link, quote as a path or otherwise refer to any source: no plan, phase id, benchmark
-  note, `done/` contract, experiment script or directory, raw result file, commit hash, internal artifact id,
+  note, `phases/done/` contract, experiment script or directory, raw result file, commit hash, internal artifact id,
   agent, subagent or review. Never write "the benchmark note", "the phase" or "the archive". State
   the facts the source records.
 - Each report states the setup, values and methods it needs, in its own words.

@@ -184,7 +184,7 @@ prose scattered through the file, is authoritative.
 
 | Phase | Title | Status | Gate level | Depends on | Phase file | Exit state | Move-on gate |
 |---|---|---|---|---|---|---|---|
-| P0 | Groundwork | done | standard | - | `done/P0-groundwork.md` | seams/migrations in place | tests green, committed |
+| P0 | Groundwork | done | standard | - | `phases/done/P0-groundwork.md` | seams/migrations in place | tests green, committed |
 | P1 | Read service | active | full | P0 | `phases/P1-read-service.md` | store reads/writes via existing seam | tests + acceptance pass |
 | P2 | Read views | next | security | P1 | - (detail when selected) | - | - |
 | P3 | UI surface | planned | full | P2 | - | - | - |
@@ -203,9 +203,9 @@ Rules:
   Holds between parallel plans and the implementer sessions name phases by these ids.
 - At most one phase is `active`. Do not start another until the active one's move-on gate passes;
   zero active phases is valid while waiting on a user milestone/decision or after completion.
-- `Phase file` points at `phases/<id>.md` once the active phase has been detailed,
-  `done/<id>.md` once compressed, and `-` while still only scoped. In serial orchestration,
-  initial `full-plan.md` marks first phase `active` with `-`; `phase-advancer` creates its
+- `Phase file` points at `phases/<id>-<title>.md` once the active phase has been detailed,
+  `phases/done/<id>-<title>.md` once compressed, and `-` while still only scoped. In serial orchestration,
+  initial `full-plan.md` marks first phase `active` with `-`. Then `phase-advancer` creates its
   detail and fills the path before implementation.
 - `Gate level` is a first-pass expectation (`experiment`, `minimal`, `standard`, `full`, or
   `security`); the detailed phase must confirm or change it using `PLAN-PHASE-DETAILING.md`.
@@ -216,7 +216,7 @@ Rules:
   whose landed contracts the phase consumes, or `-`; it never restates the working order by naming
   the previous row. When a decision blocks the next phase in the working order, the next phase whose
   prerequisites are done runs instead.
-- When a phase completes, flip its row to `done` and repoint its file to `done/`.
+- When a phase completes, flip its row to `done` and repoint its file to `phases/done/`.
 - Every product phase identifies the public behaviors/data integrity its tests protect
   (REPO-RULES §3a). A plan sets no numeric code/test/document line limits or suite/package
   test-count gates.
@@ -234,7 +234,7 @@ Boundary rules:
 
 - A boundary is not decoration. It is where `phase-advancer` judges finished behavior and updates
   plan state; orchestrator checks only big-picture intent and order.
-- The `done/<id>.md` contract of a completed phase holds the real names and shapes it created. Detail
+- The `phases/done/<id>-<title>.md` contract of a completed phase holds the real names and shapes it created. Detail
   later phases from those contracts.
 - If a later phase needs an API/schema from an earlier phase, keep it vague until the earlier gate passes.
 - Do not create child phases reflexively. Split when boundaries are genuinely separate;
@@ -298,7 +298,7 @@ inside the plan so implementers do not chase separate guidance. Include a sectio
    named by the selected phase.
 2. Never invent a signature, column, table, route, config key, or import. If it does not exist, stop and report drift.
 3. One phase at a time; implementers commit whenever useful, with no squashing and no per-phase commit limit. Only one phase is `active` in the status table.
-4. Before coding, discuss/scope the selected vague phase, then expand it into its own `phases/<id>.md` file from current code: paths, signatures, callers, migrations, tests, user-test steps, docs. Load only `full-plan.md` (top matter + design rules + status table) and that one phase file while implementing.
+4. Before coding, discuss/scope the selected vague phase, then expand it into its own `phases/<id>-<title>.md` file from current code: paths, signatures, callers, migrations, tests, user-test steps, docs. Load only `full-plan.md` (top matter + design rules + status table) and that one phase file while implementing.
 5. Do exactly the phase scope. Do not pull later TODOs forward.
 6. Product code: config, not code: model names, provider names, prices, thresholds, budgets, prompt pack ids, and policy knobs belong in config. Experiment phases (gate `experiment`) may hardcode them (REPO-RULES §0a).
 7. Run targeted/fast checks and only conditional gates affected by phase. Full suite belongs at
@@ -314,7 +314,7 @@ that keeps scoped phases from being misread as permission to guess.
 Every scoped plan needs a grounded summary of the state before implementation starts. It can be
 shorter than a detailed implementation plan, but it must be real. It is written once and stays
 unchanged while phases complete: the starting point of the plan is a durable fact, and the
-`done/<id>.md` contracts of completed phases hold what the plan has actually built.
+`phases/done/<id>-<title>.md` contracts of completed phases hold what the plan has actually built.
 
 Use this shape:
 
@@ -361,14 +361,14 @@ Add subsystem-specific rules from stable architecture docs and current code.
 
 ### 3f. Implemented compression section
 
-When a phase completes, its detailed `phases/<id>.md` file is compressed into a
-`done/<id>.md` stub holding only the frozen contract later phases consume — the
+When a phase completes, its detailed `phases/<id>-<title>.md` file is compressed into a
+`phases/done/<id>-<title>.md` stub holding only the frozen contract later phases consume. The
 detailed build instructions are retired so they cannot mislead future detailing. The
 `full-plan.md` status table row flips to `done` and repoints at the stub, and the completed phase's
 description in `full-plan.md` is replaced by a pointer to that stub. Keep future scope, binding
-decisions and standing rules; remove only finished execution detail.
+decisions and standing rules, and remove only finished execution detail.
 
-Use this shape for `done/<id>.md`:
+Use this shape for `phases/done/<id>-<title>.md`:
 
 ```markdown
 ## Phase <id> - <area> [DONE]

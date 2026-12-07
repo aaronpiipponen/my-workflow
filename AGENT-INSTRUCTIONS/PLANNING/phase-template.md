@@ -1,8 +1,9 @@
 # Detailed phase template
 
-Copy the skeleton below into `AGENT-INSTRUCTIONS/PLANS/<slug>/phases/<id>-<title>.md`
-and fill every placeholder from current code. The authoring rules, detail bar, and
-no-invention protocol live in `PLAN-PHASE-DETAILING.md` — this file is only the shape,
+The `phase_new` tool renders the skeleton below into
+`AGENT-INSTRUCTIONS/PLANS/<slug>/phases/<id>-<title>.md`, and the detailed flow fills every
+placeholder from current code. The authoring rules, detail bar, and
+no-invention protocol live in `PLAN-PHASE-DETAILING.md`, and this file is only the shape,
 so the detailing model can load it without re-reading the whole guide each phase.
 
 ```markdown
@@ -68,7 +69,7 @@ so the detailing model can load it without re-reading the whole guide each phase
 - [ ] The named `docs/` pages are updated in this change, none is stale or wrong, and none refers to a plan.
 - [ ] Safety commit.
 - [ ] Revision-bound verification receipt exists; user test has passing evidence only when separate acceptance was required.
-- [ ] On passing evidence: compress this file into `done/<id>-<title>.md` (frozen contract only) and flip the `full-plan.md` status row to `done`.
+- [ ] On passing evidence: compress this file into `phases/done/<id>-<title>.md` (frozen contract only) and flip the `full-plan.md` status row to `done`.
 - [ ] `REVIEW AND ADVANCE` continues in the same session: promote the next phase and detail it, unless a user gate or the end of the plan stops it.
 
 **Exit:** <observable end state>.

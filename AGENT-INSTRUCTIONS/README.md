@@ -106,8 +106,9 @@ unless the user has already said to write the changes.
   structural change that applies generally also changes the root template under
   `setup/local.example/` in the same change; a workspace-specific structure or a content change
   stays in the workspace.
-- `workflow.toml` and `models.json` always stay. The generator requires both, so neither is deleted
-  even though the delivery map does not name them.
+- `workflow.toml`, `models.json`, `workspace.json` and `user-test.json` are always present and
+  filled, because the tooling reads all four. None is deleted even though the delivery map does not
+  name them.
 - A new slot is added in three places: the file in `setup/local.example/`, the slot table in
   `setup/local.example/README.md`, and a binding if an agent must receive it.
 - Never copy a shared rule into `LOCAL/`. Never leave a generic rule only in `LOCAL/`.

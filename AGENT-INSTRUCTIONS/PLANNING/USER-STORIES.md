@@ -12,12 +12,12 @@ user-stories/
   <epic>/<story>/
     A.md                    # the starting context and the goal
     B.md                    # detailed steps and expected results
-    <context file>          # optional, for example an exported session state
+    <context file>          # optional, a file the tester uploads into the page
 ```
 
 - `A.md` gives a tester who has never seen the project the starting context and the goal. The tester explores freely.
 - `B.md` gives the detailed steps and the expected result of each step. The tester reproduces the same check.
-- A context file is named by the stories that need it. A Playwright storage-state JSON file opens the tester's browser context in the saved session.
+- A context file is named by the stories that need it and is a file the tester can upload into the page with `tester_browser_upload`. The tester names the ref of a file input or of the control that opens the file picker. A tester's browser opens empty.
 - The writer writes only inside the plan's `user-stories/`.
 - At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/` before archiving the plan. A writer for another plan reads the archive and copies what applies.
 
@@ -27,11 +27,13 @@ The plan orchestrator starts one `user-story-writer` child after `full-plan.md` 
 
 ## Running a run
 
-The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree. Each story's A and B versions are two independent detached tester jobs; N only sets how many jobs are in flight. The testers write `report-A.md` or `report-B.md` beside the story. A tester records the steps it did, pass or fail for each, every bug with its shortest reproduction, improvement ideas, and what works well. Each tester drives the product in its own visual browser context: a snapshot lists the interactive elements with refs, the annotated screenshot draws them over the page, and `tester_browser_click` and `tester_browser_type` act on a ref or a point. A tester that ends with an error is paused and keeps its browser and slot; `/user-test continue` resumes it. The user's `/tester-close` command marks the tester done, closes its browser and ends its turn; a tester cannot close itself.
+The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree. The command runs no model, and its start, result and errors are toasts. Each story's A and B versions are two independent detached tester jobs. N only sets how many jobs are in flight. Each run has its own Chromium. The testers write `report-A.md` or `report-B.md` beside the story. A tester records the steps it did, pass or fail for each, every bug with its shortest reproduction, improvement ideas, and what works well. Each tester drives the product in its own visual browser context: a snapshot lists the interactive elements with refs, the annotated screenshot draws them over the page, and `tester_browser_click` and `tester_browser_type` act on a ref or a point.
+
+A tester that ends with an error is paused. It keeps its slot and its browser, and nothing replaces it, while the other free slots keep taking queued testers. `/user-test continue` resumes a paused tester and also recovers a run whose jobs were left running by a restart. Only free memory below the configured `min_free_gib`, with a tester to start and none running, fails a run. `cancel` closes that run's own browsers. The user's `/tester-close` command marks the tester done, closes its browser and ends its turn. A tester cannot close itself.
 
 ## The merged list
 
-The `/user-test` command starts one `user-story-writer` session after the run. The merger writes `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` in this shape:
+The `/user-test` command starts one `user-story-writer` session after the run. The command tells the orchestrator nothing. The merger writes `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` in this shape:
 
 ```markdown
 # User test: <plan>

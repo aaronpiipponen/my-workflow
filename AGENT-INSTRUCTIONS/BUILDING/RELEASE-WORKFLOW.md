@@ -61,9 +61,9 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    fixed automatically.
 5. **Fix at the root, in the private repository.** Nothing is fixed in the public checkout, except
    the public-only files of "Public fixes and deployment". Writers fix pages and diagrams in the
-   workspace's documentation and the translated values in the interface wording file; code-comment
-   drift goes to `comment-writer`; the orchestrator makes small edits itself and fixes the exporter's
-   file selection. A product fix runs only when the user says so (see "Roles").
+   workspace's documentation and the translated values in the interface wording file. Code-comment
+   drift goes to `comment-writer`, and the orchestrator makes small edits itself and fixes the
+   exporter's file selection. A product fix runs only when the user says so (see "Roles").
    Capture and retake screenshots and diagrams as `AGENT-INSTRUCTIONS/LOCAL/docs-tools.md`
    describes: that guide owns the capture setup, the scripts and the command, and a recapture that
    changes the state or the framing follows its rule. A defect in how the published documentation
@@ -72,8 +72,8 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
 6. **Humanize the documentation.** The pass runs after the export, scout and fix loop is complete,
    never inside it, and one more export follows it. The release starts it only on a clean checkout,
    so every change during its run is its own. Hand the documentation the export carries to
-   `document-humanizer`. Tell it to run `AGENT-INSTRUCTIONS/TOOLS/humanized` on each page and to
-   leave every paragraph recorded as humanized alone. It rewrites the other paragraphs for
+   `document-humanizer`. Tell it to run `AGENT-INSTRUCTIONS/TOOLS/humanized` on each page and
+   to leave every paragraph recorded as humanized alone. It rewrites the other paragraphs for
    readability within every structural rule of the documentation, by the task list of its injected
    style guide: it rewrites dense prose, adds examples and transitions, removes repetition, gathers
    scattered information, splits, merges and moves pages that mix readers, and updates the
@@ -102,7 +102,7 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/`, close and archive the plan
    (`../PLANS/README.md`, "Archive"), then push the integration branch. The integration branch
    is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` and checked out in its own worktree, the
-   sibling folder of the same name; merge there with `git merge --no-ff <plan>`. Other plans may
+   sibling folder of the same name. Merge there with `git merge --no-ff <plan>`. Other plans may
    have merged since this plan began, so the merge can conflict: resolve each conflict by the
    `PLANS/shared/<pair>.md` designs whose pair names this plan and by the plans' done contracts.
    When the overlapping work of one plan is already done, that plan's done contract fixes the shape
@@ -202,7 +202,7 @@ These checks cover the whole public checkout, committed and uncommitted, every r
   release finding.
 
 A security defect is fixed before anything is reported ready. A defect in an exported file is fixed
-at its root in the private repository; a defect in a public-only file is a public fix.
+at its root in the private repository. A defect in a public-only file is a public fix.
 
 ## Public fixes and deployment
 
@@ -215,7 +215,7 @@ It deploys the public instance by hand from the public checkout before the user'
 can check the release working before it is committed. It runs the documented deployment for the
 public instance, proves the entry points the workspace documents answer, and reports the result.
 Where the public checkout has a CI deploy job, it is for small hotfix-type changes that need no
-check by the user before the push; a release that the user checks first is deployed by hand.
+check by the user before the push. A release that the user checks first is deployed by hand.
 
 ## Roles
 
@@ -253,7 +253,7 @@ mentions an agent, and no `docs/` page links to agent material.
 
 Where the workspace publishes rendered documentation, its reader and compiler are product code and its
 tuning belongs to the workspace: `AGENT-INSTRUCTIONS/LOCAL/publish.md` names the paths the release
-may edit, the checks it runs and the report it requires. Subagents never edit renderer code; a writer
+may edit, the checks it runs and the report it requires. Subagents never edit renderer code. A writer
 or scout that finds a renderer defect reports it. A workspace without a renderer drops this section.
 
 ## Standing rules

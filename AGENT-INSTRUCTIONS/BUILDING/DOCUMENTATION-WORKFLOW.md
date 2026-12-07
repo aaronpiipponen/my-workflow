@@ -4,9 +4,9 @@ Two rules cover documentation. `DOCUMENTATION-STYLE-GUIDE.md` is binding for eve
 and governs the text itself. This file covers who does what, when, and with which commands.
 
 Paths this file names by role are named for the workspace in `AGENT-INSTRUCTIONS/LOCAL/`: the
-documentation set, its private part and the user-owned file are in `documentation-pages.md`; the
+documentation set, its private part and the user-owned file are in `documentation-pages.md`. The
 interface wording file, the screenshots, and the experiment-report, chart and diagram directories
-are in `documentation-pages.md`; the experiment directory is in `repo-rules-domain.md`; the
+are also in `documentation-pages.md`. The experiment directory is in `repo-rules-domain.md`, and the
 checker, chart generator and the workspace's own capture setup are in `docs-tools.md`.
 
 ## Where documentation lives
@@ -42,7 +42,7 @@ made, not left for the release to replace.
   configuration and script comments and test names. A new behavior
   gets its page or section then. A new behavior that forms its own subject gets a new page rather
   than another section on an existing page, so pages stay focused instead of growing with every
-  change. Splitting an existing page into smaller ones belongs to the release; a phase that finds a
+  change. Splitting an existing page into smaller ones belongs to the release. A phase that finds a
   page it touched has grown past one subject records it on the plan's documentation-pass list.
 - An item explicitly deferred to the release instead of fixed in the change (a screenshot, a
   diagram, a page that waits for a later move) is recorded on the plan's
@@ -68,11 +68,11 @@ roles below apply there.
   the interface wording file, and the screenshot capture material of an image it retakes as
   `docs-tools.md` names it, and no other file. One writer at a time owns the wording file. A writer captures each
   screenshot named in its brief with the workspace's capture setup into the screenshots directory,
-  or into the private one on a private page, in the same state and framing when recapturing; the
+  or into the private one on a private page, in the same state and framing when recapturing. The
   commands and the setup are the workspace's, as `docs-tools.md` describes. Resume an
   interrupted or unfinished writer in its exact session to continue its authorized task, without
   additional user approval. A `TERM REQUEST` continues in that same session with the chosen term.
-  Resuming a fully finished writer requires explicit user approval; otherwise give a follow-up fix
+  Resuming a fully finished writer requires explicit user approval. Otherwise give a follow-up fix
   to a fresh writer carrying the scoped findings, named files and evidence. Preserve user stop
   instructions and unanswered decision gates. Do not reuse a writer's session for unrelated work
   without the user's approval.
@@ -102,7 +102,7 @@ style guide's "Experiment reports" and "Charts" sections govern the text and the
    a method page and the section index count as one report each. The orchestrator briefs each
    writer with the page's path, what it must cover, the failed approaches and standing results it
    must state, and the exact source files to read, and gives every report a fresh writer. The
-   sources are the plans' benchmark notes, `done/` contracts and experiment notes under
+   sources are the plans' benchmark notes, `phases/done/` contracts and experiment notes under
    `AGENT-INSTRUCTIONS/PLANS/` (archived plans included), and the experiment code and raw results
    under the experiment directory. Several writers run at once on the reports of one plan phase,
    each on its own files, and the next phase starts only after every report of the current one is
@@ -136,4 +136,4 @@ like every other shared page.
 The workspace's documentation tools and their exact invocations live in
 `AGENT-INSTRUCTIONS/LOCAL/docs-tools.md`: the Markdown and diagram checker, chart generation,
 screenshot capture, any published-page checks and the workspace's own capture setup. Run the commands
-from that file; do not invent an invocation, and do not substitute a weaker check.
+from that file. Do not invent an invocation, and do not substitute a weaker check.
