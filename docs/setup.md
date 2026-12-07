@@ -30,7 +30,7 @@ This page installs the workflow on a machine, sets up a workspace, and creates a
 
    `python setup/setup-machine.py --check` reports what is missing and writes nothing.
 
-   When a plugin change breaks OpenCode, `python setup/plugins.py off` turns off every global plugin that loads from this repository by adding a `plugin.use` deny policy for each, and `python setup/plugins.py on` removes exactly those policies again. The plugin entries stay as they are, and the file is backed up before each write. `setup-machine.py --plugins off|on` runs the same switch.
+   When a plugin change breaks OpenCode, `python setup/plugins.py off` turns off every global plugin that loads from this repository by adding a `plugin.use` deny policy for each, and `python setup/plugins.py on` removes exactly those policies again. The plugin entries stay as they are, and the file is backed up before each write. It stops with a message when the global configuration is missing or not plain JSON. `setup-machine.py --plugins off|on` runs the same switch.
 
 3. Install the browser plugin's dependency and its Chromium build.
 
@@ -40,7 +40,7 @@ This page installs the workflow on a machine, sets up a workspace, and creates a
    npx playwright install chromium
    ```
 
-   The plugin loads without the dependency and reports its absence on the first browser call. The Chromium build is the Playwright revision, so no system package, sudo grant or container is needed.
+   The plugin loads without the dependency and reports its absence on the first browser call. The Chromium build is the Playwright revision, so no system package, sudo grant or container is needed. `python setup/setup-machine.py --check` reports a missing Playwright install and prints the install command.
 
 4. Restart the service once so it loads the plugin list.
 
@@ -55,6 +55,7 @@ This page installs the workflow on a machine, sets up a workspace, and creates a
 | Workflow | `plugins/workflow/bindings.json`: the governed workspaces and any extension of the default map |
 | Keepalive | `plugins/opencode-keepalive/config.json`: the models to warm, the interval and the prompt limit |
 | Shadow orchestrator | `plugins/shadow-orchestrator/config.json` |
+| Coordinator | None. Its model comes from the `sessions` table of `AGENT-INSTRUCTIONS/LOCAL/models.json`. |
 | Foreground subagent, config reload | None |
 | Browser | None. Its Playwright package and Chromium build live in `plugins/browser`. |
 
@@ -89,7 +90,7 @@ The configuration files are machine state and are ignored by Git. `git submodule
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py
    ```
 
-5. Open OpenCode in the workspace root and create the first plan with `/plan-new`. The command asks for a name, creates the plan's branch, worktree and starting plan files, and links the new worktree.
+5. Open OpenCode in the workspace root and create the first plan with `/plan-new`. The command asks for a name, creates the plan's branch, worktree and starting plan files, and links `AGENTS.md` and `AGENT-INSTRUCTIONS` into the new worktree.
 
 6. Start the plan with `/plan <name>`, and link it with `/coordinator-link` in its chat once its first phase is detailed.
 
@@ -105,7 +106,7 @@ The toy project is a small Rust raytracer in a separate seed repository. One run
    cp toy/toy.example.json toy/toy.json
    ```
 
-   `toy/toy.json` names the seed repository, the runs directory, the public repository address used in the seed's run links, the plugin directories a run must deny when the global configuration loads the workflow from another checkout (an empty list when it loads this one), the project branches, the scratch directory a run may use, the model every driven session starts on as `provider/model#variant`, and how many automatic replies one session may receive before the run stops as stalled. Git ignores it.
+   `toy/toy.json` names the seed repository, the runs directory, the public repository address used in the seed's run links, the plugin directories a run must deny when the global configuration loads the workflow from another checkout (an empty list when it loads this one), the project branches, the scratch directory a run may use, the model every driven session starts on as `provider/model#variant`, and how many automatic replies one session may receive before the run stops as stalled. A missing or mistyped key stops the command with a message naming it. Git ignores the file.
 
    `toy/costs.json` holds four rates that calculate every summary's cost, in dollars per million tokens: uncached read (input cache miss) 0.15, cached read (input cache hit) 0.003, uncached write (output, reasoning included) 0.60 and cached write 0.60. DeepSeek prices both writes at the output price. These are DeepSeek V4.1 Flash's off-peak rates. Peak is twice them. The summary always uses this file. The provider's own cost field is ignored.
 
@@ -126,7 +127,9 @@ The toy project is a small Rust raytracer in a separate seed repository. One run
    - `run-summary.md` holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table with each session's role.
    - `run-data.json` holds the run's start and end, one entry per session (its id, parent, role, title, start, end, tokens and cost) and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and `PAIR RESOLVED`) with their times and pairs. The report charts read it.
 
-   Each half's clock starts at the earliest session of either half and ends at its own hotfix. On a stall both halves use the stall end. The seed records both halves as `run<n>/serial/*` and `run<n>/parallel/*`, its runs table gets one row for the run linking both halves, its `main` is rebuilt from the parallel half, and the folder is deleted. Nothing is pushed. The service calls live in `toy/service.py`, the driving in `toy/drive.py` and the recording in `toy/record.py`, all internal helpers. A person runs only `toy/run.py`.
+   Each half's clock starts at the earliest session of either half and ends at its own hotfix. On a stall both halves use the stall end. A completed run is recorded in the seed as `run<n>/serial/*` and `run<n>/parallel/*`, its runs table gets one row for the run linking both halves, its `main` is rebuilt from the parallel half, and the folder is deleted. A stalled run is recorded on its run branches and leaves the seed's `main` unchanged, and its stall record names the stalled half, its session and its reason. Nothing is pushed.
+
+   The service calls live in `toy/service.py`, the settings in `toy/settings.py`, the driving in `toy/drive.py` and the recording in `toy/record.py`, all internal helpers. A person runs only `toy/run.py`.
 
 3. Resume a stopped run.
 
@@ -136,7 +139,7 @@ The toy project is a small Rust raytracer in a separate seed repository. One run
 
    The command reads each half's `.opencode/toy-drive.json`, drives whatever remains, writes any missing summary, records both halves the same way, and deletes the folder.
 
-4. Read a stalled run. The command replies to an idle plan orchestrator with open phases, to an idle release whose plan is not archived yet, and to an idle hotfix without its completion line. A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone. The coordinator or the partner orchestrator resumes it with the settlement. Each session counts those replies, up to `auto_replies` in `toy/toy.json`. When a session in either half reaches the limit, the whole run stops: the command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session and its last message, and records the run as stalled.
+4. Read a stalled run. The command replies to an idle plan orchestrator with open phases, to an idle release whose plan is not archived yet, and to an idle hotfix without its completion line. A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone. The coordinator or the partner orchestrator resumes it with the settlement. Each session counts those replies, up to `auto_replies` in `toy/toy.json`. When a session in either half reaches the limit, the whole run stops: the command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session, its reason and its last message, and records the run as stalled.
 
 5. Discard a test run.
 
@@ -158,9 +161,9 @@ The baseline is one plain session in a checkout of the project with no workflow.
 python toy/run.py baseline
 ```
 
-The command creates or resumes `<runs>/baseline` from the seed's `seed/main` branch, adds the two files, and sends the prompt in `toy/baseline/prompt.txt` to the session on the model in `toy/toy.json`. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins. The command writes `run-summary.md` and `run-data.json`, records the run as `baseline/main`, and adds its row first in the seed's runs table by refreshing only the published `README.md` on the seed's `main`. The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn.
+The command creates or resumes `<runs>/baseline` from the seed's `seed/main` branch, adds the two files, and sends the prompt in `toy/baseline/prompt.txt` to the session on the model in `toy/toy.json`. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins. The command writes `run-summary.md` and `run-data.json`, records the run as `baseline/main`, and adds its row first in the seed's runs table by refreshing only the published `README.md` on the seed's `main`. A new baseline replaces the recorded `baseline/main`. The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn.
 
-`baseline` refuses when the seed already records `baseline/main`. `python toy/run.py discard baseline` deletes a test checkout without recording it. To repeat the baseline by hand, copy `toy/baseline/` into a checkout of the project, open OpenCode there and send the prompt text.
+`python toy/run.py discard baseline` deletes a test checkout without recording it. The template in `toy/baseline/` is the rerunnable input. To repeat the baseline by hand, copy `toy/baseline/` into a checkout of the project, open OpenCode there and send the prompt text.
 
 ### Score the products
 
@@ -177,7 +180,7 @@ The command creates or resumes `<runs>/baseline` from the seed's `seed/main` bra
 2. Export the products that passed the gate for the judge.
 
    ```bash
-   python toy/score.py export scores/trees --measured scores/measured.json baseline/main run006/serial/main run006/parallel/main
+   python toy/score.py export scores/trees --measured scores/measured.json baseline/main run001/serial/main run001/parallel/main
    ```
 
    The folder holds one copy per branch under a shuffled label, `T1` to `T<n>`, without `transcripts/`, `AGENTS.md`, `plans.md`, `run-summary.md` and `run-data.json`. Each copy holds the default render as `render.png`, every SVG rendered to a PNG under `rendered/`, and any edit of `docs/requirements.md` as `requirements.diff`. The label key is written beside the folder as `trees-key.json`, where a judge reading the folder does not see it.
@@ -202,7 +205,7 @@ The command creates or resumes `<runs>/baseline` from the seed's `seed/main` bra
    python toy/report.py charts docs/assets/charts scores/measured.json scores/judged.json
    ```
 
-   The command writes each chart's data as JSON into `docs/assets/charts/` and draws its SVG beside it: the cost of every run, each product's cost against its score, the points each product lost by rubric part, and run006's timeline and cost by top-level session.
+   The command writes each chart's data as JSON into `docs/assets/charts/` and draws its SVG beside it: the cost of every run, each product's cost against its score, the points each product lost by rubric part, the latest recorded pair's timeline, and one run's cost by the top-level session each session works under.
 
 2. Compose the product images from the judge's export.
 

@@ -20,7 +20,7 @@ Documentation, presentation, export and security findings are fixed at their sou
 
 After the export, scout and fix loop is complete, a readability pass polishes the documentation, and one more export follows it. The `document-humanizer` reads the documentation, rewrites the paragraphs not recorded as humanized, and splits, merges and moves pages that mix readers. It rewrites dense prose, adds examples and transitions, removes repeated text and gathers scattered information, within every structural rule of the documentation. It updates the documentation index, the wiki navigation and every incoming link, and it never adds, removes or changes a fact. Editing a file marks its whole text as humanized, so a pass leaves the wording it recorded alone. The pass returns a report of the structural changes, not a list of rewritten paragraphs.
 
-The pass runs after the export, scout and fix loop is complete, and one more export follows it. The release starts it only on a clean checkout, so every change during its run is its own. Before the release reports ready, `AGENT-INSTRUCTIONS/TOOLS/humanized --check` over the documentation root minus the private set must pass. A page that is not fully humanized sends the release back to the humanizer.
+The release starts the pass only on a clean checkout, so every change during its run is its own. Before the release reports ready, `AGENT-INSTRUCTIONS/TOOLS/humanized --check` over the documentation root minus the private set must pass. A page that is not fully humanized sends the release back to the humanizer.
 
 Before it reports, the release runs one visual pass over every visual it changed or found stale: the root README's screenshots and architecture diagram, the documentation's screenshots and diagrams, the rendered pages and the interface. It opens each one and fixes it at its source. A release that changes the root README writes it by the README guide, with its logo, badges, contents list and sections in the guide's order.
 
@@ -36,7 +36,7 @@ The sync and the final merge resolve conflicts by the shared designs whose pair 
 
 ## Closing the plan
 
-After the merge passes its gates, the release closes the plan and moves its folder to `PLANS/archive/<plan>/`. Where the workspace deploys its private instance by hand rather than from a CI job, the release deploys it after the push as `LOCAL/deploy.md` describes, taking the lock it names first; that guide is the only place that names where the deployment runs. The archived plan records stay as they were written. The coordinator drops the plan at its worktree's next round end, or when the plugin loads there and finds the plan gone.
+After the merge, the release moves the plan's `user-stories/` folder with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/`, closes the plan and moves its folder to `PLANS/archive/<plan>/`, and runs `AGENT-INSTRUCTIONS/TOOLS/humanized --prune` before the gates. Where the workspace deploys its private instance by hand rather than from a CI job, the release deploys it after the push as `LOCAL/deploy.md` describes, taking the lock it names first, and that guide is the only place that names where the deployment runs. The archived plan records stay as they were written. The coordinator drops the plan at its worktree's next round end, or when the plugin loads there and finds the plan gone.
 
 ## The public boundary
 

@@ -4,7 +4,7 @@ The coordinator watches the linked plan orchestrators behind the scenes, holds t
 
 ## What the coordinator is
 
-The coordinator is one long-lived session in the workspace root, on its own `coordinator` agent and model; the plugin passes that model explicitly from `LOCAL/models.json` when it creates the session. It makes no product or implementation decision, never edits a plan or code, and never talks to an orchestrator except through its tools. Its job is to notice that two plans are about to change the same code and to stop both at a known point, before either branch commits work the other would have to undo at the merge.
+The coordinator is one long-lived session in the workspace root, on its own `coordinator` agent and model. The plugin passes that model explicitly from `LOCAL/models.json` when it creates the session. It makes no product or implementation decision, never edits a plan or code, and never talks to an orchestrator except through its tools. Its job is to notice that two plans are about to change the same code and to stop both at a known point, before either branch commits work the other would have to undo at the merge.
 
 The user works with the plan orchestrators. The coordinator runs beside them, and the user can open its session to read what it noticed or to ask it something, but nothing in the daily loop requires that.
 
@@ -14,7 +14,7 @@ Linking is optional. An orchestrator that is not linked works exactly as a seria
 
 The user types `/coordinator-link` in a plan orchestrator's chat once the plan's scope and its first detailed phase are ready to read. The orchestrator never links itself. The first link in a workspace creates the coordinator session in the root, and later links reuse it.
 
-The command refuses a session whose worktree has no plan folder, the coordinator itself, a release session, and a plan already linked to another live orchestrator. A failed link is reported as a note in the chat it was typed in.
+The command refuses a session whose worktree has no plan folder, the coordinator itself, a release session, and a plan already linked to another live orchestrator. The command reports its result, or a failed link, as a toast in the terminal that ran it.
 
 ## The feed
 
@@ -58,11 +58,11 @@ Hold state lives in `.opencode/coordinator/holds.json` and is read on every `pha
 
 When both sides have reached their holds, the coordinator opens the pair's channel with `channel_open` and the leader receives `CHANNEL OPEN`. The leader sends messages into the partner's chat with `channel_send` and receives the partner's reply in the same call. The partner can send the leader a note without waiting, with `channel_notify`, for example when the user answered a question.
 
-The two orchestrators settle the implementation details together. Anything that changes product behaviour goes to the user, under the plan orchestrator's normal authority rules. The result is one short shared design in `PLANS/shared/<pair>.md`: the target shape of the shared code, which plan changes what, and what each plan may rely on. Both plans and their releases read it.
+The two orchestrators settle the implementation details together. Anything that changes product behavior goes to the user, under the plan orchestrator's normal authority rules. The result is one short shared design in `PLANS/shared/<pair>.md`: the target shape of the shared code, which plan changes what, and what each plan may rely on. Both plans and their releases read it.
 
 ![The coordinator arms a hold on one phase of each plan and opens the channel once both orchestrators have stopped. The leader settles the overlap with the partner and writes one shared design, from which the leader has a resolution phase written into each plan. When both pass the leader's check, the leader closes the channel and both holds are released.](/docs/assets/diagrams/hold-pair.svg)
 
-Each plan reaches the design with its own code on its own branch. The leader has one `phase-advancer` write a resolution phase `<held-id>r` in each plan, because two implementers would not write identical code from the same text and each branch lacks the other plan's earlier phases; the partner writes no phase file. If the advancer returns only one, the leader sends it again rather than waiting for the partner. When both phase files pass the leader's acceptance check, the leader calls `channel_close`, which refuses while either plan's status table lacks its `<held-id>r` row, then releases both holds, sends the partner `RESOLVED` and tells the coordinator `PAIR RESOLVED`. The partner runs its own acceptance check on its resolution phase, and both plans continue independently.
+Each plan reaches the design with its own code on its own branch. The leader has one `phase-advancer` write a resolution phase `<held-id>r` in each plan, because two implementers would not write identical code from the same text and each branch lacks the other plan's earlier phases. The partner writes no phase file. If the advancer returns only one, the leader sends it again rather than waiting for the partner. When both phase files pass the leader's acceptance check, the leader calls `channel_close`, which refuses while either plan's status table lacks its `<held-id>r` row, then releases both holds, sends the partner `RESOLVED` and tells the coordinator `PAIR RESOLVED`. The partner runs its own acceptance check on its resolution phase, and both plans continue independently.
 
 A held plan can change. When a held phase leaves the status table or turns `not applicable`, the feed reports `HELD PHASE REMOVED`, and the coordinator has the hold checked again and keeps, moves or releases it. A pair whose channel is open is closed only by its leader.
 
@@ -75,6 +75,7 @@ A workspace names its shared resources, such as a deployed instance, a worker ma
   "integration": "main",
   "resources": ["shared deployment"],
   "lock_reminder_minutes": 60,
+  "lock_reminder_short_minutes": 15,
   "locked_commands": {
     "shared deployment": {
       "comment_free": "This lock governs the shared deployment. It is free but not held by you. Take it with lock_take \"shared deployment\" \"<reason>\", then run the command again.",
@@ -87,7 +88,7 @@ A workspace names its shared resources, such as a deployed instance, a worker ma
 
 A matching shell command is refused before it runs unless the session, or an ancestor of the session, holds the lock. The refusal is the entry's comment: `comment_free` when the lock is free, and `comment_held` plus the holder, plan, time and reason when another session holds it. An unknown resource, an empty comment or an invalid pattern fails the workspace settings loudly.
 
-A session takes a free lock with `lock_take` and a reason, and releases it with `lock_release` as soon as the work is done. `lock_request` takes a free lock or queues behind its holder, first in, first out. When the lock is released, the first waiting session receives it and is woken with `LOCK GRANTED`; a waiter whose session ended or was archived is dropped. `lock_list` shows the holder and the queue.
+A session takes a free lock with `lock_take` and a reason, and releases it with `lock_release` as soon as the work is done. `lock_request` takes a free lock or queues behind its holder, first in, first out. When the lock is released, the first waiting session receives it and is woken with `LOCK GRANTED`. A waiter whose session ended or was archived is dropped. `lock_list` shows the holder and the queue.
 
 A child session works under a lock its parent or an earlier ancestor holds, so an orchestrator can take a machine for its implementer. The holder always releases its own lock. After the holder stops, only its lowest active ancestor may release it. Reminders are time-based, not tied to a session round:
 
@@ -95,12 +96,12 @@ A child session works under a lock its parent or an earlier ancestor holds, so a
 - The holder is reminded every short interval `lock_reminder_short_minutes` when another session waits.
 - A session is active while it is working (`busy > idle`). It is inactive when its turn ends. An idle parent counts as inactive.
 - While the holder runs, no ancestor is reminded.
-- The ancestor clock starts when the holder’s turn ends after it took the lock (`holderSince`). If it has not ended a turn since then, no ancestor is reminded.
+- The ancestor clock starts when the holder's turn ends after it took the lock (`holderSince`). If it has not ended a turn since then, no ancestor is reminded.
 - After that, the lowest active ancestor is reminded every short interval until release. The ancestors above it are not reminded.
 - The same lowest active ancestor is the only ancestor that may release the lock. No other ancestor may.
 - A user-test lock sends no reminder and no session may release it.
 
-The reminder names the queue size when sessions wait. A user test holds its locks under its run identity, marked on each lock record as `userTest`, and the run state records that identity in `lockHolder`. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's success or cancel releases it. A pause keeps it. The terminal shows the reminder's first line as the note's label. A holder session that was deleted or archived can release nothing, so before any lock tool or locked command reads the locks, each lock whose holder is gone is released and handed to the first live waiter, who is woken with `LOCK GRANTED`.
+The reminder names the queue size when sessions wait. A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause keeps it. The terminal shows the reminder's first line as the note's label. A holder session that was deleted or archived can release nothing, so before a lock tool or a locked command reads the locks, every session-owned lock whose holder is gone is released and handed to the first live waiter, who is woken with `LOCK GRANTED`. A user-test lock is never released this way.
 
 The hook guards only the commands declared in `locked_commands`. A command no entry matches, a direct edit, or a command a person runs outside OpenCode is not blocked.
 
@@ -109,7 +110,7 @@ The hook guards only the commands declared in `locked_commands`. A command no en
 | A resource the workspace does not name | Refused, with the workspace's resource list |
 | An empty reason | Refused |
 | A resource another session holds | Refused, naming the holder, its plan, the time and the reason |
-| A release by a session that is neither the holder nor an ancestor of it | Refused, naming the holder |
+| A release by a session that is neither the holder nor its lowest active ancestor | Refused, naming the holder |
 | A matching shell command while the session does not hold the lock | Refused with the entry's comment, and the holder when another session holds it |
 
 ## Reliability

@@ -42,11 +42,11 @@ The rules themselves live in this one repository and reach every workspace throu
 ## What exists in the project
 
 - `AGENT-INSTRUCTIONS/` holds the shared rules, the plan templates, the subagent sources and the SVG renderer and documentation tools every workspace links.
-- `commands/` holds the `/plan` and `/release` orchestrator prompts; the coordinator registers `/user-test` and `/tester-close` directly.
+- `commands/` holds the `/plan` and `/release` orchestrator prompts, and the coordinator registers `/user-test` and `/tester-close` directly.
 - `plugins/` holds the runtime plugins: role context, coordination, foreground subagents, configuration reload, the browser fleet for user testers, and the keepalive and shadow orchestrator submodules.
 - `skills/` holds the procedure skills, whose content is the shared rule text itself.
 - `setup/` holds the machine and workspace setup scripts and the templates of each workspace's own slots.
-- `toy/` holds the toy project harness: creating, driving and recording test runs.
+- `toy/` holds the toy project harness: creating, driving, scoring and recording test runs, and building their report charts and images.
 - `docs/` holds this workflow's documentation, diagrams, screenshot and logo.
 
 ## Features
@@ -55,7 +55,7 @@ The rules themselves live in this one repository and reach every workspace throu
 
 Each orchestrator is a long-lived chat session that owns decisions its subagents never make. A plan orchestrator, started with `/plan`, owns one plan's scope, phase sequence and handoff. A release orchestrator, started with `/release`, takes a finished plan through review, merge and closure. A shadow orchestrator, started with `/shadow-register`, sits above an interactive working session to hold its plan through a stream of small interface decisions. That working session is a shadow implementer: it receives its own rules, and its edits wait until the user's latest message holds an approval word. In autonomous mode, an orchestrator takes the routine decisions inside its plan's scope itself and records each one.
 
-The orchestrators delegate to subagents, each receiving only its own rules: a phase detailer and implementer, read-only reviewers and scouts, and the writers that serve the release. The `coordinator` session and the `conflict-investigator` it starts watch the parallel plans and settle their overlaps.
+The orchestrators delegate to subagents, each receiving only its own rules: a phase detailer and implementer, read-only reviewers and scouts, and the writers that serve the release and the user test. The `coordinator` session and the `conflict-investigator` it starts watch the parallel plans and settle their overlaps.
 
 ![The orchestrator opens or audits a phase with the phase detailer, the detailer hands the phase document to the implementer, and the implementer returns a receipt to the orchestrator. The detailer delegates to read-only scouts and the spec audit, the implementer drives one reviewer pass, and work that needs writing leaves the cycle for the release, whose orchestrator briefs the writers.](/docs/assets/diagrams/workflow-phase-cycle.svg)
 
@@ -75,11 +75,11 @@ A real overlap becomes a hold pair: each plan stops before its overlapping phase
 
 ### Shared resource locks
 
-A workspace names its shared resources, such as a deployed instance or a worker machine, and the shell commands each lock guards. A matching command is refused until the session or an ancestor holds the lock. A held lock can be queued for with `lock_request` and transfers to the first waiter on release, a reminder follows a lock that stays held, at once when another session waits and at most once per configured interval otherwise, and a lock whose session is gone is released.
+A workspace names its shared resources, such as a deployed instance or a worker machine, and the shell commands each lock guards. A matching command is refused until the session or an ancestor holds the lock. A held lock can be queued for with `lock_request` and transfers to the first waiter on release. A reminder follows a lock that stays held, after the workspace's long interval while nobody waits and its short interval while another session waits, and a lock whose holder session is gone is released.
 
 ### User stories and user tests
 
-A plan carries a user story suite: for each user-visible outcome, an A story with the starting context and goal and a B story with detailed steps and expected results. The plan orchestrator starts one `user-story-writer` child after its full plan is scoped. The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree, and the direct command works one flat queue: each story's A and B tester jobs, then a merger job. Each tester is a detached session that drives the product in its own visual browser context, opens from the story's saved browser state when it has one, and acts on the numbered refs drawn over an annotated screenshot. A run takes the workspace's locks under its own run identity, including the fleet, and starts a tester only while enough memory is free. A tester that ends with an error is paused with its slot and browser, and `continue` resumes it. The merger writes one report that lists each problem as a candidate with a suggested kind, and the user approves or drops each one before remediation.
+A plan carries a user story suite: for each user-visible outcome, an A story with the starting context and goal and a B story with detailed steps and expected results. The plan orchestrator starts one `user-story-writer` child after its full plan is scoped. The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree, and the direct command works one flat queue: each story's A and B tester jobs, then a merger job. Each tester is a detached session that drives the product in its own visual browser context and acts on the numbered refs drawn over an annotated screenshot. A context file the story names can be uploaded into a file input on the page. A run takes the workspace's locks under its own run identity, including the fleet, and starts a tester only while enough memory is free. A tester that ends with an error is paused with its slot and browser, and `continue` resumes it. The merger writes one report that lists each problem as a candidate with a suggested kind, and the user approves or drops each one before remediation.
 
 ### Release, merge and hotfix
 
@@ -132,7 +132,7 @@ A workspace with parallel plans, where the user works with the orchestrators and
 
 ## Data and limits
 
-A plan's working state lives in its plan folder in the workspace root. The workflow plugin commits the root on every few session rounds that changed it, a number the workspace sets, and on every release round, so the history keeps each batch of plan changes and every closed plan. The coordinator's links, holds, locks and pending feed live in files under the root's `.opencode/coordinator/`, so a plugin reload loses nothing. The worktrees hold the project code and the links to the shared instructions.
+A plan's working state lives in its plan folder in the workspace root. The workflow plugin commits the root after every `commit_every_rounds` session rounds that changed it, a number the workspace sets, and at once when a round creates a plan, archives a plan, creates a phase file, or moves a phase file to its done folder, whatever the role. The history keeps each batch of plan changes and every closed plan. The coordinator's links, holds, locks and pending feed live in files under the root's `.opencode/coordinator/`, so a plugin reload loses nothing. The worktrees hold the project code and the links to the shared instructions.
 
 A plan's name is also its branch and worktree name. The status table is the single source of truth for a plan's phases. A hold cannot stop a phase whose implementer has already started, and a plan takes part in one hold pair at a time. The coordinator sees the plans only through their feed, so it judges overlaps from the touched-files blocks, the coming phases and the files implementers change outside their blocks, and its investigators read the code to confirm one.
 
@@ -147,7 +147,7 @@ Requirements:
 - Python 3 with its standard library.
 - OpenCode 2.4.1 or later.
 
-1. Clone the repository with its submodules. The result is a checkout with `plugins/`, `AGENT-INSTRUCTIONS/`, `setup/` and `docs/`.
+1. Clone the repository with its submodules. The result is a checkout with `plugins/`, `AGENT-INSTRUCTIONS/`, `commands/`, `skills/`, `setup/`, `toy/` and `docs/`.
 
    ```bash
    git clone --recurse-submodules https://github.com/aaronpiipponen/my-workflow.git my-workflow

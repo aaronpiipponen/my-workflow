@@ -12,7 +12,7 @@ directory holds the unfilled structural form. `<...>` marks a fact only the work
 Fill every marker and replace each example with the workspace's own. Empty a slot that does not
 apply instead of deleting it: setup recreates a missing slot, because a new slot of the workflow
 reaches a workspace the same way, while an empty one is left alone, injects nothing and passes
-`--check`. `workflow.toml`, `models.json` and `workspace.json` stay filled, because the tooling reads
+`--check`. `workflow.toml`, `models.json`, `workspace.json` and `user-test.json` stay filled, because the tooling reads
 them, and so does any slot the delivery map binds without `optional`
 (`plugins/workflow/bindings.default.json`), whose role's injection needs it.
 
@@ -24,7 +24,7 @@ file, not a template.
 | File | Holds |
 |---|---|
 | `workflow.toml` | the named permission capabilities a role declares |
-| `models.json` | the model and variant each agent runs on, and each session the workflow opens for `/plan`, `/release` and `/shadow-plan` |
+| `models.json` | the model and variant each agent runs on, and each session the workflow opens for `/plan`, `/release`, `/shadow-plan` and the coordinator |
 | `workspace.json` | the integration branch, the documentation root and its private part, how many changed rounds go into one root commit, the shared resources plans lock one at a time, including the `fleet` resource every user test takes, the shell commands each lock guards and how often a holder is reminded, and the shadow implementer's approval words, scratch directory and gated shell commands |
 | `user-test.json` | the address under test, the tested maximum number of story pairs in flight, the memory floor a tester waits for, the page settle time before a browser action is read back, and the shared resources every user test takes beside `fleet` |
 | `project.md` | the workspace's own sources of truth, named for every agent |

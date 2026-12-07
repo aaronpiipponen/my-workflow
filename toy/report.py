@@ -12,7 +12,7 @@ It writes each chart's data file into DIR and draws its SVG beside it:
 - `cost-and-quality`: each scored product's cost against its quality score
 - `points-lost`: the points each scored product lost, by rubric part
 - `<run>-timeline`: the latest pair run's two halves over time, with each plan's work, holds and release, and the hotfix
-- `run006-cost-by-owner`: run006's cost by the top-level session each session works under
+- `<run>-cost-by-owner`: the latest pair run's cost by the top-level session each session works under
 
 `images` composes PNGs from a `toy/score.py export` folder EXPORT and its label key beside it into
 DIR: `product-renders.png` with every product's default render, `logos.png` with the baseline's logo
@@ -202,15 +202,15 @@ def charts(folder, measured_path, judged_path):
         return "Coordinator"
 
     rows = []
-    for label in ("run006 serial", "run006 parallel"):
+    for label in (f"{pair} serial", f"{pair} parallel"):
         totals = dict.fromkeys(owners, 0.0)
         for session in data[label]["sessions"]:
             totals[owner_group(owner(data[label], session))] += session["cost"]
         rows.append({"label": label, "values": [round(totals[name], 4) for name in owners]})
-    specs["run006-cost-by-owner"] = {
+    specs[f"{pair}-cost-by-owner"] = {
         "type": "bars",
-        "title": "run006 cost by owner",
-        "desc": "run006's cost split by the top-level session each session works under: the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with its subagents.",
+        "title": f"{pair} cost by owner",
+        "desc": f"{pair}'s cost split by the top-level session each session works under: the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with its subagents.",
         "series": owners,
         "axis": {"label": f"Cost at {rate_label}", "max": 2.5, "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
         "rows": rows,
