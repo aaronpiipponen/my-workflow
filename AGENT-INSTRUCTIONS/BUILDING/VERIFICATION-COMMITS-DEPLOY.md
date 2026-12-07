@@ -74,7 +74,7 @@ and plan closure stay separate steps.
 
 ## 3. Stopping for user confirmation
 
-A phase's `User test` is acceptance test, not automatic user interruption. Run it directly
+A phase's `Acceptance test` is not automatic user interruption. Run it directly
 when current tools/environment can execute and observe it through CLI, services, tests, or
 available browser tooling. Do not defer agent-runnable testing to user.
 

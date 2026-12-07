@@ -885,20 +885,7 @@ export default {
       clearUserTest(root, plan)
       if (failures) error.message = `${error.message}.${failures}`
     }
-    // The /user-test command has no tool message context; authorize the child agent against the
-    // session's own permission rules, with the session's agent as the default.
-    const assertUserTestAgent = async (sessionID, child) => {
-      try {
-        await ctx.permission.assert({
-          sessionID,
-          action: "subagent",
-          resources: [child.id],
-          save: [child.id],
-        })
-      } catch (error) {
-        throw new Error(`/user-test may not start agent ${child.id}: ${errorText(error)}`, { cause: error })
-      }
-    }
+    // The /user-test command has no tool message context, so it resolves its child agents directly.
     const startUserTest = async (argument, context) => {
       const { root, directory, plan } = await jobWorktree(context.sessionID)
       const active = readUserTest(root, plan)
@@ -921,9 +908,7 @@ export default {
         throw new Error(`no user stories under ${storyRoot(root, plan)}; write <epic>/<story>/A.md and B.md first`)
       }
       const tester = await resolveAgent(ctx, "user-tester")
-      await assertUserTestAgent(context.sessionID, tester)
       const writer = await resolveAgent(ctx, "user-story-writer")
-      await assertUserTestAgent(context.sessionID, writer)
       const run = `ut-${Date.now()}`
       const names = [...new Set([...config.locks, "fleet"])]
       const locks = await takeRunLocks(root, { names, plan, run })
@@ -971,9 +956,7 @@ export default {
       const state = readUserTest(root, plan)
       if (!state) throw new Error(`no user test is running for ${plan}; start one with /user-test`)
       const tester = await resolveAgent(ctx, "user-tester")
-      await assertUserTestAgent(context.sessionID, tester)
       const writer = await resolveAgent(ctx, "user-story-writer")
-      await assertUserTestAgent(context.sessionID, writer)
       const cancelled = () => `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
       driving.add(key)
       try {

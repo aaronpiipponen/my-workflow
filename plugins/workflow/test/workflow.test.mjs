@@ -467,6 +467,23 @@ check("denies an in-place edit of shared text and names the symlink", denied.eff
 check("allows a plain read", (await evaluate("s13", "sed -n '1,20p' AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md")).effect === "allow")
 check("denies an in-place edit of AGENTS.md", (await evaluate("s16", "sed -i 's/a/b/' AGENTS.md")).effect === "deny")
 check("allows an in-place edit of product code", (await evaluate("s17", "sed -i 's/a/b/' src/foo.py")).effect === "allow")
+// Every subagent tool reaches a child through the permission service, so refusing the action here
+// covers the plain tool, subagent_foreground and Code Mode.
+const subagent = async (sessionID, resource, directory = roots.main) => {
+  const event = { sessionID, action: "subagent", resources: [resource], effect: "allow" }
+  const previous = ctx.session.get
+  ctx.session.get = async () => ({ location: { directory } })
+  await captured.evaluate(event)
+  ctx.session.get = previous
+  return event
+}
+const testerStart = await subagent("s30", "user-tester")
+check(
+  "no session may start a user tester as a subagent",
+  testerStart.effect === "deny" &&
+    /\/user-test/.test(testerStart.message ?? "") &&
+    (await subagent("s30", "phase-implementer")).effect === "allow",
+)
 // The guard judges the write target, not any instruction path the command's text mentions.
 check(
   "allows a command that only mentions an instruction path",

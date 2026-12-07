@@ -12,7 +12,7 @@ Follow REPO-RULES §0 (simplicity, no legacy support) and §3a (test budget). Th
 > **Output target:** one implementation-grade phase file
 > `AGENT-INSTRUCTIONS/PLANS/<slug>/phases/<id>-<title>.md`, detailed enough that the
 > implementer can do exactly the written steps without inventing files, signatures,
-> routes, tables, or tests, and a `User test` acceptance section with explicit executor.
+> routes, tables, or tests, and an `Acceptance test` section with explicit executor.
 > Write only this one file; do not pre-write other phases.
 
 ---
@@ -76,7 +76,7 @@ Write a single phase using the skeleton in **`AGENT-INSTRUCTIONS/PLANNING/phase-
 placeholder from current code. The sections are, in order: heading + `Status` /
 `Depends on` / `Scope` / `Gate level` / `Simplicity statement`; `Current state (verified)`; `Read first (do not invent)`;
 `Build plan`; `Callers / wiring to update`; `Config / schema / migrations`; `Touched files`;
-`Rules / MUST NOT`; `Tests`; `User test`; `Completion checklist (gate)`; `Exit`.
+`Rules / MUST NOT`; `Tests`; `Acceptance test`; `Completion checklist (gate)`; `Exit`.
 
 This is the place for exact detail. If the implementation model follows only those
 bullets, the phase should complete.
@@ -323,7 +323,7 @@ Every detailed phase ends with a hard gate. Include:
 - full suite, integration directory, live source, full data run, or custom acceptance only
   when phase-specific risk/milestone justifies it;
 - real frontend build if frontend code changed after frontend exists;
-- `User test` section, which may state `Not required - automated phase gates prove acceptance`;
+- `Acceptance test` section, which may state `Not required - automated phase gates prove acceptance`;
   when separate acceptance is needed, use `agent` unless capability is unavailable and use
   `user` only for cases in `VERIFICATION-COMMITS-DEPLOY.md` §3;
 - committed, tested head before any human verification handoff.
@@ -387,7 +387,7 @@ experiment brief instead needs only the fields in §3a `experiment`.
 - [ ] Verification commands and phase gate are explicit.
 - [ ] Verification is proportional: targeted/fast gates are explicit, affected conditional
       gates are justified, and every slow gate has one owner and no duplicate rerun.
-- [ ] A `User test` section either says separate acceptance is not required or gives concrete
+- [ ] An `Acceptance test` section either says separate acceptance is not required or gives concrete
       steps, expected results, and correct `agent`/`user` executor.
 - [ ] The gate includes compressing to `phases/done/<id>-<title>.md` and flipping status row once
       declared acceptance executor supplies passing evidence.

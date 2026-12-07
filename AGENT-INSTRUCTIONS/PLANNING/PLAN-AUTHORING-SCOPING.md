@@ -298,7 +298,7 @@ inside the plan so implementers do not chase separate guidance. Include a sectio
    named by the selected phase.
 2. Never invent a signature, column, table, route, config key, or import. If it does not exist, stop and report drift.
 3. One phase at a time; implementers commit whenever useful, with no squashing and no per-phase commit limit. Only one phase is `active` in the status table.
-4. Before coding, discuss/scope the selected vague phase, then expand it into its own `phases/<id>-<title>.md` file from current code: paths, signatures, callers, migrations, tests, user-test steps, docs. Load only `full-plan.md` (top matter + design rules + status table) and that one phase file while implementing.
+4. Before coding, discuss/scope the selected vague phase, then expand it into its own `phases/<id>-<title>.md` file from current code: paths, signatures, callers, migrations, tests, acceptance test steps, docs. Load only `full-plan.md` (top matter + design rules + status table) and that one phase file while implementing.
 5. Do exactly the phase scope. Do not pull later TODOs forward.
 6. Product code: config, not code: model names, provider names, prices, thresholds, budgets, prompt pack ids, and policy knobs belong in config. Experiment phases (gate `experiment`) may hardcode them (REPO-RULES §0a).
 7. Run targeted/fast checks and only conditional gates affected by phase. Full suite belongs at

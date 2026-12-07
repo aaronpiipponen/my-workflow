@@ -30,8 +30,9 @@ orchestrator retains product intent and workflow state.
 
 - Outside serial plan orchestration, main model reads context and edits directly. Do not invent
   writing-agent workflows beyond the sanctioned ones below. They are the serial phase
-  workflow, the release (`../BUILDING/RELEASE-WORKFLOW.md`), the plan orchestrator's one
-  `user-story-writer` child, and the `/user-test` sessions. A release
+  workflow, the release (`../BUILDING/RELEASE-WORKFLOW.md`), and the plan orchestrator's one
+  `user-story-writer` child. The user's `/user-test` command alone starts user testers and the
+  report merger, and no agent starts them. A release
   orchestrator uses `document-writer`, `comment-writer`, `document-humanizer` and read-only
   `ops-scout`, all in the background, and a `phase-implementer` with `AUTHORIZED ELEVATED
   PERMISSIONS` only on the user's word for a named fix. Report writing

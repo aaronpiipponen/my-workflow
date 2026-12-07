@@ -45,7 +45,7 @@ the uncommitted working tree. Never re-read the repository. When surrounding cod
 the diff, send `ops-scout` or `seam-scout` in the foreground with a scoped question.
 
 On each wake: fold the new item into S1 and place its steps in the test stop for their area, or open
-a new stop when no area fits. Extend that stop's user test with the item and everything its change
+a new stop when no area fits. Extend that stop's acceptance test with the item and everything its change
 could affect. Revise or remove earlier entries the new diff reworked or deleted, and add back to the
 affected stop's test any earlier item whose code the new diff touches. Then move the checkpoint.
 

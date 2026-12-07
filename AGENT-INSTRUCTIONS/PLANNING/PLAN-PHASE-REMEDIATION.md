@@ -1,7 +1,7 @@
 # PLAN-PHASE-REMEDIATION.md - How to re-detail a phase that landed but failed verification
 
 This guide is for the case where a phase was already detailed (`PLAN-PHASE-DETAILING.md`),
-implemented, and then **failed its `User test` / owner retest** or shipped latent defects.
+implemented, and then **failed its `Acceptance test` / owner retest** or shipped latent defects.
 The phase is not done, but it is also not a blank scoped phase anymore: real code exists, some
 of it correct. The job is to **keep what works, find everything broken, and re-detail the fix
 to the same implementation grade as the original phase** so a weak model can finish it.
@@ -122,7 +122,7 @@ Apply the no-invention protocol of `PLAN-PHASE-DETAILING.md` §6 in full, with t
 - Re-run the focused regression plus fast gate and only conditional gates affected by remediation.
   Reuse unrelated passing full-suite, database, live-source, full-data, and acceptance evidence
   when relevant seam did not change.
-- When failure came from separate acceptance, extend original `User test` into a **retest** section:
+- When failure came from separate acceptance, extend original `Acceptance test` into a **retest** section:
   re-run exact failing steps from evidence and state precise pass result. Otherwise acceptance may
   remain `Not required - automated phase gates prove acceptance`.
 - Keep the original phase's `Completion checklist (gate)` shape. Its boxes now cover the fixes,
@@ -140,7 +140,7 @@ Rewrite the file in the `PLAN-PHASE-DETAILING.md` §3 shape, with these adaptati
   (the §3 compaction) and **"Broken / latent (root causes)"**.
 - `Build plan:` becomes the numbered **fix steps** from §4, full grade.
 - `Callers / wiring`, `Config / schema / migrations`, `Touched files` (rewritten to list the
-  fix steps' files), `Rules / MUST NOT`, `Tests`, `User test` (as retest), and
+  fix steps' files), `Rules / MUST NOT`, `Tests`, `Acceptance test` (as retest), and
   `Completion checklist (gate)` are all still required and still filled to the detailing bar.
 
 The reader must still be able to implement the whole remaining phase from this one file plus

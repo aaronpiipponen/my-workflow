@@ -10,7 +10,8 @@
 // plugin registers commands and skills, holds instruction edits and writes until the
 // `agent-instructions` skill is loaded, holds documentation edits and writes until the
 // `documentation-style` skill and the humanizer tool have run, refuses shell writes to the
-// instruction tree, refuses a humanizer start on a dirty checkout, grows the humanized record at a
+// instruction tree, refuses a user tester subagent, refuses a humanizer start on a dirty checkout,
+// grows the humanized record at a
 // humanizer's round end, and commits the workspace root every few rounds that changed it. The
 // helpers the test suite reads are exported.
 
@@ -851,6 +852,16 @@ export default {
     })
 
     await ctx.permission.hook("evaluate", async (event) => {
+      // A user tester starts only from the user's `/user-test` command. The plain subagent tool,
+      // `subagent_foreground` and Code Mode all reach a child through this permission service.
+      if (event.action === "subagent" && event.resources.includes("user-tester")) {
+        const directory = await workspaceOf(event.sessionID)
+        if (!directory || !governs(directory)) return
+        event.effect = "deny"
+        event.message =
+          "A user tester starts only from the user's `/user-test` command. No agent starts one as a subagent."
+        return
+      }
       if (EDIT_ACTIONS.has(event.action) || event.action === "shell") {
         const directory = await workspaceOf(event.sessionID)
         const refusal = directory && governs(directory) ? await gateRefusal(event, directory) : null
@@ -1111,15 +1122,6 @@ export default {
           description: fields.description,
           execute: commandFailure(command, async ({ sessionID, prompt, delivery }) => {
             const { body, fields } = parseFrontmatter(readFileSync(file, "utf8"), file)
-            if (fields.role === "none") {
-              // A command that runs in the session it is typed in without owning it: the plan
-              // orchestrator stays the plan orchestrator, and only a plan's worktree has the state
-              // and the locks the command needs.
-              const directory = await workspaceOf(sessionID)
-              if (!planOf(directory)) throw new Error(`/${command} runs only in a plan's worktree`)
-              await ctx.session.prompt({ ...prompt, sessionID, text: renderCommand(body, prompt.text), delivery })
-              return
-            }
             if (fields.worktree !== "plan") {
               const existing = await roleOf(sessionID)
               if (existing) throw new Error(`this session already runs the ${existing} role; open a new chat for /${command}`)

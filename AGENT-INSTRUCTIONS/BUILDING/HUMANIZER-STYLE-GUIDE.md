@@ -132,4 +132,5 @@ you touch: read it whole and make all of it readable. Do not touch a file you do
 
 The closing report lists the structural changes only: pages split, merged, moved, created and
 deleted with their source and destination paths, the index and navigation changes, and the incoming
-links updated. It never lists the paragraphs you rewrote.
+links updated. It never lists the paragraphs you rewrote. The orchestrator reviews that report and
+the changed pages.

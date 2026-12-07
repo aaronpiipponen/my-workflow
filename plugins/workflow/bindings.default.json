@@ -361,11 +361,6 @@
         "optional": true
       }
     ],
-    "user-tester": [
-      {
-        "file": "AGENT-INSTRUCTIONS/PLANNING/USER-STORIES.md"
-      }
-    ],
     "ops-scout": [
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md",

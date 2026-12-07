@@ -51,7 +51,7 @@ so the detailing model can load it without re-reading the whole guide each phase
 - Conditional gates: <only touched seams; state why each is required or `none`>.
 - Slow gate (>2 minutes): <command, reason, sole execution owner, blocking/nonblocking; or `none`>.
 
-**User test (acceptance):**
+**Acceptance test:**
 - **Executor:** <not required | agent | user - use user only when named capability is unavailable>.
 - Use `Not required - automated phase gates prove acceptance` when no distinct manual/runtime check adds evidence.
 - <numbered, concrete steps and exact result to observe>
@@ -68,7 +68,7 @@ so the detailing model can load it without re-reading the whole guide each phase
 - [ ] Fast phase gate and justified affected conditional gates from `AGENT-INSTRUCTIONS/BUILDING/VERIFICATION-COMMITS-DEPLOY.md` §1 pass; slow gates ran once by named owner.
 - [ ] The named `docs/` pages are updated in this change, none is stale or wrong, and none refers to a plan.
 - [ ] Safety commit.
-- [ ] Revision-bound verification receipt exists; user test has passing evidence only when separate acceptance was required.
+- [ ] Revision-bound verification receipt exists; acceptance test has passing evidence only when separate acceptance was required.
 - [ ] On passing evidence: compress this file into `phases/done/<id>-<title>.md` (frozen contract only) and flip the `full-plan.md` status row to `done`.
 - [ ] `REVIEW AND ADVANCE` continues in the same session: promote the next phase and detail it, unless a user gate or the end of the plan stops it.
 

@@ -654,6 +654,7 @@ await a.call("lock_release", { resource: "site" }, "orch-b")
 
 // A plain session in the plan worktree may run it; it needs no workflow role.
 const notesBeforeRun = notes.length
+const permissionsBeforeRun = permissions.length
 const firstRun = await runUserTest("", "plain-a")
 check(
   "the default run runs from a session without a role and names the finished report",
@@ -709,9 +710,8 @@ check(
   !existsSync(stateFile) && (await a.call("lock_list", {}, "orch-a")) === "No resource is locked." && runClosers.get(firstRunId)?.closed === true,
 )
 check(
-  "the run authorizes the tester and the merger without a tool source",
-  permissions.slice(-2).map((entry) => entry.resources[0]).join() === "user-tester,user-story-writer" &&
-    permissions.slice(-2).every((entry) => entry.sessionID === "plain-a" && !entry.source && !("agent" in entry)),
+  "the run starts the tester and the merger without asking for permission",
+  permissions.length === permissionsBeforeRun,
 )
 
 const beforeFour = testers().length

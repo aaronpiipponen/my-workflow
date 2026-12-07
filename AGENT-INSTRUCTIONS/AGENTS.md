@@ -81,8 +81,8 @@ list. The workflow plugin delivers them:
 Working state is read, not injected: the plan named for the work (`AGENT-INSTRUCTIONS/PLANS/`, where
 a completed plan moves to `PLANS/archive/`), and the canonical subagents and their allowed use in
 `AGENT-INSTRUCTIONS/SUBAGENTS/README.md`. Writing subagents are forbidden except the named agents
-and the sanctioned workflows defined there: the serial phase workflow, the release, the plan's one
-`user-story-writer` child and the `/user-test` sessions.
+and the sanctioned workflows defined there: the serial phase workflow, the release, and the plan's one
+`user-story-writer` child.
 
 Each plan works in its own Git worktree, on a branch named after the plan. `AGENT-INSTRUCTIONS/` is
 a link to the workspace root, shared by every worktree, and is not part of the project repository:

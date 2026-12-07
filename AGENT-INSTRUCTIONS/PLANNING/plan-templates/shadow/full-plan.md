@@ -38,7 +38,7 @@
 4. S1's review rounds stand in for the closing survey (`PLAN-AUTHORING-SCOPING.md` §3b): the plan
    has no separate survey phase.
 5. S1 is built in test stops. Its build steps are grouped by area into numbered stops, each a
-   coherent slice the user can check on its own. Each stop lists its user test: numbered steps for
+   coherent slice the user can check on its own. Each stop lists its acceptance test: numbered steps for
    every accepted item in the stop, and for everything else that shares the changed code (other
    surfaces using the same component, style or hook, the phone and desktop widths, reduced motion,
    and keyboard use where the change touches them). At the end of each stop the implementer runs

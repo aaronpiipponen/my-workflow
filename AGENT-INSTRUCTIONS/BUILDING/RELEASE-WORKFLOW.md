@@ -73,12 +73,15 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
    never inside it, and one more export follows it. The release starts it only on a clean checkout,
    so every change during its run is its own. Hand the documentation the export carries to
    `document-humanizer`. Tell it to run `AGENT-INSTRUCTIONS/TOOLS/humanized` on each page and
-   to leave every paragraph recorded as humanized alone. It rewrites the other paragraphs for
-   readability within every structural rule of the documentation, by the task list of its injected
-   style guide: it rewrites dense prose, adds examples and transitions, removes repetition, gathers
-   scattered information, splits, merges and moves pages that mix readers, and updates the
-   documentation index, the wiki navigation and every incoming link. It edits no source, code comment, interface string, diagram
-   or screenshot. Review its structure report and the changed pages. An edited file's whole text
+   to leave every paragraph recorded as humanized alone. It reads the documentation and the product
+   or its code for an accurate example. It rewrites the other paragraphs for readability within every
+   structural rule of the documentation, by the task list of its injected style guide: it rewrites
+   dense prose, adds examples and transitions, removes repetition, gathers scattered information,
+   splits, merges and moves pages that mix readers, and restructures pages for the reader without
+   adding, removing or changing a fact. It updates the documentation index, the wiki navigation and
+   every incoming link. It edits no source, code comment, interface string, diagram
+   or screenshot. It returns a structure report, not a list of rewritten paragraphs. Review that
+   report and the changed pages. An edited file's whole text
    counts as humanized, so the pass leaves that file's wording alone when it runs again.
 7. **Export again and verify in the public checkout.** Export, bring the workspace's capture setup up
    to the reviewed commit where the workspace has one, and refresh the private deployment where it
@@ -234,11 +237,6 @@ check by the user before the push. A release that the user checks first is deplo
   creates, and asks the user where the workspace publishes its documentation.
 - **`document-writer`, `comment-writer`, `document-humanizer` and `ops-scout`** work as
   `DOCUMENTATION-WORKFLOW.md` describes, in the background, on disjoint files.
-- **`document-humanizer`.** One readability pass after the export, scout and fix loop is complete.
-  It reads the documentation and the product or its code for an accurate example, rewrites the
-  paragraphs not recorded as humanized, and restructures pages for the reader without adding,
-  removing or changing a fact. It returns a structure report, not a list of rewritten paragraphs,
-  and the orchestrator reviews that report and the changed pages.
 - **`phase-implementer`, only on the user's word.** When the user tells the orchestrator to fix a
   reported product bug or issue, the orchestrator launches a fresh `phase-implementer` whose prompt
   declares `AUTHORIZED ELEVATED PERMISSIONS`, names the fix as the authorized action, and carries

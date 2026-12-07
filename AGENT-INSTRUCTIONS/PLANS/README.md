@@ -32,7 +32,7 @@ then archives the plan. A writer for another plan reads that archive and copies 
 - Expand the active phase into one `phases/<id>-<title>.md` file just before building it (see
   `../PLANNING/PLAN-PHASE-DETAILING.md`). In serial orchestration, `phase-advancer` owns
   this work, including initial phase detail. The file carries exact steps, tests and a
-  `User test` section. The agent runs that test unless the section names a capability that only
+  `Acceptance test` section. The agent runs that test unless the section names a capability that only
   the user has.
 - An implementer loads `full-plan.md` (top matter + design rules + status table) plus the
   one active phase file, never a monolith. That bound is what stops a weak model from
@@ -47,8 +47,7 @@ then archives the plan. A writer for another plan reads that archive and copies 
   findings with file:line evidence go in `findings/`, never the plan root or `phases/`. They are
   frozen evidence: cite them from `full-plan.md` as `findings/<note>.md` and from `phases/done/` as
   `../../findings/<note>.md`. Plan-scope working documents that are not dated records (for example a
-  scope/review note for a split phase) stay at the plan root. An archived plan keeps the
-  `benchmarks/` folder it was written with.
+  scope/review note for a split phase) stay at the plan root.
 
 - Every plan runs the same lifecycle: detail and implement phases until every phase, the closing
   survey included, is done. Then the release (`../BUILDING/RELEASE-WORKFLOW.md`, the `/release` command) runs and ends with

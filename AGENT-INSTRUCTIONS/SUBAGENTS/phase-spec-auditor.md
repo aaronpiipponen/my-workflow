@@ -42,7 +42,7 @@ shape in the phase template, both injected above.
 5. **Rules and proportional gates present.** `Rules / MUST NOT` names invariants this phase could
    violate. Verification names targeted/fast checks, justifies only affected conditional gates,
    and gives every command expected over two minutes one execution owner. Flag duplicated
-   implementer/advancer runs. `User test` may say automated tests are sufficient. Otherwise its
+   implementer/advancer runs. `Acceptance test` may say automated tests are sufficient. Otherwise its
    executor and completion checklist are verifiable.
 6. **Docs named.** If behavior changes, the phase names the exact `docs/` pages to create,
    update or delete.

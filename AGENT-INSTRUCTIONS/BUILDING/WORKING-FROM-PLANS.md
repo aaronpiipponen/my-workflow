@@ -22,7 +22,7 @@ these rules apply.
   Treat the declared level as the minimum verification/review bar from `PLAN-PHASE-DETAILING.md`; add
   stricter checks when the code or risk demands it.
 - **Run separate acceptance only when required, then compress.** Every phase file has a
-  `User test` section, which may state `Not required - automated phase gates prove acceptance`.
+  `Acceptance test` section, which may state `Not required - automated phase gates prove acceptance`.
   Agent executes required acceptance when current tools/environment can run and observe it.
   Stop for user confirmation only when test requires user-only capability named in
   `VERIFICATION-COMMITS-DEPLOY.md` §3. After required evidence exists, compress phase into
