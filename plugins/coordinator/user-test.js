@@ -1,9 +1,8 @@
-// The user test's run state, its settings and a plan's user story suite.
+// The user test's run state and a plan's user story suite.
 //
 // One run belongs to one plan worktree and lives at
 // `<workspace root>/.opencode/coordinator/user-test/<plan>.json`. Its `jobs` list is the whole
-// queue: every story's A and B tester job, then the merger job. The settings come from
-// `LOCAL/user-test.json`, and the stories come from
+// queue: every story's A and B tester job, then the merger job. The stories come from
 // `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/<epic>/<story>/`, where each story holds `A.md` and
 // `B.md`.
 
@@ -32,39 +31,6 @@ export function writeUserTest(root, plan, state) {
 export function clearUserTest(root, plan) {
   const file = userTestFile(root, plan)
   if (existsSync(file)) unlinkSync(file)
-}
-
-/** Read and validate `LOCAL/user-test.json`. */
-export function readUserTestConfig(root) {
-  const file = path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json")
-  if (!existsSync(file)) {
-    throw new Error(`${file} is missing; copy it from setup/local.example/user-test.json`)
-  }
-  let settings
-  try {
-    settings = JSON.parse(readFileSync(file, "utf8"))
-  } catch (error) {
-    throw new Error(`${file}: ${error.message}`)
-  }
-  if (typeof settings.base_url !== "string" || !settings.base_url.trim()) {
-    throw new Error(`${file}: "base_url" must name the address under test`)
-  }
-  if (!Number.isInteger(settings.max_pairs) || settings.max_pairs < 1) {
-    throw new Error(`${file}: "max_pairs" must be a whole number of story pairs, one or more`)
-  }
-  if (typeof settings.min_free_gib !== "number" || !(settings.min_free_gib > 0)) {
-    throw new Error(`${file}: "min_free_gib" must be a number of GiB above 0`)
-  }
-  if (!Array.isArray(settings.locks) || settings.locks.some((name) => typeof name !== "string" || !name.trim())) {
-    throw new Error(`${file}: "locks" must be a list of resource names`)
-  }
-  if (
-    settings.settle_ms !== undefined &&
-    (!Number.isInteger(settings.settle_ms) || settings.settle_ms < 0 || settings.settle_ms > 10_000)
-  ) {
-    throw new Error(`${file}: "settle_ms" must be a whole number of milliseconds from 0 to 10000`)
-  }
-  return settings
 }
 
 /** The directory that holds one plan's user story suite. */

@@ -14,10 +14,11 @@
 import { existsSync } from "node:fs"
 import path from "node:path"
 
-import { assertSubagentAllowed, assistantText, errorText, lastRound, resolveAgent } from "../subagent-foreground/index.js"
-import { branchOf, planOf, rootOf } from "../workflow/index.js"
-import { workflowNotice } from "../workflow/notify.js"
-import { coordinatorModel, readSettings } from "../workflow/workspace.js"
+import { closeTesterBrowser } from "../shared/browser-close.js"
+import { branchOf, planOf, rootOf } from "../shared/location.js"
+import { workflowNotice } from "../shared/notify.js"
+import { coordinatorModel, readSettings, readUserTestConfig } from "../shared/settings.js"
+import { assertSubagentAllowed, assistantText, errorText, lastRound, resolveAgent } from "../shared/session.js"
 import { planChanges, planSnapshot, reportSummary, unlistedFiles } from "./feed.js"
 import {
   armPair,
@@ -45,7 +46,6 @@ import {
   availableMemoryGiB,
   clearUserTest,
   readUserTest,
-  readUserTestConfig,
   storyPairs,
   storyRoot,
   userTestJobs,
@@ -941,7 +941,6 @@ export default {
       if (!job) throw new Error("this tester session is not a job of the run")
       const closeBrowser = async () => {
         try {
-          const { closeTesterBrowser } = await import("../browser/fleet.js")
           await closeTesterBrowser(sessionID)
         } catch (error) {
           console.error(`coordinator: closing the tester browser of ${sessionID} failed: ${error.message}`)

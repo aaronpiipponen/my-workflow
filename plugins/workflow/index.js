@@ -14,15 +14,17 @@
 // root every few rounds that changed it. The pure helpers are exported for the test suite.
 
 import { execFile, execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
+import { branchOf, planOf, rootOf } from "../shared/location.js"
+import { setWorkflowNotice } from "../shared/notify.js"
+import { readSettings, sessionModel } from "../shared/settings.js"
 import { paragraphHash, paragraphs, readRecord, recordMarkdown, writeRecord } from "./humanized.js"
-import { setWorkflowNotice } from "./notify.js"
 import { Workflow } from "./rpc.js"
-import { createPlan, listPlans, readSettings, sessionModel } from "./workspace.js"
+import { createPlan, listPlans } from "./workspace.js"
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
 const WORKFLOW_DIR = path.resolve(PLUGIN_DIR, "..", "..")
@@ -400,36 +402,6 @@ export function loadsSkill(message, id) {
 export function skillContent(skill) {
   const source = readFileSync(skill.sourceFile, "utf8").trim()
   return `${skill.body}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
-}
-
-/**
- * Return the plan a directory works on: its checked-out branch, when the workspace has a plan
- * folder of that name. The release's `main` worktree and the root itself have no plan.
- */
-export function planOf(directory) {
-  const branch = branchOf(directory)
-  return branch && existsSync(path.join(directory, "AGENT-INSTRUCTIONS", "PLANS", branch)) ? branch : null
-}
-
-/** Return a directory's checked-out branch, or null outside Git or on a detached HEAD. */
-export function branchOf(directory) {
-  try {
-    return (
-      execFileSync("git", ["-C", directory, "symbolic-ref", "--short", "-q", "HEAD"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim() || null
-    )
-  } catch {
-    // Not a Git checkout, or a detached HEAD: neither names a branch.
-    return null
-  }
-}
-
-/** Return the workspace root: the real directory the session's `AGENT-INSTRUCTIONS` link names. */
-export function rootOf(directory) {
-  const instructions = path.join(directory, "AGENT-INSTRUCTIONS")
-  return existsSync(instructions) ? path.dirname(realpathSync(instructions)) : null
 }
 
 /**

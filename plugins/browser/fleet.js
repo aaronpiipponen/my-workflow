@@ -8,10 +8,9 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
+import { clearBrowserClosers, registerBrowserCloser, unregisterBrowserCloser } from "../shared/browser-close.js"
+
 const TESTER = "user-tester"
-// The coordinator's /tester-close closes the same context directly, so the browser does not depend
-// on how that session's round happens to end.
-const closers = new Map()
 const GRACE_MS = 500
 const NETWORK_QUIET_MS = 300
 const DOM_QUIET_MS = 150
@@ -38,12 +37,6 @@ const INTERACTIVE = [
 /** Refuse every session that is not a user tester. */
 export function assertTester(agent) {
   if (agent !== TESTER) throw new Error("the browser tools are available only to a user-tester session")
-}
-
-/** Close one tester's context from another plugin; a session with no context is already closed. */
-export async function closeTesterBrowser(sessionID) {
-  const close = closers.get(sessionID)
-  if (close) await close()
 }
 
 /** Parse the configured base URL and return it. Only HTTP and HTTPS addresses are accepted. */
@@ -326,7 +319,7 @@ export class BrowserFleet {
     })
     const record = { context, page, base, origin: base.origin, activity, settleMs }
     this.contexts.set(sessionID, record)
-    closers.set(sessionID, () => this.close(sessionID))
+    registerBrowserCloser(sessionID, () => this.close(sessionID))
     try {
       await page.goto(base.href, { waitUntil: "domcontentloaded" })
       await settle(page, record)
@@ -455,7 +448,7 @@ export class BrowserFleet {
 
   /** Close one session's context. A missing context is already closed. */
   async close(sessionID) {
-    closers.delete(sessionID)
+    unregisterBrowserCloser(sessionID)
     const record = this.contexts.get(sessionID)
     if (!record) return
     this.contexts.delete(sessionID)
@@ -464,7 +457,7 @@ export class BrowserFleet {
 
   /** Close every context and the Chromium process, logging a cleanup failure. */
   async closeAll() {
-    closers.clear()
+    clearBrowserClosers()
     for (const sessionID of [...this.contexts.keys()]) {
       try {
         await this.close(sessionID)

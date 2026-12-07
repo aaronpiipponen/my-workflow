@@ -6,7 +6,7 @@
 
 import path from "node:path"
 
-import { readSettings } from "../workflow/workspace.js"
+import { readSettings } from "../shared/settings.js"
 import { readState, stateDir, writeState } from "./state.js"
 
 export function locksFile(root) {

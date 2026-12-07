@@ -16,7 +16,7 @@ import plugin, {
   splitSections,
 } from "../index.js"
 import { paragraphHash, paragraphs, readRecord, writeRecord } from "../humanized.js"
-import { workflowNotice } from "../notify.js"
+import { workflowNotice } from "../../shared/notify.js"
 
 const { check, report } = checker()
 

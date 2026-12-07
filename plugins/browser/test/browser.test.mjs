@@ -4,8 +4,9 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { checker, eventStream, sessionCapture, toolCapture, waitFor } from "../../test-support/harness.mjs"
+import { closeTesterBrowser } from "../../shared/browser-close.js"
 import { createBrowserPlugin } from "../index.js"
-import { closeTesterBrowser, storageState } from "../fleet.js"
+import { storageState } from "../fleet.js"
 
 const { check, report } = checker()
 

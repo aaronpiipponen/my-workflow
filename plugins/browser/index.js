@@ -6,8 +6,8 @@
 // Navigation stays on the origin of base_url in LOCAL/user-test.json. The context closes when the
 // tester's round succeeds or is interrupted, and stays open while it is paused.
 
-import { readUserTestConfig } from "../coordinator/user-test.js"
-import { rootOf } from "../workflow/index.js"
+import { rootOf } from "../shared/location.js"
+import { readUserTestConfig } from "../shared/settings.js"
 import { BrowserFleet, snapshotText } from "./fleet.js"
 
 const EVENTS = ["session.execution.succeeded", "session.execution.interrupted"]
