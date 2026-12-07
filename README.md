@@ -87,7 +87,7 @@ A release reviews and fixes the public changes, merges the plan branch into the 
 
 ### Shared rules, skills and guides
 
-A bindings map decides which shared rules each role receives, and the workflow plugin injects them once per session so the model's read cache holds. Procedures that only some work needs are skills carrying the shared text itself, and the documentation, README and logo guides govern every page, diagram and logo. `instructions/TOOLS/render-svg` renders each visual for inspection, `instructions/TOOLS/humanized` reports the paragraphs a readability pass marked as humanized, and edits to the shared rules wait until the session has loaded the `my-workflow` skill.
+A bindings map decides which shared rules each role receives, and the workflow plugin injects them once per session so the model's read cache holds. Procedures that only some work needs are skills carrying the shared text itself, and the documentation, README and logo guides govern every page, diagram and logo. `instructions/TOOLS/render-svg` renders each visual for inspection, `instructions/TOOLS/humanized` reports the paragraphs a readability pass marked as humanized, and edits to workflow material wait until the session has loaded the `my-workflow` skill.
 
 ### Toy runs
 

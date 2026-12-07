@@ -9,12 +9,13 @@ import plugin, {
   commitRoot,
   entriesFor,
   hiddenBuildTools,
-  isInstructionPath,
   isPathPrefix,
+  isWorkflowPath,
   renderCommand,
   renderPhase,
   selectSections,
   splitSections,
+  workflowWorkspace,
 } from "../index.js"
 import { paragraphHash, paragraphs, readRecord, recordMarkdown, writeRecord } from "../humanized.js"
 import { workflowNotice } from "../../shared/notify.js"
@@ -128,6 +129,30 @@ function workflowRepo() {
     writeFileSync(file, text)
   }
   return root
+}
+
+// A workflow workspace: a bare `project.git` with two checkouts, and an unrelated plain clone.
+function fakeWorkflowWorkspace() {
+  const base = mkdtempSync(path.join(tmpdir(), "wf-workspace-"))
+  const seed = path.join(base, "seed")
+  mkdirSync(path.join(seed, "plugins"), { recursive: true })
+  mkdirSync(path.join(seed, "instructions"), { recursive: true })
+  writeFileSync(path.join(seed, "plugins", "x.js"), "export {}\n")
+  writeFileSync(path.join(seed, "instructions", "README.md"), "# instructions\n")
+  writeFileSync(path.join(seed, ".gitignore"), "node_modules/\n")
+  const git = gitIn(seed)
+  git("init", "-q", "-b", "main")
+  git("add", "-A")
+  git("commit", "-q", "-m", "seed")
+  const root = path.join(base, "workspace")
+  mkdirSync(root)
+  const project = path.join(root, "project.git")
+  execFileSync("git", ["clone", "-q", "--bare", seed, project])
+  execFileSync("git", ["-C", project, "worktree", "add", "-q", path.join(root, "main"), "main"])
+  execFileSync("git", ["-C", project, "worktree", "add", "-q", "-b", "plan-a", path.join(root, "plan-a"), "main"])
+  const clone = path.join(base, "clone")
+  execFileSync("git", ["clone", "-q", seed, clone])
+  return { root, clone }
 }
 
 function harness(root, { workspaces = [root], agents, bindings } = {}) {
@@ -533,7 +558,7 @@ const edit = async (sessionID, file) => {
 const held = await edit("e1", path.join(roots.main, "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md"))
 check("holds an instruction edit before the skill is loaded", held.effect === "deny" && /my-workflow/.test(held.message))
 check("leaves plan files editable", (await edit("e1", path.join(roots.main, "AGENT-INSTRUCTIONS/PLANS/x/full-plan.md"))).effect === "allow")
-check("holds an edit named through the root's real folder", isInstructionPath("/r/AGENT-INSTRUCTIONS/LOCAL/gates.md", "/r/plan-a", "/w", "/r"))
+check("holds an edit named through the root's real folder", await isWorkflowPath("/r/AGENT-INSTRUCTIONS/LOCAL/gates.md", "/r/plan-a", "/w", "/r"))
 check("leaves product files editable", (await edit("e1", path.join(roots.main, "src/app.py"))).effect === "allow")
 roled.captured.messages.push({
   type: "assistant",
@@ -547,7 +572,22 @@ check("allows the edit in a session whose user attached the skill", (await (asyn
 
 check("orders entries star, agent, role", entriesFor({ agents: { "*": [{ file: "a" }], x: [{ file: "b" }] }, roles: { r: [{ file: "c" }] } }, "x", "r").map((e) => e.file).join() === "a,b,c")
 check("appends arguments when the body names no place", renderCommand("Body", "extra") === "Body\n\nextra")
-check("treats the workflow repository's instructions as instruction paths", isInstructionPath("/w/instructions/README.md", "/c", "/w"))
+const fake = fakeWorkflowWorkspace()
+const fakeRoot = await workflowWorkspace(path.join(fake.root, "main"))
+check(
+  "treats the workflow checkout's instructions as workflow material",
+  await isWorkflowPath(path.join(fake.root, "main", "instructions", "README.md"), fake.root, fakeRoot),
+)
+check(
+  "holds a workflow checkout file and spares one its Git ignores",
+  (await isWorkflowPath(path.join(fake.root, "main", "plugins", "x.js"), fake.root, fakeRoot)) &&
+    !(await isWorkflowPath(path.join(fake.root, "main", "node_modules", "x.js"), fake.root, fakeRoot)),
+)
+check(
+  "holds another worktree's file and spares an unrelated clone",
+  (await isWorkflowPath(path.join(fake.root, "plan-a", "plugins", "x.js"), fake.root, fakeRoot)) &&
+    !(await isWorkflowPath(path.join(fake.clone, "plugins", "x.js"), fake.root, fakeRoot)),
+)
 
 const sections = splitSections(RULES)
 check("splits numbered sections", ["0", "1", "2", "3"].every((id) => sections.sections.has(id)))

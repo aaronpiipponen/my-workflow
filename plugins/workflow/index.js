@@ -7,8 +7,8 @@
 // so a file edit reaches the session only on `/workflow-reload`. A session started with `/plan` or
 // `/release` also receives that role's files, and so does a shadow implementer: the working session
 // beside a shadow orchestrator, whose edits and writes wait for the person's approval word. The
-// plugin registers commands and skills, holds instruction edits and writes until the
-// `my-workflow` skill is loaded, holds documentation edits and writes until the
+// plugin registers commands and skills, holds edits and writes to workflow material until the
+// session has loaded the `my-workflow` skill, holds documentation edits and writes until the
 // `documentation-style` skill and the humanizer tool have run, refuses shell writes to the
 // instruction tree, refuses a user tester subagent, refuses a humanizer start on a dirty checkout,
 // grows the humanized record at a
@@ -16,7 +16,7 @@
 // helpers the test suite reads are exported.
 
 import { execFile, execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
@@ -88,10 +88,12 @@ const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/
 const SECTION_HEADING = /^##\s+(.+)$/
 const NUMBERED_HEADING = /^(\d+[a-z]?)\.\s+(.*)$/
 const PHASE_FENCE = /```markdown\n([\s\S]*?)```/g
-// The edit tool writes through the shared-text symlinks and holds an edit until the
-// `my-workflow` skill is loaded. A shell command that names an instruction file and writes
-// is refused. A command that reaches such a file through the tool's workdir without naming it is
-// left to `setup-workspace.py --check`. The plan folders, each holding its plan's scope and
+// The edit tool writes through the shared-text symlinks and holds an edit to workflow material
+// until the session has loaded the `my-workflow` skill: the workspace's own bootstrap and
+// instruction tree, and every file of the workflow workspace that Git does not ignore. A shell
+// command that names an instruction file or writes into the workflow checkout's `instructions/`
+// tree is refused. A command that reaches such a file through the tool's workdir without naming it
+// is left to `setup-workspace.py --check`. The plan folders, each holding its plan's scope and
 // handoff, are working state.
 const WORKING_STATE = /^PLANS$/
 const INSTRUCTION_FILE = /AGENT-INSTRUCTIONS\/(?!PLANS\/)[\w.-]|(?:^|[\s"'=/])AGENTS\.md\b/
@@ -445,21 +447,70 @@ export function renderCommand(body, args) {
   return text ? `${body}\n\n${text}` : body
 }
 
-/**
- * Report whether a file is part of the instruction tree, named through the worktree's link, the
- * workspace root's real folder or the workflow repository.
- */
-export function isInstructionPath(file, workspace, workflow, root = workspace) {
-  const inside = (root, folder) => {
-    const relative = path.relative(root, file).split(path.sep)
-    return relative[0] === folder && relative.length > 1 && !WORKING_STATE.test(relative[1])
+/** Resolve a path to its real path, joining the segments of a path that does not exist yet. */
+function realPathOf(file) {
+  const missing = []
+  let current = path.resolve(file)
+  while (!existsSync(current)) {
+    const parent = path.dirname(current)
+    if (parent === current) break
+    missing.unshift(path.basename(current))
+    current = parent
   }
-  return (
-    path.relative(workspace, file) === "AGENTS.md" ||
-    inside(workspace, "AGENT-INSTRUCTIONS") ||
-    inside(root, "AGENT-INSTRUCTIONS") ||
-    inside(workflow, "instructions")
-  )
+  return path.join(realpathSync(current), ...missing)
+}
+
+/** Report whether Git ignores a real path in the repository that contains it. */
+async function gitIgnored(file) {
+  let directory = file
+  while (!(existsSync(directory) && statSync(directory).isDirectory())) {
+    const parent = path.dirname(directory)
+    if (parent === directory) return false
+    directory = parent
+  }
+  try {
+    await run("git", ["check-ignore", "-q", "--", file], { cwd: directory })
+    return true
+  } catch {
+    // Exit 1 means Git does not ignore the path, and a failed lookup is no reason to spare it.
+    return false
+  }
+}
+
+/**
+ * Return the workflow workspace root: the checkout's parent when that directory holds `project.git`
+ * and the checkout's Git common dir is that repository, otherwise the checkout's own real path.
+ */
+export async function workflowWorkspace(workflow) {
+  const checkout = realPathOf(workflow)
+  const parent = path.dirname(checkout)
+  const project = path.join(parent, "project.git")
+  if (!existsSync(project)) return checkout
+  try {
+    const { stdout } = await run("git", ["-C", checkout, "rev-parse", "--git-common-dir"])
+    return realPathOf(path.resolve(checkout, stdout.trim())) === realPathOf(project) ? parent : checkout
+  } catch {
+    return checkout
+  }
+}
+
+/**
+ * Report whether an edit target is workflow material: the workspace's own bootstrap and instruction
+ * tree, or a file of the workflow workspace except `PLANS/` and the files Git ignores.
+ */
+export async function isWorkflowPath(file, workspace, workflowRoot, root = workspace) {
+  const target = path.resolve(file)
+  const real = realPathOf(target)
+  const workspaceMaterial = (base, candidate) => {
+    const relative = path.relative(base, candidate).split(path.sep)
+    if (relative.length === 1 && relative[0] === "AGENTS.md") return true
+    return relative[0] === "AGENT-INSTRUCTIONS" && relative.length > 1 && !WORKING_STATE.test(relative[1])
+  }
+  if ([workspace, root].some((base) => workspaceMaterial(base, target) || workspaceMaterial(base, real))) return true
+  if (!isPathPrefix(pathSegments(workflowRoot), pathSegments(real))) return false
+  const relative = path.relative(workflowRoot, real).split(path.sep)
+  if (relative[0] === "AGENT-INSTRUCTIONS" && relative[1] === "PLANS") return false
+  return !(await gitIgnored(real))
 }
 
 /** Read every workflow skill: its front matter, guidance and source file. */
@@ -641,6 +692,7 @@ export default {
     const bindingsFile = ctx.options?.bindings ?? path.join(PLUGIN_DIR, "bindings.json")
     const defaultFile = ctx.options?.defaults ?? path.join(PLUGIN_DIR, "bindings.default.json")
     const workflow = ctx.options?.workflow ?? WORKFLOW_DIR
+    const workflowRoot = await workflowWorkspace(workflow)
     const logFile = ctx.options?.logFile
 
     const log = (line) => {
@@ -809,7 +861,7 @@ export default {
       if (parts.length) event.system.push(...parts)
     })
 
-    // Hold instruction edits until the session has loaded the `my-workflow` skill, and
+    // Hold edits to workflow material until the session has loaded the `my-workflow` skill, and
     // documentation edits until it has loaded `documentation-style` and run the humanizer tool.
     const hasSkill = async (sessionID, id, loaded) => {
       if (loaded.has(sessionID)) return true
@@ -879,12 +931,18 @@ export default {
         if (!directory || !governs(directory)) return
         const root = rootOf(directory) ?? directory
         const files = event.resources.map((file) => path.resolve(directory, file))
-        const held = files.some((file) => isInstructionPath(file, directory, workflow, root))
+        let held = false
+        for (const file of files) {
+          if (await isWorkflowPath(file, directory, workflowRoot, root)) {
+            held = true
+            break
+          }
+        }
         if (held && !(await hasWorkflowSkill(event.sessionID))) {
           event.effect = "deny"
           event.message =
-            `Load the \`${WORKFLOW_SKILL}\` skill before editing the workflow instructions, then retry ` +
-            "this edit. It says what is shared, what the workspace owns and how workflow changes are made."
+            `Load the \`${WORKFLOW_SKILL}\` skill before editing workflow material, then retry this edit. ` +
+            "It says what is shared, what the workspace owns and how workflow changes are made."
           return
         }
         const docsRoot = readSettings(root).docs_root
@@ -901,17 +959,27 @@ export default {
         return
       }
       if (event.action !== "shell") return
+      const directory = await workspaceOf(event.sessionID)
+      if (!directory || !governs(directory)) return
       // A rename over a symlink detaches the workspace from the workflow while the text looks right.
+      // The tracked tree's new name is reached by a target that resolves into it.
+      const instructionTree = path.join(workflow, "instructions")
+      const instructionTarget = (target) => {
+        const file = path.resolve(directory, target)
+        return (
+          INSTRUCTION_FILE.test(target) ||
+          isPathPrefix(pathSegments(instructionTree), pathSegments(file)) ||
+          isPathPrefix(pathSegments(realPathOf(instructionTree)), pathSegments(realPathOf(file)))
+        )
+      }
       for (const command of event.resources) {
-        const instruction = writesPath(command, (target) => INSTRUCTION_FILE.test(target))
+        const instruction = writesPath(command, instructionTarget)
         if (instruction) {
-          const directory = await workspaceOf(event.sessionID)
-          if (!directory || !governs(directory)) continue
           event.effect = "deny"
           // Name the missing skill so the retry does not need a second refusal.
           const skill = (await hasWorkflowSkill(event.sessionID))
             ? `The \`${WORKFLOW_SKILL}\` skill says what is shared, what the workspace owns and how workflow changes are made. `
-            : `Load the \`${WORKFLOW_SKILL}\` skill first; it says what is shared, what the workspace owns and how workflow changes are made, and the edit tool holds instruction edits until it is loaded. `
+            : `Load the \`${WORKFLOW_SKILL}\` skill first; it says what is shared, what the workspace owns and how workflow changes are made, and the edit tool holds workflow-material edits until it is loaded. `
           event.message =
             "Write workflow instruction files with the edit tool, not the shell. " +
             skill +
@@ -920,8 +988,6 @@ export default {
             "file. Plan folders, with their scope and handoff, and product code are not restricted."
           continue
         }
-        const directory = await workspaceOf(event.sessionID)
-        if (!directory || !governs(directory)) continue
         const root = rootOf(directory) ?? directory
         const docsRoot = readSettings(root).docs_root
         const target = writesPath(command, (candidate) => insideDocs(candidate, directory, docsRoot))
