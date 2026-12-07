@@ -22,8 +22,9 @@ The tree is kept once in the workflow repository and mounted by every workspace 
   and `selection.example.py`, the example selection data it reads.
 - **`PLANS/README.md`** states the plan-folder convention and the plan lifecycle, mounted beside each
   workspace's own `PLANS/`.
-- **`AGENTS.md`** is the bootstrap every session loads: the central rules, the authority order and
-  how the workflow reaches the session.
+- **`AGENTS.template.md`** holds the bootstrap text: the central rules, the authority order and how
+  the workflow reaches the session. Setup copies it into each workspace's root `AGENTS.md`, which
+  every session loads.
 - **`README.md`** is this page.
 
 ## How it reaches agents
@@ -36,11 +37,12 @@ orchestrator procedures. Every session also loads the workspace's `AGENTS.md`.
 ## How a workspace mounts it
 
 `setup/setup-workspace.py` lists the shared entries in `LINK_PATHS` and links them into a workspace:
-`BUILDING/`, `PLANNING/`, `SUBAGENTS/`, `TOOLS/`, `README.md`, `PLANS/README.md`,
-`PUBLISHING/export.py` and the root `AGENTS.md`. The workspace owns `LOCAL/`, its `PLANS/`, the
-`PUBLISHING/` selection and public assets, and `.opencode/`, whose agents `SUBAGENTS/gen_agents.py`
-stamps from the shared sources. Each worktree links `AGENT-INSTRUCTIONS` to the workspace root and
-`AGENTS.md` to the shared bootstrap, the two entries in `WORKTREE_LINKS`.
+`BUILDING/`, `PLANNING/`, `SUBAGENTS/`, `TOOLS/`, `README.md`, `PLANS/README.md` and
+`PUBLISHING/export.py`. The workspace owns `LOCAL/`, its `PLANS/`, the `PUBLISHING/` selection and
+public assets, its root `AGENTS.md`, and `.opencode/`, whose agents `SUBAGENTS/gen_agents.py` stamps
+from the shared sources. Setup creates the root `AGENTS.md` as a copy of `AGENTS.template.md`, and
+replaces a link into the workflow repository with that copy. Each worktree links
+`AGENT-INSTRUCTIONS` and `AGENTS.md` to the workspace root, the two entries in `WORKTREE_LINKS`.
 
 ## Changing it
 

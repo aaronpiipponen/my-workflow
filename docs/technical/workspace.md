@@ -4,7 +4,7 @@ A workspace holds the shared instructions, one Git worktree per plan and the pla
 
 ## How the instructions reach a session
 
-The workflow repository owns every rule an agent follows. A workspace does not copy those rules. `setup/setup-workspace.py` links the instruction tree into the workspace root, stamps one agent file per role into the root's `.opencode/agents/`, and registers the workspace with the workflow plugin. The machine setup registers the plugins themselves in the global OpenCode configuration, once per machine.
+The workflow repository owns every shared rule an agent follows. A workspace does not copy the shared instruction tree. `setup/setup-workspace.py` links the instruction tree into the workspace root, stamps one agent file per role into the root's `.opencode/agents/`, and registers the workspace with the workflow plugin. The machine setup registers the plugins themselves in the global OpenCode configuration, once per machine.
 
 On every request, the workflow plugin reads the bindings map, picks the files and sections the session's agent and role receive, and adds them to the session's system prompt together with the workspace's own `LOCAL/` slots. A fix to a shared rule therefore reaches every workspace at once, and each workspace keeps its own values, such as its gate commands, its models and its documentation set, in its `LOCAL/` slots.
 
@@ -17,7 +17,7 @@ The plugin builds a session's injected text once and reuses it byte for byte, so
 ```text
 <workspace>/
   AGENT-INSTRUCTIONS/        shared text (links), LOCAL/ and PLANS/
-  AGENTS.md                  link to the shared bootstrap
+  AGENTS.md                  the workspace's own bootstrap, copied from AGENTS.template.md
   .opencode/                 OpenCode config, stamped agents and coordinator state
   project.git/               bare project repository
   main/                      worktree on the integration branch, used by the release
@@ -26,9 +26,9 @@ The plugin builds a session's injected text once and reuses it byte for byte, so
 
 `project.git` is a bare repository, and each worktree checks out one branch. A plan's name is also its branch and its worktree folder. The integration branch is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` and has its own worktree, where every release merges.
 
-Every worktree links `AGENTS.md` and `AGENT-INSTRUCTIONS` back to the root. The links are listed in the project repository's `info/exclude`, so they never enter the project history, and every instruction path resolves the same way from every worktree.
+Every worktree links `AGENTS.md` and `AGENT-INSTRUCTIONS` back to the root, so each worktree uses the workspace's own bootstrap and instruction tree. The links are listed in the project repository's `info/exclude`, so they never enter the project history, and every instruction path resolves the same way from every worktree.
 
-The root is a Git repository of its own that tracks the instruction tree minus its links. The workflow plugin commits it without anyone committing the plans, and a plan file never conflicts between branches because it never lives on one. A finished session round that left the root changed counts toward a batch, and the plugin commits once the batch reaches `commit_every_rounds` in `LOCAL/workspace.json`. A round that creates a plan folder, archives a plan folder, adds a phase file or moves a phase file to `phases/done/` commits at once, whatever the session's role, and the comparison with Git HEAD keeps that trigger after a service restart. `/plan-new` commits the plan folder it creates at once. A round that changed nothing does not count.
+The root is a Git repository of its own that tracks the instruction tree minus its links and the root `AGENTS.md`. The workflow plugin commits it without anyone committing the plans, and a plan file never conflicts between branches because it never lives on one. A finished session round that left the root changed counts toward a batch, and the plugin commits once the batch reaches `commit_every_rounds` in `LOCAL/workspace.json`. A round that creates a plan folder, archives a plan folder, adds a phase file or moves a phase file to `phases/done/` commits at once, whatever the session's role, and the comparison with Git HEAD keeps that trigger after a service restart. `/plan-new` commits the plan folder it creates at once. A round that changed nothing does not count.
 
 ## Roles and sessions
 

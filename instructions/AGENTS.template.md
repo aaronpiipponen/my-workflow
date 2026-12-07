@@ -1,5 +1,7 @@
 # AGENTS.md - agent bootstrap
 
+This is the workspace's own copy of the workflow's `AGENTS.template.md`. Customize it for this workspace; later changes to the template do not reach this copy.
+
 ## The one rule that matters most
 
 *NEVER* blindly trust built infrastructure or documents. This repository is new and

@@ -4,31 +4,34 @@ Usage:
     python setup/setup-workspace.py [workspace]
     python setup/setup-workspace.py --check [workspace]
 
-A workspace root holds the shared instructions, every plan's working state and one Git worktree per
-plan:
+A workspace root holds the shared instructions, the workspace's own bootstrap, every plan's working
+state and one Git worktree per plan:
 
     <workspace>/
       AGENT-INSTRUCTIONS/   shared text (links), LOCAL/ and PLANS/
-      AGENTS.md             link to the shared bootstrap
+      AGENTS.md             the workspace's own bootstrap, copied from AGENTS.template.md
       .opencode/            the workspace's OpenCode config and stamped agents
       project.git/          bare project repository
       <worktree>/           one per branch: main for the release, one per plan
 
 The shared instruction set stays in one place: ``BUILDING/``, ``PLANNING/``, ``SUBAGENTS/``,
-``PUBLISHING/export.py``, ``PLANS/README.md`` and ``AGENTS.md`` become symlinks, so editing one of
-them edits the workflow repository itself. Everything the workspace owns (the plan folders, the
-permission capabilities and the publishing selection) is created here as a real, editable file.
+``PUBLISHING/export.py`` and ``PLANS/README.md`` become symlinks, so editing one of them edits the
+workflow repository itself. Everything the workspace owns (the plan folders, the permission
+capabilities, the publishing selection and its root ``AGENTS.md``, copied here from
+``AGENTS.template.md``) is created here as a real, editable file.
 
 The root is its own Git repository. Its ``.gitignore`` tracks only ``AGENT-INSTRUCTIONS/`` minus the
-links, so the workflow plugin's automatic commits keep the plans' history and never touch the
-project repository or the worktrees. Every worktree of ``project.git`` below the root receives
-``AGENTS.md`` and ``AGENT-INSTRUCTIONS`` as links to the root, listed in the project repository's
-``info/exclude`` so they are never committed. ``/plan-new`` creates a plan's branch and worktree and
-runs this script again to link it; a worktree made by hand with
+links and the root ``AGENTS.md``, so the workflow plugin's automatic commits keep the plans'
+history and never touch the project repository or the worktrees. Every worktree of ``project.git``
+below the root receives ``AGENTS.md`` and ``AGENT-INSTRUCTIONS`` as links to the root, so each
+worktree uses the workspace's own bootstrap and instruction tree; both are listed in the project
+repository's ``info/exclude`` so they are never committed. ``/plan-new`` creates a plan's branch and
+worktree and runs this script again to link it; a worktree made by hand with
 ``git -C project.git worktree add ../<plan> -b <plan> <integration branch>`` needs the same rerun.
 
-Nothing is overwritten. An item that already exists is reported and left alone, and the run exits
-non-zero so a half-configured workspace is visible.
+Nothing is overwritten. An item that already exists is reported and left alone, except a root
+``AGENTS.md`` that is still a link into the workflow repository: setup replaces that link with a
+copy of the template. The run exits non-zero so a half-configured workspace is visible.
 
 ``--check`` verifies the links instead of creating them. It exists because a tool that writes by
 renaming (``sed -i``, an editor's atomic save) replaces a symlink with a regular file, which
@@ -52,7 +55,6 @@ BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.default.json"
 PROJECT = "project.git"
 
 LINK_PATHS = (
-    "AGENTS.md",
     "AGENT-INSTRUCTIONS/BUILDING",
     "AGENT-INSTRUCTIONS/PLANNING",
     "AGENT-INSTRUCTIONS/SUBAGENTS",
@@ -62,11 +64,13 @@ LINK_PATHS = (
     "AGENT-INSTRUCTIONS/PUBLISHING/export.py",
 )
 
-# Track the instruction tree only; the links, the project repository and the worktrees stay out.
+# Track the instruction tree and the root bootstrap; the links, the project repository and the
+# worktrees stay out.
 ROOT_IGNORE = "\n".join(
     [
         "/*",
         "!/.gitignore",
+        "!/AGENTS.md",
         "!/AGENT-INSTRUCTIONS/",
         *(f"/{path}" for path in LINK_PATHS if path.startswith("AGENT-INSTRUCTIONS/")),
         "__pycache__/",
@@ -94,6 +98,7 @@ def plan(root: Path):
     instructions = root / "AGENT-INSTRUCTIONS"
     links = [(root / relative, SHARED / relative.removeprefix("AGENT-INSTRUCTIONS/")) for relative in LINK_PATHS]
     files = [
+        (root / "AGENTS.md", (SHARED / "AGENTS.template.md").read_text(encoding="utf-8")),
         (
             instructions / "PUBLISHING" / "selection.py",
             (SHARED / "PUBLISHING" / "selection.example.py").read_text(encoding="utf-8"),
@@ -137,7 +142,7 @@ def worktrees(root: Path):
 
 
 def worktree_links(root: Path, worktree: Path):
-    return [(worktree / "AGENTS.md", SHARED / "AGENTS.md"), (worktree / "AGENT-INSTRUCTIONS", root / "AGENT-INSTRUCTIONS")]
+    return [(worktree / "AGENTS.md", root / "AGENTS.md"), (worktree / "AGENT-INSTRUCTIONS", root / "AGENT-INSTRUCTIONS")]
 
 
 def create_link(target: Path, source: Path):
@@ -179,6 +184,32 @@ def write_file(target: Path, text: str):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     return "created"
+
+
+def write_bootstrap(root: Path, text: str):
+    """Write the root bootstrap, copying the template over a link into the workflow repository."""
+    target = root / "AGENTS.md"
+    if target.is_symlink():
+        current = os.readlink(target)
+        target.unlink()
+        target.write_text(text, encoding="utf-8")
+        return f"copied (was a link to {current})"
+    return write_file(target, text)
+
+
+def check_bootstrap(root: Path, text: str):
+    """Check the root bootstrap without reading through a link into the workflow repository."""
+    target = root / "AGENTS.md"
+    if target.is_symlink():
+        return "NEEDS (AGENTS.md is a link; rerun setup to copy the template)"
+    if not target.exists():
+        return "missing"
+    content = target.read_text(encoding="utf-8")
+    if not content.strip():
+        return "unused (emptied by the workspace)"
+    if content != text:
+        return "local (owns its own values)"
+    return "ok"
 
 
 def obsolete_links(root: Path, planned):
@@ -301,6 +332,9 @@ def check(root: Path, links, files, stale, trees):
     for target in stale:
         rows.append(("obsolete link (points into the workflow repo)", target))
     for target, text in files:
+        if target == root / "AGENTS.md":
+            rows.append((check_bootstrap(root, text), target))
+            continue
         if not target.exists():
             rows.append(("missing", target))
         elif not target.read_text(encoding="utf-8").strip():
@@ -368,7 +402,8 @@ def apply(root: Path, links, files, stale, trees):
     for target, source in links:
         rows.append((create_link(target, source), target))
     for target, text in files:
-        rows.append((write_file(target, text), target))
+        action = write_bootstrap(root, text) if target == root / "AGENTS.md" else write_file(target, text)
+        rows.append((action, target))
     for target in stale:
         target.unlink()
         rows.append(("removed (obsolete link)", target))
@@ -408,7 +443,7 @@ def main(argv):
         return 2
 
     links, files = plan(root)
-    stale = obsolete_links(root, links)
+    stale = obsolete_links(root, [*links, *files])
     trees = worktrees(root)
     rows = (check if checking else apply)(root, links, files, stale, trees)
 
