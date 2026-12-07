@@ -1,8 +1,9 @@
 // The methods the terminal UI calls and the event the server part emits.
 //
-// `started` fires when `/coordinator-link` starts a coordinator session. `orchestrators` lists a
-// workspace's linked orchestrators for `/orchestrators`, and `orchestratorAction` unlinks,
-// interrupts or archives one of them.
+// `started` fires when `/coordinator-link` starts a coordinator session, naming the session it
+// opened and the linking session that asked for it. `orchestrators` lists a workspace's linked
+// orchestrators for `/orchestrators`, and `orchestratorAction` unlinks, interrupts or archives one
+// of them.
 const directoryInput = {
   type: "object",
   properties: { directory: { type: "string" } },
@@ -70,8 +71,9 @@ export const Coordinator = {
         type: "object",
         properties: {
           sessionID: { type: "string" },
+          from: { type: "string" },
         },
-        required: ["sessionID"],
+        required: ["sessionID", "from"],
         additionalProperties: false,
       },
     },

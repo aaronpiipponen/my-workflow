@@ -238,6 +238,7 @@ export default {
     const refusedShell = async (event) => {
       const command = event.input?.command
       if (typeof command !== "string" || !command.trim()) return
+      // The session's own directory names its workspace, whichever location's instance runs this.
       const session = await info(event.sessionID)
       const directory = session?.location?.directory
       const root = directory && rootOf(directory)
@@ -245,14 +246,17 @@ export default {
       // A checkout of the workflow repository itself has an instruction tree but is no workspace.
       if (!existsSync(path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"))) return
       const locked = readSettings(root).locked_commands ?? {}
-      if (!Object.keys(locked).length) return
+      // Only a command a lock guards pays for the ancestor walk and the abandoned-lock cleanup.
+      const matched = Object.entries(locked).filter(([, entry]) =>
+        entry.shell.some((pattern) => new RegExp(pattern).test(command)),
+      )
+      if (!matched.length) return
       const ancestors = []
       for (let parent = session?.parentID; parent; parent = (await info(parent))?.parentID) ancestors.push(parent)
       await releaseAbandoned(root)
       const locks = readLocks(root)
       const refused = []
-      for (const [resource, entry] of Object.entries(locked)) {
-        if (!entry.shell.some((pattern) => new RegExp(pattern).test(command))) continue
+      for (const [resource, entry] of matched) {
         const held = locks.find((lock) => lock.resource === resource)
         if (held && (held.holder === event.sessionID || ancestors.includes(held.holder))) continue
         if (held) {
@@ -465,7 +469,7 @@ export default {
         coordinator,
         [...intro, `LINKED ${plan} (orchestrator session ${sessionID})`, planSnapshot(root, plan), `Armed holds:\n${describeHolds(readHolds(root))}`].join("\n\n"),
       )
-      if (started && rpc?.events?.emit) await rpc.events.emit("started", { sessionID: coordinator })
+      if (started && rpc?.events?.emit) await rpc.events.emit("started", { sessionID: coordinator, from: sessionID })
       return `Linked plan ${plan} to the coordinator (session ${coordinator}${started ? ", started now" : ""}).`
     }
 
@@ -1298,7 +1302,7 @@ export default {
             if (isUserTestLock(held)) {
               throw new Error(`"${resource}" belongs to user test ${held.userTest}; only the run's success or cancel releases it`)
             }
-            const ancestors = []
+            let byAncestor = false
             if (held && held.holder !== sessionID) {
               const holder = await existing(held.holder)
               if (!holder) throw new Error(`the holder of "${resource}" is gone`)
@@ -1313,11 +1317,11 @@ export default {
               if (!ancestor || ancestor.id !== sessionID) {
                 throw new Error(`"${resource}" is held by an inactive descendant; only its lowest active ancestor may release it`)
               }
-              ancestors.push(sessionID)
+              byAncestor = true
             }
             const waiters = held ? await liveWaiters(held) : []
             const next = waiters.shift() ?? null
-            const { granted } = releaseLock(root, { resource, caller: sessionID, ancestors, next, waiters })
+            const { granted } = releaseLock(root, { resource, caller: sessionID, byAncestor, next, waiters })
             if (!granted) return `Released "${resource}".`
             await grant(granted)
             return `Released "${resource}"; granted to session ${granted.holder}.`

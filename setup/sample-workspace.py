@@ -16,6 +16,7 @@ exit code. The temporary workspace is removed afterwards.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,9 @@ from pathlib import Path
 SETUP = Path(__file__).resolve().parent
 WORKFLOW = SETUP.parent
 TEMPLATES = SETUP / "local.example"
+
+sys.path.insert(0, str(WORKFLOW / "AGENT-INSTRUCTIONS" / "SUBAGENTS"))
+from gen_agents import TOOL_GROUPS  # noqa: E402
 
 # The rules slot is bound by section number, so a filled copy keeps those headings and adds the
 # unnumbered remainder as one title-addressed section.
@@ -68,23 +72,12 @@ DENY_TOOLS = (
     "lock_list",
     "phase_subagent",
     "phase_new",
-    "user_test",
     "shell",
     "browser",
     "execute",
 )
-# The visual browser tools the tester reaches.
-BROWSER_TOOLS = (
-    "tester_browser_navigate",
-    "tester_browser_click",
-    "tester_browser_type",
-    "tester_browser_screenshot",
-    "tester_browser_text",
-    "tester_browser_key",
-    "tester_browser_scroll",
-    "tester_browser_back",
-    "tester_browser_upload",
-)
+# The visual browser tools the tester reaches, from the generator's one tool group.
+BROWSER_TOOLS = TOOL_GROUPS["tester_browser_*"]
 
 
 def run(*args: str, cwd: Path) -> subprocess.CompletedProcess:
@@ -135,11 +128,33 @@ def fill(workspace: Path) -> None:
     for placeholder, value in PLACEHOLDERS:
         workflow = workflow.replace(placeholder, value)
     (local / "workflow.toml").write_text(workflow, encoding="utf-8")
-    (local / "workspace.json").write_text("{}\n", encoding="utf-8")
-    (local / "user-test.json").write_text(
-        json.dumps({"base_url": "http://localhost:8080", "max_pairs": 2, "min_free_gib": 0.5, "locks": []}, indent=2) + "\n",
-        encoding="utf-8",
+    workspace_settings = json.loads((TEMPLATES / "workspace.json").read_text(encoding="utf-8"))
+    workspace_settings["docs_root"] = "docs"
+    workspace_settings["docs_private"] = "docs/private"
+    (local / "workspace.json").write_text(json.dumps(workspace_settings, indent=2) + "\n", encoding="utf-8")
+    tester_settings = json.loads((TEMPLATES / "user-test.json").read_text(encoding="utf-8"))
+    tester_settings["base_url"] = "http://localhost:8080"
+    (local / "user-test.json").write_text(json.dumps(tester_settings, indent=2) + "\n", encoding="utf-8")
+
+
+def validate_settings(workspace: Path) -> str | None:
+    """Run the settings readers over the sample root; return their error text, or None."""
+    settings = WORKFLOW / "plugins" / "shared" / "settings.js"
+    script = (
+        f"import {{ readSettings, readUserTestConfig }} from {json.dumps(settings.as_uri())};\n"
+        "readSettings(process.env.SAMPLE_ROOT);\n"
+        "readUserTestConfig(process.env.SAMPLE_ROOT);\n"
     )
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=WORKFLOW,
+        env={**os.environ, "SAMPLE_ROOT": str(workspace)},
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode == 0:
+        return None
+    return (result.stderr or result.stdout).strip()
 
 
 def main() -> int:
@@ -166,6 +181,11 @@ def sample() -> int:
             print("sample-workspace: the setup itself failed", file=sys.stderr)
             return created.returncode
         fill(workspace)
+        invalid = validate_settings(workspace)
+        if invalid:
+            print(invalid, file=sys.stderr)
+            print("sample-workspace: the sample settings do not validate", file=sys.stderr)
+            return 1
         stamped = run("AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py", cwd=workspace)
         if stamped.returncode != 0:
             sys.stderr.write(stamped.stdout + stamped.stderr)

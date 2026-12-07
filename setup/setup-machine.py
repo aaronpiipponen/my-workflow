@@ -66,6 +66,10 @@ PLUGINS = {
     },
 }
 
+# The browser plugin's Playwright dependency, which its package manager install provides.
+PLAYWRIGHT = ROOT / "plugins" / "browser" / "node_modules" / "playwright"
+PLAYWRIGHT_INSTALL = "npm install --prefix plugins/browser && npx --prefix plugins/browser playwright install chromium"
+
 
 def entry(plugin):
     if "option" not in plugin:
@@ -104,6 +108,13 @@ def main(argv):
             else:
                 problems.append(f"{name}: no {plugin['example'].name} to copy from")
 
+    if not PLAYWRIGHT.exists():
+        line = f"browser: {PLAYWRIGHT.relative_to(ROOT)} is missing; run {PLAYWRIGHT_INSTALL}"
+        if checking:
+            problems.append(line)
+        else:
+            print(f"NEEDS    {line}")
+
     if checking and not GLOBAL_CONFIG.exists():
         problems.append(f"{GLOBAL_CONFIG} is missing")
     if problems:
@@ -121,8 +132,6 @@ def main(argv):
             print(f"ABORT    {GLOBAL_CONFIG} is not plain JSON ({error}); edit it by hand", file=sys.stderr)
             return 1
     else:
-        if checking:
-            return 0
         config = {"$schema": "https://opencode.ai/config.json"}
 
     # The workflow plugin registers the procedure skills with the shared text they carry. A skills

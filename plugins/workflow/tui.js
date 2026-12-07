@@ -36,6 +36,7 @@ async function planNew(context, kind) {
   try {
     const result = await context.client.rpc(Workflow).planNew({ directory, name: name.trim(), kind }, { location: { directory } })
     context.ui.toast.show({ message: result.message })
+    if (result.sessionID) context.ui.router.navigate({ type: "session", sessionID: result.sessionID })
   } catch (error) {
     context.ui.toast.show({ message: `/${shadow ? "shadow-plan" : "plan-new"} failed: ${error?.message ?? error}` })
   }
@@ -85,10 +86,13 @@ export default {
         context.ui.toast.show({ message: `/${command} ${plan} failed: ${error?.message ?? error}` })
       }
     })
-    // The command starts its plan or release in a new session; open it here.
+    // The command starts its plan or release in a new session, and only the terminal showing the
+    // session that ran it opens it here.
     const started = context.client.rpc(Workflow).events.on("started", (event) => {
-      const sessionID = event?.data?.sessionID
-      if (sessionID) context.ui.router.navigate({ type: "session", sessionID })
+      const { sessionID, from } = event?.data ?? {}
+      const route = context.ui.router.current()
+      if (!sessionID || route?.type !== "session" || route.sessionID !== from) return
+      context.ui.router.navigate({ type: "session", sessionID })
     })
     // Only the terminal showing the session a notice is about shows it.
     const notices = context.client.rpc(Workflow).events.on("notice", (event) => {

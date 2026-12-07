@@ -27,6 +27,9 @@ export function readSettings(root) {
     if (typeof settings[key] !== "string" || !settings[key].trim() || path.isAbsolute(settings[key])) {
       throw new Error(`${file}: "${key}" must name a directory relative to the checkout`)
     }
+    if (settings[key].split(/[\\/]/).includes("..")) {
+      throw new Error(`${file}: "${key}" must not contain a ".." segment`)
+    }
     settings[key] = settings[key].replace(/\/+$/, "")
   }
   if (!settings.docs_private.startsWith(`${settings.docs_root}/`)) {
@@ -85,6 +88,9 @@ export function readSettings(root) {
   }
   if (!Array.isArray(gate.shell)) throw new Error(`${file}: "approval_gate"."shell" must be a list of patterns`)
   for (const pattern of gate.shell) {
+    if (typeof pattern !== "string" || !pattern.trim()) {
+      throw new Error(`${file}: "approval_gate" has an empty shell pattern`)
+    }
     try {
       new RegExp(pattern)
     } catch (error) {

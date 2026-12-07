@@ -8,6 +8,7 @@ import { checker, commandCapture, eventStream, gitIn, rpcCapture, sessionCapture
 import plugin, {
   commitRoot,
   entriesFor,
+  hiddenBuildTools,
   isInstructionPath,
   isPathPrefix,
   renderCommand,
@@ -75,6 +76,7 @@ function workspace(shape = {}) {
   const files = {
     "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md": RULES,
     "AGENT-INSTRUCTIONS/BUILDING/VERIFICATION-COMMITS-DEPLOY.md": "verification rules\n",
+    "AGENT-INSTRUCTIONS/PLANS/demo/full-plan.md": "# demo\n",
     "AGENT-INSTRUCTIONS/PLANS/demo/scope.md": "current scope\n",
     "AGENT-INSTRUCTIONS/PLANNING/phase-template.md": TEMPLATE,
     "AGENT-INSTRUCTIONS/LOCAL/workspace.json": JSON.stringify({
@@ -268,6 +270,21 @@ const hideRelease = await run("hide-release", "build", roots.main, { hold_arm: {
 check(
   "hides the hold, channel and planning tools from a release",
   !hideRelease.tools.hold_arm && !hideRelease.tools.channel_send && !hideRelease.tools.phase_new && hideRelease.tools.lock_take,
+)
+await ctx.storage.set("role/hide-shadow", "shadow-implementer")
+const hideShadow = await run("hide-shadow", "build", roots.main, {
+  hold_arm: {},
+  channel_send: {},
+  phase_new: {},
+  lock_take: {},
+})
+check(
+  "a shadow implementer build session hides the coordination tools",
+  hiddenBuildTools("shadow-implementer") === hiddenBuildTools() &&
+    !hideShadow.tools.hold_arm &&
+    !hideShadow.tools.channel_send &&
+    !hideShadow.tools.phase_new &&
+    hideShadow.tools.lock_take,
 )
 const hideTester = await run("hide-tester", "user-tester", roots.main, { tester_browser_text: {} })
 check("keeps the visual browser tools for a tester", hideTester.tools.tester_browser_text)
@@ -570,6 +587,22 @@ try {
 }
 check("phase_new refuses to overwrite an existing phase", duplicateThrew)
 
+const refusesPhase = async (input) => {
+  try {
+    await phaseTool.execute(input, { sessionID: "s7", messageID: "m3", id: "t3" })
+    return false
+  } catch {
+    return true
+  }
+}
+check(
+  "phase_new refuses a plan or id that is not one path segment, a missing plan and an empty title slug",
+  (await refusesPhase({ plan: "../x", id: "P2", title: "T" })) &&
+    (await refusesPhase({ plan: "demo", id: "a/b", title: "T" })) &&
+    (await refusesPhase({ plan: "nope", id: "P2", title: "T" })) &&
+    (await refusesPhase({ plan: "demo", id: "P2", title: "!!!" })),
+)
+
 // The humanizer starts only on a clean checkout, and /humanize records a named file.
 {
   const root = workspace()
@@ -797,9 +830,10 @@ check("phase_new refuses to overwrite an existing phase", duplicateThrew)
   const output = execFileSync(humanizedTool, ["--prune"], { cwd: plan, encoding: "utf8" })
   const pruned = readRecord(root)
   check(
-    "the humanized record keeps both versions of a page and --prune drops hashes no checkout still has",
+    "the humanized record keeps both versions of a page, treats a code fence as one paragraph, and --prune drops hashes no checkout still has",
     grown["docs/page.md"].length === alphaHashes.length + betaHashes.length &&
       grown["note.md"] === undefined &&
+      paragraphs("```\n\n```js\n\n```\n").length === 1 &&
       pruned["docs/page.md"].length === alphaHashes.length &&
       alphaHashes.every((hash) => pruned["docs/page.md"].includes(hash)) &&
       betaHashes.every((hash) => !pruned["docs/page.md"].includes(hash)) &&
@@ -902,7 +936,7 @@ check(
 )
 check("/plan sends the rest of the words to the new session", last().text === "Act as plan orchestrator. This plan: build the thing")
 check("/plan records the plan role on the new session and leaves the root chat alone", spaced.captured.metadata.get("new-1")?.workflowRole === "plan" && !spaced.captured.metadata.get("p1"))
-check("/plan opens the new session", spaced.captured.events.at(-1)?.name === "started" && spaced.captured.events.at(-1).data.sessionID === "new-1")
+check("/plan opens the new session", spaced.captured.events.at(-1)?.name === "started" && spaced.captured.events.at(-1).data.sessionID === "new-1" && spaced.captured.events.at(-1).data.from === "p1")
 check("/plan's new session runs on the workspace's plan model", JSON.stringify(spaced.captured.models.get("new-1")) === JSON.stringify({ providerID: "prov", id: "plan-model", variant: "high" }))
 const secondPlan = await runCommand(planCommand, "new-1", "more")
 check("/plan refuses a session that already runs a role with a toast", secondPlan === null && spaced.captured.created === 1 && lastNotice().startsWith("/plan failed:"))
@@ -965,6 +999,7 @@ check("/release refuses a worktree that is neither with a toast", random === nul
 
 // /shadow-plan: the filled one-phase templates, the workspace's own fence, and the working session.
 writeFileSync(path.join(space, "AGENT-INSTRUCTIONS", "LOCAL", "shadow-scope.md"), "## This workspace's shadow plan rules\n\nNever edit TODO.md.\n")
+const eventsBeforeShadow = spaced.captured.events.length
 const shadowMade = await spaced.captured.rpc.planNew({ directory: space, name: "shadow-x", kind: "shadow" })
 const shadowPlan = (file) => readFileSync(path.join(space, "AGENT-INSTRUCTIONS", "PLANS", "shadow-x", file), "utf8")
 check("shadow-plan creates the plan and its session", existsSync(path.join(space, "AGENT-INSTRUCTIONS", "PLANS", "shadow-x", "full-plan.md")), shadowMade.message)
@@ -972,9 +1007,10 @@ check("shadow-plan writes one active cleanup phase", /\| S1 \| [^|]+ \| active \
 check("shadow-plan appends the workspace's own fence to the scope", shadowPlan("scope.md").includes("`shadow-x`") && shadowPlan("scope.md").trimEnd().endsWith("Never edit TODO.md."))
 check(
   "shadow-plan opens a shadow implementer session in the worktree",
-  spaced.captured.directories.get(`new-${spaced.captured.created}`) === path.join(space, "shadow-x") &&
-    spaced.captured.metadata.get(`new-${spaced.captured.created}`)?.workflowRole === "shadow-implementer" &&
-    spaced.captured.events.at(-1)?.name === "started",
+  shadowMade.sessionID === `new-${spaced.captured.created}` &&
+    spaced.captured.directories.get(shadowMade.sessionID) === path.join(space, "shadow-x") &&
+    spaced.captured.metadata.get(shadowMade.sessionID)?.workflowRole === "shadow-implementer" &&
+    !spaced.captured.events.slice(eventsBeforeShadow).some((event) => event.name === "started"),
 )
 check("shadow-plan's session runs on the shadow model", JSON.stringify(spaced.captured.models.get(`new-${spaced.captured.created}`)) === JSON.stringify({ providerID: "prov", id: "shadow-model", variant: "low" }))
 writeFileSync(modelsFile, JSON.stringify({ agents: {}, sessions: { plan: sessionModels.plan, release: sessionModels.release } }))

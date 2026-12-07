@@ -1,7 +1,7 @@
 ---
 description: Run one user story against the product and write its report. Explores the product through the tools it is given, never reads or edits project files, writes only its own report beside the story, and records steps, pass or fail, bugs, improvements and what works well.
 mode: all
-deny-tools: read, glob, grep, webfetch, websearch, skill, subagent, subagent_foreground, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, user_test, shell, browser, execute
+deny-tools: read, glob, grep, webfetch, websearch, skill, subagent, subagent_foreground, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, shell, browser, execute
 allow-tools: tester_browser_navigate, tester_browser_click, tester_browser_type, tester_browser_screenshot, tester_browser_text, tester_browser_key, tester_browser_scroll, tester_browser_back, tester_browser_upload
 write: user-test-reports
 ---

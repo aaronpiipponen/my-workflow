@@ -65,13 +65,10 @@ export default {
       }))
     }
     const started = context.client.rpc(Coordinator).events.on("started", (event) => {
-      const sessionID = event?.data?.sessionID
-      if (!sessionID) return
-      // Only the terminal showing the linking session's workspace follows the event.
+      const { sessionID, from } = event?.data ?? {}
       const route = context.ui.router.current()
-      const current = route?.type === "session" ? context.data.session.get(route.sessionID) : undefined
-      const directory = current?.location?.directory ?? context.location.directory
-      if (event.location?.directory && event.location.directory !== directory) return
+      // Only the terminal showing the linking session follows the event.
+      if (!sessionID || route?.type !== "session" || route.sessionID !== from) return
       context.ui.router.navigate({ type: "session", sessionID })
     })
     // Only the terminal showing the session a notice is about shows it.

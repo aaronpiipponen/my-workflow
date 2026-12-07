@@ -34,9 +34,12 @@ const CONFIG_NAMES = new Set(["opencode.json", "opencode.jsonc", "config.json"])
 const AGENT_DIRS = ["agent", "agents"]
 const MODE_DIRS = ["mode", "modes"]
 const STATE = Symbol.for("opencode.config-reload.v2.state")
-// Bump when a change to the state shape makes a previous load's state unsafe to read.
-const STATE_VERSION = 2
+// Bump when the state's shape or its watchers' behavior changes: a reused state keeps the previous
+// build's watcher callbacks.
+const STATE_VERSION = 3
 const DEBOUNCE_MS = 500
+// The longest a run of events may keep delaying the reload past its first pending event.
+const MAX_WAIT_MS = 5000
 
 function configDir() {
   if (process.env.XDG_CONFIG_HOME) return path.join(process.env.XDG_CONFIG_HOME, "opencode")
@@ -50,7 +53,7 @@ function isConfigEvent(name) {
 }
 
 function isMarkdownEvent(name) {
-  return name.endsWith(".md") || name.endsWith(".tmp")
+  return name.endsWith(".md") || name.endsWith(".md.tmp")
 }
 
 function createState() {
@@ -58,6 +61,7 @@ function createState() {
     contexts: new Set(),
     watchers: [],
     timer: null,
+    firstPending: null,
     pending: { config: false, agents: false },
     running: false,
     queued: false,
@@ -98,11 +102,15 @@ function createState() {
 
   const schedule = (kind) => {
     state.pending[kind] = true
+    const now = Date.now()
+    if (state.firstPending == null) state.firstPending = now
     if (state.timer) clearTimeout(state.timer)
+    const wait = Math.max(0, Math.min(DEBOUNCE_MS, state.firstPending + MAX_WAIT_MS - now))
     state.timer = setTimeout(() => {
       state.timer = null
+      state.firstPending = null
       void apply()
-    }, DEBOUNCE_MS)
+    }, wait)
   }
 
   const watchDir = (target, accept, kind) => {
@@ -130,9 +138,9 @@ function createState() {
 }
 
 // The service reloads this plugin whenever its files change, so a previous build's state is still
-// there. Its live contexts and watchers must not be reused: the contexts belong to disposed
-// locations and an old watcher keeps calling the old build's callbacks. Only a state of the shape
-// this code expects is kept as it is; anything else is closed and rebuilt.
+// there. A state of the same version is reused as it is, so its live contexts and watchers survive
+// the reload. Any other version is closed and rebuilt: its contexts belong to disposed locations and
+// an old watcher keeps calling the old build's callbacks.
 function processState() {
   const previous = globalThis[STATE]
   if (

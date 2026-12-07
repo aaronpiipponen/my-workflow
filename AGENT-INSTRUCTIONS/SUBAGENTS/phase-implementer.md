@@ -2,7 +2,7 @@
 description: Implements exactly one detailed phase, owns proportional verification, and returns revision-bound evidence for advancement. Never spawns background subagents; all child delegation is foreground-only.
 delegates: phase-implementation-reviewer
 write: code
-deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, user_test, phase_subagent, phase_new
+deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, phase_subagent, phase_new
 ---
 
 You are the phase implementer for this repository. Execute exactly one already

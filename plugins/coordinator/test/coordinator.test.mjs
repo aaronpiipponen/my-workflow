@@ -249,7 +249,6 @@ check(
   a.commands["coordinator-link"] &&
     a.commands["user-test"] &&
     a.commands["tester-close"] &&
-    !a.tools.user_test &&
     ["phase_subagent", "hold_arm", "hold_release", "channel_open", "channel_send", "channel_notify", "channel_close", "lock_take", "lock_release", "lock_list"].every((name) => a.tools[name]),
 )
 check(
@@ -287,7 +286,7 @@ await a.commands["coordinator-link"].execute({ sessionID: "orch-a" })
 const coordinator = readLinks(root).coordinator
 check("the first link starts a coordinator in the root", sessions.get(coordinator)?.agent === "coordinator" && sessions.get(coordinator).location.directory === root)
 check("the coordinator starts on its configured model", JSON.stringify(sessions.get(coordinator)?.model) === JSON.stringify({ providerID: "prov", id: "coordinator-model", variant: "low" }))
-check("the terminal UI is told to open it", emitted.some((event) => event.name === "started" && event.data.sessionID === coordinator))
+check("the terminal UI is told to open it", emitted.some((event) => event.name === "started" && event.data.sessionID === coordinator && event.data.from === "orch-a"))
 const linkedMessage = prompts.at(-1)
 check(
   "the coordinator receives the plan, its touched files and the integration branch",
@@ -579,8 +578,25 @@ check("lists no locks afterwards", (await a.call("lock_list", {}, "orch-a")) ===
 
 // Locked shell commands and the queue.
 const shell = (sessionID, command) => a.start(sessionID, { command }, "shell")
+// A command no lock guards skips the ancestor walk and the abandoned-lock cleanup: a lock whose
+// holder session ended stays until a guarded command or a lock tool runs the cleanup.
+session("hold-gone", "plan-c")
+await a.call("lock_take", { resource: "worker", reason: "left behind" }, "hold-gone")
+sessions.delete("hold-gone")
+const unguarded = await shell("orch-a", "echo hello")
+const keptAfterUnguarded = readLocks(root).some((lock) => lock.resource === "worker" && lock.holder === "hold-gone")
+await a.call("lock_list", {}, "orch-a")
+check(
+  "a shell command that matches no locked pattern runs no abandoned-lock cleanup",
+  unguarded === null && keptAfterUnguarded && !readLocks(root).some((lock) => lock.resource === "worker"),
+)
 session("repo-a", "repo")
-check("allows a shell command in a workflow checkout that is no workspace", (await shell("repo-a", "deploy-private-instance")) === null)
+const repoInstance = await setup("repo")
+check(
+  "allows a shell command in a workflow checkout that is no workspace",
+  (await repoInstance.start("repo-a", { command: "deploy-private-instance" }, "shell")) === null,
+)
+repoInstance.dispose()
 const refuses = (await shell("orch-a", "deploy-private-instance --now")) ?? ""
 check("refuses a locked command while both locks are free", refuses.includes('lock_take "private instance"') && refuses.includes('lock_take "worker"'))
 await a.call("lock_take", { resource: "private instance", reason: "deploy a" }, "orch-a")

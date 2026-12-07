@@ -19,6 +19,28 @@ export function readLocks(root) {
   return locks
 }
 
+/** Validate a lock request against the workspace settings. */
+function validateLock(root, resource, reason) {
+  const { resources } = readSettings(root)
+  if (!resources.includes(resource)) {
+    throw new Error(`unknown resource "${resource}"; the workspace names: ${resources.join(", ") || "none"}`)
+  }
+  if (!reason?.trim()) throw new Error("a lock needs a reason")
+}
+
+/** Build the record of a newly taken lock. */
+function newLock({ resource, holder, plan, reason, now, userTest = null }) {
+  return {
+    resource,
+    holder,
+    plan: plan ?? null,
+    reason: reason.trim(),
+    since: now.toISOString(),
+    holderSince: now.toISOString(),
+    ...(userTest ? { userTest } : {}),
+  }
+}
+
 /**
  * Take a lock, or fail naming the current holder. Taking a lock one already holds is a no-op, and so
  * is taking a lock one of the caller's ancestors holds (`ancestors`, parent first): a child works
@@ -26,11 +48,7 @@ export function readLocks(root) {
  * session.
  */
 export function takeLock(root, { resource, holder, ancestors = [], plan, reason, userTest = null, now = new Date() }) {
-  const { resources } = readSettings(root)
-  if (!resources.includes(resource)) {
-    throw new Error(`unknown resource "${resource}"; the workspace names: ${resources.join(", ") || "none"}`)
-  }
-  if (!reason?.trim()) throw new Error("a lock needs a reason")
+  validateLock(root, resource, reason)
   const locks = readLocks(root)
   const held = locks.find((lock) => lock.resource === resource)
   if (held?.holder === holder || ancestors.includes(held?.holder)) {
@@ -44,15 +62,7 @@ export function takeLock(root, { resource, holder, ancestors = [], plan, reason,
         `Wait for its release, or queue with lock_request for "${resource}" and continue when it is granted.`,
     )
   }
-  const lock = {
-    resource,
-    holder,
-    plan: plan ?? null,
-    reason: reason.trim(),
-    since: now.toISOString(),
-    holderSince: now.toISOString(),
-    ...(userTest ? { userTest } : {}),
-  }
+  const lock = newLock({ resource, holder, plan, reason, now, userTest })
   writeState(locksFile(root), { locks: [...locks, lock] })
   return lock
 }
@@ -78,22 +88,11 @@ function dropWaiter(root, locks, held, holder) {
  * other holder puts the caller at the end of the lock's FIFO queue.
  */
 export function requestLock(root, { resource, holder, ancestors = [], plan, reason, now = new Date() }) {
-  const { resources } = readSettings(root)
-  if (!resources.includes(resource)) {
-    throw new Error(`unknown resource "${resource}"; the workspace names: ${resources.join(", ") || "none"}`)
-  }
-  if (!reason?.trim()) throw new Error("a lock needs a reason")
+  validateLock(root, resource, reason)
   const locks = readLocks(root)
   const held = locks.find((lock) => lock.resource === resource)
   if (!held) {
-    const lock = {
-      resource,
-      holder,
-      plan: plan ?? null,
-      reason: reason.trim(),
-      since: now.toISOString(),
-      holderSince: now.toISOString(),
-    }
+    const lock = newLock({ resource, holder, plan, reason, now })
     writeState(locksFile(root), { locks: [...locks, lock] })
     return { kind: "taken", lock }
   }
@@ -111,18 +110,18 @@ export function requestLock(root, { resource, holder, ancestors = [], plan, reas
 }
 
 /**
- * Release a lock; only its holder or one of the holder's ancestors may.
+ * Release a lock. The holder may release it, and `byAncestor` lets its lowest active ancestor
+ * release it after the caller checked that relationship.
  *
- * `ancestors` lists the holder's parents, nearest first. `next` is the waiter that takes the lock
- * next, and `waiters` the live queue behind it. `now` starts the granted holder's reminder
- * interval and records it in `holderSince`; `since` stays the original lock's start. Without a
- * next waiter the lock is removed.
+ * `next` is the waiter that takes the lock next, and `waiters` the live queue behind it. `now` starts
+ * the granted holder's reminder interval and records it in `holderSince`; `since` stays the original
+ * lock's start. Without a next waiter the lock is removed.
  */
-export function releaseLock(root, { resource, caller, ancestors = [], next = null, waiters = [], now = new Date() }) {
+export function releaseLock(root, { resource, caller, byAncestor = false, next = null, waiters = [], now = new Date() }) {
   const locks = readLocks(root)
   const held = locks.find((lock) => lock.resource === resource)
   if (!held) throw new Error(`"${resource}" is not locked`)
-  if (held.holder !== caller && !ancestors.includes(caller)) {
+  if (held.holder !== caller && !byAncestor) {
     throw new Error(`"${resource}" is locked by session ${held.holder}; only it or one of its ancestors may release it`)
   }
   if (!next) {

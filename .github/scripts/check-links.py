@@ -1,6 +1,6 @@
 """Fail on a repository link or heading anchor that does not resolve.
 
-Every tracked Markdown page is checked, not only the README and `docs/`. Two kinds of page are
+Every Markdown file Git tracks is checked, not only the README and `docs/`. Two kinds of page are
 excluded on purpose:
 
 - **Submodules.** `plugins/shadow-orchestrator` and `plugins/opencode-keepalive` are separate
@@ -11,10 +11,12 @@ excluded on purpose:
   it is stored.
 
 A relative link is resolved from the page that makes it; a root-absolute link from the repository
-root. An anchor is checked only when its page is Markdown reachable here.
+root. An anchor is checked only when its page is Markdown reachable here. A heading that repeats on
+one page gets GitHub's `-1`, `-2` suffix in document order, and the anchor check uses that name.
 """
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -44,9 +46,12 @@ def is_submodule(path: Path) -> bool:
 
 def pages():
     """Every tracked Markdown page this repository's own links can be checked in."""
+    listed = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "*.md"], check=True, capture_output=True, text=True
+    ).stdout
     return [
         page
-        for page in sorted(ROOT.rglob("*.md"))
+        for page in (ROOT / line for line in listed.splitlines())
         if not SKIP_PARTS.intersection(page.parts)
         and not is_submodule(page)
         and page not in TEMPLATES
@@ -61,11 +66,16 @@ def slug(text):
 
 
 def anchors(page: Path, cache: dict):
-    """Return every heading anchor on one page."""
+    """Return every heading anchor on one page, with GitHub's suffix on a repeated heading."""
     if page not in cache:
-        cache[page] = {
-            slug(match.group(2)) for match in HEADING.finditer(page.read_text(encoding="utf-8"))
-        }
+        seen = {}
+        found = set()
+        for match in HEADING.finditer(page.read_text(encoding="utf-8")):
+            base = slug(match.group(2))
+            count = seen.get(base, 0)
+            found.add(base if count == 0 else f"{base}-{count}")
+            seen[base] = count + 1
+        cache[page] = found
     return cache[page]
 
 

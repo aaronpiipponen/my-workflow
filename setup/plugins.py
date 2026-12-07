@@ -38,7 +38,12 @@ def write_config(config, path, existed):
 def switch(state, path=GLOBAL_CONFIG):
     """Deny or allow again every plugin entry that loads from this repository."""
     try:
-        config = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        print(f"ABORT    {path} is missing; run setup/setup-machine.py to create it", file=sys.stderr)
+        return 1
+    try:
+        config = json.loads(text)
     except json.JSONDecodeError as error:
         print(f"ABORT    {path} is not plain JSON ({error}); edit it by hand", file=sys.stderr)
         return 1

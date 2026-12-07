@@ -1,9 +1,8 @@
 // Track which Markdown paragraphs a documentation readability pass has rewritten.
 //
 // A paragraph is a block separated from the next by a blank line, and a fenced code block is one
-// paragraph whatever blank lines it holds. A record maps a documentation path to the hashes of the
-// paragraphs a humanizer pass wrote, so the humanizer tool and the documentation checker read the
-// same set.
+// paragraph whatever blank lines it holds. A record maps a documentation path to every paragraph
+// hash ever recorded for it; it grows at each humanizer round end and only a prune drops hashes.
 
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
@@ -34,13 +33,14 @@ export function paragraphs(text) {
     const marker = /^\s*(`{3,}|~{3,})/.exec(line)
     if (fence !== null) {
       current.lines.push(line)
-      if (marker && marker[1][0] === fence) fence = null
+      const close = /^\s*(`{3,}|~{3,})\s*$/.exec(line)
+      if (close && close[1][0] === fence.char && close[1].length >= fence.length) fence = null
       continue
     }
     if (marker) {
       if (current === null) current = { start: index + 1, lines: [] }
       current.lines.push(line)
-      fence = marker[1][0]
+      fence = { char: marker[1][0], length: marker[1].length }
       continue
     }
     if (!line.trim()) {

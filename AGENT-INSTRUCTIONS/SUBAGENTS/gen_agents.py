@@ -5,7 +5,8 @@ workflow repository) and ``AGENT-INSTRUCTIONS/LOCAL/roles/<name>.md`` (roles a w
 for itself). Model assignments live in the workspace's ``AGENT-INSTRUCTIONS/LOCAL/models.json``. Permission patterns live in ``LOCAL/workflow.toml`` as named capabilities; a role
 names a capability and the generator expands it, including each pattern's absolute forms in the
 workspace root and in every worktree. A role that names the tools it never uses in ``deny-tools``
-gets one deny rule for each, beside the write, shell and subagent capabilities it keeps.
+gets a ``tools: false`` entry for each hidden tool plus ``execute``, and a denied ``execute``
+permission.
 
 The agents are stamped into the workspace root's ``.opencode/agents/``, which OpenCode also reads
 for sessions in the worktrees below it.
@@ -231,8 +232,8 @@ def _write_rules(name, metadata, workflow):
         raise ValueError(f"{name}.md: 'write' is invalid with 'access: read-only'")
     allow, deny = _capability(capability, "write", workflow)
     if allow == ["*"]:
-        # Unrestricted writes take no allow rule, since OpenCode allows the action by default, but
-        # the protected worktrees are still denied.
+        # Unrestricted writes get an explicit allow-all rule for each action, since the last matching
+        # rule wins, and the protected worktrees are denied after it.
         rules = []
         for action in ("edit", "write"):
             rules.extend(_permission_rule(action, "*", "allow"))
@@ -286,7 +287,7 @@ def render_opencode(name, metadata, body, assignment, workflow):
     if mode not in {"primary", "subagent", "all"}:
         raise ValueError(f"{name}.md: unsupported mode '{mode}'")
     frontmatter = [
-        f"description: {metadata['description']}",
+        f"description: {json.dumps(metadata['description'], ensure_ascii=False)}",
         f"mode: {mode}",
         f"model: {model}",
     ]

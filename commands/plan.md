@@ -1,6 +1,5 @@
 ---
 description: Act as the plan orchestrator for a plan, in this chat
-subagent: false
 worktree: plan
 ---
 

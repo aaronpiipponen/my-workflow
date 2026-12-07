@@ -16,7 +16,7 @@ export const Workflow = {
       },
       output: {
         type: "object",
-        properties: { message: { type: "string" } },
+        properties: { message: { type: "string" }, sessionID: { type: "string" } },
         required: ["message"],
         additionalProperties: false,
       },
@@ -26,8 +26,8 @@ export const Workflow = {
     started: {
       schema: {
         type: "object",
-        properties: { sessionID: { type: "string" } },
-        required: ["sessionID"],
+        properties: { sessionID: { type: "string" }, from: { type: "string" } },
+        required: ["sessionID", "from"],
         additionalProperties: false,
       },
     },

@@ -11,8 +11,8 @@
 // `agent-instructions` skill is loaded, holds documentation edits and writes until the
 // `documentation-style` skill and the humanizer tool have run, refuses shell writes to the
 // instruction tree, refuses a humanizer start on a dirty checkout, grows the humanized record at a
-// humanizer's round end, and commits the workspace root every few rounds that changed it. The pure
-// helpers are exported for the test suite.
+// humanizer's round end, and commits the workspace root every few rounds that changed it. The
+// helpers the test suite reads are exported.
 
 import { execFile, execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
@@ -50,21 +50,23 @@ const CHANNEL_TOOLS = ["channel_open", "channel_send", "channel_notify", "channe
 const PHASE_TOOLS = ["phase_subagent", "phase_new"]
 // The workflow tools a build session does not see, by the role it runs.
 const HIDDEN_BUILD_TOOLS = {
-  root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "user_test", "execute"]),
-  plan: new Set([...HOLD_TOOLS, "user_test", "execute"]),
-  release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "user_test", "execute"]),
+  root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
+  plan: new Set([...HOLD_TOOLS, "execute"]),
+  release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
 }
 
 /** The tools a build session with `role` does not see. */
 export function hiddenBuildTools(role) {
-  const row = role === "plan" ? "plan" : role === "release" ? "release" : role ? null : "root"
-  return row ? HIDDEN_BUILD_TOOLS[row] : new Set()
+  if (!role || role === SHADOW_IMPLEMENTER) return HIDDEN_BUILD_TOOLS.root
+  if (role === "plan") return HIDDEN_BUILD_TOOLS.plan
+  if (role === "release") return HIDDEN_BUILD_TOOLS.release
+  throw new Error(`no hidden build tools are defined for role "${role}"`)
 }
 
 const hiddenToolsCache = new Map()
 
 /** The tools a stamped agent's generated `tools:` list hides, read from its agent file. */
-export function hiddenToolsForAgent(root, agent) {
+function hiddenToolsForAgent(root, agent) {
   if (!agent) return new Set()
   const file = path.join(root, ".opencode", "agents", `${agent}.md`)
   if (!existsSync(file)) return new Set()
@@ -270,7 +272,7 @@ function closingParen(command, start) {
 }
 
 /** Return the first path a shell command writes that matches, or null. */
-export function writesPath(command, matches) {
+function writesPath(command, matches) {
   // An unquoted heredoc body expands its substitutions when the shell reads it.
   for (const match of command.matchAll(HEREDOC)) {
     const [, quote, , body] = match
@@ -291,11 +293,6 @@ export function writesPath(command, matches) {
     if (target) return target
   }
   return null
-}
-
-/** Report whether a shell command writes a file in the instruction tree. */
-export function writesInstructions(command) {
-  return writesPath(command, (path) => INSTRUCTION_FILE.test(path)) !== null
 }
 
 /** Report whether a shell command runs the humanizer tool. */
@@ -414,7 +411,7 @@ export function entriesFor(bindings, agent, role) {
 }
 
 /** Split a workflow Markdown file into its flat front matter and its body. */
-export function parseFrontmatter(text, file) {
+function parseFrontmatter(text, file) {
   const match = FRONTMATTER.exec(text)
   if (!match) throw new Error(`${file}: no front matter`)
   const fields = {}
@@ -436,7 +433,7 @@ function docsRefusal(file, needsSkill, needsTool) {
 }
 
 /** Report whether a message holds one of the approval words as a whole word, in any case. */
-export function approves(text, words) {
+function approves(text, words) {
   return new RegExp(`\\b(?:${words.join("|")})\\b`, "i").test(text ?? "")
 }
 
@@ -462,7 +459,7 @@ export function isInstructionPath(file, workspace, workflow, root = workspace) {
 }
 
 /** Read every workflow skill: its front matter, guidance and source file. */
-export function readSkills(workflow) {
+function readSkills(workflow) {
   const root = path.join(workflow, "skills")
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -477,7 +474,7 @@ export function readSkills(workflow) {
 }
 
 /** Report whether a message loaded a skill, as an attachment or a completed tool call. */
-export function loadsSkill(message, id) {
+function loadsSkill(message, id) {
   if (message.type === "skill") return message.skill === id
   if (message.type !== "assistant") return false
   return (message.content ?? []).some(
@@ -490,7 +487,7 @@ export function loadsSkill(message, id) {
 }
 
 /** Return a skill's guidance followed by its source file's text. */
-export function skillContent(skill) {
+function skillContent(skill) {
   const source = readFileSync(skill.sourceFile, "utf8").trim()
   return `${skill.body}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
 }
@@ -500,7 +497,7 @@ export function skillContent(skill) {
  *
  * A path containing `{plan}` names a file of the session's plan; a session without a plan skips it.
  */
-export function loadEntry(workspace, entry, plan = null) {
+function loadEntry(workspace, entry, plan = null) {
   if (entry.file.includes("{plan}") && !plan) return null
   const file = path.resolve(workspace, entry.file.replaceAll("{plan}", plan))
   if (!existsSync(file)) {
@@ -515,7 +512,7 @@ export function loadEntry(workspace, entry, plan = null) {
 }
 
 /** Every tracked or untracked file under the workspace's plan folder, as repository paths. */
-export function planTree(root) {
+function planTree(root) {
   const files = new Set()
   const walk = (directory, prefix) => {
     if (!existsSync(directory)) return
@@ -530,7 +527,7 @@ export function planTree(root) {
 }
 
 /** The files under the plan folder at Git HEAD; an unborn HEAD holds none. */
-export function headPlanTree(root) {
+function headPlanTree(root) {
   try {
     execFileSync("git", ["-C", root, "rev-parse", "--verify", "-q", "HEAD"], { stdio: "ignore" })
   } catch {
@@ -548,7 +545,7 @@ export function headPlanTree(root) {
  * A plan folder added, a plan folder archived, a phase file added and a phase file moved to
  * `done/` each force a root commit. Comparing with HEAD keeps the trigger after a service restart.
  */
-export function planTransitions(root) {
+function planTransitions(root) {
   const head = headPlanTree(root)
   const work = planTree(root)
   const planName = (file) => /^AGENT-INSTRUCTIONS\/PLANS\/([^/]+)\//.exec(file)?.[1] ?? null
@@ -614,7 +611,7 @@ export async function commitRoot(root, message) {
  * validated: a field with the wrong shape is replaced, and the injection snapshots are adopted
  * whenever they validate, because dropping them would rebuild every running session's prompt.
  */
-export function processState() {
+function processState() {
   const previous = globalThis[STATE_KEY]
   const usable = previous?.version === STATE_VERSION
   const next = {
@@ -853,7 +850,6 @@ export default {
       )
     })
 
-    // A rename over a symlink detaches the workspace from the workflow while the text looks right.
     await ctx.permission.hook("evaluate", async (event) => {
       if (EDIT_ACTIONS.has(event.action) || event.action === "shell") {
         const directory = await workspaceOf(event.sessionID)
@@ -891,6 +887,7 @@ export default {
         return
       }
       if (event.action !== "shell") return
+      // A rename over a symlink detaches the workspace from the workflow while the text looks right.
       for (const command of event.resources) {
         const instruction = writesPath(command, (target) => INSTRUCTION_FILE.test(target))
         if (instruction) {
@@ -1017,8 +1014,7 @@ export default {
             const session = await ctx.session.create({ title: `Shadow ${name}`, agent: "build", model, location: { directory: created.worktree } })
             if (!session?.id) throw new Error(`created ${made}, but its working session was not created`)
             await setRole(session.id, SHADOW_IMPLEMENTER)
-            if (rpc?.events?.emit) await rpc.events.emit("started", { sessionID: session.id })
-            return { message: `Created shadow plan ${name}: ${made}. Run /shadow-register in its new session.` }
+            return { message: `Created shadow plan ${name}: ${made}. Run /shadow-register in its new session.`, sessionID: session.id }
           } catch (error) {
             return { message: `/${command} failed: ${error.message}` }
           }
@@ -1098,7 +1094,7 @@ export default {
       await setRole(sessionID, role)
       await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args), delivery })
       log(`started ${role} in ${target.directory} as ${sessionID}`)
-      if (rpc?.events?.emit) await rpc.events.emit("started", { sessionID })
+      if (rpc?.events?.emit) await rpc.events.emit("started", { sessionID, from: sourceID })
       return sessionID
     }
 
@@ -1147,8 +1143,8 @@ export default {
       editor.add({
         name: "workflow-reload",
         description: "Apply workflow instruction edits from disk now, instead of on the next session.",
-        // Only the invoking session's snapshot is dropped: clearing every session's would change the
-        // system prompt of every running session at once and void all of their read caches.
+        // Only the invoking session's injected snapshot is dropped. The skill reload applies to
+        // every session, because the skill registry is shared.
         execute: commandFailure("workflow-reload", async ({ sessionID }) => {
           for (const key of injections.keys()) if (key.startsWith(`${sessionID}|`)) injections.delete(key)
           await ctx.skill.reload()
@@ -1180,10 +1176,10 @@ export default {
           const directory = await workspaceOf(sessionID)
           const root = rootOf(directory)
           if (!root) throw new Error("this session is not in a workspace")
-          const settings = readSettings(root)
+          const workspaceSettings = readSettings(root)
           const absolute = path.resolve(directory, text)
-          if (!insideDocs(absolute, directory, settings.docs_root)) {
-            throw new Error(`${text} is outside the documentation root ${settings.docs_root}`)
+          if (!insideDocs(absolute, directory, workspaceSettings.docs_root)) {
+            throw new Error(`${text} is outside the documentation root ${workspaceSettings.docs_root}`)
           }
           if (!absolute.endsWith(".md")) throw new Error(`${text} is not a Markdown file`)
           if (!existsSync(absolute)) throw new Error(`${text} does not exist`)
@@ -1221,11 +1217,23 @@ export default {
         execute: async (input, context) => {
           const directory = await workspaceOf(context.sessionID)
           if (!governs(directory)) throw new Error("this workspace has no workflow bindings")
+          const segment = (name, value) => {
+            if (typeof value !== "string" || !value || value === "." || value === ".." || /[/\\]/.test(value)) {
+              throw new Error(`"${name}" must be one path segment, not "${value}"`)
+            }
+          }
+          segment("plan", input.plan)
+          segment("id", input.id)
+          const planFile = path.join(directory, "AGENT-INSTRUCTIONS", "PLANS", input.plan, "full-plan.md")
+          if (!existsSync(planFile)) {
+            throw new Error(`${input.plan} has no plan folder: ${path.relative(directory, planFile)} is missing`)
+          }
           const template = path.join(directory, "AGENT-INSTRUCTIONS", "PLANNING", "phase-template.md")
           const slug = input.title
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-|-$/g, "")
+          if (!slug) throw new Error(`the title "${input.title}" has no slug; use letters or digits`)
           const target = path.join(
             directory,
             "AGENT-INSTRUCTIONS",
