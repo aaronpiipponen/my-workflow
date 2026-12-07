@@ -65,8 +65,11 @@ const REFRESH_MESSAGES = 20
 const METADATA = { coordinator: true }
 
 // The user tests this process drives. One process drives one run of one plan worktree at a time,
-// and the key names the workspace root and the plan.
-const driving = new Set()
+// and the key names the workspace root and the plan. The set lives on the process, not the module:
+// the service reloads a plugin whose files change, and a reloaded module must still see a run the
+// previous load is driving.
+const DRIVING = Symbol.for("my-workflow.coordinator.user-test-driving")
+const driving = (globalThis[DRIVING] ??= new Set())
 const runKey = (root, plan) => `${root}\n${plan}`
 
 /** The error a user test raises when free memory is below `min_free_gib` with no tester running. */
@@ -691,20 +694,33 @@ export default {
       waits.set(id, promise)
       return promise
     }
-    // Pause a started job whose prompt failed; it keeps its id and, for a tester, its slot.
+    // Pause a resumed job whose `continue` prompt failed; it keeps its id and, for a tester, its slot.
     const pauseStarted = (root, plan, id) =>
       updateUserTest(root, plan, (latest) => {
         const job = latest.jobs.find((entry) => entry.id === id)
         if (job?.status === "running") job.status = "paused"
       })
+    // A job whose first prompt failed never received its story or instructions, so a later
+    // `continue` could not resume it. It goes back to the queue, frees its slot, and the empty
+    // session is archived; the next drive starts the job in a new session.
+    const requeueStarted = async (root, plan, id) => {
+      updateUserTest(root, plan, (latest) => {
+        const job = latest.jobs.find((entry) => entry.id === id)
+        if (job?.status !== "running") return
+        job.id = null
+        job.status = "queued"
+        if (job.agent === "user-tester") job.slot = null
+      })
+      await ctx.session.update({ sessionID: id, archived: true })
+    }
     // Stop a session whose run was cancelled between its start and the write of its job.
     const abandon = (id) =>
       ctx.session
         .interrupt({ sessionID: id })
         .catch((error) => console.error(`coordinator: stopping the session ${id} of a cancelled user test failed: ${error.message}`))
     // Start one queued tester into a free slot. The session is created first because its id is what
-    // the job records: a failure before it exists leaves the job queued, and a failed prompt pauses
-    // the started job with the id and slot it took.
+    // the job records: a failure before it exists leaves the job queued, and a failed first prompt
+    // puts the job back in the queue.
     const startTester = async ({ root, plan, directory, config, job, story, agent }) => {
       const created = await ctx.session.create({
         agent: agent.id,
@@ -730,7 +746,7 @@ export default {
           text: testerPrompt(story, job.variant, storyReport(root, plan, job.story, job.variant), config, plan),
         })
       } catch (error) {
-        await pauseStarted(root, plan, created.id)
+        await requeueStarted(root, plan, created.id)
         throw error
       }
       watch(created.id, () => settleTester(root, plan, created.id))
@@ -747,7 +763,7 @@ export default {
       try {
         await ctx.session.prompt({ sessionID: created.id, text: mergerPrompt(root, plan, stories, report) })
       } catch (error) {
-        await pauseStarted(root, plan, created.id)
+        await requeueStarted(root, plan, created.id)
         throw error
       }
       watch(created.id, () => settleMerger(root, plan))
@@ -805,16 +821,17 @@ export default {
       }
     }
     // Stop every started job of a run and close its testers' browsers. One failure does not stop
-    // the rest; the failed ids are returned so the caller can name them.
+    // the rest; the returned text names every session or browser that would not stop, and is empty
+    // when all of them did.
     const stopRunJobs = async (state) => {
-      const gone = []
+      const uninterrupted = []
       const unclosed = []
       for (const job of state.jobs) {
         if (!job.id || (job.status !== "running" && job.status !== "paused")) continue
         try {
           await ctx.session.interrupt({ sessionID: job.id })
         } catch (error) {
-          gone.push(job.id)
+          uninterrupted.push(job.id)
           console.error(`coordinator: interrupting ${job.id} failed: ${error.message}`)
         }
       }
@@ -827,19 +844,20 @@ export default {
           console.error(`coordinator: closing the tester browser of ${job.id} failed: ${error.message}`)
         }
       }
-      return { gone, unclosed }
+      return [
+        uninterrupted.length ? ` Sessions that could not be interrupted: ${uninterrupted.join(", ")}.` : "",
+        unclosed.length ? ` Tester browsers that could not be closed: ${unclosed.join(", ")}.` : "",
+      ].join("")
     }
     // Stop every started job, release the run's locks and delete its state after a scheduler error;
     // the reports written so far stay beside the stories. The error names any session or browser
     // that would not stop, so the command's failure message carries it.
     const failUserTest = async (root, plan, state, error) => {
       const current = readUserTest(root, plan) ?? state
-      const stopped = await stopRunJobs(current)
+      const failures = await stopRunJobs(current)
       await releaseRunLocks(root, current.run, current.locks ?? [])
       clearUserTest(root, plan)
-      const gone = stopped.gone.length ? ` Sessions already gone: ${stopped.gone.join(", ")}.` : ""
-      const unclosed = stopped.unclosed.length ? ` Tester browsers that could not be closed: ${stopped.unclosed.join(", ")}.` : ""
-      if (gone || unclosed) error.message = `${error.message}.${gone}${unclosed}`
+      if (failures) error.message = `${error.message}.${failures}`
     }
     // The /user-test command has no tool message context; authorize the child agent against the
     // session's own permission rules, with the session's agent as the default.
@@ -933,6 +951,9 @@ export default {
       const cancelled = () => `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
       driving.add(key)
       try {
+        // A job whose `continue` fails stays paused; the others resume and the queue is driven, so
+        // no resumed job is left running without a driver.
+        let resumeError = null
         for (const job of state.jobs.filter((entry) => entry.status === "paused")) {
           const marked = updateUserTest(root, plan, (latest) => {
             const entry = latest.jobs.find((candidate) => candidate.id === job.id)
@@ -942,8 +963,8 @@ export default {
           try {
             await ctx.session.prompt({ sessionID: job.id, text: "continue" })
           } catch (error) {
-            await pauseStarted(root, plan, job.id)
-            return pauseResult(readUserTest(root, plan) ?? state, error)
+            pauseStarted(root, plan, job.id)
+            resumeError ??= error
           }
         }
         const result = await driveUserTest({
@@ -957,7 +978,7 @@ export default {
           writer,
         })
         if (result.cancelled) return cancelled()
-        if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
+        if (result.paused) return pauseResult(readUserTest(root, plan) ?? state, resumeError)
         return `User test ${state.run} finished. Report: ${mergedReport(root, plan).relative}`
       } catch (error) {
         if (error instanceof MemoryFloorError) {
@@ -973,16 +994,14 @@ export default {
       const { root, plan } = await jobWorktree(context.sessionID)
       const state = readUserTest(root, plan)
       if (!state) throw new Error(`no user test is running for ${plan}`)
-      let stopped = { gone: [], unclosed: [] }
+      let failures = ""
       try {
-        stopped = await stopRunJobs(state)
+        failures = await stopRunJobs(state)
       } finally {
         await releaseRunLocks(root, state.run, state.locks ?? [])
         clearUserTest(root, plan)
       }
-      const already = stopped.gone.length ? ` Sessions already gone: ${stopped.gone.join(", ")}.` : ""
-      const unclosed = stopped.unclosed.length ? ` Tester browsers that could not be closed: ${stopped.unclosed.join(", ")}.` : ""
-      return `Cancelled user test ${state.run}; its partial reports stay beside the stories.${already}${unclosed}`
+      return `Cancelled user test ${state.run}; its partial reports stay beside the stories.${failures}`
     }
     // The user's /tester-close command calls this directly. No tester tool exists, so a tester
     // cannot close itself.

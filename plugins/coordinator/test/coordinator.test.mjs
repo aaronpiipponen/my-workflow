@@ -120,6 +120,8 @@ let created = 0
 // merger uses its own mode, so a failed merge can pause the run after every tester is done.
 let testerMode = "succeed"
 let createMode = "ok"
+// `fail-tester-once` fails the next tester's first prompt, as a provider refusing the admission.
+let promptMode = "ok"
 let mergeMode = "succeed"
 let store
 const captured = sessionCapture({
@@ -140,6 +142,10 @@ const captured = sessionCapture({
     return { id }
   },
   prompt: async (input) => {
+    if (promptMode === "fail-tester-once" && store.sessions.get(input.sessionID)?.agent === "user-tester") {
+      promptMode = "ok"
+      throw new Error("the tester prompt was refused")
+    }
     store.calls.prompts.push(input)
     if (store.sessions.get(input.sessionID)?.agent !== "user-story-writer") return
     if (mergeMode === "fail") {
@@ -787,6 +793,15 @@ const pausedByStart = runState()
 const pausedByStartLocks = runLocks().length
 createMode = "ok"
 const resumedStart = await runUserTest("continue")
+// A tester whose first prompt fails never got its story: the job goes back to the queue, its
+// empty session is archived, and continue starts it again in a new session with the story.
+promptMode = "fail-tester-once"
+const beforePromptFailure = testers().length
+const promptFailed = await runUserTest("1")
+const refusedTester = testers().at(beforePromptFailure)
+const pausedByPrompt = runState()
+const resumedPrompt = await runUserTest("continue")
+const storyPromptsForRefused = prompts.filter((prompt) => prompt.sessionID === refusedTester?.id)
 check(
   "a session start failure pauses the run and keeps its state and locks, and continue resumes it",
   startFailed.includes("paused") &&
@@ -796,8 +811,15 @@ check(
       .every((job) => job.status === "queued" && job.id === null && job.slot === null) &&
     pausedByStartLocks === 2 &&
     resumedStart.includes("finished") &&
-    !existsSync(stateFile) &&
-    testers().length === beforeStartFailure + 4,
+    testers().length === beforeStartFailure + 4 + 5 &&
+    promptFailed.includes("the tester prompt was refused") &&
+    pausedByPrompt.jobs.every((job) => job.id !== refusedTester?.id) &&
+    pausedByPrompt.jobs.filter((job) => job.agent === "user-tester" && job.status === "queued").length === 4 &&
+    refusedTester?.time?.archived === 1 &&
+    storyPromptsForRefused.length === 0 &&
+    resumedPrompt.includes("finished") &&
+    !existsSync(stateFile),
+  JSON.stringify({ promptFailed, resumedPrompt, total: testers().length - beforeStartFailure }),
 )
 
 testerMode = "usage"
