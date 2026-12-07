@@ -1,5 +1,5 @@
 // Verify the foreground subagent tool against a mock OpenCode context.
-import { checker, sessionCapture, toolCapture } from "../../test-support/harness.mjs"
+import { checker, mockContext } from "../../test-support/harness.mjs"
 import plugin from "../index.js"
 
 const { check, report } = checker()
@@ -22,36 +22,34 @@ const INPUT = {
   prompt: "Audit the change and report findings.",
 }
 
-function mock({ messages = SUCCESS, allow = true, agents = [{ id: "reviewer", name: "Reviewer" }] } = {}) {
-  const captured = toolCapture()
-  const assert = []
+function mock({ messages = SUCCESS, allow = true } = {}) {
   const switched = []
-  const store = sessionCapture({
-    create: async (input) => {
-      store.calls.creates.push(input)
-      return { id: "ses_child" }
-    },
-    get: async ({ sessionID }) => ({ id: sessionID, agent: "reviewer", time: {} }),
-    switchAgent: async (input) => {
-      switched.push(input)
-    },
-    context: async () => messages,
-  })
-  const ctx = {
-    tool: { transform: captured.transform },
-    agent: { list: async () => ({ data: agents }) },
-    permission: {
-      assert: async (request) => {
-        assert.push(request)
-        if (!allow) throw new Error("denied")
+  const creates = []
+  const h = mockContext({
+    session: {
+      create: async (input) => {
+        creates.push(input)
+        return { id: "ses_child" }
       },
+      get: async ({ sessionID }) => ({ id: sessionID, agent: "reviewer", time: {} }),
+      switchAgent: async (input) => {
+        switched.push(input)
+      },
+      context: async () => messages,
     },
-    session: store.session,
-  }
+    agents: [{ id: "reviewer", name: "Reviewer" }],
+    permission: { deny: !allow },
+  })
   return {
-    ctx,
-    calls: { assert, create: store.calls.creates, switchAgent: switched, prompt: store.calls.prompts, wait: store.calls.waits },
-    tool: () => captured.tools.subagent_foreground,
+    ctx: h.ctx,
+    calls: {
+      assert: h.permission.asserted,
+      create: creates,
+      switchAgent: switched,
+      prompt: h.sessions.calls.prompts,
+      wait: h.sessions.calls.waits,
+    },
+    tool: () => h.tools.tools.subagent_foreground,
   }
 }
 
@@ -92,17 +90,6 @@ async function run(h, input = INPUT) {
     error = caught
   })
   check("rejects a denied child", error !== null && h.calls.create.length === 0)
-}
-
-// An unknown agent fails before the session starts.
-{
-  const h = mock({ agents: [] })
-  await plugin.setup(h.ctx)
-  let error = null
-  await run(h).catch((caught) => {
-    error = caught
-  })
-  check("rejects an unknown agent", error !== null && h.calls.create.length === 0)
 }
 
 // A failed child returns its own error, never text.

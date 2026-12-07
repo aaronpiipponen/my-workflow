@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSy
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-import { checker, commandCapture, eventStream, gitIn, rpcCapture, sessionCapture, toolCapture, waitFor } from "../../test-support/harness.mjs"
+import { checker, eventStream, gitIn, mockContext, rpcCapture, sessionCapture, waitFor } from "../../test-support/harness.mjs"
 import { registerBrowserCloser, registerRunCloser } from "../../shared/browser-close.js"
 import plugin from "../index.js"
 import { holdsFile, readHolds } from "../holds.js"
@@ -114,7 +114,6 @@ const feedsFrom = (plan) => prompts.filter((prompt) => prompt.text.startsWith(`F
 
 const replies = new Map()
 const contexts = new Map()
-const permissions = []
 // Each created tester records its session's close and its run's close, so the suite sees which
 // round ends close a browser.
 const testerCloses = []
@@ -172,7 +171,6 @@ const captured = sessionCapture({
     }
     writeFileSync(reportFile, "# User test: plan-a\n")
   },
-  interrupt: async ({ sessionID }) => store.calls.interrupts.push(sessionID),
   update: async ({ sessionID, archived }) =>
     Object.assign(store.sessions.get(sessionID), { time: { ...store.sessions.get(sessionID).time, archived: archived ? 1 : undefined } }),
   context: async ({ sessionID }) =>
@@ -191,32 +189,16 @@ const emitted = rpc.captured.events
 const session = (id, where, extra = {}) => sessions.set(id, { id, agent: "build", location: { directory: directories[where] }, ...extra })
 
 const setup = async (where) => {
-  const capturedTools = toolCapture()
-  const capturedCommands = commandCapture()
-  let before
-  const ctx = {
-    location: { directory: directories[where] },
-    session: store.session,
-    tool: {
-      hook: async (name, callback) => {
-        if (name === "execute.before") before = callback
-        return { dispose: async () => {} }
-      },
-      transform: capturedTools.transform,
-    },
-    command: { transform: capturedCommands.transform },
-    agent: {
-      list: async () => ({
-        data: [{ id: "phase-implementer" }, { id: "phase-advancer" }, { id: "user-tester" }, { id: "user-story-writer" }],
-      }),
-    },
-    permission: { assert: async (input) => permissions.push(input) },
-    event: { subscribe: stream.subscribe },
-    rpc: rpc.service,
-  }
-  const dispose = await plugin.setup(ctx)
-  const tools = capturedTools.tools
-  const commands = capturedCommands.commands
+  const mock = mockContext({
+    directory: directories[where],
+    event: stream,
+    rpc,
+    sessions: store,
+    agents: [{ id: "phase-implementer" }, { id: "phase-advancer" }, { id: "user-tester" }, { id: "user-story-writer" }],
+  })
+  const dispose = await plugin.setup(mock.ctx)
+  const tools = mock.tools.tools
+  const commands = mock.commands.commands
   const call = async (name, input, sessionID) => {
     try {
       return (await tools[name].execute(input, { sessionID, agent: "plan", messageID: "msg", id: "call" })).content
@@ -226,13 +208,13 @@ const setup = async (where) => {
   }
   const start = async (sessionID, input, tool = "subagent") => {
     try {
-      await before({ tool, sessionID, input })
+      await mock.tools.hooks["execute.before"]({ tool, sessionID, input })
       return null
     } catch (error) {
       return error.message
     }
   }
-  return { tools, commands, call, start, dispose }
+  return { tools, commands, call, start, dispose, permission: mock.permission }
 }
 
 session("orch-a", "plan-a", { metadata: { workflowRole: "plan" } })
@@ -244,6 +226,8 @@ session("shadow-a", "plan-a", { metadata: { shadowOrchestrator: true } })
 session("release", "main")
 const a = await setup("plan-a")
 const b = await setup("plan-b")
+// The checks read the permission requests the actions on `a`'s context raise.
+const permissions = a.permission.asserted
 check(
   "registers the link, user-test and tester-close commands and every coordinator tool",
   a.commands["coordinator-link"] &&

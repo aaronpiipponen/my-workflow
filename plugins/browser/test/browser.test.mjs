@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-import { checker, eventStream, sessionCapture, toolCapture } from "../../test-support/harness.mjs"
+import { checker, eventStream, mockContext } from "../../test-support/harness.mjs"
 import { closeTesterBrowser } from "../../shared/browser-close.js"
 import { createBrowserPlugin } from "../index.js"
 
@@ -177,31 +177,28 @@ function workspace() {
 }
 
 function setupContext(root, stream) {
-  const captured = toolCapture()
-  const store = sessionCapture({
-    initial: [
-      ["ses_a", "user-tester", "ut-a"],
-      ["ses_b", "user-tester", "ut-a"],
-      ["ses_c", "user-tester", "ut-a"],
-      ["ses_d", "user-tester", "ut-b"],
-      ["ses_e", "user-tester", "ut-b"],
-      ["ses_build", "build", "ut-a"],
-      ["ses_norun", "user-tester", null],
-    ].map(([id, agent, run]) => ({
-      id,
-      agent,
-      location: { directory: root },
-      metadata: run ? { userTestRun: run } : {},
-      time: {},
-    })),
+  const mock = mockContext({
+    directory: root,
+    event: stream,
+    session: {
+      initial: [
+        ["ses_a", "user-tester", "ut-a"],
+        ["ses_b", "user-tester", "ut-a"],
+        ["ses_c", "user-tester", "ut-a"],
+        ["ses_d", "user-tester", "ut-b"],
+        ["ses_e", "user-tester", "ut-b"],
+        ["ses_build", "build", "ut-a"],
+        ["ses_norun", "user-tester", null],
+      ].map(([id, agent, run]) => ({
+        id,
+        agent,
+        location: { directory: root },
+        metadata: run ? { userTestRun: run } : {},
+        time: {},
+      })),
+    },
   })
-  const ctx = {
-    location: { directory: root },
-    tool: { transform: captured.transform },
-    session: store.session,
-    event: { subscribe: stream.subscribe },
-  }
-  return { ctx, tools: captured.tools, sessions: store.sessions }
+  return { ctx: mock.ctx, tools: mock.tools.tools, sessions: mock.sessions.sessions }
 }
 
 const call = async (tools, name, input, sessionID) => {

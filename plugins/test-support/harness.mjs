@@ -1,6 +1,5 @@
-// Shared building blocks for the plugin suites: the check counter, the session store and RPC
-// capture a mock OpenCode context uses, the tool and command capture, an event stream, a Git
-// fixture and a polling wait.
+// Shared building blocks for the plugin suites: the check counter, the mock OpenCode context builder
+// and its captures, an event stream, a Git fixture and a polling wait.
 
 import { execFileSync } from "node:child_process"
 
@@ -143,6 +142,92 @@ export function eventStream() {
         }
       })()
     },
+  }
+}
+
+/**
+ * Build the mock OpenCode context a plugin's `setup` receives.
+ *
+ * The context carries the `location`, `session`, `tool`, `command`, `rpc`, `event`, `permission`,
+ * `storage`, `skill` and `agent` services, and every capture the builder assembles comes back
+ * beside it. A suite passes only what differs for it: its location directory, `options` for the
+ * plugin's own configuration, `session` options for `sessionCapture`, an `onAdd` callback for the
+ * registered tools and commands, the `agents` its plugin resolves, and `permission.deny` for a
+ * refused request. `sessions`, `event` and `rpc` accept a capture to reuse, so the contexts of one
+ * suite share one session store, one event stream and one RPC channel.
+ */
+export function mockContext({
+  directory = process.cwd(),
+  options = {},
+  agents = [],
+  event = eventStream(),
+  rpc = rpcCapture(),
+  sessions,
+  session: sessionOptions,
+  tool: { onAdd: onToolAdded } = {},
+  command: { onAdd: onCommandAdded } = {},
+  permission: { deny = false } = {},
+} = {}) {
+  const sessionStore = sessions ?? sessionCapture(sessionOptions)
+  const tools = toolCapture({ onAdd: onToolAdded })
+  const commands = commandCapture({ onAdd: onCommandAdded })
+  const toolHooks = {}
+  const permissionHooks = {}
+  const asserted = []
+  const skill = { skills: [], reloads: 0 }
+  const store = new Map()
+
+  const ctx = {
+    options,
+    location: { directory },
+    session: sessionStore.session,
+    tool: {
+      transform: tools.transform,
+      hook: async (name, callback) => {
+        toolHooks[name] = callback
+        return { dispose: async () => {} }
+      },
+    },
+    command: { transform: commands.transform },
+    rpc: rpc.service,
+    event: { subscribe: event.subscribe },
+    permission: {
+      assert: async (request) => {
+        asserted.push(request)
+        if (deny) throw new Error("denied")
+      },
+      hook: async (name, callback) => {
+        permissionHooks[name] = callback
+        return { dispose: async () => {} }
+      },
+    },
+    storage: {
+      get: async (key) => store.get(key),
+      set: async (key, value) => store.set(key, value),
+      remove: async (key) => store.delete(key),
+    },
+    skill: {
+      transform: async (callback) => {
+        callback({ add: (entry) => skill.skills.push(entry) })
+        return { dispose: async () => {} }
+      },
+      reload: async () => {
+        skill.reloads += 1
+      },
+    },
+    agent: { list: async () => ({ data: agents }) },
+  }
+
+  return {
+    ctx,
+    event,
+    rpc,
+    sessions: sessionStore,
+    tools: { ...tools, hooks: toolHooks },
+    commands,
+    permission: { asserted, hooks: permissionHooks },
+    skill,
+    storage: store,
   }
 }
 

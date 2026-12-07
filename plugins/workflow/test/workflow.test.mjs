@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, s
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-import { checker, commandCapture, eventStream, gitIn, rpcCapture, sessionCapture, toolCapture, waitFor } from "../../test-support/harness.mjs"
+import { checker, gitIn, mockContext, waitFor } from "../../test-support/harness.mjs"
 import plugin, {
   commitRoot,
   entriesFor,
@@ -148,79 +148,65 @@ function harness(root, { workspaces = [root], agents, bindings } = {}) {
   writeFileSync(defaultsFile, JSON.stringify(defaults))
   writeFileSync(localFile, JSON.stringify({ workspaces }))
 
-  const captured = { hook: null, toolBefore: null, tools: [], asserted: [], skills: [], commands: [], prompts: [], messages: [], skillReloads: 0, moves: [], notes: [], events: [], directories: new Map(), agents: new Map(), metadata: new Map(), models: new Map(), created: 0 }
-  const store = new Map()
+  const captured = {
+    hook: null,
+    prompt: null,
+    tools: [],
+    commands: [],
+    messages: [],
+    directories: new Map(),
+    agents: new Map(),
+    metadata: new Map(),
+    models: new Map(),
+    created: 0,
+    moves: [],
+  }
   const directories = captured.directories
-  const stream = eventStream()
-  const rpc = rpcCapture()
-  Object.defineProperty(captured, "rpc", { get: () => rpc.captured.handlers, configurable: true })
-  captured.events = rpc.captured.events
-  const sessions = sessionCapture({
-    get: async ({ sessionID }) => ({
-      location: { directory: directories.get(sessionID) ?? root },
-      agent: captured.agents.get(sessionID) ?? "build",
-      metadata: captured.metadata.get(sessionID) ?? {},
-    }),
-    update: async ({ sessionID, metadata }) => captured.metadata.set(sessionID, metadata),
-    create: async (input) => {
-      captured.created += 1
-      const id = `new-${captured.created}`
-      captured.directories.set(id, input.location?.directory ?? root)
-      captured.agents.set(id, input.agent ?? "build")
-      captured.metadata.set(id, input.metadata ?? {})
-      captured.models.set(id, input.model)
-      return { id }
+  const mock = mockContext({
+    directory: root,
+    options: { bindings: localFile, defaults: defaultsFile, workflow: workflowRepo() },
+    session: {
+      get: async ({ sessionID }) => ({
+        location: { directory: directories.get(sessionID) ?? root },
+        agent: captured.agents.get(sessionID) ?? "build",
+        metadata: captured.metadata.get(sessionID) ?? {},
+      }),
+      update: async ({ sessionID, metadata }) => captured.metadata.set(sessionID, metadata),
+      create: async (input) => {
+        captured.created += 1
+        const id = `new-${captured.created}`
+        captured.directories.set(id, input.location?.directory ?? root)
+        captured.agents.set(id, input.agent ?? "build")
+        captured.metadata.set(id, input.metadata ?? {})
+        captured.models.set(id, input.model)
+        return { id }
+      },
+      context: async () => captured.messages,
+      hook: async (name, callback) => {
+        if (name === "context") captured.hook = callback
+        if (name === "prompt") captured.prompt = callback
+        return { dispose: async () => {} }
+      },
     },
-    synthetic: async (input) => captured.notes.push(input),
-    context: async () => captured.messages,
-    prompt: async (input) => captured.prompts.push(input),
-    hook: async (name, callback) => {
-      if (name === "context") captured.hook = callback
-      if (name === "prompt") captured.prompt = callback
-      return { dispose: async () => {} }
-    },
+    tool: { onAdd: (tool) => captured.tools.push(tool) },
+    command: { onAdd: (command) => captured.commands.push(command) },
   })
-  sessions.session.move = async ({ sessionID, directory }) => {
+  mock.sessions.session.move = async ({ sessionID, directory }) => {
     captured.moves.push({ sessionID, directory })
     directories.set(sessionID, directory)
   }
-  const ctx = {
-    options: { bindings: localFile, defaults: defaultsFile, workflow: workflowRepo() },
-    location: { directory: root },
-    event: { subscribe: stream.subscribe },
-    rpc: rpc.service,
-    storage: {
-      get: async (key) => store.get(key),
-      set: async (key, value) => store.set(key, value),
-      remove: async (key) => store.delete(key),
-    },
-    skill: {
-      transform: async (callback) => {
-        callback({ add: (skill) => captured.skills.push(skill) })
-        return { dispose: async () => {} }
-      },
-      reload: async () => {
-        captured.skillReloads++
-      },
-    },
-    command: { transform: commandCapture({ onAdd: (command) => captured.commands.push(command) }).transform },
-    session: sessions.session,
-    tool: {
-      transform: toolCapture({ onAdd: (tool) => captured.tools.push(tool) }).transform,
-      hook: async (name, callback) => {
-        if (name === "execute.before") captured.toolBefore = callback
-        return { dispose: async () => {} }
-      },
-    },
-    permission: {
-      assert: async (input) => captured.asserted.push(input),
-      hook: async (name, callback) => {
-        if (name === "evaluate") captured.evaluate = callback
-        return { dispose: async () => {} }
-      },
-    },
-  }
-  return { ctx, captured, emit: stream.emit }
+  captured.asserted = mock.permission.asserted
+  captured.skills = mock.skill.skills
+  captured.prompts = mock.sessions.calls.prompts
+  captured.notes = mock.sessions.calls.notes
+  captured.events = mock.rpc.captured.events
+  Object.defineProperties(captured, {
+    rpc: { get: () => mock.rpc.captured.handlers, configurable: true },
+    toolBefore: { get: () => mock.tools.hooks["execute.before"], configurable: true },
+    evaluate: { get: () => mock.permission.hooks.evaluate, configurable: true },
+    skillReloads: { get: () => mock.skill.reloads, configurable: true },
+  })
+  return { ctx: mock.ctx, captured, emit: mock.event.emit }
 }
 
 const roots = {
@@ -467,11 +453,12 @@ const evaluate = async (sessionID, command, directory = roots.main) => {
   await gated.captured.commands.find((command) => command.name === "approval-cancel").execute({ sessionID: "si" })
   const cancelled = await ask("edit", path.join(roots.main, "app.py"))
   check(
-    "a shadow implementer edits only between its approval word and the person's next message",
+    "a shadow implementer edits only between its approval word and the person's next message, told by toast and not in the chat",
     before.join() === "deny,allow,deny,allow,deny" &&
       approved.join() === "allow,allow,allow" &&
       cancelled === "deny" &&
-      gated.captured.events.some((event) => event.name === "notice" && event.data.message.startsWith("Edits approved")),
+      gated.captured.events.some((event) => event.name === "notice" && event.data.message.startsWith("Edits approved")) &&
+      gated.captured.notes.length === 0,
   )
 }
 
@@ -640,13 +627,14 @@ check(
   const recorded = readRecord(root)["docs/c.md"]
   const expected = paragraphs("# C\n\nLine.\n").map((block) => paragraphHash(block.text))
   check(
-    "records a named file as fully humanized, keeps its old hashes and reports a bad path as a toast",
+    "records a named file as fully humanized, keeps its old hashes and reports a bad path as a toast, never in the chat",
     recorded.includes(staleHash) &&
       expected.every((hash) => recorded.includes(hash)) &&
       recorded.length === expected.length + 1 &&
       human.captured.events.some(
         (event) => event.name === "notice" && event.data.message === "/humanize failed: docs/missing.md does not exist",
-      ),
+      ) &&
+      human.captured.notes.length === 0,
   )
 }
 
