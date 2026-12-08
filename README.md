@@ -37,12 +37,12 @@ An agent left alone on a large change drifts: it forgets the plan, decides produ
 
 Because one orchestrator works for days between the user's inputs, running several plans side by side, each on its own branch, multiplies what gets built while the user's decisions stay the limit. That only pays off if their overlapping code does not end in merge conflicts and rework. The coordinator watches the parallel plans behind the scenes and, when two would collide, stops both at a fixed point and lets their orchestrators agree on one design first. The user keeps working with the orchestrators, not with the coordinator.
 
-The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a rule lands everywhere at once, and each workspace keeps only its own values.
+The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a shared rule reaches every workspace at once, while each workspace keeps its own `AGENTS.md` copy and its own values in `LOCAL/`.
 
 ## What exists in the project
 
 - `instructions/` holds the shared rules, the plan templates, the subagent sources and the SVG renderer and documentation tools every workspace links as its `AGENT-INSTRUCTIONS/`.
-- `commands/` holds the `/plan` and `/release` orchestrator prompts, and the coordinator registers `/user-test` and `/tester-close` directly.
+- `commands/` holds the `/plan` and `/release` orchestrator prompts. The plugins also register commands directly: the workflow plugin's `/plan-new` and `/shadow-plan`, the coordinator's `/coordinator-link`, `/user-test` and `/tester-close`, and the shadow orchestrator's `/shadow-register`, `/shadow-wake`, `/shadow-register-manual` and `/shadow-wake-manual`.
 - `plugins/` holds the runtime plugins: role context, coordination, foreground subagents, configuration reload, the browser fleet for user testers, and the keepalive and shadow orchestrator submodules.
 - `skills/` holds the procedure skills, whose content is the shared rule text itself.
 - `setup/` holds the machine and workspace setup scripts and the templates of each workspace's own slots.
@@ -57,15 +57,15 @@ Each orchestrator is a long-lived chat session that owns decisions its subagents
 
 The orchestrators delegate to subagents, each receiving only its own rules: a phase detailer and implementer, read-only reviewers and scouts, and the writers that serve the release and the user test. The `coordinator` session and the `conflict-investigator` it starts watch the parallel plans and settle their overlaps.
 
-![The orchestrator opens or audits a phase with the phase detailer, the detailer hands the phase document to the implementer, and the implementer returns a receipt to the orchestrator. The detailer delegates to read-only scouts and the spec audit, the implementer drives one reviewer pass, and work that needs writing leaves the cycle for the release, whose orchestrator briefs the writers.](/docs/assets/diagrams/workflow-phase-cycle.svg)
+![The orchestrator owns intent and the plan, and opens or audits a phase with the phase detailer, which details the phase document, audits the finished work, fixes small things itself and delegates to read-only scouts and the spec audit. The detailer hands the document to the implementer, which builds and verifies the phase, drives one reviewer pass and returns a receipt, while work that needs a whole page leaves the cycle for the release, whose orchestrator briefs the writers that serve the release and the user test. A shared hook gives every role its injected rule sections, the edit guard and on-demand skills.](/docs/assets/diagrams/workflow-phase-cycle.svg)
 
 ### Plans and phases
 
-A plan is a folder: `full-plan.md` holds the scope and the phase status table with one phase `active`, each open phase has an implementation-grade document, each finished one a frozen contract, and the orchestrator's handoff lets it resume where it stopped. `/plan-new` creates a plan's branch, worktree and starting files, and `/shadow-plan` creates a shadow plan for interactive work, with its one cleanup phase filled in and its working session open. Every phase keeps its id for life, and in a plan every implementer starts through `phase_subagent`, which records the phase on the child session and checks the coordinator's holds first.
+A plan is a folder: `full-plan.md` holds the scope and the phase status table with at most one phase `active`, only the active phase has an implementation-grade document, each finished one a frozen contract, and the orchestrator's handoff lets it resume where it stopped. `/plan-new` creates a plan's branch, worktree and starting files, and `/shadow-plan` creates a shadow plan for interactive work, with its one cleanup phase filled in and its working session open. Every phase keeps its id for life, and in a plan every implementer starts through `phase_subagent`, which records the phase on the child session and checks the coordinator's holds first.
 
 ### Parallel plans and the coordinator
 
-Each plan has its own worktree and branch, so several orchestrators run side by side. `/coordinator-link` in an orchestrator's chat links it to the workspace's coordinator, which receives the plan once and then one feed message per orchestrator round: the orchestrator's messages, its children's shortened reports, the plan's changes, each phase's touched-files block and the phase documents that stopped being active. When two plans may change the same code, the coordinator has a `conflict-investigator` check the overlap instead of reading the details itself.
+Each plan has its own worktree and branch, so several orchestrators run side by side. `/coordinator-link` in an orchestrator's chat links it to the workspace's coordinator, which receives the plan once and then one feed message per orchestrator round: the orchestrator's last message, its children's shortened reports, the plan's changes, each phase's touched-files block and the phase documents that stopped being active. When two plans may change the same code, the coordinator has a `conflict-investigator` check the overlap instead of reading the details itself.
 
 ![The coordinator session shows PLAN CLOSED for plan-c, and its message that plan-a and plan-b are complete with nothing armed.](/docs/assets/screenshots/coordinator-feed.png)
 
@@ -93,7 +93,7 @@ A bindings map decides which shared rules each role receives, and the workflow p
 
 A small Rust raytracer tests the whole flow before it reaches a real project, and its runs live in [toy-raytracer](https://github.com/aaronpiipponen/toy-raytracer). `toy/run.py` is the harness command. `new` creates the next run as a serial half and a parallel half, each an isolated workspace, drives both halves together and records them. The serial half runs one plan at a time with no coordinator, the parallel half runs all three plans under the coordinator, and each half ends with the documentation hotfix.
 
-`<n>` resumes a stopped run, and `baseline` drives and records one plain session with no workflow plugin. The command answers an idle session from the state on disk once every session below it has stopped, stops both halves when a session exhausts its replies, and writes a summary of its wall-clock time, tokens, cost and session count for each half. The driving and the recording live in `toy/drive.py` and `toy/record.py`, internal helpers. Each finished run is recorded in the seed under both halves. The finished baseline is recorded as `baseline/main` and listed first in the seed's runs table, while the seed's `main` keeps the code of the run it publishes.
+`<n>` resumes a stopped run, and `baseline` drives and records one plain session with no workflow plugin. The command answers an idle session from the state on disk once every session below it has stopped, stops both halves when a session exhausts its replies, and writes a summary of its wall-clock time, tokens, cost and session count for each half. The driving and the recording live in `toy/drive.py` and `toy/record.py`, which the command calls. Each finished run is recorded in the seed under both halves. The finished baseline is recorded as `baseline/main` and listed first in the seed's runs table, while the seed's `main` keeps the code of the run it publishes.
 
 The [documentation](/docs/README.md) has the user guide, the technical pages, the developer guide and setup.
 
@@ -110,15 +110,15 @@ The [documentation](/docs/README.md) has the user guide, the technical pages, th
 
 ## Architecture
 
-The workflow repository owns every rule, plugin and setup script, and a change to it reaches every workspace. A workspace owns its own values in its `LOCAL/` slots, its plan folders and coordinator state in the workspace root, and one Git worktree per plan. The workflow plugin turns the shared rules into each session's context, and the coordinator plugin keeps the parallel plans apart. The user owns every product decision and every public commit.
+The workflow repository owns every rule, plugin and setup script, and its linked files reach every workspace directly. A workspace owns its own `AGENTS.md` copy, its own values in its `LOCAL/` slots, its plan folders and coordinator state in the workspace root, and one Git worktree per plan. The workflow plugin turns the shared rules into each session's context, and the coordinator plugin keeps the parallel plans apart. The user owns every product decision and every public commit.
 
 The delivery path from this repository into a running session:
 
-![The workflow repository links its instruction tree into the workspace, stamps the agent role files and registers its plugins in the global configuration. The workflow plugin reads the linked text and the workspace's local slots, and the OpenCode service runs the role sessions with that context.](/docs/assets/diagrams/workflow-architecture.svg)
+![The workflow repository links its instruction tree into the workspace root and copies AGENTS.template.md to the root's own AGENTS.md, stamps an agent file for each role and registers its plugins in the global OpenCode configuration, and every worktree links AGENTS.md and the instruction tree back to the root. The workflow plugin reads the linked text and the workspace's local slots, registers its hooks into the OpenCode service and gives each session its role context. The agent files define the agents the service runs as chat and subagent sessions.](/docs/assets/diagrams/workflow-architecture.svg)
 
 A workspace with parallel plans, where the user works with the orchestrators and the coordinator runs behind them:
 
-![The user works with the plan orchestrators, one per plan, each in its own worktree. The coordinator runs behind them, receives a feed from every orchestrator and sends holds back, and the user can also talk to it. The orchestrators write the plan folders and commit to their own branches, and a release merges a plan branch in the main worktree.](/docs/assets/diagrams/parallel-workspace.svg)
+![The user works with the plan orchestrators, one per plan, each in its own worktree, and the coordinator runs behind them, receives a feed from every orchestrator and sends holds back, while the user can also talk to it. The orchestrators write the plan folders in the workspace root, and the workflow plugin commits them to the root repository. Sessions commit code to each plan's branch in the project repository, and a release merges a plan branch in the integration worktree.](/docs/assets/diagrams/parallel-workspace.svg)
 
 ### Repository layout
 
@@ -160,13 +160,20 @@ Requirements:
    python setup/setup-machine.py
    ```
 
-3. Restart the OpenCode service. The result is a service that loads the workflow plugins.
+3. Install the browser plugin's dependency and its Chromium build. The result is the Playwright package under `plugins/browser/node_modules/` and the Chromium build the browser fleet drives.
+
+   ```bash
+   npm install --prefix plugins/browser
+   npx --prefix plugins/browser playwright install chromium
+   ```
+
+4. Restart the OpenCode service. The result is a service that loads the workflow plugins.
 
    ```bash
    opencode service restart
    ```
 
-4. Set up a workspace from a bare clone of your project and its integration worktree. The result is a linked instruction tree, the workspace's own slots and stamped agents.
+5. Set up a workspace from a bare clone of your project and its integration worktree. The result is a linked instruction tree, the workspace's own slots and stamped agents.
 
    ```bash
    mkdir -p /srv/example && cd /srv/example
@@ -175,22 +182,22 @@ Requirements:
    python /path/to/my-workflow/setup/setup-workspace.py .
    ```
 
-5. Assign a model from a provider configured in OpenCode to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`: its `agents` table covers every stamped agent, and its `sessions` table the plan, release, shadow implementer and coordinator sessions the workflow opens. Then stamp the agents again. The result is one agent file per role on its model.
+6. Assign a model from a provider configured in OpenCode to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`: its `agents` table covers every stamped agent, and its `sessions` table the plan, release, shadow implementer and coordinator sessions the workflow opens. Then stamp the agents again. The result is one agent file per role on its model.
 
    ```bash
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py
    ```
 
-6. Open OpenCode in the workspace root, create a plan and start its orchestrator. The result is a new branch, worktree and plan folder, and the orchestrator's chat in that worktree.
+7. Open OpenCode in the workspace root, create a plan and start its orchestrator. The result is a new branch, worktree and plan folder, and the orchestrator's chat in that worktree.
 
    ```text
    /plan-new
    /plan example-plan
    ```
 
-7. To run plans in parallel, start each plan's orchestrator the same way and type `/coordinator-link` in each orchestrator's chat once its first phase is detailed. The result is a coordinator session in the workspace root that follows every linked plan.
+8. To run plans in parallel, start each plan's orchestrator the same way and type `/coordinator-link` in each orchestrator's chat once its first phase is detailed. The result is a coordinator session in the workspace root that follows every linked plan.
 
-8. Release the plan when its phases are done. The result is a merged integration branch and a closed plan.
+9. Release the plan when its phases are done. The result is a merged integration branch and a closed plan.
 
    ```text
    /release example-plan
