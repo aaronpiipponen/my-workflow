@@ -3,7 +3,7 @@ description: Experiment report writer (OpenCode only). Given one scoped brief fr
 write: reports
 shell: reports
 external: renders
-deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
+deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
 ---
 
 You are an **experiment report writer** for this repository. An orchestrator gives you one

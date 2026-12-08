@@ -18,6 +18,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { closeRunBrowser, closeTesterBrowser } from "../shared/browser-close.js"
+import { readWorkspaces } from "../shared/bindings.js"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
 import { workflowNotice } from "../shared/notify.js"
 import { coordinatorModel, readSettings, readUserTestConfig } from "../shared/settings.js"
@@ -45,11 +46,14 @@ import {
   isUserTestLock,
   lockOwner,
   readLocks,
+  readYields,
   releaseLock,
+  removeYield,
   requestLocks,
   resolveStore,
   stores,
   takeLocks,
+  workspaceStore,
 } from "./locks.js"
 import { phaseStatuses, planDir } from "./plans.js"
 import { LockReminders, lowestActiveAncestor, REMINDER_CHECK_MS } from "./reminders.js"
@@ -78,6 +82,11 @@ const FEED_EVENTS = ["session.created", "session.text.ended", "session.compactio
 // How many of an orchestrator's latest user and assistant messages a refresh after compaction sends.
 const REFRESH_MESSAGES = 20
 const METADATA = { coordinator: true }
+// The hint a queued lock request appends once: wait in the foreground, or keep working for the wake.
+const WAIT_HINT =
+  "If you can't do anything useful without it, call lock_wait; it returns when every lock you are queued for is yours. Otherwise keep working; you will be woken with LOCK GRANTED."
+// How often lock_wait reads the registries while it waits.
+const LOCK_WAIT_MS = 2000
 
 // The user tests this process drives. One process drives one run of one plan worktree at a time,
 // and the key names the workspace root and the plan. The set lives on the process, not the module:
@@ -110,6 +119,24 @@ export default {
     // The machine-wide lock config every registered workspace respects, and its registry beside it.
     const globalConfig = ctx.options?.config ?? path.join(PLUGIN_DIR, "config.json")
     const lockStores = (root) => stores(root, globalConfig)
+    // The workflow plugin's workspace registry, which names every workspace the lock graph spans.
+    const bindingsFile = ctx.options?.bindings ?? path.join(PLUGIN_DIR, "..", "workflow", "bindings.json")
+    // The session's workspace, the machine-wide registry and every registered workspace's registry.
+    // A registered path without LOCAL/workspace.json is no workspace and contributes no registry.
+    const graphOf = (root) => {
+      const storage = lockStores(root)
+      const all = [storage.workspace, storage.global]
+      const seen = new Set(all.map((store) => store.file))
+      for (const registered of readWorkspaces(bindingsFile)) {
+        const registeredRoot = path.resolve(registered)
+        if (!existsSync(path.join(registeredRoot, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"))) continue
+        const store = workspaceStore(registeredRoot)
+        if (seen.has(store.file)) continue
+        seen.add(store.file)
+        all.push(store)
+      }
+      return { storage, stores: all }
+    }
 
     const info = (sessionID) => ctx.session.get({ sessionID })
     const workspaceOf = async (sessionID) => {
@@ -247,6 +274,9 @@ export default {
     // any lock is read, so an abandoned lock never blocks its store.
     const releaseAbandoned = async (storage) => {
       for (const store of [storage.workspace, storage.global]) {
+        for (const marker of readYields(store)) {
+          if (await gone(marker.holder)) removeYield(store, marker.holder)
+        }
         for (const held of readLocks(store)) {
           // A user test owns its locks under the run id, which is no session. Only its own success or
           // cancel path releases them.
@@ -257,6 +287,59 @@ export default {
           const { granted } = releaseLock(store, { resource: held.resource, caller: held.holder, next, waiters })
           if (granted) await grant(granted)
         }
+      }
+    }
+
+    // A session's queue entries in its workspace and the machine-wide registry.
+    const queuedLocks = (storage, holder) => {
+      const queued = []
+      for (const store of [storage.workspace, storage.global]) {
+        for (const lock of readLocks(store)) {
+          if ((Array.isArray(lock.waiters) ? lock.waiters : []).some((waiter) => waiter.holder === holder)) {
+            queued.push({ store, lock })
+          }
+        }
+      }
+      return queued
+    }
+    // The foreground wait of a queued session: keep reading the registries until it is in no queue
+    // and holds every lock it was queued for. An interrupted turn leaves the queues in place.
+    const waitForLocks = async (sessionID) => {
+      const { root } = await workspaceOf(sessionID)
+      const storage = lockStores(root)
+      const start = queuedLocks(storage, sessionID)
+      await releaseAbandoned(storage)
+      const initial = queuedLocks(storage, sessionID)
+      if (!start.length && !initial.length) return "You are not queued for any lock."
+      const wanted = [...new Set([...start, ...initial].map(({ lock }) => lock.resource))]
+      while (true) {
+        await releaseAbandoned(storage)
+        const queued = queuedLocks(storage, sessionID)
+        const held = []
+        for (const resource of wanted) {
+          const store = [storage.workspace, storage.global].find((candidate) =>
+            readLocks(candidate).some((lock) => lock.resource === resource),
+          )
+          if (!store) continue
+          const lock = readLocks(store).find((candidate) => candidate.resource === resource)
+          if (lock?.holder === sessionID) held.push(lock)
+        }
+        if (!queued.length && held.length === wanted.length) {
+          return held
+            .map((lock) => `Locked "${lock.resource}" since ${lock.since}. Release it with lock_release when done.`)
+            .join("\n")
+        }
+        const session = await existing(sessionID)
+        // A tool call runs inside its session's turn, and the context carries no abort signal, so a
+        // turn that ends (busy no longer above idle) is the interruption the wait notices.
+        if (!session || !((session.time?.busy ?? 0) > (session.time?.idle ?? 0))) {
+          const waiting = queued.map(({ lock }) => `"${lock.resource}"`).join(", ")
+          return (
+            `Stopped waiting; your queue entries are unchanged${waiting ? ` (${waiting})` : ""}. ` +
+            "You will be woken with LOCK GRANTED when a lock is released to you."
+          )
+        }
+        await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS))
       }
     }
 
@@ -1465,23 +1548,32 @@ export default {
             const { root, plan, session } = await workspaceOf(sessionID)
             const ancestors = []
             for (let parent = session?.parentID; parent; parent = (await info(parent))?.parentID) ancestors.push(parent)
-            const storage = lockStores(root)
+            const { storage, stores: graphStores } = graphOf(root)
             await releaseAbandoned(storage)
             const entries = [...new Set(resources)].map((resource) => ({ store: resolveStore(resource, storage), resource }))
-            return requestLocks(entries, { holder: sessionID, ancestors, plan, reason })
-              .map(({ resource, kind, lock, position }) => {
-                if (kind === "taken") return `Locked "${resource}" since ${lock.since}. Release it with lock_release when done.`
-                if (kind === "held") {
-                  if (lock.holder === sessionID) return `You already hold "${resource}" since ${lock.since}.`
-                  return `Granted: you may use "${resource}" now, under the lock your parent session ${lock.holder} holds. That session releases it.`
-                }
-                return (
-                  `Queued for "${resource}" behind ${lockOwner(lock)} (plan ${lock.plan ?? "none"}) since ${lock.since}: ${lock.reason}. ` +
-                  `You are position ${position}; you will be woken with LOCK GRANTED when it is released.`
-                )
-              })
-              .join("\n")
+            const results = requestLocks(entries, { holder: sessionID, ancestors, plan, reason, graphStores })
+            const lines = results.map(({ resource, kind, lock, position }) => {
+              if (kind === "taken") return `Locked "${resource}" since ${lock.since}. Release it with lock_release when done.`
+              if (kind === "held") {
+                if (lock.holder === sessionID) return `You already hold "${resource}" since ${lock.since}.`
+                return `Granted: you may use "${resource}" now, under the lock your parent session ${lock.holder} holds. That session releases it.`
+              }
+              return (
+                `Queued for "${resource}" behind ${lockOwner(lock)} (plan ${lock.plan ?? "none"}) since ${lock.since}: ${lock.reason}. ` +
+                `You are position ${position}; you will be woken with LOCK GRANTED when it is released.`
+              )
+            })
+            if (results.some(({ kind }) => kind === "queued")) lines.push(WAIT_HINT)
+            return lines.join("\n")
           },
+        ),
+      )
+      editor.add(
+        tool(
+          "lock_wait",
+          "Wait in the foreground until every lock this session is queued for is granted, then return what it holds. With nothing queued it returns at once. An interrupted turn leaves the queue entries in place.",
+          {},
+          async (_input, sessionID) => waitForLocks(sessionID),
         ),
       )
       editor.add(

@@ -70,6 +70,7 @@ DENY_TOOLS = (
     "lock_request",
     "lock_release",
     "lock_list",
+    "lock_wait",
     "phase_subagent",
     "phase_new",
     "shell",

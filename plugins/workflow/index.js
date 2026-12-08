@@ -21,6 +21,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
+import { readBindings } from "../shared/bindings.js"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
 import { setWorkflowNotice } from "../shared/notify.js"
 import { readSettings, sessionModel } from "../shared/settings.js"
@@ -719,7 +720,7 @@ export default {
       const stamp = `${stampOf(defaultFile)}|${stampOf(bindingsFile)}`
       if (cached?.stamp === stamp) return cached
       const defaults = readJson(defaultFile)
-      const local = existsSync(bindingsFile) ? readJson(bindingsFile) : { workspaces: [] }
+      const local = readBindings(bindingsFile)
       cached = {
         stamp,
         workspaces: (local.workspaces ?? []).map(pathSegments),

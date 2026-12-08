@@ -5,6 +5,10 @@
 // store: a workspace's `.opencode/coordinator/locks.json`, and the machine-wide `locks.json` beside
 // the coordinator's global config. A store also supplies the resource names, the locked shell
 // commands and the reminder intervals it defines.
+//
+// A request that would close a wait cycle is refused before anything is queued. The refusal records
+// a yield marker in each registry whose lock the cycle runs through, so the refused session's next
+// request including that lock joins its queue at the front.
 
 import path from "node:path"
 
@@ -63,11 +67,41 @@ export function resolveStore(resource, { workspace, global }) {
   )
 }
 
+/** Read one store's registry: its locks and the yield markers of refused requests. */
+function readRegistry(store) {
+  const registry = readState(store.file, { locks: [], yields: [] })
+  if (!Array.isArray(registry.locks)) throw new Error(`${store.file}: "locks" must be an array`)
+  if (registry.yields !== undefined && !Array.isArray(registry.yields)) throw new Error(`${store.file}: "yields" must be an array`)
+  const yields = registry.yields ?? []
+  for (const marker of yields) {
+    if (typeof marker?.holder !== "string" || !Array.isArray(marker.resources)) {
+      throw new Error(`${store.file}: each yield marker needs a "holder" and its "resources"`)
+    }
+  }
+  return { ...registry, locks: registry.locks, yields }
+}
+
+/** Write one store's registry, keeping its locks and yield markers together. */
+function writeRegistry(store, registry) {
+  writeState(store.file, { ...registry, locks: registry.locks, yields: registry.yields ?? [] })
+}
+
 /** Read one store's lock registry. */
 export function readLocks(store) {
-  const locks = readState(store.file, { locks: [] }).locks
-  if (!Array.isArray(locks)) throw new Error(`${store.file}: "locks" must be an array`)
-  return locks
+  return readRegistry(store).locks
+}
+
+/** Read one store's yield markers, which a refused request records for its next request. */
+export function readYields(store) {
+  return readRegistry(store).yields
+}
+
+/** Remove one session's yield marker from a store. */
+export function removeYield(store, holder) {
+  const registry = readRegistry(store)
+  const yields = registry.yields.filter((marker) => marker.holder !== holder)
+  if (yields.length === registry.yields.length) return
+  writeRegistry(store, { ...registry, yields })
 }
 
 /** Name a lock's owner: a user test run, or a session. */
@@ -104,10 +138,11 @@ function newLock({ resource, holder, plan, reason, now, userTest = null }) {
  */
 export function takeLock(store, { resource, holder, ancestors = [], plan, reason, userTest = null, now = new Date() }) {
   validateLock(store, resource, reason)
-  const locks = readLocks(store)
+  const registry = readRegistry(store)
+  const locks = registry.locks
   const held = locks.find((lock) => lock.resource === resource)
   if (held?.holder === holder || ancestors.includes(held?.holder)) {
-    dropWaiter(store, locks, held, holder)
+    dropWaiter(store, registry, held, holder)
     return held
   }
   if (held) {
@@ -117,7 +152,7 @@ export function takeLock(store, { resource, holder, ancestors = [], plan, reason
     )
   }
   const lock = newLock({ resource, holder, plan, reason, now, userTest })
-  writeState(store.file, { locks: [...locks, lock] })
+  writeRegistry(store, { ...registry, locks: [...locks, lock] })
   return lock
 }
 
@@ -169,50 +204,276 @@ export function isUserTestLock(lock) {
 }
 
 /** Remove a session's queue entry when it already works under the lock it queued for. */
-function dropWaiter(store, locks, held, holder) {
+function dropWaiter(store, registry, held, holder) {
   const waiters = Array.isArray(held.waiters) ? held.waiters : []
   const kept = waiters.filter((waiter) => waiter.holder !== holder)
   if (kept.length === waiters.length) return
   held.waiters = kept
-  writeState(store.file, { locks })
+  writeRegistry(store, registry)
 }
 
 /**
  * Take a lock, or queue for it when another session holds it.
  *
  * A free lock is taken at once. A lock held by the caller or an ancestor is returned as held. Any
- * other holder puts the caller at the end of the lock's FIFO queue.
+ * other holder puts the caller at the end of the lock's FIFO queue, or at its front when `front`
+ * marks a session's next request after a refused cycle.
  */
-export function requestLock(store, { resource, holder, ancestors = [], plan, reason, now = new Date() }) {
+export function requestLock(store, { resource, holder, ancestors = [], plan, reason, now = new Date(), front = false }) {
   validateLock(store, resource, reason)
-  const locks = readLocks(store)
+  const registry = readRegistry(store)
+  const locks = registry.locks
   const held = locks.find((lock) => lock.resource === resource)
   if (!held) {
     const lock = newLock({ resource, holder, plan, reason, now })
-    writeState(store.file, { locks: [...locks, lock] })
+    writeRegistry(store, { ...registry, locks: [...locks, lock] })
     return { kind: "taken", lock }
   }
   if (held.holder === holder || ancestors.includes(held.holder)) {
-    dropWaiter(store, locks, held, holder)
+    dropWaiter(store, registry, held, holder)
     return { kind: "held", lock: held }
   }
   const waiters = Array.isArray(held.waiters) ? held.waiters : []
   const queued = waiters.find((waiter) => waiter.holder === holder)
   if (queued) return { kind: "queued", lock: held, position: waiters.indexOf(queued) + 1 }
   const waiter = { holder, plan: plan ?? null, reason: reason.trim(), since: now.toISOString() }
-  held.waiters = [...waiters, waiter]
-  writeState(store.file, { locks: locks.map((lock) => (lock === held ? held : lock)) })
-  return { kind: "queued", lock: held, position: held.waiters.length }
+  held.waiters = front ? [waiter, ...waiters] : [...waiters, waiter]
+  writeRegistry(store, { ...registry, locks: locks.map((lock) => (lock === held ? held : lock)) })
+  return { kind: "queued", lock: held, position: front ? 1 : held.waiters.length }
+}
+
+/** Return the stores of a wait graph without reading one registry file twice. */
+function uniqueStores(stores) {
+  const seen = new Set()
+  return stores.filter((store) => {
+    if (seen.has(store.file)) return false
+    seen.add(store.file)
+    return true
+  })
+}
+
+/**
+ * Build the wait edges of every store's queues: each waiter waits for the lock's holder, and for
+ * every session ahead of it in that queue.
+ */
+function waitEdges(stores) {
+  const edges = new Map()
+  const add = (from, to, resource, store, kind) => {
+    if (!from || !to || from === to) return
+    const list = edges.get(from) ?? []
+    list.push({ from, to, resource, store, kind })
+    edges.set(from, list)
+  }
+  for (const store of stores) {
+    for (const lock of readLocks(store)) {
+      const waiters = Array.isArray(lock.waiters) ? lock.waiters : []
+      waiters.forEach((waiter, index) => {
+        add(waiter.holder, lock.holder, lock.resource, store, "holder")
+        for (const ahead of waiters.slice(0, index)) add(waiter.holder, ahead.holder, lock.resource, store, "ahead")
+      })
+    }
+  }
+  return edges
+}
+
+/** Return the edges from `start` to one of `targets`, or null when no path reaches one. */
+function pathTo(edges, start, targets) {
+  if (targets.has(start)) return []
+  const queue = [start]
+  const seen = new Set([start])
+  const parent = new Map()
+  while (queue.length) {
+    const from = queue.shift()
+    for (const edge of edges.get(from) ?? []) {
+      if (seen.has(edge.to)) continue
+      parent.set(edge.to, { from, edge })
+      if (targets.has(edge.to)) {
+        const path = []
+        for (let node = edge.to; node !== start; ) {
+          const step = parent.get(node)
+          path.unshift(step.edge)
+          node = step.from
+        }
+        return path
+      }
+      seen.add(edge.to)
+      queue.push(edge.to)
+    }
+  }
+  return null
+}
+
+/**
+ * Return the cycle a request would close, or null. A lock held by the caller or an ancestor is the
+ * caller's, so a path from a new wait back to the caller or an ancestor closes it. With `front`,
+ * the request waits only for each lock's holder, not for the sessions behind it.
+ */
+function closesCycle(entries, { holder, ancestors, stores, front }) {
+  const targets = new Set([holder, ...ancestors])
+  const edges = waitEdges(stores)
+  const fresh = []
+  for (const { store, resource } of entries) {
+    const held = readLocks(store).find((lock) => lock.resource === resource)
+    if (!held) continue
+    if (held.holder === holder || ancestors.includes(held.holder)) continue
+    const waiters = Array.isArray(held.waiters) ? held.waiters : []
+    if (waiters.some((waiter) => waiter.holder === holder)) continue
+    const add = (to, kind) => {
+      if (!to || to === holder || ancestors.includes(to)) return
+      const edge = { from: holder, to, resource, store, kind }
+      fresh.push(edge)
+      const list = edges.get(holder) ?? []
+      list.push(edge)
+      edges.set(holder, list)
+    }
+    add(held.holder, "holder")
+    if (front) {
+      // The front position puts every session already queued for the lock behind the caller.
+      for (const waiter of waiters) {
+        if (!waiter.holder || waiter.holder === holder || ancestors.includes(waiter.holder)) continue
+        const edge = { from: waiter.holder, to: holder, resource, store, kind: "ahead" }
+        const list = edges.get(waiter.holder) ?? []
+        list.push(edge)
+        edges.set(waiter.holder, list)
+      }
+    } else {
+      for (const waiter of waiters) add(waiter.holder, "ahead")
+    }
+  }
+  for (const edge of fresh) {
+    const path = pathTo(edges, edge.to, targets)
+    if (path) return { edges: [edge, ...path] }
+  }
+  return null
+}
+
+/** Return the sentence that names who holds a resource of the cycle. */
+function holderName(holder, ancestors, id) {
+  if (id === holder) return `you (session ${holder})`
+  return ancestors.includes(id) ? `your ancestor session ${id}` : `session ${id}`
+}
+
+/** Name a cycle hop by hop, so the caller reads who holds what and waits for what. */
+function cycleChain(cycle, holder, ancestors) {
+  const family = new Set([holder, ...ancestors])
+  const [first, ...rest] = cycle.edges
+  const parts = []
+  let actor = first.to
+  let text =
+    first.kind === "holder"
+      ? `session ${actor} holds "${first.resource}"`
+      : `session ${actor} is ahead of you in the queue for "${first.resource}"`
+  for (const edge of rest) {
+    if (edge.from !== actor) {
+      parts.push(text)
+      actor = edge.from
+      text = `session ${actor}`
+    }
+    const target = holderName(holder, ancestors, edge.to)
+    const action =
+      edge.kind === "holder"
+        ? family.has(edge.to)
+          ? `waits for "${edge.resource}", which ${holderName(holder, ancestors, edge.to)} ${edge.to === holder ? "hold" : "holds"}`
+          : `waits for "${edge.resource}", held by session ${edge.to}`
+        : `is behind ${target} in the queue for "${edge.resource}"`
+    text += text === `session ${actor}` ? ` ${action}` : ` and ${action}`
+    if (family.has(edge.to)) {
+      parts.push(text)
+      text = null
+      break
+    }
+    parts.push(text)
+    actor = edge.to
+    text = edge.kind === "holder" ? `session ${actor} holds "${edge.resource}"` : `session ${actor}`
+  }
+  if (text) parts.push(text)
+  return parts.map((part, index) => (index ? part[0].toUpperCase() + part.slice(1) : part)).join(". ") + "."
+}
+
+/** The refusal text: the cycle hop by hop, then how the caller breaks it and rejoins first. */
+function cycleMessage(holder, ancestors, cycle, requested) {
+  const family = new Set([holder, ...ancestors])
+  const direct = []
+  const inherited = []
+  const ahead = []
+  const holders = new Set()
+  for (const edge of cycle.edges) {
+    if (!family.has(edge.to)) continue
+    if (edge.kind === "ahead") {
+      if (!ahead.includes(edge.resource)) ahead.push(edge.resource)
+      continue
+    }
+    const list = edge.to === holder ? direct : inherited
+    if (!list.includes(edge.resource)) list.push(edge.resource)
+    holders.add(edge.to)
+  }
+  const needs = direct.length ? direct : inherited.length ? inherited : ahead
+  const quoted = needs.map((resource) => `"${resource}"`).join(" and ")
+  const together = [...new Set([...direct, ...inherited, ...requested])]
+  let release
+  if (direct.length) {
+    release = `Finish what needs ${quoted}, release ${needs.length > 1 ? "them" : "it"} with lock_release, then request ${JSON.stringify(together)} together with lock_request; you go first in line for them.`
+  } else if (inherited.length) {
+    const releasers = [...holders].map((id) => `session ${id}`).join(" and ")
+    release = `Finish what needs ${quoted}, have ${releasers} release ${needs.length > 1 ? "them" : "it"} with lock_release, then request ${JSON.stringify(together)} together with lock_request; you go first in line for them.`
+  } else {
+    release = `Finish what needs ${quoted} when it is granted, release ${needs.length > 1 ? "them" : "it"} with lock_release, then request ${JSON.stringify(requested)} again with lock_request.`
+  }
+  return `Waiting for "${cycle.edges[0].resource}" would deadlock: ${cycleChain(cycle, holder, ancestors)} ${release}`
+}
+
+/** Record that a refused session may join these locks' queues at the front on its next request. */
+function recordCycleYields(cycle, holder, ancestors) {
+  const family = new Set([holder, ...ancestors])
+  const byStore = new Map()
+  for (const edge of cycle.edges) {
+    if (!family.has(edge.to) || edge.kind !== "holder") continue
+    const entry = byStore.get(edge.store.file) ?? { store: edge.store, resources: [] }
+    if (!entry.resources.includes(edge.resource)) entry.resources.push(edge.resource)
+    byStore.set(edge.store.file, entry)
+  }
+  for (const { store, resources } of byStore.values()) {
+    const registry = readRegistry(store)
+    const marker = registry.yields.find((candidate) => candidate.holder === holder)
+    if (marker) {
+      for (const resource of resources) if (!marker.resources.includes(resource)) marker.resources.push(resource)
+    } else {
+      registry.yields.push({ holder, resources: [...resources] })
+    }
+    writeRegistry(store, registry)
+  }
 }
 
 /**
  * Take every free named lock and queue for every held one, in one call. `entries` are
- * `{ store, resource }`, so a call may mix workspace and machine-wide resources.
+ * `{ store, resource }`, so a call may mix workspace and machine-wide resources. `graphStores` are
+ * the registries the wait graph spans, including every registered workspace's registry.
+ *
+ * A request that would close a wait cycle queues nothing and throws, naming the cycle. The refusal
+ * records a yield marker for each lock the cycle runs through, so the session's next request that
+ * includes one of those locks joins its queues at the front.
  */
-export function requestLocks(entries, { holder, ancestors = [], plan, reason, now = new Date() }) {
-  // The wait-cycle refusal belongs in this gap: it must inspect every queue the call would join
-  // before the first store is written, so a request that closes a cycle queues nothing.
-  return entries.map(({ store, resource }) => ({ store, resource, ...requestLock(store, { resource, holder, ancestors, plan, reason, now }) }))
+export function requestLocks(entries, { holder, ancestors = [], plan, reason, now = new Date(), graphStores = [] }) {
+  const stores = uniqueStores([...entries.map(({ store }) => store), ...graphStores])
+  const used = new Map()
+  for (const { store, resource } of entries) {
+    const marker = readYields(store).find((candidate) => candidate.holder === holder && candidate.resources.includes(resource))
+    if (marker) used.set(store.file, { store, marker })
+  }
+  let front = used.size > 0
+  if (front && closesCycle(entries, { holder, ancestors, stores, front: true })) front = false
+  const cycle = closesCycle(entries, { holder, ancestors, stores, front })
+  if (cycle) {
+    recordCycleYields(cycle, holder, ancestors)
+    throw new Error(cycleMessage(holder, ancestors, cycle, [...new Set(entries.map(({ resource }) => resource))]))
+  }
+  const results = entries.map(({ store, resource }) => ({
+    store,
+    resource,
+    ...requestLock(store, { resource, holder, ancestors, plan, reason, now, front }),
+  }))
+  for (const { store } of used.values()) removeYield(store, holder)
+  return results
 }
 
 /**
@@ -224,14 +485,15 @@ export function requestLocks(entries, { holder, ancestors = [], plan, reason, no
  * lock's start. Without a next waiter the lock is removed.
  */
 export function releaseLock(store, { resource, caller, byAncestor = false, next = null, waiters = [], now = new Date() }) {
-  const locks = readLocks(store)
+  const registry = readRegistry(store)
+  const locks = registry.locks
   const held = locks.find((lock) => lock.resource === resource)
   if (!held) throw new Error(`"${resource}" is not locked`)
   if (held.holder !== caller && !byAncestor) {
     throw new Error(`"${resource}" is locked by session ${held.holder}; only it or one of its ancestors may release it`)
   }
   if (!next) {
-    writeState(store.file, { locks: locks.filter((lock) => lock !== held) })
+    writeRegistry(store, { ...registry, locks: locks.filter((lock) => lock !== held) })
     return { released: held, granted: null }
   }
   const granted = {
@@ -246,22 +508,22 @@ export function releaseLock(store, { resource, caller, byAncestor = false, next 
     userTest: undefined,
     waiters,
   }
-  writeState(store.file, { locks: locks.map((lock) => (lock === held ? granted : lock)) })
+  writeRegistry(store, { ...registry, locks: locks.map((lock) => (lock === held ? granted : lock)) })
   return { released: held, granted }
 }
 
 /** Record when a lock's holder was last reminded, which spaces out its next reminder. */
 export function markReminded(store, resource, now = new Date()) {
-  const locks = readLocks(store)
-  for (const lock of locks) if (lock.resource === resource) lock.reminded = now.toISOString()
-  writeState(store.file, { locks })
+  const registry = readRegistry(store)
+  for (const lock of registry.locks) if (lock.resource === resource) lock.reminded = now.toISOString()
+  writeRegistry(store, registry)
 }
 
 /** Record when the holder's ancestors were last reminded about a stopped child's lock. */
 export function markAncestorReminded(store, resource, now = new Date()) {
-  const locks = readLocks(store)
-  for (const lock of locks) if (lock.resource === resource) lock.ancestorReminded = now.toISOString()
-  writeState(store.file, { locks })
+  const registry = readRegistry(store)
+  for (const lock of registry.locks) if (lock.resource === resource) lock.ancestorReminded = now.toISOString()
+  writeRegistry(store, registry)
 }
 
 /** One line per lock, its store and its queue, or a note that none is held. */

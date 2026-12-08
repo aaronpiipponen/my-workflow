@@ -2,7 +2,7 @@
 description: Quick read-only reviewer for phase implementations. Given a detailed phase, a diff, a caller-named file list, and a verification receipt, one bounded pass checks completeness and correctness without scope creep, stale docs, or repo-rule violations. Findings only; never edits.
 access: read-only
 shell: review
-deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
+deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
 ---
 
 <!-- partial: reviewer-discipline -->

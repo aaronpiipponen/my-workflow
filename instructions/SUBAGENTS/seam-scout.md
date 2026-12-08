@@ -2,7 +2,7 @@
 description: Read-only scout for phase research. Explores the tree to locate exact definitions, callers, tests, config, and touched invariants for a requested area, and reports how it all connects as a compact file:line map. Free to explore; never edits or runs tests.
 access: read-only
 shell: review
-deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
+deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
 ---
 
 You are the read-only **scout** for this repository. Unlike the bounded

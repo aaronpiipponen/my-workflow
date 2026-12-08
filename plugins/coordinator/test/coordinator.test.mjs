@@ -8,7 +8,7 @@ import { registerBrowserCloser, registerRunCloser } from "../../shared/browser-c
 import plugin from "../index.js"
 import { holdsFile, readHolds } from "../holds.js"
 import { readInbox } from "../inbox.js"
-import { readLocks, releaseLock, takeLock, workspaceStore } from "../locks.js"
+import { readLocks, readYields, releaseLock, takeLock, workspaceStore } from "../locks.js"
 import { LockReminders } from "../reminders.js"
 import { Coordinator } from "../rpc.js"
 import { readLinks } from "../state.js"
@@ -135,6 +135,10 @@ writeFileSync(
   }),
 )
 directories.other = otherRoot
+// The workflow plugin's workspace registry, listing this suite's workspaces and one checkout with
+// no workspace settings, which the lock wait graph skips.
+const bindingsFile = path.join(mkdtempSync(path.join(tmpdir(), "coord-bindings-")), "bindings.json")
+writeFileSync(bindingsFile, JSON.stringify({ workspaces: [root, otherRoot, directories.repo] }))
 
 const stream = eventStream()
 const emit = stream.emit
@@ -235,10 +239,10 @@ const rpc = rpcCapture()
 const emitted = rpc.captured.events
 const session = (id, where, extra = {}) => sessions.set(id, { id, agent: "build", location: { directory: directories[where] }, ...extra })
 
-const setup = async (where, options = { config: globalConfig }) => {
+const setup = async (where, options = {}) => {
   const mock = mockContext({
     directory: directories[where],
-    options,
+    options: { config: globalConfig, bindings: bindingsFile, ...options },
     event: stream,
     rpc,
     sessions: store,
@@ -281,7 +285,7 @@ check(
   a.commands["coordinator-link"] &&
     a.commands["user-test"] &&
     a.commands["tester-close"] &&
-    ["phase_subagent", "hold_arm", "hold_release", "channel_open", "channel_send", "channel_notify", "channel_close", "lock_take", "lock_release", "lock_list"].every((name) => a.tools[name]),
+    ["phase_subagent", "hold_arm", "hold_release", "channel_open", "channel_send", "channel_notify", "channel_close", "lock_take", "lock_release", "lock_list", "lock_wait"].every((name) => a.tools[name]),
 )
 check(
   "the coordinator RPC defines the notice event for command results",
@@ -708,6 +712,63 @@ check(
   takeBoth.startsWith("ERROR") && takeBoth.includes("session take-holder") && !afterTakeBoth.includes("site"),
 )
 await a.call("lock_release", { resource: "worker" }, "take-holder")
+
+// A request that would close a wait cycle is refused, and nothing of it is queued.
+session("cycle-a", "plan-a")
+session("cycle-b", "plan-a")
+await a.call("lock_take", { resources: ["private instance"], reason: "hold the first lock" }, "cycle-a")
+await a.call("lock_take", { resources: ["worker"], reason: "hold the second lock" }, "cycle-b")
+await a.call("lock_request", { resources: ["worker"], reason: "wait for the second lock" }, "cycle-a")
+const deadlock = await a.call("lock_request", { resources: ["private instance"], reason: "wait for the first lock" }, "cycle-b")
+check(
+  "refuses a request that would close a wait cycle, naming both sessions and queuing nothing",
+  deadlock.startsWith("ERROR") &&
+    deadlock.includes("would deadlock") &&
+    deadlock.includes("cycle-a") &&
+    deadlock.includes("cycle-b") &&
+    !readLocks(workspaceLockStore).some((lock) => lock.resource === "private instance" && (lock.waiters ?? []).some((waiter) => waiter.holder === "cycle-b")),
+  deadlock,
+)
+
+// The refused session releases its lock and its next request joins that queue at the front.
+await a.call("lock_release", { resource: "worker" }, "cycle-b")
+session("earlier-waiter", "plan-a")
+await a.call("lock_request", { resources: ["worker"], reason: "queued before the refused session returns" }, "earlier-waiter")
+const rejoined = await a.call("lock_request", { resources: ["private instance", "worker"], reason: "break the cycle and retry" }, "cycle-b")
+const workerQueue = readLocks(workspaceLockStore).find((lock) => lock.resource === "worker")?.waiters.map((waiter) => waiter.holder) ?? []
+check(
+  "a refused session rejoins the front of the queue once it releases its lock",
+  !rejoined.startsWith("ERROR") &&
+    workerQueue[0] === "cycle-b" &&
+    workerQueue.indexOf("earlier-waiter") > 0 &&
+    readYields(workspaceLockStore).every((marker) => marker.holder !== "cycle-b"),
+  JSON.stringify({ rejoined, workerQueue }),
+)
+for (const id of ["cycle-a", "cycle-b", "earlier-waiter"]) sessions.delete(id)
+await a.call("lock_list", {}, "orch-a")
+
+// lock_wait returns at once with nothing queued, and otherwise when every queued lock is granted.
+session("wait-free", "plan-a")
+const noQueue = await a.call("lock_wait", {}, "wait-free")
+session("wait-holder", "plan-a")
+session("wait-queued", "plan-a")
+sessions.get("wait-queued").time = { busy: 1, idle: 0 }
+await a.call("lock_take", { resources: ["worker"], reason: "hold for the waiter" }, "wait-holder")
+await a.call("lock_request", { resources: ["worker"], reason: "wait for the released lock" }, "wait-queued")
+const waiting = a.call("lock_wait", {}, "wait-queued")
+await new Promise((resolve) => setTimeout(resolve, 100))
+await a.call("lock_release", { resource: "worker" }, "wait-holder")
+const waited = await waiting
+check(
+  "lock_wait returns at once with no queue and returns the granted locks after a release",
+  noQueue === "You are not queued for any lock." &&
+    waited.includes('Locked "worker"') &&
+    readLocks(workspaceLockStore).find((lock) => lock.resource === "worker")?.holder === "wait-queued",
+  JSON.stringify({ noQueue, waited }),
+)
+await a.call("lock_release", { resource: "worker" }, "wait-queued")
+for (const id of ["wait-free", "wait-holder", "wait-queued"]) sessions.delete(id)
+await a.call("lock_list", {}, "orch-a")
 
 // A resource the machine and a workspace both name is an error naming both configuration files.
 const collisionConfig = path.join(path.dirname(globalConfig), "collision.json")

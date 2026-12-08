@@ -2,7 +2,7 @@
 description: Write a plan's user story suite after its full plan is scoped, or merge a user test run into the plan's report. Works from the plan's full plan and scope, writes only inside the plan's user-stories folder, and never edits code or plan state.
 mode: all
 write: user-stories
-deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, subagent, subagent_foreground, shell, webfetch, websearch
+deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, shell, webfetch, websearch
 ---
 
 You write user stories for one plan. A prompt names one of two jobs: write the plan's user story suite, or merge a finished user test run into the plan's report.

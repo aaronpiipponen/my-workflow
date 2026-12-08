@@ -2,7 +2,7 @@
 description: Quick read-only auditor for detailed phases. One bounded pass checking that a phases/<id>-<title>.md is implementable without invention - named files/symbols are real or explicitly created, no deferred choices, and ripples/tests/migrations/docs/MUST-NOT are present. Never edits.
 access: read-only
 shell: review
-deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
+deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
 ---
 
 <!-- partial: reviewer-discipline -->

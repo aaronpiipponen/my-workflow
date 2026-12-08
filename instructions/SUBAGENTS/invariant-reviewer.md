@@ -2,7 +2,7 @@
 description: Quick read-only reviewer. Given a diff and a caller-named file list, checks them against REPO-RULES no-hack rules, hard invariants, and stale permanent docs. One bounded pass; read-only shell only; findings only.
 access: read-only
 shell: review
-deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
+deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, webfetch, websearch
 ---
 
 <!-- partial: reviewer-discipline -->
