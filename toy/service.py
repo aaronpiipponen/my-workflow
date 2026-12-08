@@ -71,6 +71,21 @@ def command(session, name, text=""):
     api("post", f"/api/session/{session}/command", {"name": name, "text": text})
 
 
+def start_command(session, name, text="", wait=30):
+    """Send a command and return when the service accepts it or `wait` seconds pass.
+
+    A command whose handler drives work for longer than `wait` keeps running in the service. The
+    client stops waiting, so the caller follows the work through its own state instead of the call.
+    """
+    args = ["opencode", "api", "post", f"/api/session/{session}/command", "--data", json.dumps({"name": name, "text": text})]
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=wait)
+    except subprocess.TimeoutExpired:
+        return
+    if result.returncode != 0:
+        raise SystemExit(f"opencode api post /api/session/{session}/command failed: {result.stderr.strip() or result.stdout.strip()}")
+
+
 def prompt(session, text):
     """Send a plain chat message to a session."""
     api("post", f"/api/session/{session}/prompt", {"text": text})

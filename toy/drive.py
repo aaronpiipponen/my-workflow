@@ -56,6 +56,7 @@ from service import (
     prompt,
     session_created,
     sessions_in,
+    start_command,
     start_session,
 )
 from settings import INTEGRATION, PLANS, settings
@@ -565,7 +566,7 @@ def drive_user_test(run, plan, key, active=None):
         )
         since = time.time()
         try:
-            command(run.sessions[key], "user-test")
+            start_command(run.sessions[key], "user-test")
         except SystemExit as error:
             run.stall(key, str(error), "the user test did not start")
             return True

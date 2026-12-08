@@ -1,6 +1,6 @@
 # Release and hotfix
 
-A release reviews and exports a plan, merges it into the integration branch and closes it, and it runs after the plan's phases, its closing survey and its user-test phase. A hotfix starts in the integration worktree, skips the sync and merges nothing.
+A release reviews and exports a plan, merges it into the integration branch and closes it, and it runs after the plan's phases, its closing survey and its user-test phase, when the plan has one. A hotfix starts in the integration worktree, skips the sync and merges nothing.
 
 ## Starting a release
 

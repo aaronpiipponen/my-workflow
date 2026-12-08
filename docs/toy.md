@@ -64,7 +64,7 @@ The driver never starts the suite writer itself and never polls the suite folder
 
 The driver runs `/user-test` in the orchestrator's session and reads `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` once the run ends. It sends every listed problem to the orchestrator for one remediation phase. It starts no shadow session. The writer and the merger run on the toy model.
 
-A paused user test stalls the pair with that state, and the driver keeps the run's place for the next `python toy/run.py <n>`.
+A paused user test stalls the pair with that state, and a resumed pair stalls on it again, because the driver has no automatic recovery for it.
 
 ### Recording
 
