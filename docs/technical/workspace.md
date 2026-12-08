@@ -8,7 +8,15 @@ The workflow repository owns every shared rule an agent follows. A workspace doe
 
 The root `AGENTS.md` is the workspace's own copy of `AGENTS.template.md`, and a change to the template reaches a workspace only when a person merges it into that copy.
 
-An edit to workflow material waits until the session has loaded the `my-workflow` skill. The hold covers the workspace's `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/`, plus every file of the workflow checkout that Git does not ignore. In the workflow's own workspace the live checkout and every plan worktree lie below the workspace root, so every file Git does not ignore there is held too. Not held: `PLANS/`, files Git ignores outside the instruction tree, and, in another workspace, that workspace's product code and documentation. Reading, tests and checks are never held.
+An edit to workflow material waits until the session has loaded the `my-workflow` skill. The hold covers the workspace's `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/`, plus every file of the workflow checkout that Git does not ignore.
+
+In the workflow's own workspace the live checkout and every plan worktree lie below the workspace root, so every file Git does not ignore there is held too. Not held:
+
+- `PLANS/`.
+- Files Git ignores outside the instruction tree.
+- In another workspace, that workspace's product code and documentation.
+
+Reading, tests and checks are never held.
 
 The workflow plugin reads the bindings map to pick the files and sections a session's agent and role receive, and builds that text once for each session, directory, agent and role. The OpenCode service runs every chat and subagent session with that text. The model's read cache therefore holds for the whole session, and a fix to a shared rule reaches every workspace at once. Each request rebuilds only the tool list, and a tool the agent or role does not use is hidden.
 
@@ -75,11 +83,17 @@ A shadow implementer edits only with the person's approval. The gate reads `appr
 | `scratch` | The absolute directory the session may write before approval, for probing scripts |
 | `shell` | The shell patterns that wait for approval, such as commits and deploys |
 
-A message from the person that holds an approval word approves, and the terminal shows a notice. The next message from the person without one withdraws the approval, and `/approval-cancel` withdraws it at once. A message a plugin sends, such as a wake or `LOCK GRANTED`, carries metadata and changes nothing. Without approval, an edit outside the scratch directory and a shell command a gated pattern matches are refused, with a refusal that tells the session to explain the cause, its understanding of the requirement and its plan in plain English and to wait. The gate covers the session's child sessions as well. Reading, searching, tests and other shell commands are not gated.
+A message from the person that holds an approval word approves, and the terminal shows a notice. The next message from the person without one withdraws the approval, and `/approval-cancel` withdraws it at once.
+
+A message a plugin sends, such as a wake or `LOCK GRANTED`, carries metadata and changes nothing. Without approval, an edit outside the scratch directory and a shell command a gated pattern matches are refused, with a refusal that tells the session to explain the cause, its understanding of the requirement and its plan in plain English and to wait. The gate covers the session's child sessions as well. Reading, searching, tests and other shell commands are not gated.
+
+### Models and role limits
 
 A session the workflow opens for a role runs on the model the `sessions` table of `LOCAL/models.json` names for it: `plan`, `release` (a hotfix included), `shadow-implementer`, or `coordinator`, which is the one session that also needs an agent persona. The shadow orchestrator is the exception: its session runs on the working session's model, or on the model chosen in the registration dialog. `agents` holds the model of every stamped agent, including the detached user test testers and the merger. A command typed in a plan's worktree runs in that chat on its own model.
 
-A session runs one role. `/plan` and `/release` refuse the coordinator, a shadow orchestrator's session (marked `shadowOrchestrator` by its plugin), a session that already runs a role, and any directory that is neither the workspace root, the integration worktree nor a plan's worktree. Typed in a plan's worktree, the command runs in that session. Typed in the workspace root, it opens a session of its own in the plan's worktree, and the chat it was typed in keeps its own role and directory. Only the terminal showing the session that ran the command opens that session. Without a plan name, it offers the workspace's plans to pick from. The integration worktree behaves the same for `/plan`, but `/release` there always starts a hotfix in that worktree, whatever the argument. `/plan-new` asks for a name and creates the plan's branch, worktree and starting plan files.
+A session runs one role. `/plan` and `/release` refuse the coordinator, a shadow orchestrator's session (marked `shadowOrchestrator` by its plugin), a session that already runs a role, and any directory that is neither the workspace root, the integration worktree nor a plan's worktree. Typed in a plan's worktree, the command runs in that session. Typed in the workspace root, it opens a session of its own in the plan's worktree, and the chat it was typed in keeps its own role and directory. Only the terminal showing the session that ran the command opens that session. Without a plan name, it offers the workspace's plans to pick from.
+
+The integration worktree behaves the same for `/plan`, but `/release` there always starts a hotfix in that worktree, whatever the argument. `/plan-new` asks for a name and creates the plan's branch, worktree and starting plan files.
 
 The role is stored on the session's metadata as `workflowRole`, so the coordinator plugin can tell a plan orchestrator from a release.
 
@@ -119,13 +133,21 @@ In a plan orchestrator's session, every implementer starts through `phase_subage
 
 ## Documentation guides
 
-The shared guides govern every piece of documentation a workspace writes, and the humanizer's own style guide governs the readability pass. The documentation style guide sets the wording and the page, diagram and comment rules, and the documentation workflow sets how pages, diagrams and screenshots are prepared, written and checked. The README guide fixes the root README's centered header with its logo, one-sentence summary and badges, its contents list and its sections in order. The release workflow runs one visual pass over every visual a release changed or found stale, and one readability pass over the documentation. The humanizer restructures pages for the reader and marks the whole text of an edited file as humanized, as [Release and hotfix](/docs/technical/release.md) describes.
+The shared guides govern every piece of documentation a workspace writes, and the humanizer's own style guide governs the readability pass. The documentation style guide sets the wording and the page, diagram and comment rules, and the documentation workflow sets how pages, diagrams and screenshots are prepared, written and checked.
+
+The README guide fixes the root README's centered header with its logo, one-sentence summary and badges, its contents list and its sections in order. The release workflow runs one visual pass over every visual a release changed or found stale, and one readability pass over the documentation. The humanizer restructures pages for the reader and marks the whole text of an edited file as humanized, as [Release and hotfix](/docs/technical/release.md) describes.
 
 A product's logo is explored by the logo guide: four hand-written SVG candidates from four different themes, one of them daring, from which the user chooses. The chosen one becomes `docs/assets/brand/logo.svg`, and the README's header shows `docs/assets/brand/logo.png`, the PNG rendered from it.
 
 `AGENT-INSTRUCTIONS/TOOLS/render-svg` renders an SVG to a PNG with a headless Chromium, so a writer opens and inspects every diagram and logo candidate before it passes. A workspace with documentation tooling names it and its capture setup in `LOCAL/docs-tools.md`.
 
-`AGENT-INSTRUCTIONS/TOOLS/humanized` prints the state of the documentation root, one line per file, and the state of each file it is given. `--json` prints each named file's humanized line ranges, and `--check` prints every file under the documentation root outside the `docs_private` part that is not fully humanized and exits non-zero. The record only grows, and `--prune` drops the hashes, and the keys left without one, that no integration or plan worktree holds. The release runs `--prune` after its merge and gates on `humanized --check`.
+`AGENT-INSTRUCTIONS/TOOLS/humanized` prints the state of the documentation root, one line per file, and the state of each file it is given. Its flags:
+
+- `--json` prints each named file's humanized line ranges.
+- `--check` prints every file under the documentation root outside the `docs_private` part that is not fully humanized and exits non-zero.
+- `--prune` drops the hashes, and the keys left without one, that no integration or plan worktree holds. The record only grows otherwise.
+
+The release runs `--prune` after its merge and gates on `humanized --check`.
 
 ## The parallel workspace
 

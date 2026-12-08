@@ -50,9 +50,15 @@ A plan is in one hold at a time. A second overlap with a held plan waits until t
 
 A workspace can name shared resources, such as a deployed instance or a worker machine, and the commands each lock guards. Machine-wide locks are shared by every workspace. A session locks a resource before using it and unlocks it when its work is done, so two plans that take the lock do not use it at once. A guarded command is refused until the session or one of its ancestors holds every lock the command matches. A held lock can be queued for. It transfers to the first waiting session on release and wakes it. When a resource is taken, the session reports who holds it and why, and either waits, queues, or carries that work on as its own step.
 
+### Deadlocks and reminders
+
 A request that would deadlock is refused, and nothing is queued. The refusal names what the session or its ancestor holds on the cycle. The session releases that lock and requests the whole set again, and then it goes first in the queues it joins. A machine-wide lock can be held by a session in one workspace and queued for by a session in another.
 
-A lock's holder is reminded after the configured long interval while nobody waits, and after the short interval while another session waits. A session is active while it is working and inactive when its turn ends. After the holder stops, only its lowest active ancestor is reminded, every short interval, until the lock is released, and only that ancestor may release the lock. A user-test lock sends no reminder. The next time a guarded command or a lock tool reads the locks, each lock whose holder session was deleted or archived is released to the first waiting session, in the workspace's own registry and the machine-wide one. A user-test lock belongs to its run, so that cleanup never releases it.
+Reminders and cleanup keep a lock from being forgotten. A lock's holder is reminded after the configured long interval while nobody waits, and after the short interval while another session waits.
+
+A session is active while it is working and inactive when its turn ends. After the holder stops, only its lowest active ancestor is reminded, every short interval, until the lock is released, and only that ancestor may release the lock. A user-test lock sends no reminder.
+
+The next time a guarded command or a lock tool reads the locks, each lock whose holder session was deleted or archived is released to the first waiting session, in the workspace's own registry and the machine-wide one. A user-test lock belongs to its run, so that cleanup never releases it.
 
 ### The orchestrators dialog
 
@@ -72,11 +78,15 @@ Run `/user-test` from any chat in the plan's worktree when the suite is ready. T
 
 The A and B versions of one story are two independent jobs, and the pair count only sets how many are in flight. The run closes a finished tester's browser and leaves its chat open. A chat paused by an error holds its slot and its browser for `/user-test continue`.
 
-Each tester has its own visual browser context. The context starts empty, with no stored sign-in or page data, and opens the address under test. A story can name context files, such as a resume or an exported state, that the tester uploads into a file input on the page. The tester sees an annotated screenshot with a numbered box on each interactive element in the viewport, and clicks or types by that number instead of guessing a selector. Elements outside the viewport are listed as off-screen, and the list stops at 80 elements with a note of how many more the page holds. The tester can also press keys, scroll, go back and read the page text. The browser opens only addresses on the origin of the configured address for the run.
+Each tester has its own visual browser context. The context starts empty, with no stored sign-in or page data, and opens the address under test. A story can name context files, such as a resume or an exported state, that the tester uploads into a file input on the page.
+
+The tester sees an annotated screenshot with a numbered box on each interactive element in the viewport, and clicks or types by that number instead of guessing a selector. Elements outside the viewport are listed as off-screen, and the list stops at 80 elements with a note of how many more the page holds. The tester can also press keys, scroll, go back and read the page text. The browser opens only addresses on the origin of the configured address for the run.
 
 A run takes its configured shared resources, always including the fleet, under its own run identity. No chat can release those locks or hand them to another session. Another session may queue for one, and the run's success, cancel or failure releases the locks and grants the first waiter. The run starts a tester only while the machine has enough free memory. Once its state is written, only a run that cannot meet that floor fails and gives up its locks, and every other error pauses the run with its locks and its place.
 
-A paused tester holds its slot and its browser, and a free slot starts the next queued tester. Typing into a running tester only ends its current turn and starts another, so the run waits for that tester and does not pause. A job whose first prompt failed never received its story, so it goes back to the queue. After the problem is fixed, `/user-test continue` resumes the paused jobs, recovers jobs a restart left running, and finishes the queue and the merger. `cancel`, and a run that fails, close that run's browsers and its Chromium. The command reports each result and error as a notice in the terminal.
+A paused tester holds its slot and its browser, and a free slot starts the next queued tester. Typing into a running tester only ends its current turn and starts another, so the run waits for that tester and does not pause.
+
+A job whose first prompt failed never received its story, so it goes back to the queue. After the problem is fixed, `/user-test continue` resumes the paused jobs, recovers jobs a restart left running, and finishes the queue and the merger. `cancel`, and a run that fails, close that run's browsers and its Chromium. The command reports each result and error as a notice in the terminal.
 
 To close one tester yourself, run `/tester-close` in that tester's chat. It marks the job done, closes its browser, ends its turn and moves the run on to its next queued tester or its merger. A tester cannot close itself.
 

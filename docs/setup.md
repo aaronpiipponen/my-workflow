@@ -28,9 +28,19 @@ This page installs the workflow on a machine, sets up a workspace and the workfl
 
    The script checks that every plugin directory is checked out, copies a plugin's `config.example.json` to its `config.json` where that file is missing, and creates `plugins/workflow/bindings.json` from `bindings.example.json` where that file is missing. It adds the plugin entries that `~/.config/opencode/opencode.json` lacks, adds the managed option a plugin entry for this repository lacks, and removes a `skills` entry that names this repository's `skills/` folder, because the workflow plugin registers those skills itself.
 
-   It backs the global file up before writing it when the file is there. For a plugin entry that loads one of this repository's plugins with a managed option, it adds the managed `options` value the entry lacks, turning a string entry into the object form, and it never overwrites an option the entry sets or changes another entry. An entry that loads the same plugin from another path is kept and printed as `kept`, and an entry whose path does not exist prints `NEEDS` and stops the script before it writes. A missing plugin directory or a global file that is not plain JSON also stops the script before the global write, after the local configuration files and the Playwright note. The output lists every created file, added entry, added option and kept entry. It writes the global file only when it adds an entry or an option, or removes the stale `skills` entry.
+   It backs the global file up before writing it when the file is there. For a plugin entry that loads one of this repository's plugins with a managed option, it adds the managed `options` value the entry lacks, turning a string entry into the object form, and it never overwrites an option the entry sets or changes another entry.
 
-   The coordinator's `plugins/coordinator/config.json` holds the machine-wide locks, and the setup creates it from `config.example.json`. A resource added to its `resources`, with any guarded command in its `locked_commands`, is locked one session at a time across every registered workspace. It is safe to run the script again after `git pull`, because a local configuration file is kept and a plugin entry only gains a managed option it lacks.
+    Some entries and files change what the script prints or whether it continues:
+
+    - An entry that loads the same plugin from another path is kept and printed as `kept`.
+    - An entry whose path does not exist prints `NEEDS` and stops the script before it writes.
+    - A missing plugin directory or a global file that is not plain JSON also stops the script before the global write, after the local configuration files and the Playwright note.
+
+    The output lists every created file, added entry, added option and kept entry. It writes the global file only when it adds an entry or an option, or removes the stale `skills` entry.
+
+   The coordinator's `plugins/coordinator/config.json` holds the machine-wide locks, and the setup creates it from `config.example.json`. A resource added to its `resources`, with any guarded command in its `locked_commands`, is locked one session at a time across every registered workspace.
+
+    It is safe to run the script again after `git pull`, because a local configuration file is kept and a plugin entry only gains a managed option it lacks.
 
    `python setup/setup-machine.py --check` reports what is missing and writes nothing.
 
@@ -88,7 +98,9 @@ The configuration files are machine state and are ignored by Git. `git submodule
 
 3. Fill the workspace's `LOCAL/` slots. `workspace.json` names the integration branch, the documentation root and its private part, how many changed session rounds go into one commit of the root, the protected worktrees (whose files no writing role may edit, such as a deployed site checkout), the workspace's lockable resources, the shell commands each lock guards and the long and short reminder intervals for a held lock, and the shadow implementer's approval words, scratch directory and gated shell commands.
 
-   `user-test.json` names the address under test, the tested maximum of story pairs in flight, the memory floor a tester waits for, how long a page-changing browser action waits for the settled page, and the shared resources every run locks beside `fleet`. A name `user-test.json` locks belongs in `workspace.json` `resources` or in the coordinator's machine-wide config, and `fleet` is a workspace resource. The other slots name the project's sources, gates, documentation set and publication boundary. Each slot's template describes what it holds.
+   `user-test.json` names the address under test, the tested maximum of story pairs in flight, the memory floor a tester waits for, how long a page-changing browser action waits for the settled page, and the shared resources every run locks beside `fleet`. A name `user-test.json` locks belongs in `workspace.json` `resources` or in the coordinator's machine-wide config, and `fleet` is a workspace resource.
+
+   The other slots name the project's sources, gates, documentation set and publication boundary. Each slot's template describes what it holds.
 
    Empty a slot the workspace does not use instead of deleting it: the setup recreates a missing slot, while an empty one injects nothing and passes `--check`. `workspace.json`, `user-test.json`, `models.json` and `workflow.toml` stay filled, because the tooling reads all four: an emptied one passes `--check`, which does not run the settings readers, and the next tool that reads it fails on the missing value.
 
@@ -127,9 +139,15 @@ Four scripts do the setup work.
 | `setup/plugins.py` | `on` or `off` | Turns this repository's global plugins off or on again. |
 | `setup/sample-workspace.py` | none | Creates a filled sample workspace and checks it. |
 
-`setup-machine.py`, `setup-workspace.py` and `sample-workspace.py` print their usage and exit 0 for `--help` or `-h`. `setup-machine.py` and `setup/plugins.py` exit 2 with the usage message when an argument is not one they accept. `setup-workspace.py` takes `--check` and at most one workspace path, exits 2 with the usage message when it receives more, and exits 2 when the path is not a directory. `sample-workspace.py` takes no argument and exits 2 with the usage message for any other argument.
+`setup-machine.py`, `setup-workspace.py` and `sample-workspace.py` print their usage and exit 0 for `--help` or `-h`. `setup-machine.py` and `setup/plugins.py` exit 2 with the usage message when an argument is not one they accept. `setup-workspace.py` takes `--check` and at most one workspace path, exits 2 with the usage message when it receives more, and exits 2 when the path is not a directory.
 
-`setup/sample-workspace.py` creates a workspace in a temporary directory with the workspace setup, fills every `LOCAL/` slot with sample text, validates `workspace.json` and `user-test.json` with the plugins' settings reader, stamps the agents, and checks the permissions stamped for `user-tester`, `user-story-writer` and `user-report-merger`. It then runs `setup-workspace.py --check` on the sample and prints its number of findings. The sample sets `WORKFLOW_BINDINGS` to a file in its temporary directory. That variable redirects where `setup-workspace.py` registers a workspace, so the sample never writes `plugins/workflow/bindings.json`. CI runs it on every push and pull request.
+`sample-workspace.py` takes no argument and exits 2 with the usage message for any other argument.
+
+### The sample workspace and registration
+
+`setup/sample-workspace.py` creates a workspace in a temporary directory with the workspace setup, fills every `LOCAL/` slot with sample text, validates `workspace.json` and `user-test.json` with the plugins' settings reader, stamps the agents, and checks the permissions stamped for `user-tester`, `user-story-writer` and `user-report-merger`. It then runs `setup-workspace.py --check` on the sample and prints its number of findings.
+
+The sample sets `WORKFLOW_BINDINGS` to a file in its temporary directory. That variable redirects where `setup-workspace.py` registers a workspace, so the sample never writes `plugins/workflow/bindings.json`. CI runs it on every push and pull request.
 
 A workspace is registered when its root, as an absolute path, is in the `workspaces` list of `plugins/workflow/bindings.json`. The machine setup creates that file from `bindings.example.json` where it is missing, and the workspace setup appends the root when the list does not hold it. The workflow plugin injects no rules into a workspace that is not registered, and `--check` fails while the root is missing from the list. To retire a workspace, edit the list by hand, because no script removes an entry.
 
@@ -155,7 +173,9 @@ The diagram shows where each part sits in the root and which parts are links.
 
 ![main and one worktree per plan are checkouts of the bare project repository, and main lists the tracked folders of the code OpenCode runs. The root AGENT-INSTRUCTIONS mount holds shared entries that link into main/instructions beside the entries the workspace owns, and the root AGENTS.md is a copy of the template. main and every plan worktree link the mount and AGENTS.md back to the root, and a dashed boundary marks the files held until the my-workflow skill is loaded, all but PLANS/ and ignored files.](/docs/assets/diagrams/workflow-workspace-layout.svg)
 
-Every worktree links `AGENTS.md` and `AGENT-INSTRUCTIONS` to the root, so the live checkout and every plan worktree read one instruction tree and one bootstrap. The mount is a real folder: its shared entries are links into `main/instructions/`, and `LOCAL/`, `PLANS/`, `PUBLISHING/` and `USER-STORIES/` are real entries the workspace root holds. The workflow plugin writes `humanized.json` there when a humanizer round ends, so the setup creates no such file. `AGENTS.md` is a copy of the template in the live checkout, so a change to the template reaches the workspace only when the copy is updated. The root repository tracks `AGENT-INSTRUCTIONS/` minus its links, the root `AGENTS.md` and the `.gitignore`, and it leaves the bare repository and the worktrees out.
+Every worktree links `AGENTS.md` and `AGENT-INSTRUCTIONS` to the root, so the live checkout and every plan worktree read one instruction tree and one bootstrap.
+
+The mount is a real folder: its shared entries are links into `main/instructions/`, and `LOCAL/`, `PLANS/`, `PUBLISHING/` and `USER-STORIES/` are real entries the workspace root holds. The workflow plugin writes `humanized.json` there when a humanizer round ends, so the setup creates no such file. `AGENTS.md` is a copy of the template in the live checkout, so a change to the template reaches the workspace only when the copy is updated. The root repository tracks `AGENT-INSTRUCTIONS/` minus its links, the root `AGENTS.md` and the `.gitignore`, and it leaves the bare repository and the worktrees out.
 
 `main/` is a worktree of `project.git` on `main`, and it holds the tracked workflow tree: `instructions/`, `commands/`, `plugins/` with its two submodules, `skills/`, `setup/`, `toy/`, `docs/`, `README.md` and `.github/`.
 

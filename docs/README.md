@@ -17,4 +17,10 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline against the latest recorded pair's serial and parallel halves on time, tokens, cost and product quality |
 | [Product quality](/docs/experiments/product-quality.md) | How each finished toy product scores on requirements, code, tests, documentation and hygiene, and how the score is measured |
 
-The diagrams are under `docs/assets/diagrams/`, the screenshot and its capture script under `docs/assets/screenshots/` and `docs/assets/capture/`, and the logo under `docs/assets/brand/`. The toy run reports' charts and their data files are under `docs/assets/charts/`, and the images of the toy products under `docs/assets/products/`.
+The images the pages use live in `docs/assets/`:
+
+- The diagrams are under `docs/assets/diagrams/`.
+- The screenshot and its capture script are under `docs/assets/screenshots/` and `docs/assets/capture/`.
+- The logo is under `docs/assets/brand/`.
+- The toy run reports' charts and their data files are under `docs/assets/charts/`.
+- The images of the toy products are under `docs/assets/products/`.

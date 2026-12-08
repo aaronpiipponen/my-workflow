@@ -23,7 +23,15 @@ The user runs `/user-test [N|continue|cancel]` from any session in the plan's wo
 | `continue` | Resumes the paused testers and a paused merger, then continues the queue |
 | `cancel` | Stops the run, closes its browsers and releases its locks, and leaves the partial reports |
 
-The command refuses a session outside a plan's worktree, a start while a run for the plan is active, when `N` is above `max_pairs`, when the argument is neither a positive number nor `continue` nor `cancel`, and when the suite holds no story. The refusal names the reason and starts no session.
+The command refuses in these cases:
+
+- The session is outside a plan's worktree.
+- A run for the plan is already active.
+- `N` is above `max_pairs`.
+- The argument is neither a positive number nor `continue` nor `cancel`.
+- The suite holds no story.
+
+The refusal names the reason and starts no session.
 
 The command reads `AGENT-INSTRUCTIONS/LOCAL/user-test.json`:
 
@@ -68,6 +76,8 @@ A run's first browser call starts one headless Chromium, and each tester session
 
 A context opens empty, with no stored page state, and loads `base_url`. Navigation is confined to that origin. Another origin is refused, and a cross-origin document request is blocked. The coordinator closes every context and the Chromium. No tester closes its own.
 
+A tester drives its context with nine tools:
+
 | Tool | What it does |
 |---|---|
 | `tester_browser_navigate` | Opens an address on the configured origin and returns the page title, address and element list |
@@ -79,6 +89,8 @@ A context opens empty, with no stored page state, and loads `base_url`. Navigati
 | `tester_browser_key` | Presses one key |
 | `tester_browser_scroll` | Scrolls up or down by an amount of pixels |
 | `tester_browser_back` | Goes back one history entry |
+
+### Snapshots and actions
 
 A snapshot lists the interactive elements the page paints, in page order, up to 80. Each entry carries a ref such as `e3`, its tag, type, role and text, its position and size, whether it is disabled, and whether it is off-screen. When the page paints more than 80, the snapshot names the number of unlisted elements and tells the tester to scroll. A control a closed panel hides is not painted, so it is neither listed nor boxed. Each snapshot assigns its own refs, so click and type use the refs of the snapshot the tester acts on.
 

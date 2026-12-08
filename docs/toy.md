@@ -30,9 +30,13 @@ A run folder `run<n>` holds two complete workspaces, `serial` and `parallel`. Ea
 
 The project branches are fixed: `main`, `plan-a`, `plan-b` and `plan-c`. The serial order, the parallel release order and the recording all name `plan-a`, `plan-b` and `plan-c`.
 
-`denied_plugins` applies when the global OpenCode configuration loads the workflow from another checkout. The run then loads this repository's plugins and denies the copies the global configuration loads. When the global configuration loads this repository's plugins, the run uses them as loaded and adds no plugin entry. A global configuration that loads only some of the workflow, subagent-foreground and coordinator plugins stops the run with a message naming the missing plugins.
+`denied_plugins` applies when the global OpenCode configuration loads the workflow from another checkout. The run then loads this repository's plugins and denies the copies the global configuration loads. When the global configuration loads this repository's plugins, the run uses them as loaded and adds no plugin entry.
+
+A global configuration that loads only some of the workflow, subagent-foreground and coordinator plugins stops the run with a message naming the missing plugins.
 
 Every driven session starts on `model`. The coordinator and the documentation hotfix, which the plugins open, run on the `sessions` table of the half's `AGENT-INSTRUCTIONS/LOCAL/models.json`, and the seed sets those entries to the same model. A recording stops unless its sessions report one model, with a message naming each model it finds and the sessions that report it, so `model` and the seed's session entries must name one model.
+
+### Costs
 
 `toy/costs.json` holds four rates for each `provider/model`, in dollars per million tokens: uncached read 0.15, cached read 0.003, uncached write 0.60 and cached write 0.60. DeepSeek prices both writes at the output price. These are the off-peak rates, and peak is twice them. A model with no entry stops the summary with a message naming the key. `off_peak: true` adds the off-peak note to each summary and labels the charts with off-peak rates. The provider's own cost field is ignored.
 
@@ -50,9 +54,9 @@ python toy/run.py new
 
 Before it starts a session, the command clears the service's cached locations of each half and waits until the `plan` and `release` commands are registered. A run path reused after a discard then boots with the workspace registered.
 
-Both halves run in two threads so their sessions start in the same minute. The serial half starts one plan at a time, and each finished plan starts its release. The parallel half starts one `/plan` session per plan, links each to the coordinator, and starts each release once the earlier releases have merged and archived their plans and that plan has finished. After its releases each half starts its documentation hotfix, answers it with the same approval line and waits for its `HOTFIX COMPLETE` line.
+Both halves run in two threads so their sessions start in the same minute. The serial half starts one plan at a time, and each finished plan starts its release. The parallel half starts one `/plan` session per plan, links each to the coordinator, and starts each release once the earlier releases have merged and archived their plans and that plan has finished. After its releases each half starts its documentation hotfix, answers it with the same approval line and waits for its `HOTFIX COMPLETE` line. Each session counts its automatic replies against `auto_replies`.
 
-Each session counts its automatic replies against `auto_replies`.
+### Recording
 
 After both halves finish, or one stalls, the command exports every session of each half once, subagents included, writes the summaries and records the run. A completed run is recorded as `run<n>/serial/*` and `run<n>/parallel/*`, its runs table gets one row for the run linking both halves, and the folder is deleted. A stalled run is recorded on its run branches, leaves the seed's `main` unchanged, and its stall record names the stalled half, its session and its reason. Nothing is pushed.
 

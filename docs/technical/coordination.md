@@ -50,11 +50,21 @@ A plan takes part in one armed pair at a time. An overlap that involves a plan a
 
 ## Holds
 
-A hold is armed ahead of time at a fixed phase in each plan, so an orchestrator stops at a known point and never in the middle of a phase. `hold_arm` refuses an unlinked plan, a phase its status table does not list, a phase that is `done`, `not applicable` or already started, a plan already in an armed pair, a leading plan that is not one of the two, an empty reason, and a pair whose shared design file already exists.
+A hold is armed ahead of time at a fixed phase in each plan, so an orchestrator stops at a known point and never in the middle of a phase. `hold_arm` refuses:
+
+- An unlinked plan.
+- A phase its status table does not list.
+- A phase that is `done`, `not applicable` or already started.
+- A plan already in an armed pair.
+- A leading plan that is not one of the two.
+- An empty reason.
+- A pair whose shared design file already exists.
 
 A phase that is done or whose implementer has started cannot be held. The coordinator's rules tell it to arm that plan's next phase whose implementer has not started, and to let the plan whose overlapping work is implemented lead, because its done contract fixes the shared shape the other plan adapts to. Two phases that are both done cannot be held, because neither plan has a held phase left to stop, so their conflict is merge work for the release.
 
-Both orchestrators receive `HOLD ARMED`, naming the partner phase, the reason and the leader. Each continues its normal loop up to the held phase and then makes its `phase_subagent` call anyway. The plugin refuses only the start of that exact phase id, with `COORDINATOR HOLD`, and the refusal is what records that the plan reached its hold. The refusal message tells the orchestrator to start no other phase and no other implementer, not to retry the call, and to tell the user in one line that the plan is held. That instruction is not enforced: any other phase whose status is active starts normally.
+Both orchestrators receive `HOLD ARMED`, naming the partner phase, the reason and the leader. Each continues its normal loop up to the held phase and then makes its `phase_subagent` call anyway. The plugin refuses only the start of that exact phase id, with `COORDINATOR HOLD`, and the refusal is what records that the plan reached its hold.
+
+The refusal message tells the orchestrator to start no other phase and no other implementer, not to retry the call, and to tell the user in one line that the plan is held. That instruction is not enforced: any other phase whose status is active starts normally.
 
 Hold state lives in `.opencode/coordinator/holds.json` and is read on every `phase_subagent` call, so arming or releasing a hold needs no reload.
 
@@ -82,6 +92,8 @@ Each store has one registry. A workspace's registry is `.opencode/coordinator/lo
 
 The machine-wide locks apply to every registered workspace, with no opt-in, and a holder and a waiter may be in different workspaces. The wait graph spans the machine-wide registry and the registry of every registered workspace, so a session in one workspace can wait behind a session in another. A registered path with no `LOCAL/workspace.json` contributes no registry.
 
+### Declaring locks
+
 This excerpt of `workspace.json` names one guarded resource beside its integration branch:
 
 ```json
@@ -100,7 +112,9 @@ This excerpt of `workspace.json` names one guarded resource beside its integrati
 }
 ```
 
-The machine-wide config holds the same four lock keys, `resources`, `locked_commands`, `lock_reminder_minutes` and `lock_reminder_short_minutes`, and no integration branch. A matching shell command is refused before it runs unless the session, or an ancestor of the session, holds every matched lock. Each matched entry contributes its comment: `comment_free` when the lock is free, and `comment_held` plus the holder, plan, time and reason when another session holds it. The refusal ends with one call for all matched resources, using `lock_request` when another session holds one of them. An empty comment or an invalid pattern fails the lock settings loudly, and a resource name neither store knows fails the lock call that names it.
+The machine-wide config holds the same four lock keys, `resources`, `locked_commands`, `lock_reminder_minutes` and `lock_reminder_short_minutes`, and no integration branch.
+
+A matching shell command is refused before it runs unless the session, or an ancestor of the session, holds every matched lock. Each matched entry contributes its comment: `comment_free` when the lock is free, and `comment_held` plus the holder, plan, time and reason when another session holds it. The refusal ends with one call for all matched resources, using `lock_request` when another session holds one of them. An empty comment or an invalid pattern fails the lock settings loudly, and a resource name neither store knows fails the lock call that names it.
 
 ### Lock calls
 
@@ -116,6 +130,8 @@ A session takes locks with `lock_take` and a reason, and releases each with `loc
 
 `lock_request` takes each free lock and queues behind the holder of each held one, first in, first out. It reports each lock as taken, already held, or queued with its position. When the lock is released, the first waiting session receives it and is woken with `LOCK GRANTED`. A queue entry for a session that ended or was archived is dropped when the lock is released. A queued request also tells the session to call `lock_wait` when it cannot continue without the lock, and to keep working otherwise.
 
+### Waiting and deadlocks
+
 `lock_wait` blocks in the foreground until every lock the session is queued for, workspace or machine-wide, is held by the session or one of its ancestors, then returns those locks. It polls the registries while it waits. With nothing queued it returns at once. A turn that ends while it waits stops it and leaves the queue entries in place, and `LOCK GRANTED` arrives when a lock is released to the session. `lock_list` shows each held lock, its holder and its queue.
 
 A session may hold some locks and queue for others, and it works with the locks it holds. A request that would close a wait cycle is refused before anything is queued. The refusal names the cycle hop by hop, who holds what and who waits for what, and records a yield marker in each registry that holds a lock the cycle runs through. The marker names the locks the refused session or its ancestor holds on the cycle.
@@ -125,6 +141,8 @@ The refused session finishes what needs its marked lock, releases that lock with
 The example shows one cycle across the two stores: session A holds lock X in its workspace registry and queues for lock Y, which session B holds in the machine-wide registry, and B's request for X is refused.
 
 ![Session A holds lock X in its workspace registry and queues for lock Y, held by session B in the machine-wide registry. B's request for X would close a wait cycle, so it is refused before anything is queued and a yield marker records Y, which B must release. B releases Y, which passes to A because A is queued for it, then asks for X and Y together and joins the front of the queue for each.](/docs/assets/diagrams/machine-wide-locks.svg)
+
+### Ancestors, reminders and cleanup
 
 A child session works under a lock its parent or an earlier ancestor holds, so an orchestrator can take a machine for its implementer. The holder always releases its own lock. After the holder stops, only its lowest active ancestor may release it, and only after the holder has ended a turn since taking the lock.
 
@@ -139,11 +157,15 @@ Reminders are time-based, not tied to a session round:
 - The same lowest active ancestor is the only ancestor that may release the lock. No other ancestor may.
 - A user-test lock sends no reminder and no session may release it.
 
-The reminder names the queue size when sessions wait. A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. `LOCAL/user-test.json` may name a machine-wide resource, and `fleet` is a resource of the workspace. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause leaves the lock in place. The terminal shows the reminder's first line as the note's label.
+The reminder names the queue size when sessions wait.
+
+A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. `LOCAL/user-test.json` may name a machine-wide resource, and `fleet` is a resource of the workspace. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause leaves the lock in place. The terminal shows the reminder's first line as the note's label.
 
 A holder session that was deleted or archived can release nothing. Before a lock tool or a guarded command reads the locks, every session-owned lock whose holder is gone is released and handed to the first live waiter, which is woken with `LOCK GRANTED`. The sweep covers the caller's workspace registry and the machine-wide registry, not the registries of other workspaces, whose own sessions sweep them. A user-test lock is never released this way.
 
 The hook guards only the commands declared in `locked_commands`. A command no entry matches, a direct edit, or a command a person runs outside OpenCode is not blocked.
+
+### Lock outcomes
 
 | Outcome | Result |
 |---|---|

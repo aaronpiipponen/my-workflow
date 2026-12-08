@@ -14,7 +14,11 @@ Releases run one at a time. Each plan is closed only by its own release, and no 
 
 Before it exports, a release merges the integration branch into the plan's branch in the plan's worktree, resolves each conflict by the shared designs whose pair names this plan and by the plans' done contracts, and runs the fast gate. The export and every audit then describe the tree the merge produces, not the tree the plan branched from. Because releases run one at a time, the integration branch does not move again before this release merges. A hotfix skips the sync because it already runs in the integration worktree.
 
-The release exports the work into the public checkout named in `LOCAL/publish.md` and lists every uncommitted file there, staged or unstaged: pages, diagrams, screenshots, the documentation index where the workspace has one, the interface wording, and every source, configuration and test file whose comments fall under the style guide. The exporter refuses a root that is not a project checkout, so a run from the workspace root fails instead of cleaning the target. The release also compares the public CI workflow with the one in this repository step by step: every step present in only one file is either a deployment or tooling difference the user accepts, or a missing step to add before the push.
+### Export
+
+The release exports the work into the public checkout named in `LOCAL/publish.md` and lists every uncommitted file there, staged or unstaged: pages, diagrams, screenshots, the documentation index where the workspace has one, the interface wording, and every source, configuration and test file whose comments fall under the style guide. The exporter refuses a root that is not a project checkout, so a run from the workspace root fails instead of cleaning the target.
+
+The release also compares the public CI workflow with the one in this repository step by step: every step present in only one file is either a deployment or tooling difference the user accepts, or a missing step to add before the push.
 
 The release reads three inputs: the uncommitted public changes after a fresh export, the plan's `docs-pass.md` list of documentation items the plan deferred, when a plan is open, and the user's messages in the session. When a plan is open, it deletes each `docs-pass.md` item once it is resolved and reports every item left open with its reason.
 
@@ -22,7 +26,13 @@ The release reads three inputs: the uncommitted public changes after a fresh exp
 
 Read-only scouts audit every changed file of the public checkout, on disjoint file sets. They check claims against the source, style drift, pages that changed code made stale, missing coverage for a behavior the change introduces or alters, links and anchors, diagrams, screenshots, interface wording and translations, product naming, material that reached the export and does not belong there, and the export's completeness. A change that needs a diagram or a screenshot is reported, and so is an image that no page uses.
 
-The release reports the findings, grouped, with a recommendation for everything the user owns. Documentation, presentation, export and security findings are fixed at their source in this repository, through the documentation writers and the comment writer, and the export runs again. The release makes small edits itself and fixes the exporter's file selection. A product defect is reported and fixed only on the user's word, through a fresh phase implementer. Nothing is fixed in the public checkout except the public-only files that [Public fixes and deployment](#public-fixes-and-deployment) describes.
+### Findings and fixes
+
+The release reports the findings, grouped, with a recommendation for everything the user owns. Documentation, presentation, export and security findings are fixed at their source in this repository, through the documentation writers and the comment writer, and the export runs again.
+
+The release makes small edits itself and fixes the exporter's file selection. A product defect is reported and fixed only on the user's word, through a fresh phase implementer. Nothing is fixed in the public checkout except the public-only files that [Public fixes and deployment](#public-fixes-and-deployment) describes.
+
+### Audit rounds
 
 The first round audits the whole uncommitted set. While a round finds a major problem, the round after it audits the whole set again. Once the findings are small, each round audits only what changed since the round before it, until the remaining changes are small enough for the release to make itself. Every finding is checked against the exported source before it is reported. The security checks run on every round, full or delta.
 
@@ -36,7 +46,9 @@ Editing a file marks its whole text as humanized, so the humanizer leaves the wo
 
 ## Verify and the visual pass
 
-After the final export, the release brings the workspace's capture setup up to the reviewed commit, where the workspace has one, and refreshes the deployment, where it has one. It then verifies in the public checkout: the checker over every changed page, the exporter's secret and link checks, the documentation build, the page and navigation checks where the workspace has them, and every image. It runs the public checkout's own whitespace check on the export itself, `git add -N .` then `git diff --check HEAD`, before the user commits. A fix made after the final export reaches the public checkout only through another export.
+After the final export, the release brings the workspace's capture setup up to the reviewed commit, where the workspace has one, and refreshes the deployment, where it has one. It then verifies in the public checkout: the checker over every changed page, the exporter's secret and link checks, the documentation build, the page and navigation checks where the workspace has them, and every image.
+
+It runs the public checkout's own whitespace check on the export itself, `git add -N .` then `git diff --check HEAD`, before the user commits. A fix made after the final export reaches the public checkout only through another export.
 
 Where the workspace publishes rendered documentation, a change to its renderer also gets the web checks and a look at the affected pages in the rebuilt documentation at desktop and narrow widths. A change to the interface wording gets the web checks and a look at the changed strings in the capture setup in every language the workspace translates, where a string is long or its layout is tight.
 
@@ -48,7 +60,9 @@ The release pushes the plan branch. When the user approves, it merges the plan b
 
 Other plans may have merged since this plan began, so the merge can conflict. The sync and the final merge resolve each conflict by the shared designs whose pair names this plan and by the plans' done contracts. A done contract settles the shape of work its phase has already implemented, and that plan leads the settlement, so the other branch adapts to it. Two phases that are both done cannot be held, so their conflict is reconciled from the done contracts and the shared designs, and a result those do not determine goes to the user instead of the release choosing a side.
 
-After the merge, the release runs `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, the fast gate, every conditional gate the merged files touch, and `humanized --check` over the documentation root with the `docs_private` part excluded, in the integration worktree. It fixes a gate failure there only on the user's word, sends a page the humanized check reports back to the humanizer, and pushes the integration branch only on green. The push of the integration branch runs the CI and its deploy job where the workspace has them. Where the workspace deploys its instance by hand, the release deploys it after the push as `LOCAL/deploy.md` describes, taking the resource lock it names first. That guide is the only place that names where the deployment runs.
+After the merge, the release runs `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, the fast gate, every conditional gate the merged files touch, and `humanized --check` over the documentation root with the `docs_private` part excluded, in the integration worktree. It fixes a gate failure there only on the user's word, sends a page the humanized check reports back to the humanizer, and pushes the integration branch only on green.
+
+The push of the integration branch runs the CI and its deploy job where the workspace has them. Where the workspace deploys its instance by hand, the release deploys it after the push as `LOCAL/deploy.md` describes, taking the resource lock it names first. That guide is the only place that names where the deployment runs.
 
 ## Closing the plan
 
