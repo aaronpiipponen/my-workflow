@@ -681,10 +681,13 @@ export default {
       required: ["plan", "phase"],
       additionalProperties: false,
     }
+    // Direct tools, not Code Mode ones: the workflow plugin hides `execute` from most sessions, and
+    // each role's hidden-tool list governs these tools by name instead.
     const tool = (name, description, properties, execute) => ({
       name,
       description,
       input: { type: "object", properties, required: Object.keys(properties), additionalProperties: false },
+      options: { codemode: false },
       execute: async (input, context) => ({ content: await execute(input, context.sessionID) }),
     })
 

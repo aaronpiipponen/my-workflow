@@ -1287,6 +1287,8 @@ export default {
           required: ["plan", "id", "title"],
           additionalProperties: false,
         },
+        // A direct tool: the planning sessions that use it have no Code Mode `execute`.
+        options: { codemode: false },
         execute: async (input, context) => {
           const directory = await workspaceOf(context.sessionID)
           if (!governs(directory)) throw new Error("this workspace has no workflow bindings")
