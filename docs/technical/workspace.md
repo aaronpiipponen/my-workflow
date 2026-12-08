@@ -1,8 +1,8 @@
 # Workspace and sessions
 
-A workspace holds the shared instructions, a Git worktree per plan and for the integration branch, and the plan folders.
+A workspace holds the shared instructions, the plan folders, and one Git worktree per plan and one for the integration branch.
 
-A session runs at most one workflow role.
+Every session runs at most one workflow role.
 
 ## How the instructions reach a session
 
