@@ -4,6 +4,8 @@
 // opened and the linking session that asked for it. `orchestrators` lists a workspace's linked
 // orchestrators for `/orchestrators`, and `orchestratorAction` unlinks, interrupts or archives one
 // of them.
+import { noticeSchema, startedSchema } from "../shared/rpc-events.js"
+
 const directoryInput = {
   type: "object",
   properties: { directory: { type: "string" } },
@@ -66,24 +68,7 @@ export const Coordinator = {
     },
   },
   events: {
-    started: {
-      schema: {
-        type: "object",
-        properties: {
-          sessionID: { type: "string" },
-          from: { type: "string" },
-        },
-        required: ["sessionID", "from"],
-        additionalProperties: false,
-      },
-    },
-    notice: {
-      schema: {
-        type: "object",
-        properties: { sessionID: { type: "string" }, message: { type: "string" } },
-        required: ["sessionID", "message"],
-        additionalProperties: false,
-      },
-    },
+    started: { schema: startedSchema },
+    notice: { schema: noticeSchema },
   },
 }

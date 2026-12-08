@@ -49,12 +49,23 @@ export async function createPlan(root, name, workflow, kind = "plan") {
   const worktree = path.join(root, name)
   if (existsSync(folder)) throw new Error(`a plan named ${name} already exists`)
   if (existsSync(worktree)) throw new Error(`${worktree} already exists`)
+  const project = path.join(root, "project.git")
+  const { stdout: branches } = await run("git", ["-C", project, "branch", "--list", name])
+  if (branches.trim()) throw new Error(`branch ${name} already exists; delete it before creating the plan`)
   const { integration } = readSettings(root)
-  await run("git", ["-C", path.join(root, "project.git"), "worktree", "add", "-q", "-b", name, worktree, integration])
+  await run("git", ["-C", project, "worktree", "add", "-q", "-b", name, worktree, integration])
   try {
     await run("python3", [path.join(workflow, "setup", "setup-workspace.py"), root])
   } catch (error) {
-    throw new Error(`setup-workspace.py could not link the worktree ${worktree}:\n${error.stdout ?? ""}${error.stderr ?? ""}`)
+    const failure = `setup-workspace.py could not link the worktree ${worktree}:\n${error.stdout ?? ""}${error.stderr ?? ""}`
+    // Remove exactly what this call created, so a failed setup leaves no worktree or branch behind.
+    try {
+      await run("git", ["-C", project, "worktree", "remove", "--force", worktree])
+      await run("git", ["-C", project, "branch", "-D", name])
+    } catch (cleanup) {
+      throw new Error(`${failure}\nremoving the worktree and branch failed:\n${cleanup.stdout ?? ""}${cleanup.stderr ?? ""}`)
+    }
+    throw new Error(failure)
   }
   const base = path.join(root, "AGENT-INSTRUCTIONS", "PLANNING", "plan-templates")
   const templates = kind === "shadow" ? path.join(base, "shadow") : base

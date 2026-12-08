@@ -10,10 +10,9 @@
 // plugin registers commands and skills, holds edits and writes to workflow material until the
 // session has loaded the `my-workflow` skill, holds documentation edits and writes until the
 // `documentation-style` skill and the humanizer tool have run, refuses shell writes to the
-// instruction tree, refuses a user tester subagent, refuses a humanizer start on a dirty checkout,
-// grows the humanized record at a
-// humanizer's round end, and commits the workspace root every few rounds that changed it. The
-// helpers the test suite reads are exported.
+// instruction tree, refuses a user tester or report merger subagent, refuses a humanizer start on a
+// dirty checkout, grows the humanized record at a humanizer's round end, and commits the workspace
+// root every few rounds that changed it. The helpers the test suite reads are exported.
 
 import { execFile, execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs"
@@ -27,10 +26,12 @@ import { setWorkflowNotice } from "../shared/notify.js"
 import { readSettings, sessionModel } from "../shared/settings.js"
 import { insideDocs, paragraphHash, paragraphs, readRecord, recordMarkdown, unionHashes, writeRecord } from "./humanized.js"
 import { Workflow } from "./rpc.js"
+import { HUMANIZER_TOOL, runsHumanized, writesPath } from "./shell-writes.js"
 import { createPlan, listPlans } from "./workspace.js"
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
 const WORKFLOW_DIR = path.resolve(PLUGIN_DIR, "..", "..")
+const TOOL_GROUPS = JSON.parse(readFileSync(path.join(WORKFLOW_DIR, "instructions", "SUBAGENTS", "tool-groups.json"), "utf8"))
 const STATE_KEY = Symbol.for("opencode.workflow.state")
 // Bump when a change to the shape below makes a previous load's state unsafe to read.
 const STATE_VERSION = 2
@@ -39,27 +40,33 @@ const run = promisify(execFile)
 const WORKFLOW_SKILL = "my-workflow"
 const COORDINATOR_AGENT = "coordinator"
 const SHADOW_IMPLEMENTER = "shadow-implementer"
+const SHADOW_ORCHESTRATOR = "shadow-orchestrator"
 const HUMANIZER_AGENT = "document-humanizer"
 const DOCS_SKILL = "documentation-style"
-const HUMANIZER_TOOL = "AGENT-INSTRUCTIONS/TOOLS/humanized"
 const STYLE_GUIDE_FILE = "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md"
 const SUBAGENT_TOOLS = new Set(["subagent", "subagent_foreground"])
 const SHELL_TOOLS = new Set(["shell", "bash"])
+// The agents the user's `/user-test` command alone may start; no agent starts them as a subagent.
+const USER_TEST_START_AGENTS = new Set(["user-tester", "user-report-merger"])
 // The permission actions that name files the tool writes, whose targets every hold judges alike.
 const EDIT_ACTIONS = new Set(["edit", "write"])
-const HOLD_TOOLS = ["hold_arm", "hold_release"]
-const CHANNEL_TOOLS = ["channel_open", "channel_send", "channel_notify", "channel_close"]
-const PHASE_TOOLS = ["phase_subagent", "phase_new"]
+const HOLD_TOOLS = TOOL_GROUPS.hold
+const CHANNEL_TOOLS = TOOL_GROUPS.channel
+const PHASE_TOOLS = TOOL_GROUPS.phase
 // The workflow tools a build session does not see, by the role it runs.
 const HIDDEN_BUILD_TOOLS = {
   root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
   plan: new Set([...HOLD_TOOLS, "execute"]),
   release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
+  // A shadow orchestrator details its S1 phase with phase_new but starts no implementer and
+  // holds no pair.
+  [SHADOW_ORCHESTRATOR]: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, "phase_subagent", "execute"]),
 }
 
 /** The tools a build session with `role` does not see. */
 export function hiddenBuildTools(role) {
   if (!role || role === SHADOW_IMPLEMENTER) return HIDDEN_BUILD_TOOLS.root
+  if (role === SHADOW_ORCHESTRATOR) return HIDDEN_BUILD_TOOLS[SHADOW_ORCHESTRATOR]
   if (role === "plan") return HIDDEN_BUILD_TOOLS.plan
   if (role === "release") return HIDDEN_BUILD_TOOLS.release
   throw new Error(`no hidden build tools are defined for role "${role}"`)
@@ -98,226 +105,6 @@ const PHASE_FENCE = /```markdown\n([\s\S]*?)```/g
 // handoff, are working state.
 const WORKING_STATE = /^PLANS$/
 const INSTRUCTION_FILE = /AGENT-INSTRUCTIONS\/(?!PLANS\/)[\w.-]|(?:^|[\s"'=/])AGENTS\.md\b/
-// A redirection or `tee` writes only its target; other writers are judged by their own operands.
-const REDIRECT_TARGET = /(?:^|[^<>0-9&])>>?\s*(['"]?)([^\s'";|&<>]+)\1|\btee\b((?:\s+-[a-z-]+)*\s+[^|;&]+)/g
-const IN_PLACE = /\s(?:-[a-zA-Z]*i|--in-place)\b/
-const WRITE_CODE =
-  /\bwrite(?:_text)?\b|\bopen\s*\([^)]*['"][wax+]|\bunlink\b|\brename\b|\b(?:write|append)File\w*\b|\bshutil\.(?:copy|copy2|copyfile|move|rmtree)\b|\bos\.(?:remove|rename|unlink)\b/
-// The operand each writer rewrites: its destination, every operand, or an `of=` target.
-const OPERAND_WRITERS = {
-  cp: "last",
-  mv: "last",
-  ln: "last",
-  install: "last",
-  rm: "all",
-  rmdir: "all",
-  truncate: "all",
-  touch: "all",
-  dd: "of",
-}
-// `mv` also destroys its source, so a move of instruction text out of the tree is refused.
-const SOURCE_WRITERS = new Set(["mv"])
-// A heredoc body is data written to the redirection's target, not further commands.
-const HEREDOC = /<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1[^\n]*\n([\s\S]*?)\n\2(?=\n|$)/g
-const INTERPRETER = /^(?:python3?|node|ruby|perl)$/
-
-/** Split a shell command at the operators that begin another command, keeping quoted text whole. */
-function segments(command) {
-  const parts = []
-  let current = ""
-  let quote = null
-  for (let index = 0; index < command.length; index += 1) {
-    const character = command[index]
-    if (quote) {
-      current += character
-      if (character === quote) quote = null
-      continue
-    }
-    if (character === "'" || character === '"') {
-      quote = character
-      current += character
-      continue
-    }
-    const pair = command.slice(index, index + 2)
-    if (pair === "&&" || pair === "||") {
-      parts.push(current)
-      current = ""
-      index += 1
-      continue
-    }
-    if (character === ";" || character === "|" || character === "\n") {
-      parts.push(current)
-      current = ""
-      continue
-    }
-    current += character
-  }
-  parts.push(current)
-  return parts
-}
-
-/** Split one segment into words, dropping the quotes around a path. */
-function words(segment) {
-  const found = []
-  let current = ""
-  let quote = null
-  for (const character of segment) {
-    if (quote) {
-      if (character === quote) quote = null
-      else current += character
-      continue
-    }
-    if (character === "'" || character === '"') {
-      quote = character
-      continue
-    }
-    if (/\s/.test(character)) {
-      if (current) found.push(current)
-      current = ""
-      continue
-    }
-    current += character
-  }
-  if (current) found.push(current)
-  return found
-}
-
-/** Return the first path one command segment rewrites that matches, or null. */
-function segmentWrites(segment, matches) {
-  for (const match of segment.matchAll(REDIRECT_TARGET)) {
-    const target = match[2] ?? match[3] ?? ""
-    if (matches(target)) return target
-  }
-  const tokens = words(segment)
-  const verb = tokens.findIndex((token) => token in OPERAND_WRITERS)
-  if (verb >= 0) {
-    const operands = tokens.slice(verb + 1).filter((token) => !token.startsWith("-"))
-    const name = tokens[verb]
-    const targets =
-      OPERAND_WRITERS[name] === "last"
-        ? operands.slice(-1)
-        : OPERAND_WRITERS[name] === "of"
-          ? operands.filter((token) => token.startsWith("of=")).map((token) => token.slice(3))
-          : operands
-    const target = targets.find((candidate) => matches(candidate))
-    if (target) return target
-    return SOURCE_WRITERS.has(name) ? (operands.find((operand) => matches(operand)) ?? null) : null
-  }
-  const inPlace = tokens.some((token) => token === "sed" || token === "perl") && IN_PLACE.test(` ${segment}`)
-  if (inPlace) {
-    return tokens.slice(1).find((token) => !token.startsWith("-") && matches(token)) ?? null
-  }
-  const interpreter = tokens.some((token) => INTERPRETER.test(token))
-  if (!interpreter || !WRITE_CODE.test(segment)) return null
-  const literals = [
-    ...[...segment.matchAll(/'([^']*)'/g)].map((match) => match[1]),
-    ...[...segment.matchAll(/"([^"]*)"/g)].map((match) => match[1]),
-  ]
-  return literals.concat(tokens).find((candidate) => matches(candidate)) ?? null
-}
-
-/** Collect the text of every `$( ... )` and backtick substitution the shell expands. */
-function substitutions(command) {
-  const found = []
-  let quote = null
-  for (let index = 0; index < command.length; index += 1) {
-    const character = command[index]
-    if (quote === "'") {
-      if (character === "'") quote = null
-      continue
-    }
-    if (quote === '"') {
-      if (character === '"') {
-        quote = null
-        continue
-      }
-    } else if (character === "'" || character === '"') {
-      quote = character
-      continue
-    }
-    if (character === "$" && command[index + 1] === "(") {
-      const end = closingParen(command, index + 2)
-      if (end < 0) continue
-      found.push(command.slice(index + 2, end))
-      index = end
-      continue
-    }
-    if (character === "`") {
-      const end = command.indexOf("`", index + 1)
-      if (end < 0) continue
-      found.push(command.slice(index + 1, end))
-      index = end
-    }
-  }
-  return found
-}
-
-/** Return the index of the `)` that closes a substitution opening before `start`, or -1. */
-function closingParen(command, start) {
-  let depth = 1
-  let quote = null
-  for (let index = start; index < command.length; index += 1) {
-    const character = command[index]
-    if (quote) {
-      if (character === quote) quote = null
-      continue
-    }
-    if (character === "'" || character === '"') {
-      quote = character
-      continue
-    }
-    if (character === "(") depth += 1
-    else if (character === ")") {
-      depth -= 1
-      if (depth === 0) return index
-    }
-  }
-  return -1
-}
-
-/** Return the first path a shell command writes that matches, or null. */
-function writesPath(command, matches) {
-  // An unquoted heredoc body expands its substitutions when the shell reads it.
-  for (const match of command.matchAll(HEREDOC)) {
-    const [, quote, , body] = match
-    if (quote) continue
-    for (const inner of substitutions(body)) {
-      const target = writesPath(inner, matches)
-      if (target) return target
-    }
-  }
-  // Judge the commands, not the heredoc bodies they feed to a redirection.
-  const commands = command.replace(HEREDOC, (match, quote, name, body) => match.replace(body, ""))
-  for (const inner of substitutions(commands)) {
-    const target = writesPath(inner, matches)
-    if (target) return target
-  }
-  for (const segment of segments(commands)) {
-    const target = segmentWrites(segment, matches)
-    if (target) return target
-  }
-  return null
-}
-
-/** Report whether a shell command runs the humanizer tool. */
-function runsHumanized(command) {
-  for (const segment of segments(command)) {
-    const tokens = words(segment)
-    let start = 0
-    while (start < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[start])) start += 1
-    const [first, second] = tokens.slice(start)
-    if (!first) continue
-    if (isHumanizerPath(first)) return true
-    if (first === "node" && second && isHumanizerPath(second)) return true
-  }
-  return false
-}
-
-/** Report whether a word names the humanizer tool, relative or absolute. */
-function isHumanizerPath(word) {
-  const clean = word.replace(/\/+$/, "")
-  return clean === HUMANIZER_TOOL || clean === `./${HUMANIZER_TOOL}` || clean.endsWith(`/${HUMANIZER_TOOL}`)
-}
 
 /**
  * Split a rule document into its preamble and level-two sections, keeping the headings.
@@ -750,17 +537,20 @@ export default {
     }
 
     // A workflow command marks its session's role durably, preserving those files across a restart.
-    // The shadow-orchestrator plugin marks the working session it registers from; that session is a
-    // shadow implementer.
+    // The shadow-orchestrator plugin marks its own session and the working session it registers
+    // from; the latter is a shadow implementer, the former keeps phase_new and hides the
+    // coordination tools.
     const roleOf = async (sessionID) => {
       if (roles.has(sessionID)) return roles.get(sessionID)
       const stored = await ctx.storage.get(`role/${sessionID}`)
-      const role =
-        typeof stored === "string"
-          ? stored
-          : (await ctx.session.get({ sessionID }))?.metadata?.shadowWorkingSession
-            ? SHADOW_IMPLEMENTER
-            : undefined
+      let role
+      if (typeof stored === "string") {
+        role = stored
+      } else {
+        const metadata = (await ctx.session.get({ sessionID }))?.metadata
+        if (metadata?.shadowWorkingSession) role = SHADOW_IMPLEMENTER
+        else if (metadata?.shadowOrchestrator) role = SHADOW_ORCHESTRATOR
+      }
       if (role) roles.set(sessionID, role)
       return role
     }
@@ -908,14 +698,14 @@ export default {
     })
 
     await ctx.permission.hook("evaluate", async (event) => {
-      // A user tester starts only from the user's `/user-test` command. The plain subagent tool,
-      // `subagent_foreground` and Code Mode all reach a child through this permission service.
-      if (event.action === "subagent" && event.resources.includes("user-tester")) {
+      // A tester and a report merger start only from the user's `/user-test` command. The plain
+      // subagent tool, `subagent_foreground` and Code Mode all reach a child through this service.
+      if (event.action === "subagent" && event.resources.some((agent) => USER_TEST_START_AGENTS.has(agent))) {
         const directory = await workspaceOf(event.sessionID)
         if (!directory || !governs(directory)) return
         event.effect = "deny"
         event.message =
-          "A user tester starts only from the user's `/user-test` command. No agent starts one as a subagent."
+          "A user tester or report merger starts only from the user's `/user-test` command. No agent starts one as a subagent."
         return
       }
       if (EDIT_ACTIONS.has(event.action) || event.action === "shell") {
@@ -1276,7 +1066,7 @@ export default {
           type: "object",
           properties: {
             plan: { type: "string", description: "Plan slug under AGENT-INSTRUCTIONS/PLANS/." },
-            id: { type: "string", description: "Phase id, for example P3 or S1-R2." },
+            id: { type: "string", description: "Phase id, for example P3 or P3.1." },
             title: { type: "string", description: "Short phase title." },
             kind: {
               type: "string",

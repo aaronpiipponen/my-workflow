@@ -7,6 +7,7 @@
 // coordinator closes a tester's context when its round becomes done, and closes the run's Chromium
 // when the run finishes, is cancelled or fails; a paused tester keeps its browser.
 
+import { directTool } from "../shared/direct-tool.js"
 import { rootOf } from "../shared/location.js"
 import { readUserTestConfig } from "../shared/settings.js"
 import { BrowserFleet, snapshotText } from "./fleet.js"
@@ -58,17 +59,9 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           contextFiles,
         }
       }
-      const tool = (name, description, properties, execute, required = Object.keys(properties)) => ({
-        name,
-        description,
-        input: { type: "object", properties, required, additionalProperties: false },
-        options: { codemode: false },
-        execute: async (input, context) => ({ content: await execute(input, context.sessionID) }),
-      })
-
       await ctx.tool.transform((editor) => {
         editor.add(
-          tool(
+          directTool(
             "tester_browser_navigate",
             "Open an address in this tester's visual browser. The address must stay on the configured site. Returns the page title, address and the interactive elements with their refs.",
             { url: { type: "string", description: "An absolute address or a path on the configured site." } },
@@ -79,7 +72,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_screenshot",
             "Take an annotated PNG screenshot of this tester's page. Each interactive element is boxed and labelled with its ref. Returns the image and the element list.",
             {},
@@ -98,7 +91,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_text",
             "Return the page's visible text and the interactive elements with their refs. Call this or take a screenshot before clicking or typing, then use a ref.",
             {},
@@ -106,7 +99,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_click",
             "Click one element by its ref from the latest snapshot, or by a point. Returns the new page state and element list; a click that does not land returns the reason and the current list instead of a tool error.",
             {
@@ -119,7 +112,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_type",
             "Type into one element by its ref from the latest snapshot, or into a point. Set submit to press Enter afterwards. Returns the new page state and element list; a failed target returns the reason and the current list instead of a tool error.",
             {
@@ -135,7 +128,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_upload",
             "Put one of the story's context files into a file input on the page, by the ref of the input or of the control that opens the file picker. Returns the new page state and element list; an unknown file or a failed target returns the reason and the current list instead of a tool error.",
             {
@@ -146,7 +139,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_key",
             "Press one key, such as Enter, Tab, Escape or ArrowDown. Returns the new page state and element list.",
             { key: { type: "string", description: "A Playwright key name." } },
@@ -154,7 +147,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_scroll",
             "Scroll the page up or down and return its state and element list.",
             {
@@ -166,7 +159,7 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
           ),
         )
         editor.add(
-          tool(
+          directTool(
             "tester_browser_back",
             "Go back one history entry and return the page state and element list.",
             {},

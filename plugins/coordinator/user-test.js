@@ -101,7 +101,7 @@ export function userTestJobs(stories) {
       jobs.push({ story: story.story, variant, agent: "user-tester", id: null, status: "queued", slot: null })
     }
   }
-  jobs.push({ agent: "user-story-writer", id: null, status: "queued" })
+  jobs.push({ agent: "user-report-merger", id: null, status: "queued" })
   return jobs
 }
 

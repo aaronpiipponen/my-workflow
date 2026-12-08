@@ -4,6 +4,8 @@
 // `pickPlan` fires when `/plan` runs in the workspace root without a plan name; the terminal UI
 // showing that session offers the plans and runs `/plan <name>` with the choice. `notice` carries a
 // result for the person, which the terminal showing that session shows as a toast.
+import { noticeSchema, startedSchema } from "../shared/rpc-events.js"
+
 export const Workflow = {
   id: "workflow",
   methods: {
@@ -23,22 +25,8 @@ export const Workflow = {
     },
   },
   events: {
-    started: {
-      schema: {
-        type: "object",
-        properties: { sessionID: { type: "string" }, from: { type: "string" } },
-        required: ["sessionID", "from"],
-        additionalProperties: false,
-      },
-    },
-    notice: {
-      schema: {
-        type: "object",
-        properties: { sessionID: { type: "string" }, message: { type: "string" } },
-        required: ["sessionID", "message"],
-        additionalProperties: false,
-      },
-    },
+    started: { schema: startedSchema },
+    notice: { schema: noticeSchema },
     pickPlan: {
       schema: {
         type: "object",

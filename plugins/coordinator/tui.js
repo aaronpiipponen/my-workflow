@@ -1,22 +1,6 @@
 // Open a newly started coordinator session in the terminal UI, and run the `/orchestrators` dialog.
+import { sessionDirectory } from "../shared/session-directory.js"
 import { Coordinator, ORCHESTRATOR_ACTIONS } from "./rpc.js"
-
-// The RPC lives in the project of the session's directory, which differs from the terminal's
-// location when a session was opened with Ctrl+O from another folder. Send it there. The session
-// store holds the current project's sessions, so another project's session is read from the API.
-async function sessionDirectory(context) {
-  const route = context.ui.router.current()
-  const sessionID = route?.type === "session" ? route.sessionID : undefined
-  const known = sessionID ? context.data.session.get(sessionID) : undefined
-  if (known?.location?.directory) return known.location.directory
-  if (!sessionID) return context.location.directory
-  try {
-    const session = await context.client.session.get({ sessionID }, { location: { directory: context.location.directory } })
-    return session?.location?.directory ?? context.location.directory
-  } catch {
-    return context.location.directory
-  }
-}
 
 // List the workspace's linked orchestrators, then act on the one the user picks.
 async function manageOrchestrators(context) {

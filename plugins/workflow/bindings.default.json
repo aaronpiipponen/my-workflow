@@ -361,6 +361,14 @@
         "optional": true
       }
     ],
+    "user-report-merger": [
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/USER-STORIES.md",
+        "sections": [
+          "The merged list"
+        ]
+      }
+    ],
     "ops-scout": [
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md",

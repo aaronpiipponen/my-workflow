@@ -212,7 +212,7 @@ const captured = sessionCapture({
       throw new Error("the tester prompt was refused")
     }
     store.calls.prompts.push(input)
-    if (store.sessions.get(input.sessionID)?.agent !== "user-story-writer") return
+    if (store.sessions.get(input.sessionID)?.agent !== "user-report-merger") return
     if (mergeMode === "fail") {
       contexts.set(input.sessionID, [
         { type: "assistant", content: [{ type: "text", text: "The provider failed." }] },
@@ -246,7 +246,7 @@ const setup = async (where, options = {}) => {
     event: stream,
     rpc,
     sessions: store,
-    agents: [{ id: "phase-implementer" }, { id: "phase-advancer" }, { id: "user-tester" }, { id: "user-story-writer" }],
+    agents: [{ id: "phase-implementer" }, { id: "phase-advancer" }, { id: "user-tester" }, { id: "user-report-merger" }],
   })
   const dispose = await plugin.setup(mock.ctx)
   const tools = mock.tools.tools
@@ -472,6 +472,10 @@ await b.call("phase_subagent", { phase: "B1" }, "orch-b")
 const opened = await a.call("channel_open", { pair: "plan-a-A3+plan-b-B1" }, coordinator)
 check("opens the channel once both stopped", readHolds(root)[0].channel && prompts.at(-1).sessionID === "orch-a", opened)
 check("the leader is told the one shared design file", prompts.at(-1).text.includes("AGENT-INSTRUCTIONS/PLANS/shared/plan-a-A3+plan-b-B1.md"))
+check(
+  "refuses to release a pair whose channel is open",
+  (await a.call("hold_release", { pair: "plan-a-A3+plan-b-B1" }, coordinator)).startsWith("ERROR") && readHolds(root).length === 1,
+)
 check("the partner cannot use the channel", (await b.call("channel_send", { text: "hi" }, "orch-b")).startsWith("ERROR"))
 replies.set("orch-b", "B1 keeps uv on the record; add material after it.")
 const reply = await a.call("channel_send", { text: "Which fields does B1 need?" }, "orch-a")
@@ -767,7 +771,26 @@ check(
   JSON.stringify({ noQueue, waited }),
 )
 await a.call("lock_release", { resource: "worker" }, "wait-queued")
-for (const id of ["wait-free", "wait-holder", "wait-queued"]) sessions.delete(id)
+
+// A queued child whose ancestor is granted the lock while it waits counts that lock as held.
+session("wait-ancestor", "plan-a")
+session("wait-child", "plan-a", { parentID: "wait-ancestor" })
+session("wait-other", "plan-a")
+sessions.get("wait-child").time = { busy: 1, idle: 0 }
+await a.call("lock_take", { resources: ["worker"], reason: "hold for the child" }, "wait-other")
+await a.call("lock_request", { resources: ["worker"], reason: "ancestor queues first" }, "wait-ancestor")
+await a.call("lock_request", { resources: ["worker"], reason: "child queues behind it" }, "wait-child")
+const childWaiting = a.call("lock_wait", {}, "wait-child")
+await new Promise((resolve) => setTimeout(resolve, 100))
+await a.call("lock_release", { resource: "worker" }, "wait-other")
+const childWaited = await childWaiting
+check(
+  "lock_wait counts a lock held by an ancestor as held",
+  childWaited.includes("under the lock your ancestor session wait-ancestor holds"),
+  childWaited,
+)
+await a.call("lock_release", { resource: "worker" }, "wait-ancestor")
+for (const id of ["wait-free", "wait-holder", "wait-queued", "wait-ancestor", "wait-child", "wait-other"]) sessions.delete(id)
 await a.call("lock_list", {}, "orch-a")
 
 // A resource the machine and a workspace both name is an error naming both configuration files.
@@ -793,7 +816,7 @@ const runUserTest = async (argument, sessionID = "orch-a") => {
   return emitted.at(-1)?.data?.message ?? ""
 }
 const testers = () => [...sessions.values()].filter((entry) => entry.agent === "user-tester")
-const mergerSession = () => [...sessions.values()].find((entry) => entry.agent === "user-story-writer")
+const mergerSession = () => [...sessions.values()].find((entry) => entry.agent === "user-report-merger")
 const runState = () => JSON.parse(readFileSync(stateFile, "utf8"))
 const runLocks = () => readLocks(workspaceLockStore).filter((lock) => lock.userTest)
 
@@ -901,8 +924,8 @@ check(
     pausedTesters.every((job) => Number.isInteger(job.slot)) &&
     pausedTesters.every((job) => !testerCloses.includes(job.id)) &&
     runClosers.get(pausedState.run)?.closed !== true &&
-    pausedState.jobs.filter((job) => job.status === "queued").every((job) => job.id === null && (job.agent === "user-story-writer" || job.slot === null)) &&
-    pausedState.jobs.find((job) => job.agent === "user-story-writer").status === "queued" &&
+    pausedState.jobs.filter((job) => job.status === "queued").every((job) => job.id === null && (job.agent === "user-report-merger" || job.slot === null)) &&
+    pausedState.jobs.find((job) => job.agent === "user-report-merger").status === "queued" &&
     (await a.call("lock_list", {}, "orch-a")).includes("fleet"),
 )
 check(
@@ -983,10 +1006,10 @@ const slotPaused = await runUserTest("1")
 const slotJobs = runState().jobs.filter((job) => job.agent === "user-tester")
 const slotPausedJob = slotJobs.find((job) => job.status === "paused")
 const slotPrompts = prompts.filter((prompt) => prompt.sessionID === slotPausedJob.id).length
-const mergersBeforeClose = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
+const mergersBeforeClose = [...sessions.values()].filter((entry) => entry.agent === "user-report-merger").length
 testerMode = "succeed"
 await a.commands["tester-close"].execute({ sessionID: slotPausedJob.id, prompt: { text: "" }, delivery: "steer" })
-const mergersAfterClose = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
+const mergersAfterClose = [...sessions.values()].filter((entry) => entry.agent === "user-report-merger").length
 check(
   "a free slot takes the next queued tester while another tester is paused, and closing that tester advances the run to one merger without prompting it",
   slotPaused.includes("paused") &&
@@ -1002,7 +1025,7 @@ check(
 mergeMode = "fail"
 await runUserTest("1")
 const mergePausedState = runState()
-const pausedMerger = mergePausedState.jobs.find((job) => job.agent === "user-story-writer")
+const pausedMerger = mergePausedState.jobs.find((job) => job.agent === "user-report-merger")
 check(
   "a failed merger pauses the run with its state and locks",
   pausedMerger.status === "paused" && pausedMerger.id && (await a.call("lock_list", {}, "orch-a")).includes("fleet"),
@@ -1122,7 +1145,7 @@ await runUserTest("2")
 const pausedOnly = runState()
 const pausedOnlyJobs = pausedOnly.jobs.filter((job) => job.agent === "user-tester" && job.status === "paused")
 const interruptedOnly = pausedOnlyJobs[0]
-const mergersBeforeDriver = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
+const mergersBeforeDriver = [...sessions.values()].filter((entry) => entry.agent === "user-report-merger").length
 contexts.set(interruptedOnly.id, [
   { type: "assistant", content: [{ type: "text", text: "The user typed a new message." }] },
   { type: "idle", outcome: "interrupted" },
@@ -1147,7 +1170,7 @@ await waitFor(() => {
 }, "the driven run to wait on one tester")
 await a.commands["tester-close"].execute({ sessionID: interruptedOnly.id, prompt: { text: "" }, delivery: "steer" })
 const drivenResult = await drivenContinue
-const mergersAfterDriver = [...sessions.values()].filter((entry) => entry.agent === "user-story-writer").length
+const mergersAfterDriver = [...sessions.values()].filter((entry) => entry.agent === "user-report-merger").length
 check(
   "a paused run can have no queued tester, and a close while the run is driven advances it through exactly one merger",
   !pausedOnly.jobs.some((job) => job.agent === "user-tester" && job.status === "queued") &&
