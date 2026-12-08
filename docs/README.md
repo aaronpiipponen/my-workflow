@@ -9,7 +9,7 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Coordination](/docs/technical/coordination.md) | The coordinator, its feed, holds, the channel, resolution phases and shared-resource locks |
 | [Release and hotfix](/docs/technical/release.md) | The release's review, the merge into the integration branch, plan closure and the hotfix |
 | [Developer guide](/docs/developer.md) | The plugins, the bindings map, the per-role hidden tools, the shared test harness, the state files and the tests |
-| [Setup](/docs/setup.md) | Installing the workflow, setting up a workspace and running a toy test |
+| [Setup](/docs/setup.md) | Installing the workflow, setting up a workspace, setting up the workflow's own workspace and running a toy test |
 | [Toy runs](/docs/experiments/toy-runs.md) | Every recorded run of the toy raytracer with its dates, sessions, tokens, cost, tests, outcome and quality score |
 | [Workflow end to end](/docs/experiments/workflow-end-to-end.md) | Whether the workflow builds the toy project end to end and where it breaks |
 | [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline against the latest recorded pair's serial and parallel halves on time, tokens, cost and product quality |

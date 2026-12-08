@@ -17,7 +17,7 @@ them, and so does any slot the delivery map binds without `optional`
 (`plugins/workflow/bindings.default.json`), whose role's injection needs it.
 
 The three edit cases, and the rule to ask when a change could belong to more than one, are owned by
-`AGENT-INSTRUCTIONS/README.md` under "Where an edit goes". Only a generally applicable structural
+`AGENT-INSTRUCTIONS/BUILDING/MY-WORKFLOW.md` under "Where an edit goes". Only a generally applicable structural
 change is also made in this directory. The files here are slot templates; this README is a rule
 file, not a template.
 

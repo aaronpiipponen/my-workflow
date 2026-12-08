@@ -6,6 +6,8 @@ A workspace holds the shared instructions, one Git worktree per plan and the pla
 
 The workflow repository owns every shared rule an agent follows. A workspace does not copy the shared instruction tree. `setup/setup-workspace.py` links the instruction tree into the workspace root, stamps one agent file per role into the root's `.opencode/agents/`, and registers the workspace with the workflow plugin. The machine setup registers the plugins themselves in the global OpenCode configuration, once per machine.
 
+The root `AGENTS.md` is the workspace's own copy of `AGENTS.template.md`, and a change to the template reaches a workspace only when a person merges it into that copy. An edit to workflow material waits until the session has loaded the `my-workflow` skill: a workspace's `AGENTS.md`, its `AGENT-INSTRUCTIONS/` outside `PLANS/`, and every file of the workflow workspace that Git does not ignore are held. `PLANS/`, product code and ignored files are not held.
+
 On every request, the workflow plugin reads the bindings map, picks the files and sections the session's agent and role receive, and adds them to the session's system prompt together with the workspace's own `LOCAL/` slots. A fix to a shared rule therefore reaches every workspace at once, and each workspace keeps its own values, such as its gate commands, its models and its documentation set, in its `LOCAL/` slots.
 
 ![The workflow repository links its instruction tree into the workspace, stamps the agent role files and registers its plugins in the global configuration. The workflow plugin reads the linked text and the workspace's local slots, and the OpenCode service runs the role sessions with that context.](/docs/assets/diagrams/workflow-architecture.svg)
@@ -29,6 +31,8 @@ The plugin builds a session's injected text once and reuses it byte for byte, so
 Every worktree links `AGENTS.md` and `AGENT-INSTRUCTIONS` back to the root, so each worktree uses the workspace's own bootstrap and instruction tree. The links are listed in the project repository's `info/exclude`, so they never enter the project history, and every instruction path resolves the same way from every worktree.
 
 The root is a Git repository of its own that tracks the instruction tree minus its links and the root `AGENTS.md`. The workflow plugin commits it without anyone committing the plans, and a plan file never conflicts between branches because it never lives on one. A finished session round that left the root changed counts toward a batch, and the plugin commits once the batch reaches `commit_every_rounds` in `LOCAL/workspace.json`. A round that creates a plan folder, archives a plan folder, adds a phase file or moves a phase file to `phases/done/` commits at once, whatever the session's role, and the comparison with Git HEAD keeps that trigger after a service restart. `/plan-new` commits the plan folder it creates at once. A round that changed nothing does not count.
+
+The workflow repository's own workspace holds the live checkout of the workflow repository as `main/` and its plans as worktrees of the same `project.git`, and the workspace setup creates it like any other. [Setup](/docs/setup.md#working-on-the-workflow-itself) describes the steps.
 
 ## Roles and sessions
 

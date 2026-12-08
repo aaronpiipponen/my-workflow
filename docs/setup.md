@@ -1,6 +1,6 @@
 # Setup
 
-This page installs the workflow on a machine, sets up a workspace, and creates and records a test run of the toy project.
+This page installs the workflow on a machine, sets up a workspace, sets up the workflow's own workspace, and creates and records a test run of the toy project.
 
 ## Prerequisites
 
@@ -95,6 +95,55 @@ The configuration files are machine state and are ignored by Git. `git submodule
 6. Start the plan with `/plan <name>`, and link it with `/coordinator-link` in its chat once its first phase is detailed.
 
 Run the workspace setup again after adding a worktree by hand or updating the workflow. Links and slots already present are left alone. `--check` writes nothing and fails on a link a regular file replaced, a link whose source is gone, a missing required slot, an unregistered workspace, a slot identical to its template, a section of a `LOCAL/` slot that no role receives, a relative link in a slot that resolves to nothing, and generated agents older than their sources.
+
+## Working on the workflow itself
+
+The workflow repository can be its own workspace, the workflow workspace. The directory holds the bare project repository, the live checkout as `main/`, one worktree per plan of the workflow repository, and the workspace root's mount and bootstrap.
+
+```text
+<root>/
+  project.git/         bare project repository
+  main/                the live checkout, on main
+  <plan>/              one worktree per plan
+  AGENT-INSTRUCTIONS/  links into main/instructions/, plus LOCAL/ and PLANS/
+  AGENTS.md            the workspace's own copy of AGENTS.template.md
+  .opencode/           OpenCode config, stamped agents and coordinator state
+```
+
+1. Create the root with a bare clone and the live checkout.
+
+   ```bash
+   mkdir -p /srv/workflow
+   cd /srv/workflow
+   git clone --bare https://github.com/aaronpiipponen/my-workflow.git project.git
+   git -C project.git worktree add ../main main
+   ```
+
+   A bare clone has no working tree, so its submodules are initialized in the checkout.
+
+2. Initialize the submodules in the live checkout.
+
+   ```bash
+   git -C /srv/workflow/main submodule update --init
+   ```
+
+3. Run the machine setup from the live checkout.
+
+   ```bash
+   python /srv/workflow/main/setup/setup-machine.py
+   ```
+
+   The global plugin entries name `<root>/main/plugins/`, so OpenCode loads the plugins from the live checkout.
+
+4. Run the workspace setup on the root.
+
+   ```bash
+   python /srv/workflow/main/setup/setup-workspace.py /srv/workflow
+   ```
+
+   The live checkout receives the same `AGENTS.md` and `AGENT-INSTRUCTIONS` links as every other worktree. The root's slots and stamped agents are created as [Set up a workspace](#set-up-a-workspace) describes, and [Workspace and sessions](/docs/technical/workspace.md) describes the layout and the roles.
+
+A small fix is made in place on `main`, in `main/`, from any workspace and in any workflow file. A bigger change is a plan in the workflow workspace, worked in its own worktree like any plan. Every session and every plugin load runs the code in `main/`, so the live checkout holds working code at every save. Edits to workflow material wait until the session has loaded the `my-workflow` skill, whose rules are in `AGENT-INSTRUCTIONS/BUILDING/MY-WORKFLOW.md`.
 
 ## Run a toy test
 
