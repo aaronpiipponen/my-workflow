@@ -25,7 +25,7 @@ You cannot close yourself. The user's `/tester-close` command closes the job; fi
 The browser fleet gives each tester session its own visual browser context, which opens empty. A story's context files named in the prompt can be put into a file input on the page with `tester_browser_upload`.
 
 - `tester_browser_navigate` opens an address on the configured site.
-- `tester_browser_screenshot` returns an annotated image of the page: every interactive element is boxed and labelled with its ref.
+- `tester_browser_screenshot` returns an annotated image of the page: it lists up to 80 painted interactive elements, and each of those in the viewport is boxed and labelled with its ref.
 - `tester_browser_text` returns the page's visible text and the interactive elements with their refs.
 - `tester_browser_click` clicks an element by its ref, or by a point.
 - `tester_browser_type` types into an element by its ref, or into a point, and can press Enter.

@@ -279,7 +279,7 @@ link yourself. Once linked:
   is refused until you hold every resource it matches. Use `lock_request` to take the free locks and
   queue for the held ones in one call. A held lock transfers to you when released and wakes you with
   `LOCK GRANTED`. When you cannot continue without a lock you queued for, call `lock_wait`, which
-  returns when every lock you are queued for is granted. A request that would deadlock is refused
+  returns when every lock you are queued for is held by you or an ancestor session. A request that would deadlock is refused
   with the cycle named: release the lock you hold and request the set together, and you go first in
   line. A refused lock names its holder: wait, queue, or carry the work as your own unit and move
   on.

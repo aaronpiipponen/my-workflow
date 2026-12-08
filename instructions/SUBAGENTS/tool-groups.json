@@ -1,0 +1,16 @@
+{
+  "tester_browser_*": [
+    "tester_browser_navigate",
+    "tester_browser_click",
+    "tester_browser_type",
+    "tester_browser_screenshot",
+    "tester_browser_text",
+    "tester_browser_key",
+    "tester_browser_scroll",
+    "tester_browser_back",
+    "tester_browser_upload"
+  ],
+  "hold": ["hold_arm", "hold_release"],
+  "channel": ["channel_open", "channel_send", "channel_notify", "channel_close"],
+  "phase": ["phase_subagent", "phase_new"]
+}

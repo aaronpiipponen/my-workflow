@@ -50,10 +50,15 @@ far. Do not return the closing report until all terms are resolved and the brief
    `docs/assets/brand/`, load the `logo` skill.
 2. Read every source and test file the brief names, whole. Follow imports and callers inside the repository when a claim needs them. Read the actual files. Never write from memory or from another document.
 3. Confirm each guarantee in code or tests. Where behavior cannot be determined from source and tests, leave it out and ask in the closing report.
-4. Write the pages and diagrams. Link the images.
+4. Before the first edit of each existing page, run `AGENT-INSTRUCTIONS/TOOLS/humanized <page>` yourself
+   with the shell. Your permissions allow it, and the documentation edit hold refuses an edit until
+   the tool has run once in your session. Never ask the orchestrator or the user to loosen
+   permissions for it. The tool prints the line ranges of the paragraphs recorded as humanized; leave
+   their wording alone unless a fact in them is wrong. A new page needs no run.
+5. Write the pages and diagrams. Link the images.
    For a restructure, follow the orchestrator's old-to-destination path map. Preserve leaf content except for scoped corrections and path updates, and report incoming links outside your write scope. The orchestrator owns index registration.
-5. Run the self-check below over every file you changed, with `grep` over the files, and fix every hit.
-6. Return the closing report as your final message.
+6. Run the self-check below over every file you changed, with `grep` over the files, and fix every hit.
+7. Return the closing report as your final message.
 
 ## Self-check
 

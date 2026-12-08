@@ -30,13 +30,17 @@ deny = ["docs/**", "AGENT-INSTRUCTIONS/**", ".opencode/**", ".env*", "deploy/**"
 [write.reports]
 allow = ["docs/experiments/**", "docs/charts/**", "docs/diagrams/**"]
 
-# The user story suite of a plan: its A and B stories, context files and merged report.
+# The user story suite of a plan: its A and B stories and context files.
 [write.user-stories]
 allow = ["AGENT-INSTRUCTIONS/PLANS/*/user-stories/**"]
 
 # The two report files a user story tester writes beside a story.
 [write.user-test-reports]
 allow = ["AGENT-INSTRUCTIONS/PLANS/*/user-stories/*/*/report-*.md"]
+
+# The merged report a finished user test run produces.
+[write.user-test-report]
+allow = ["AGENT-INSTRUCTIONS/PLANS/*/user-stories/report.md"]
 
 # Read-only inspection: reading, searching and Git history.
 [shell.review]

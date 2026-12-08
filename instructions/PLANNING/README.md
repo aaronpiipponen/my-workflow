@@ -26,7 +26,7 @@ named thing does not exist. A plan that defers cleanly beats one that papers ove
 - **`PLAN-PHASE-REMEDIATION.md`** — a phase that failed its retest: keep the working parts and
   re-detail the fix in place to full grade. The `plan-remediation` skill.
 - **`USER-STORIES.md`** — a plan's user story suite, the A and B stories, the `/user-test` run and
-  the merged list the user approves. Injected into `user-story-writer` and `user-tester`. The
+  the merged list the user approves. Injected into `user-story-writer` and `user-report-merger`. The
   `user-stories` skill is loaded elsewhere.
 - **`SHADOW.md`** — the shadow orchestrator: S1 as an implementation-ready cleanup phase, where it
   lives, its wakes, its boundaries and the handover to `/plan`. The `shadow` skill.

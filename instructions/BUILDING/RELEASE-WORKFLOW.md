@@ -244,8 +244,10 @@ check by the user before the push. A release that the user checks first is deplo
   boundaries, the test budget and the verification. No phase file is written for it.
 
 The release orchestrator spawns only these agents, all in the background. Any other subagent requires
-the user's explicit permission. There is no general-purpose writing agent. Nothing in `docs/`
-mentions an agent, and no `docs/` page links to agent material.
+the user's explicit permission. There is no general-purpose writing agent. No `docs/` page says who
+or what wrote it, and none links to agent material. A page may name an agent role when the product
+itself has that role, as the workflow's own documentation does, and a workspace whose product has no
+agent roles names none.
 
 ## Renderer code in the review
 

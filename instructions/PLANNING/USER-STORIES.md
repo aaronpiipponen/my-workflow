@@ -33,7 +33,7 @@ A tester that ends with an error is paused. It keeps its slot and its browser, a
 
 ## The merged list
 
-The `/user-test` command starts one `user-story-writer` session after the run. The command tells the orchestrator nothing. The merger writes `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` in this shape:
+The `/user-test` command starts one `user-report-merger` session after the run. The command tells the orchestrator nothing. The merger writes `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` in this shape:
 
 ```markdown
 # User test: <plan>

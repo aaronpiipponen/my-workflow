@@ -38,11 +38,12 @@ orchestrator procedures. Every session also loads the workspace's `AGENTS.md`.
 
 `setup/setup-workspace.py` lists the shared entries in `LINK_PATHS` and links them into a workspace:
 `BUILDING/`, `PLANNING/`, `SUBAGENTS/`, `TOOLS/`, `README.md`, `PLANS/README.md` and
-`PUBLISHING/export.py`. The workspace owns `LOCAL/`, its `PLANS/`, the `PUBLISHING/` selection and
-public assets, its root `AGENTS.md`, and `.opencode/`, whose agents `SUBAGENTS/gen_agents.py` stamps
-from the shared sources. Setup creates the root `AGENTS.md` as a copy of `AGENTS.template.md`, and
-replaces a link into the workflow repository with that copy. Each worktree links
-`AGENT-INSTRUCTIONS` and `AGENTS.md` to the workspace root, the two entries in `WORKTREE_LINKS`.
+`PUBLISHING/export.py`. The workspace owns `LOCAL/`, its `PLANS/`, its `USER-STORIES/`, its
+`humanized.json` record, the `PUBLISHING/` selection and public assets, its root `AGENTS.md`, and
+`.opencode/`, whose agents `SUBAGENTS/gen_agents.py` stamps from the shared sources. Setup creates
+the root `AGENTS.md` as a copy of `AGENTS.template.md`, and replaces a link into the workflow
+repository with that copy. Each worktree links `AGENT-INSTRUCTIONS` and `AGENTS.md` to the workspace
+root, the two entries in `WORKTREE_LINKS`.
 
 ## Changing it
 

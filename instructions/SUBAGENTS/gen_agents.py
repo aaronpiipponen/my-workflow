@@ -93,21 +93,10 @@ def _allow_tools_for(metadata):
     return [value.strip() for value in metadata.get("allow-tools", "").split(",") if value.strip()]
 
 
-# The visual tool group a role's `deny-tools` names. The other groups in the role table are
-# written as their exact tool names, so only this wildcard needs expanding.
-TOOL_GROUPS = {
-    "tester_browser_*": [
-        "tester_browser_navigate",
-        "tester_browser_click",
-        "tester_browser_type",
-        "tester_browser_screenshot",
-        "tester_browser_text",
-        "tester_browser_key",
-        "tester_browser_scroll",
-        "tester_browser_back",
-        "tester_browser_upload",
-    ],
-}
+# The tool groups a role's `deny-tools` names, and the families the workflow plugin hides. The other
+# groups in the role table are written as their exact tool names, so only these need expanding.
+with open(os.path.join(SRC_DIR, "tool-groups.json"), encoding="utf-8") as source:
+    TOOL_GROUPS = json.load(source)
 
 
 def _hidden_tools_for(metadata):

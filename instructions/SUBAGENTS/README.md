@@ -19,9 +19,11 @@ python setup/sample-workspace.py
 
 ## The orchestrator authority block
 
-Every process role except the writers carries this protocol from
-`partials/orchestrator-authority.md`, stamped into its body. The writers carry `## Brief authority`
-in their own bodies instead. Do not restate either here; edit the partial.
+`phase-implementer`, `phase-advancer`, the two scouts, the three bounded reviewers and
+`conflict-investigator` carry this protocol from `partials/orchestrator-authority.md`, stamped into
+their bodies. `document-writer`, `comment-writer` and `document-humanizer` carry `## Brief authority`
+in their own bodies instead. The coordinator, `user-tester`, `user-story-writer`, `user-report-merger`
+and `report-writer` carry neither. Do not restate either here; edit the partial.
 
 ## When you may spawn them - and when you must not
 
@@ -44,8 +46,8 @@ orchestrator retains product intent and workflow state.
   active-phase detail. Orchestrator creates scoped `full-plan.md`, then invokes these roles
   serially and never delegates same phase to both concurrently. The orchestrator starts one
   `user-story-writer` child after scoping to write the plan's user story suite, and the
-  `/user-test` command starts detached `user-tester` sessions and one `user-story-writer`
-  merge session.
+  `/user-test` command starts detached `user-tester` sessions and one `user-report-merger`
+  session.
 - `phase-implementer` may delegate only to read-only `phase-implementation-reviewer` sessions.
   `phase-advancer` may delegate only to its declared read-only
   scouts/reviewers/auditors. New tasks start fresh; continuations follow the session rules below.
@@ -75,8 +77,9 @@ Every role distinguishes product phases from `experiment` phases (REPO-RULES §0
 briefs are short, skip `phase-spec-auditor`, and are reviewed only for the §0a binding rules and
 whether the result answers the question.
 
-The read-only agents comprise two scouts (`seam-scout`, `ops-scout`) and three bounded reviewers
-(`invariant-reviewer`, `phase-spec-auditor`, `phase-implementation-reviewer`).
+The read-only agents comprise two scouts (`seam-scout`, `ops-scout`), three bounded reviewers
+(`invariant-reviewer`, `phase-spec-auditor`, `phase-implementation-reviewer`), the
+`conflict-investigator` and the `coordinator`.
 
 `seam-scout` is the discovery scout: its job is discovery, so it is free to explore. Give it an area,
 symbol, or question and let it follow imports, callers, wiring, config, migrations, and tests
@@ -118,7 +121,8 @@ tracked evidence, never bypass the reader boundary.
 - `document-writer` - OpenCode-only documentation writer, outside the serial phase workflow,
   used by the release (`../BUILDING/RELEASE-WORKFLOW.md`, roles in `../BUILDING/DOCUMENTATION-WORKFLOW.md`). It takes one scoped
   brief, runs as a background task on disjoint files, and edits only the documentation (the shared
-  set and its private part) and the translated values in the interface wording file. A writer that meets a concept missing from the glossary ends unfinished
+  set and its private part), the screenshot capture scripts and the translated values in the
+  interface wording file. A writer that meets a concept missing from the glossary ends unfinished
   with a `TERM REQUEST` and is resumed with the chosen term. Interrupted or unfinished writers resume
   their exact session. Resuming a fully finished writer requires explicit user approval; otherwise a
   follow-up fix starts a fresh writer. Its rules arrive as injected sections of the documentation
@@ -131,7 +135,7 @@ tracked evidence, never bypass the reader boundary.
 - `report-writer` - OpenCode-only experiment report writer used by the documentation workflow's
   report writing (`../BUILDING/DOCUMENTATION-WORKFLOW.md`, Rule 3). It takes one scoped brief, reads
   the recorded experiment evidence freely (archived plans, results and experiment code included),
-  never names or links it, and edits only the experiment-report and charts directories. Its rules arrive as
+  never names or links it, and edits only the experiment-report, charts and diagrams directories. Its rules arrive as
   injected sections of the style guide plus the workspace's slots.
 - `comment-writer` - OpenCode-only code documentation writer used by the release
   (`../BUILDING/RELEASE-WORKFLOW.md`). It takes one handoff of verified code-comment findings
@@ -141,13 +145,19 @@ tracked evidence, never bypass the reader boundary.
   blocks and code, runs test merges through `git --git-dir=project.git`, and returns `HOOK SET`
   with both trigger points and the leading plan, or `NOT SET`. It never arms a hold; the
   coordinator does, with the `hold_arm` tool.
+- `coordinator` - primary-mode read-only session of the plan orchestrators working in parallel in
+  one workspace. It watches the linked plans through LINKED and FEED messages, has suspected
+  overlaps investigated, arms and releases hold pairs, and opens a pair's channel; it never edits
+  or decides how an overlap is resolved. The user links a plan orchestrator's chat to it with
+  `/coordinator-link`.
 - `phase-advancer` - OpenCode-only independent phase auditor/detailer. Details initial or
   blocked active phase, or audits implemented phase while reusing passing evidence on
   unchanged revision, prepares remediation or completion, and details exactly one next
   phase. Review mode runs after required user-specific test.
 - `user-story-writer` - OpenCode-only writer of one plan's user story suite, started by the plan
-  orchestrator after `full-plan.md` is scoped, and the merger of a finished `/user-test` run. It
-  writes only under the plan's `user-stories/`.
+  orchestrator after `full-plan.md` is scoped. It writes only under the plan's `user-stories/`.
+- `user-report-merger` - OpenCode-only merger of a finished `/user-test` run, started as a detached
+  session by `/user-test`. It writes only the plan's `user-stories/report.md`.
 - `user-tester` - OpenCode-only tester of one story version, started as a detached session by
   `/user-test`. It acts as the person in the story through the visual browser fleet, writes only
   its own report and never reads project files.
