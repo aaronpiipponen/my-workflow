@@ -206,6 +206,9 @@ export function createBrowserPlugin({ launch = launchChromium, log = console } =
               const err = commandOutput(stderr)
               if (!error) return `Exit code: 0\n\nstdout:\n${out}\n\nstderr:\n${err}`
               if (typeof error.code === "number") return `Exit code: ${error.code}\n\nstdout:\n${out}\n\nstderr:\n${err}`
+              if (error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+                return `The command output exceeded the 1 MiB buffer: ${error.message}\n\nstdout:\n${out}\n\nstderr:\n${err}`
+              }
               if (error.killed) {
                 return `The command timed out after ${session.cliTimeoutMs} milliseconds.\n\nstdout:\n${out}\n\nstderr:\n${err}`
               }
