@@ -7,10 +7,10 @@ Usage::
 The workspace check treats a slot that still equals its template as unfilled, which every freshly
 created workspace is. This script creates one in a temporary directory, fills each slot with
 placeholder values and the bound section headings, stamps the agents from those slots and then runs
-``setup-workspace.py --check`` on it. It also reads the stamped user story tester and writer and
-checks the hidden tools and permissions their sources declare. A failure there is a real defect in the links, the
-slot templates, the section bindings or the agent generation, and it is reported as this script's
-exit code. The temporary workspace is removed afterwards.
+``setup-workspace.py --check`` on it. It also reads the stamped user story tester, writer and
+report merger and checks the hidden tools and permissions their sources declare. A failure there is
+a real defect in the links, the slot templates, the section bindings or the agent generation, and it
+is reported as this script's exit code. The temporary workspace is removed afterwards.
 """
 
 from __future__ import annotations
@@ -60,19 +60,14 @@ DENY_TOOLS = (
     "skill",
     "subagent",
     "subagent_foreground",
-    "hold_arm",
-    "hold_release",
-    "channel_open",
-    "channel_send",
-    "channel_notify",
-    "channel_close",
+    *TOOL_GROUPS["hold"],
+    *TOOL_GROUPS["channel"],
     "lock_take",
     "lock_request",
     "lock_release",
     "lock_list",
     "lock_wait",
-    "phase_subagent",
-    "phase_new",
+    *TOOL_GROUPS["phase"],
     "shell",
     "browser",
     "execute",
@@ -81,17 +76,18 @@ DENY_TOOLS = (
 BROWSER_TOOLS = TOOL_GROUPS["tester_browser_*"]
 
 
-def run(*args: str, cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, *args], cwd=cwd, text=True, capture_output=True)
+def run(*args: str, cwd: Path, env: dict | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, *args], cwd=cwd, env=env, text=True, capture_output=True)
 
 
 def agent_findings(workspace: Path) -> list[str]:
-    """Check the permissions stamped for the user story writer and tester."""
+    """Check the permissions stamped for the user story writer, tester and report merger."""
     agents = workspace / ".opencode" / "agents"
     tester = agents / "user-tester.md"
     writer = agents / "user-story-writer.md"
-    if not tester.is_file() or not writer.is_file():
-        return ["NEEDS (the user story agents were not stamped)"]
+    merger = agents / "user-report-merger.md"
+    if not tester.is_file() or not writer.is_file() or not merger.is_file():
+        return ["NEEDS (the user test agents were not stamped)"]
     findings = []
     text = tester.read_text(encoding="utf-8")
     for tool in DENY_TOOLS:
@@ -111,6 +107,9 @@ def agent_findings(workspace: Path) -> list[str]:
     writer_text = writer.read_text(encoding="utf-8")
     if "mode: all" not in writer_text or 'resource: "AGENT-INSTRUCTIONS/PLANS/*/user-stories/**"' not in writer_text:
         findings.append("NEEDS (user-story-writer is missing its mode or its suite write)")
+    merger_text = merger.read_text(encoding="utf-8")
+    if "mode: all" not in merger_text or 'resource: "AGENT-INSTRUCTIONS/PLANS/*/user-stories/report.md"' not in merger_text:
+        findings.append("NEEDS (user-report-merger is missing its mode or its report write)")
     return findings
 
 
@@ -158,25 +157,24 @@ def validate_settings(workspace: Path) -> str | None:
     return (result.stderr or result.stdout).strip()
 
 
-def main() -> int:
-    # The setup registers the workspace it creates in the plugin's workspace list, so a sample run
-    # would leave a dead temporary path behind. The original file is restored whatever happens.
-    registry = WORKFLOW / "plugins" / "workflow" / "bindings.json"
-    original = registry.read_text(encoding="utf-8") if registry.exists() else None
-    try:
-        return sample()
-    finally:
-        if original is None:
-            registry.unlink(missing_ok=True)
-        else:
-            registry.write_text(original, encoding="utf-8")
+def main(argv: list[str]) -> int:
+    if any(value in ("--help", "-h") for value in argv):
+        print(__doc__.strip())
+        return 0
+    if argv:
+        print("usage: sample-workspace.py", file=sys.stderr)
+        return 2
+    return sample()
 
 
 def sample() -> int:
     with tempfile.TemporaryDirectory(prefix="sample-workspace-") as temporary:
         workspace = Path(temporary) / "ws"
         workspace.mkdir()
-        created = run(str(SETUP / "setup-workspace.py"), str(workspace), cwd=WORKFLOW)
+        # The setup registers the workspace it links in the plugin's workspace list. The sample keeps
+        # that registry in its temporary directory, so a run never touches the live one.
+        env = {**os.environ, "WORKFLOW_BINDINGS": str(Path(temporary) / "bindings.json")}
+        created = run(str(SETUP / "setup-workspace.py"), str(workspace), cwd=WORKFLOW, env=env)
         if created.returncode != 0:
             sys.stderr.write(created.stdout + created.stderr)
             print("sample-workspace: the setup itself failed", file=sys.stderr)
@@ -198,7 +196,7 @@ def sample() -> int:
                 print(problem)
             print("sample-workspace: the stamped user story agents miss their permissions", file=sys.stderr)
             return 1
-        checked = run(str(SETUP / "setup-workspace.py"), "--check", str(workspace), cwd=WORKFLOW)
+        checked = run(str(SETUP / "setup-workspace.py"), "--check", str(workspace), cwd=WORKFLOW, env=env)
         failures = [line for line in checked.stdout.splitlines() if not line.startswith(("ok", "local", "unused"))]
         for line in failures:
             print(line)
@@ -207,4 +205,4 @@ def sample() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -321,8 +321,17 @@ def section_headings(text: str):
 
 
 def registered(root: Path):
-    bindings = WORKFLOW / "plugins" / "workflow" / "bindings.json"
+    # A sample run points this at a temporary registry through `WORKFLOW_BINDINGS`.
+    bindings = Path(os.environ.get("WORKFLOW_BINDINGS") or WORKFLOW / "plugins" / "workflow" / "bindings.json")
     return bindings, bindings.exists() and str(root) in json.loads(bindings.read_text(encoding="utf-8")).get("workspaces", [])
+
+
+def bindings_label(bindings: Path) -> str:
+    """The registry path relative to the workflow checkout, or absolute when it is elsewhere."""
+    try:
+        return str(bindings.relative_to(WORKFLOW))
+    except ValueError:
+        return str(bindings)
 
 
 def check(root: Path, links, files, stale, trees):
@@ -393,7 +402,7 @@ def check(root: Path, links, files, stale, trees):
         rows.append(("NEEDS (publishing assets directory missing)", assets))
     bindings, done = registered(root)
     if not done:
-        rows.append((f"NEEDS (not registered in {bindings.relative_to(WORKFLOW)}; the plugin injects nothing)", root))
+        rows.append((f"NEEDS (not registered in {bindings_label(bindings)}; the plugin injects nothing)", root))
     return rows
 
 
@@ -420,18 +429,21 @@ def apply(root: Path, links, files, stale, trees):
             rows.append((create_link(target, source), target))
         rows.append((ensure_excluded(tree), tree))
     if not (root / ".git").exists():
-        git("init", "-q", cwd=root)
+        git("init", "-q", "-b", "main", cwd=root)
         rows.append(("created (root Git repository)", root))
     bindings, done = registered(root)
     if not done:
         config = json.loads(bindings.read_text(encoding="utf-8")) if bindings.exists() else {"workspaces": []}
         config.setdefault("workspaces", []).append(str(root))
         bindings.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-        rows.append((f"registered in {bindings.relative_to(WORKFLOW)}", root))
+        rows.append((f"registered in {bindings_label(bindings)}", root))
     return rows
 
 
 def main(argv):
+    if any(value in ("--help", "-h") for value in argv):
+        print(__doc__.strip())
+        return 0
     checking = "--check" in argv
     rest = [value for value in argv if value != "--check"]
     if len(rest) > 1:
@@ -451,7 +463,7 @@ def main(argv):
     failures = 0
     for action, path in rows:
         print(f"{action:<52} {str(path.relative_to(root)) or '.':<{width}}")
-        if action.startswith(("WRONG", "NOT A LINK", "missing", "obsolete", "NEEDS")):
+        if action.startswith(("WRONG", "NOT A LINK", "points at", "missing", "obsolete", "NEEDS")):
             failures += 1
     if checking:
         return 1 if failures else 0

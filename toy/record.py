@@ -21,11 +21,10 @@ from datetime import datetime
 from pathlib import Path
 
 from service import export_session, session_created, sessions_in
-from settings import cost_rates, rates_off_peak, settings, token_cost
+from settings import PLANS, cost_rates, rates_off_peak, settings, token_cost
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 PUBLIC_README = WORKFLOW / "toy" / "public-readme.md"
-PLANS = ["plan-a", "plan-b", "plan-c"]
 RUN_NAME = re.compile(r"^run(\d+)$")
 # The coordinator messages a plan or the coordinator receives, by the line that opens them.
 EVENT = re.compile(r"^(HOLD ARMED|CHANNEL OPEN|RESOLVED) \(pair ([^)\s]+)\)|^(PAIR RESOLVED): ([^,\s]+),")
@@ -93,13 +92,19 @@ def wall_clock(milliseconds):
 
 def summary_model(infos):
     """The one model the summary's sessions report, ignoring children that inherit it."""
-    models = {}
+    models, owners = {}, {}
     for info in infos:
         model = info.get("model") or {}
         if model.get("providerID") and model.get("id"):
-            models[f"{model['providerID']}/{model['id']}"] = model
+            name = f"{model['providerID']}/{model['id']}"
+            models[name] = model
+            owners.setdefault(name, []).append(info.get("title") or info.get("id"))
     if len(models) != 1:
-        raise SystemExit(f"the summary's sessions report {len(models)} models: {sorted(models)}")
+        detail = "; ".join(f"{name} in {', '.join(sorted(set(owners[name])))}" for name in sorted(models))
+        raise SystemExit(
+            f"the summary needs one model for all its sessions; it found {detail or 'no model'}. "
+            "Start every session of the run on the model configured in toy/toy.json."
+        )
     return next(iter(models.values()))
 
 

@@ -16,12 +16,13 @@ It does these things and nothing else:
 - creates the workflow plugin's ``bindings.json`` from its example when absent, because the list of
   governed workspaces is machine state;
 - adds the seven local plugin entries to the global ``~/.config/opencode/opencode.json`` if they are
-  missing, and removes a skills entry for this repository's ``skills/``, which the workflow plugin
-  registers itself, after backing the file up.
+  missing, adds a missing option to an existing entry for a plugin this repository provides, and
+  removes a skills entry for this repository's ``skills/``, which the workflow plugin registers
+  itself, after backing the file up.
 
-An existing plugin entry is never rewritten and a local configuration file is never touched, so the script
-is safe to run again after an update. Per-workspace work is separate: run ``setup/setup-workspace.py``
-inside the workspace.
+An option a user set is never overwritten, an entry that loads a plugin from another path is never
+touched, and a local configuration file is never touched, so the script is safe to run again after an
+update. Per-workspace work is separate: run ``setup/setup-workspace.py`` inside the workspace.
 """
 
 import json
@@ -89,12 +90,18 @@ def package_of(item):
 
 
 def main(argv):
+    if any(value in ("--help", "-h") for value in argv):
+        print(__doc__.strip())
+        return 0
     if argv[:1] == ["--plugins"]:
         if len(argv) != 2 or argv[1] not in ("on", "off"):
             print("usage: setup-machine.py --plugins on|off", file=sys.stderr)
             return 2
         return switch(argv[1])
-    checking = "--check" in argv
+    if argv not in ([], ["--check"]):
+        print("usage: setup-machine.py [--check | --plugins on|off]", file=sys.stderr)
+        return 2
+    checking = argv == ["--check"]
     problems = []
 
     for name, plugin in PLUGINS.items():
@@ -120,19 +127,22 @@ def main(argv):
 
     if checking and not GLOBAL_CONFIG.exists():
         problems.append(f"{GLOBAL_CONFIG} is missing")
-    if problems:
+    if problems and not checking:
         for problem in problems:
             print(f"NEEDS    {problem}")
         return 1
 
-    # The global configuration is the one file outside the repository. Never rewrite an existing
-    # entry, and back the file up before adding anything.
+    # The global configuration is the one file outside the repository. Only add what is missing,
+    # keep every option the user set, and back the file up before writing.
     existed = GLOBAL_CONFIG.exists()
     if existed:
         try:
             config = json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
-            print(f"ABORT    {GLOBAL_CONFIG} is not plain JSON ({error}); edit it by hand", file=sys.stderr)
+            line = f"{GLOBAL_CONFIG} is not plain JSON ({error}); edit it by hand"
+            problems.append(line)
+            for problem in problems:
+                print(f"NEEDS    {problem}")
             return 1
     else:
         config = {"$schema": "https://opencode.ai/config.json"}
@@ -144,7 +154,7 @@ def main(argv):
     stale_skills = skills_path in skills
     if stale_skills:
         if checking:
-            print(f"NEEDS    skills[] lists {skills_path}; the workflow plugin registers those skills")
+            problems.append(f"skills[] lists {skills_path}; the workflow plugin registers those skills")
         else:
             skills.remove(skills_path)
             if not skills:
@@ -159,7 +169,23 @@ def main(argv):
     for package in present:
         paths_by_name.setdefault(Path(package).name, set()).add(package)
         paths_by_name.setdefault(Path(package).stem, set()).add(package)
-    missing, elsewhere, dead = [], [], []
+    missing, elsewhere, dead, upgrades = [], [], [], []
+    for index, item in enumerate(list(plugins)):
+        package = package_of(item)
+        name = next((name for name, plugin in PLUGINS.items() if str(plugin["path"].resolve()) == package), None)
+        if name is None or "option" not in PLUGINS[name]:
+            continue
+        option = PLUGINS[name]["option"]
+        entry_object = item if isinstance(item, dict) else {"package": item}
+        options = entry_object.get("options") or {}
+        if option in options:
+            continue
+        if checking:
+            problems.append(f"{name}: plugins[] entry lacks options.{option}; run setup-machine.py to add it")
+        else:
+            entry_object["options"] = {**options, option: str(PLUGINS[name]["config"])}
+            plugins[index] = entry_object
+            upgrades.append((name, option))
     for name, plugin in PLUGINS.items():
         if str(plugin["path"].resolve()) in present:
             continue
@@ -178,24 +204,33 @@ def main(argv):
     for name in elsewhere:
         print(f"kept     plugins[] entry for {name} from another path; retire it when you move to this one")
     for name, path in dead:
-        print(f"NEEDS    plugins[] entry for {name} points at {path}, which does not exist; fix it by hand")
+        line = f"plugins[] entry for {name} points at {path}, which does not exist; fix it by hand"
+        if checking:
+            problems.append(line)
+        else:
+            print(f"NEEDS    {line}")
     note = f" ({len(elsewhere)} loading from another path)" if elsewhere else ""
-    print(f"ok       plugins and their local configuration are in place{note}")
+    if not checking:
+        print(f"ok       plugins and their local configuration are in place{note}")
+        for name, option in upgrades:
+            print(f"updated  plugins[] entry for {name} (added options.{option})")
 
     for name in missing:
         if checking:
-            print(f"NEEDS    plugins[] has no entry for {name}")
+            problems.append(f"plugins[] has no entry for {name}")
         else:
             plugins.append(entry(PLUGINS[name]))
             print(f"added    plugins[] entry for {name}")
 
     if checking:
-        return 0 if not missing and not stale_skills and not dead else 1
+        for problem in problems:
+            print(f"NEEDS    {problem}")
+        return 1 if problems else 0
 
     if dead:
         return 1
 
-    if missing or stale_skills:
+    if missing or stale_skills or upgrades:
         write_config(config, GLOBAL_CONFIG, existed)
 
     print()

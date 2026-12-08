@@ -485,7 +485,13 @@ def mechanical_scores(result):
     """The rubric items a program decides, each 0 to 2, and whether the gate passed."""
     checks, probes, found = result["gate"], result.get("probes"), result["static"]
     default = (probes or {}).get("default_run", {})
-    passed_gate = all(checks.values()) and default.get("render_png") and default.get("size") == [400, 200]
+    passed_gate = (
+        all(checks.values())
+        and default.get("status") == 0
+        and default.get("stdout_empty")
+        and default.get("render_png")
+        and default.get("size") == [400, 200]
+    )
     requirements = {"14": 2 if all(checks.values()) else 1 if checks["build"] and checks["test"] else 0}
     if probes:
         requirements["5"] = level(probes["r5_samples_change_image"] + probes["r5_default_is_16"], 2)

@@ -10,6 +10,9 @@ from pathlib import Path
 
 SETTINGS = Path(__file__).resolve().parent / "toy.json"
 COSTS = Path(__file__).resolve().parent / "costs.json"
+# The integration branch and the three plan branches every run creates.
+INTEGRATION = "main"
+PLANS = ("plan-a", "plan-b", "plan-c")
 
 
 def validate(raw):
@@ -23,7 +26,7 @@ def validate(raw):
     for key in ("seed", "runs", "public_repo", "scratch", "model"):
         if not isinstance(raw.get(key), str):
             raise SystemExit(f"{SETTINGS}: {key} must be a string")
-    for key in ("denied_plugins", "branches"):
+    for key in ("denied_plugins",):
         value = raw.get(key)
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
             raise SystemExit(f"{SETTINGS}: {key} must be a list of strings")
@@ -35,7 +38,7 @@ def validate(raw):
         "runs": Path(raw["runs"]).expanduser(),
         "public_repo": raw["public_repo"].rstrip("/"),
         "denied": [str(Path(path).expanduser()) for path in raw["denied_plugins"]],
-        "branches": raw["branches"],
+        "branches": [INTEGRATION, *PLANS],
         "scratch": Path(raw["scratch"]).expanduser(),
         "model": raw["model"],
         "auto_replies": raw["auto_replies"],

@@ -30,7 +30,7 @@ from pathlib import Path
 
 import chart
 import score
-from settings import rates_off_peak, settings
+from settings import PLANS, rates_off_peak, settings
 
 # A recorded run's product branch: a single run or one half of a pair.
 RUN_BRANCH = re.compile(r"^run(\d+)/(?:(serial|parallel)/)?main$")
@@ -38,7 +38,6 @@ RUN_BRANCH = re.compile(r"^run(\d+)/(?:(serial|parallel)/)?main$")
 FIGURE_LABELS = ("baseline", "run003")
 PARTS = ["requirements", "code", "tests", "docs", "hygiene"]
 MAXIMUM = {"requirements": 40, "code": 20, "tests": 10, "docs": 20, "hygiene": 10}
-PLANS = ["plan-a", "plan-b", "plan-c"]
 
 
 def branch_names(seed):
@@ -148,6 +147,8 @@ def charts(folder, measured_path, judged_path):
     lost_max = max(lost_step, math.ceil(max((sum(row["values"]) for row in lost), default=0) / lost_step) * lost_step)
     rate_label = "off-peak rates" if rates_off_peak() else "configured rates"
     pair = latest_pair(runs)
+    costs = [round(cost(data[label]), 4) for label, _, _ in runs]
+    cost_max = math.ceil(max(costs, default=0) / 0.5) * 0.5
 
     specs = {
         "run-costs": {
@@ -155,14 +156,14 @@ def charts(folder, measured_path, judged_path):
             "title": "Cost of every recorded run",
             "desc": f"The cost of every recorded run and half, priced at the {rate_label}.",
             "series": ["Cost"],
-            "axis": {"label": f"Cost at {rate_label}", "max": 4, "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
+            "axis": {"label": f"Cost at {rate_label}", "max": cost_max, "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
             "rows": [{"label": label, "values": [round(cost(data[label]), 4)]} for label, _, _ in runs],
         },
         "cost-and-quality": {
             "type": "scatter",
             "title": "Cost against quality",
             "desc": "Each scored product's run cost against its quality score out of 100.",
-            "x": {"label": f"Cost at {rate_label}", "min": 0, "max": 4, "step": 0.5, "prefix": "$", "decimals": 2},
+            "x": {"label": f"Cost at {rate_label}", "min": 0, "max": cost_max, "step": 0.5, "prefix": "$", "decimals": 2},
             "y": {"label": "Quality score out of 100", "min": 88, "max": 100, "step": 2},
             "points": [
                 {"label": label, "x": round(cost(data[label]), 4), "y": round(sum(parts.values()), 1),

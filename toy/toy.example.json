@@ -4,7 +4,6 @@
   "runs": "~/toy-raytracer-runs",
   "public_repo": "https://github.com/example/toy-raytracer",
   "denied_plugins": [],
-  "branches": ["main", "plan-a", "plan-b", "plan-c"],
   "scratch": "/tmp/opencode",
   "model": "commandcode/deepseek/deepseek-v4.1-flash#low",
   "auto_replies": 10

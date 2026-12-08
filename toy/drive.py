@@ -36,7 +36,7 @@ import threading
 import time
 from pathlib import Path
 
-from record import PLANS, run_directories
+from record import run_directories
 from service import (
     active_sessions,
     busy,
@@ -53,18 +53,15 @@ from service import (
     sessions_in,
     start_session,
 )
-from settings import settings
+from settings import INTEGRATION, PLANS, settings
 
 # Seconds between two reads of a run's state while the driver waits.
 POLL = 30
 # Seconds a freshly booted location may take to register the workflow commands.
 COMMAND_WAIT = 60
-# The serial order: each plan runs, its release merges and archives it, then the next plan runs.
-SERIAL_ORDER = ["plan-a", "plan-b", "plan-c"]
 # The release order the parallel briefs below are written for.
-RELEASE_ORDER = ["plan-c", "plan-b", "plan-a"]
+RELEASE_ORDER = list(reversed(PLANS))
 HALVES = ("serial", "parallel")
-INTEGRATION = "main"
 BASELINE = Path(__file__).resolve().parent / "baseline"
 STATUS_ROW = re.compile(r"^\|\s*([A-Za-z0-9.]+)\s*\|[^|]*\|\s*([A-Za-z ]+?)\s*\|")
 FINISHED = {"done", "not applicable"}
@@ -452,10 +449,10 @@ def drive_serial(run):
         return "stalled"
     if half_complete(run, active_sessions()):
         return "done"
-    start_plans(run, [SERIAL_ORDER[0]], False)
+    start_plans(run, [PLANS[0]], False)
     while not run.halted():
         active = active_sessions()
-        for plan in SERIAL_ORDER:
+        for plan in PLANS:
             key = f"plan {plan}"
             if plan in started or key not in run.sessions:
                 continue
@@ -473,20 +470,20 @@ def drive_serial(run):
             continue
         # A release this pass started is running but missing from the listing taken before it.
         active = active_sessions()
-        answer_releases(run, SERIAL_ORDER, active)
+        answer_releases(run, PLANS, active)
         if run.halted():
             continue
-        last = f"release {SERIAL_ORDER[-1]}"
+        last = f"release {PLANS[-1]}"
         if (
             last in run.sessions
-            and run.merged(SERIAL_ORDER[-1])
-            and run.archived(SERIAL_ORDER[-1])
+            and run.merged(PLANS[-1])
+            and run.archived(PLANS[-1])
             and idle(run.sessions[last], active)
         ):
             if run.halted():
                 return "stalled"
             return drive_hotfix(run)
-        for index, plan in enumerate(SERIAL_ORDER[:-1]):
+        for index, plan in enumerate(PLANS[:-1]):
             release = f"release {plan}"
             if (
                 release in run.sessions
@@ -494,7 +491,7 @@ def drive_serial(run):
                 and run.archived(plan)
                 and idle(run.sessions[release], active)
             ):
-                next_plan = SERIAL_ORDER[index + 1]
+                next_plan = PLANS[index + 1]
                 if f"plan {next_plan}" not in run.sessions:
                     start_plans(run, [next_plan], False)
         run.wait()

@@ -61,8 +61,14 @@ Each run is recorded as a set of branches:
   answered their questions. It found four defects in the workflow, which the report on the runs in
   [my-workflow](https://github.com/aaronpiipponen/my-workflow) describes. It ended with three
   releases merged and a documentation hotfix.
+- **run005** was the first pair: a serial and a parallel half started together, with only the run
+  command answering the sessions. It stalled after 19 minutes, when a held plan used up its replies
+  while it waited for its partner, so no release ran.
+- **run006** was the second pair and completed both halves with the same seed. Each half merged
+  three releases and a documentation hotfix, and the parallel half finished 43 minutes sooner.
 
-Every role in every run used DeepSeek V4.1 Flash on its `low` variant.
+The work in every run used DeepSeek V4.1 Flash on its `low` variant. The coordinator of run004
+started on `max` and was switched to `low`.
 
 ### Branches
 
@@ -73,12 +79,12 @@ run001/*          the first run, branch by branch
 run002/*          the second run, branch by branch
 run003/*          the third run, branch by branch
 run004/*          the fourth run, branch by branch
-run<n>/serial/*   a run's serial half, branch by branch
-run<n>/parallel/* a run's parallel half, branch by branch
+run<n>/serial/*   a pair's serial half, branch by branch (run005 and run006)
+run<n>/parallel/* a pair's parallel half, branch by branch (run005 and run006)
 seed/*            the starting state every run begins from
 ```
 
-Each half of a run holds its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. The
+Each half of a pair holds its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. The
 `workflow` branch is that half's workspace root: the three plans, their scoping, the coordinator's
 state and the shared designs. The transcripts of the top-level sessions, the coordinator's included,
 are on `main` with the project, and each plan worktree's transcripts are on that plan's branch. The
@@ -107,7 +113,7 @@ detailed and audited.
    documentation and its README with a logo, and ends with the line `HOTFIX COMPLETE`.
 6. The run's branches are recorded as `run<n>/serial/*` and `run<n>/parallel/*`, and `main` is
    rebuilt from the parallel half with this README, and the program README renamed to
-   `README-RUN.md`.
+   `README-RUN.md`. A stalled pair leaves `main` as it was.
 
 `toy/run.py` drives both halves through `toy/drive.py`, its internal helper. It types everything a
 person would, answers a session from the state on disk once every session below it has stopped, and

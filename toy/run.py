@@ -138,11 +138,15 @@ def next_number():
     return max(recorded_runs(settings()["seed"]), default=0) + 1
 
 
-def ensure_idle():
-    """Refuse a new numbered run while the runs directory still holds a pair or the baseline."""
+def ensure_idle(ignore=None):
+    """Refuse a new run while the runs directory still holds a pair or a baseline other than `ignore`."""
     runs = settings()["runs"]
     runs.mkdir(parents=True, exist_ok=True)
-    active = [entry.name for entry in runs.iterdir() if RUN_NAME.match(entry.name) or entry.name == "baseline"]
+    active = [
+        entry.name
+        for entry in runs.iterdir()
+        if (RUN_NAME.match(entry.name) or entry.name == "baseline") and entry.name != ignore
+    ]
     if active:
         raise SystemExit(
             f"{runs} still holds {', '.join(sorted(active))}; finish it with `run.py <n>` or "
@@ -328,6 +332,7 @@ def resume(number):
 
 
 def baseline():
+    ensure_idle("baseline")
     config = settings()
     seed = config["seed"]
     replaced = "baseline/main" in seed_refs(seed)

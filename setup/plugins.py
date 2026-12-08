@@ -48,9 +48,18 @@ def switch(state, path=GLOBAL_CONFIG):
         print(f"ABORT    {path} is not plain JSON ({error}); edit it by hand", file=sys.stderr)
         return 1
     root = str(ROOT.resolve())
-    # Only an entry written as a path can load from this repository; a bare name is an npm package.
+    base = path.parent
+
+    # Every entry resolves as a path: a relative one against the config's directory, a `file://` one
+    # without its scheme. An npm package name resolves outside this repository, so it is never ours.
+    def package_path(value):
+        if value.startswith("file://"):
+            value = value[len("file://"):]
+        candidate = Path(os.path.expanduser(value))
+        return str((candidate if candidate.is_absolute() else base / candidate).resolve())
+
     named = [item.get("package") if isinstance(item, dict) else item for item in config.get("plugins", [])]
-    paths = [str(Path(os.path.expanduser(value)).resolve()) for value in named if isinstance(value, str) and value.startswith(("/", "~"))]
+    paths = [package_path(value) for value in named if isinstance(value, str) and value]
     ours = sorted(package for package in paths if package == root or package.startswith(root + os.sep))
     policies = config.get("policies", [])
     # A deny is ours when it names one of our entries; any other policy is left exactly as it is.
