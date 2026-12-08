@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">The injection path</title>
+  <desc id="d">The default bindings file and the machine's bindings file are reread when one of them
+  changes and merge into the entries and sections that apply to a session's agent and role. For a
+  session with no snapshot, the selected text is built into one snapshot and appended to that
+  session's system prompt on every request. A workflow reload rebuilds one session's snapshot.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a3a4b8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="448" rx="12" fill="#232434"/>
+
+  <rect x="300" y="64" width="360" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="480" y="90" text-anchor="middle" font-size="16" fill="#ececf2">Bindings map</text>
+  <text x="480" y="112" text-anchor="middle" font-size="14" fill="#a3a4b8">default and machine overrides</text>
+
+  <rect x="300" y="160" width="360" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="480" y="186" text-anchor="middle" font-size="16" fill="#ececf2">Entries and sections</text>
+  <text x="480" y="208" text-anchor="middle" font-size="14" fill="#a3a4b8">per agent and role</text>
+
+  <rect x="300" y="256" width="360" height="64" rx="8"
+        fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="480" y="282" text-anchor="middle" font-size="16" fill="#ececf2">Session snapshot</text>
+  <text x="480" y="304" text-anchor="middle" font-size="14" fill="#a3a4b8">built once, reused byte for byte</text>
+
+  <rect x="300" y="352" width="360" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="480" y="378" text-anchor="middle" font-size="16" fill="#ececf2">System prompt</text>
+  <text x="480" y="400" text-anchor="middle" font-size="14" fill="#a3a4b8">appended to every request</text>
+
+  <rect x="48" y="256" width="216" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="156" y="282" text-anchor="middle" font-size="16" fill="#ececf2">/workflow-reload</text>
+  <text x="156" y="304" text-anchor="middle" font-size="14" fill="#a3a4b8">rebuilds one snapshot</text>
+
+  <line x1="480" y1="128" x2="480" y2="160" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="490" y="148" font-size="14" fill="#a3a4b8">reread when a file changes</text>
+
+  <line x1="480" y1="224" x2="480" y2="256" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="490" y="244" font-size="14" fill="#a3a4b8">selects and marks</text>
+
+  <line x1="480" y1="320" x2="480" y2="352" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="490" y="340" font-size="14" fill="#a3a4b8">appends</text>
+
+  <line x1="264" y1="288" x2="300" y2="288" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+</svg>

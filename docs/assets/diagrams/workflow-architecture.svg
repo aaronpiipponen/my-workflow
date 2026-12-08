@@ -1,83 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 416" role="img"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">Workflow architecture</title>
-  <desc id="d">The workflow repository links its instruction tree into each workspace root, registers
-  its plugins in the global OpenCode config, and stamps its subagent roles into the agent files. The
-  workflow plugin reads the linked text and the workspace's local slots for every request, and returns
-  the role's context to the OpenCode service. The service runs a chat session, an orchestrator
-  session, or a subagent child session.</desc>
+  <desc id="d">The workflow repository links its instruction tree into the workspace root, copies
+  AGENTS.template.md to the root's own AGENTS.md, stamps an agent file for each agent role and
+  registers its plugins in the global OpenCode configuration. Every worktree links AGENTS.md and the
+  instruction tree back to the root. The workflow plugin reads the linked text and the workspace's
+  LOCAL slots, registers its hooks into the OpenCode service, and gives each session its role context
+  through that service. The agent files define the agents the service runs, and it runs each chat and
+  subagent session as one.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0 0 L10 5 L0 10 z" fill="#a3a4b8"/>
     </marker>
   </defs>
-  <rect width="960" height="416" rx="12" fill="#232434"/>
+  <rect width="960" height="480" rx="12" fill="#232434"/>
 
-  <rect x="48" y="64" width="864" height="64" rx="8"
+  <rect x="48" y="40" width="864" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="480" y="90" text-anchor="middle" font-size="16" fill="#ececf2">Workflow repository</text>
-  <text x="480" y="112" text-anchor="middle" font-size="14" fill="#a3a4b8">shared text, skills, commands, plugins</text>
+  <text x="480" y="66" text-anchor="middle" font-size="16" fill="#ececf2">Workflow repository</text>
+  <text x="480" y="88" text-anchor="middle" font-size="14" fill="#a3a4b8">instructions, commands, skills, plugins</text>
 
-  <rect x="48" y="192" width="232" height="64" rx="8"
+  <rect x="48" y="152" width="248" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="164" y="218" text-anchor="middle" font-size="16" fill="#ececf2">Workspace root</text>
-  <text x="164" y="240" text-anchor="middle" font-size="14" fill="#a3a4b8">links and local slots</text>
+  <text x="172" y="178" text-anchor="middle" font-size="16" fill="#ececf2">Workspace root</text>
+  <text x="172" y="200" text-anchor="middle" font-size="14" fill="#a3a4b8">links, slots, AGENTS.md</text>
 
-  <rect x="364" y="192" width="232" height="64" rx="8"
+  <rect x="356" y="152" width="248" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="480" y="218" text-anchor="middle" font-size="16" fill="#ececf2">Agent files</text>
-  <text x="480" y="240" text-anchor="middle" font-size="14" fill="#a3a4b8">generated role files</text>
+  <text x="480" y="178" text-anchor="middle" font-size="16" fill="#ececf2">Agent files</text>
+  <text x="480" y="200" text-anchor="middle" font-size="14" fill="#a3a4b8">one per agent role</text>
 
-  <rect x="680" y="192" width="232" height="64" rx="8"
+  <rect x="664" y="152" width="248" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="796" y="218" text-anchor="middle" font-size="16" fill="#ececf2">Global config</text>
-  <text x="796" y="240" text-anchor="middle" font-size="14" fill="#a3a4b8">plugin entries</text>
+  <text x="788" y="178" text-anchor="middle" font-size="16" fill="#ececf2">Global config</text>
+  <text x="788" y="200" text-anchor="middle" font-size="14" fill="#a3a4b8">plugin entries</text>
 
-  <rect x="48" y="320" width="232" height="64" rx="8"
+  <rect x="48" y="264" width="248" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="172" y="290" text-anchor="middle" font-size="16" fill="#ececf2">Worktrees</text>
+  <text x="172" y="312" text-anchor="middle" font-size="14" fill="#a3a4b8">links to the root</text>
+
+  <rect x="356" y="264" width="248" height="64" rx="8"
         fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
-  <text x="164" y="346" text-anchor="middle" font-size="16" fill="#ececf2">Workflow plugin</text>
-  <text x="164" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">injects role context</text>
+  <text x="480" y="290" text-anchor="middle" font-size="16" fill="#ececf2">Workflow plugin</text>
+  <text x="480" y="312" text-anchor="middle" font-size="14" fill="#a3a4b8">injects role context</text>
 
-  <rect x="364" y="320" width="232" height="64" rx="8"
+  <rect x="664" y="264" width="248" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="480" y="346" text-anchor="middle" font-size="16" fill="#ececf2">OpenCode service</text>
-  <text x="480" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">runs every session</text>
+  <text x="788" y="290" text-anchor="middle" font-size="16" fill="#ececf2">OpenCode service</text>
+  <text x="788" y="312" text-anchor="middle" font-size="14" fill="#a3a4b8">runs every session</text>
 
-  <rect x="680" y="320" width="232" height="64" rx="8"
+  <rect x="664" y="376" width="248" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="796" y="346" text-anchor="middle" font-size="16" fill="#ececf2">Role sessions</text>
-  <text x="796" y="368" text-anchor="middle" font-size="14" fill="#a3a4b8">chat and subagents</text>
+  <text x="788" y="402" text-anchor="middle" font-size="16" fill="#ececf2">Role sessions</text>
+  <text x="788" y="424" text-anchor="middle" font-size="14" fill="#a3a4b8">chat and subagents</text>
 
-  <line x1="164" y1="128" x2="164" y2="192" stroke="#a3a4b8"
+  <line x1="172" y1="104" x2="172" y2="152" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="172" y="164" font-size="14" fill="#a3a4b8">links</text>
+  <text x="180" y="136" font-size="14" fill="#a3a4b8">links, copies AGENTS.md</text>
 
-  <line x1="480" y1="128" x2="480" y2="192" stroke="#a3a4b8"
+  <line x1="480" y1="104" x2="480" y2="152" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="488" y="164" font-size="14" fill="#a3a4b8">stamps roles</text>
+  <text x="488" y="136" font-size="14" fill="#a3a4b8">stamps</text>
 
-  <line x1="796" y1="128" x2="796" y2="192" stroke="#a3a4b8"
+  <line x1="788" y1="104" x2="788" y2="152" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="804" y="164" font-size="14" fill="#a3a4b8">registers</text>
+  <text x="796" y="136" font-size="14" fill="#a3a4b8">registers</text>
 
-  <line x1="164" y1="256" x2="164" y2="320" stroke="#a3a4b8"
+  <line x1="172" y1="216" x2="172" y2="264" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="172" y="292" font-size="14" fill="#a3a4b8">reads</text>
+  <text x="180" y="248" font-size="14" fill="#a3a4b8">links</text>
 
-  <line x1="480" y1="256" x2="480" y2="320" stroke="#a3a4b8"
+  <path d="M296 184 H340 V296 H356" fill="none" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="488" y="292" font-size="14" fill="#a3a4b8">defines roles</text>
+  <text x="348" y="248" font-size="14" fill="#a3a4b8">reads the text and slots</text>
 
-  <polyline points="796,256 796,288 580,288 580,320" fill="none" stroke="#a3a4b8"
-            stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="688" y="280" text-anchor="middle" font-size="14" fill="#a3a4b8">loads plugins</text>
-
-  <line x1="280" y1="352" x2="364" y2="352" stroke="#a3a4b8"
+  <path d="M604 184 H620 V280 H664" fill="none" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="322" y="344" text-anchor="middle" font-size="14" fill="#a3a4b8">context</text>
+  <text x="630" y="248" font-size="14" fill="#a3a4b8">defines the agents</text>
 
-  <line x1="596" y1="352" x2="680" y2="352" stroke="#a3a4b8"
+  <path d="M604 296 H648 V312 H664" fill="none" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="638" y="344" text-anchor="middle" font-size="14" fill="#a3a4b8">runs</text>
+  <text x="478" y="344" font-size="14" fill="#a3a4b8">registers hooks</text>
+
+  <line x1="788" y1="216" x2="788" y2="264" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="796" y="244" font-size="14" fill="#a3a4b8">loads plugins</text>
+
+  <line x1="788" y1="328" x2="788" y2="376" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="796" y="356" font-size="14" fill="#a3a4b8">runs</text>
 </svg>

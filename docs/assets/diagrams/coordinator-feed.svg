@@ -33,7 +33,7 @@
   <text x="760" y="424" text-anchor="middle" font-size="14" fill="#a3a4b8">one FEED per round</text>
 
   <path d="M304 96 H448 V176 H640" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="320" y="88" font-size="14" fill="#a3a4b8">messages to the user</text>
+  <text x="320" y="88" font-size="14" fill="#a3a4b8">message to the user</text>
   <path d="M304 208 H640" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
   <text x="320" y="200" font-size="14" fill="#a3a4b8">shortened reports</text>
   <path d="M304 320 H496 V240 H640" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>

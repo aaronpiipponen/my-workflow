@@ -8,7 +8,7 @@ This page indexes every recorded run of the toy raytracer with its dates, sessio
 
 - Nine recorded runs: the baseline, four single runs and two serial and parallel pairs.
 - Six of them built a finished product. Run001 merged no release, and run005 stalled before any release.
-- A finished workflow run or half costs $1.38 to $3.50 and takes 1 hour 41 minutes to 7 hours 21 minutes. The baseline costs $0.10 and takes 23 minutes.
+- A workflow run that built a product costs $1.38 to $3.50 and takes 1 hour 41 minutes to 7 hours 21 minutes. The baseline costs $0.10 and takes 23 minutes.
 
 Three pages build on these numbers:
 
@@ -27,10 +27,10 @@ Run001 to run004 are single runs. Run005 and run006 are pairs, each with a seria
 | run002 | 23 to 24 November 2026 | 114 | 2h 06m 32s | $2.6033 | 23 | 13 | Done | 91.3 |
 | run003 | 24 November 2026 | 123 | 7h 20m 41s | $3.5036 | 23 | 17 | Done | 98.0 |
 | run004 | 24 November 2026 | 109 | 2h 36m 12s | $2.9047 | 20 | 14 | Done | 94.3 |
-| run005 serial | 6 December 2026 | 8 | 0h 19m 41s to the stall | $0.1797 | 5 | 2 | Stalled | No product |
-| run005 parallel | 6 December 2026 | 24 | 0h 19m 41s to the stall | $0.4838 | 5 | 5 | Stalled | No product |
-| run006 serial | 6 December 2026 | 66 | 2h 24m 11s | $1.3796 | 23 | 12 | Done | 92.7 |
-| run006 parallel | 6 December 2026 | 83 | 1h 41m 12s | $2.0108 | 21 | 16 | Done | 95.3 |
+| run005 serial | 6 December 2026 | 8 | 0h 19m 41s to the stall | $0.1797 | 5 | 1 | Stalled | No product |
+| run005 parallel | 6 December 2026 | 24 | 0h 19m 41s to the stall | $0.4838 | 5 | 4 | Stalled | No product |
+| run006 serial | 6 December 2026 | 66 | 2h 24m 11s | $1.3796 | 23 | 11 | Done | 92.7 |
+| run006 parallel | 6 December 2026 | 83 | 1h 41m 12s | $2.0108 | 21 | 15 | Done | 95.3 |
 
 The columns need three notes:
 
@@ -72,7 +72,7 @@ Code: [run001/main](https://github.com/aaronpiipponen/toy-raytracer/tree/run001/
 
 ### run002
 
-A single run with three `/plan` orchestrators and three releases. It ended with a root README by the README guide, without a logo.
+A single run with three `/plan` orchestrators and three releases. It ended with a root README by the README guide, with a logo.
 
 Code: [run002/main](https://github.com/aaronpiipponen/toy-raytracer/tree/run002/main). README: [run002 README](https://github.com/aaronpiipponen/toy-raytracer/blob/run002/main/README.md).
 
@@ -92,7 +92,7 @@ Code: [run004/main](https://github.com/aaronpiipponen/toy-raytracer/tree/run004/
 
 A pair that stalled. The pair started both halves at 03:05:14 and stalled at 03:24:55, when the parallel plan-a reached the 10-reply limit while it waited under a coordinator hold for plan-b's `RESOLVED`. The serial half stopped with the pair.
 
-At the stall, the serial half had closed A1 and was working on A2. The parallel half had closed A1, B1, C1 and C3, and A2 was held. The plan tables carry one plan-c phase the seed marks not applicable, so the table counts two serial and five parallel closed phases. No release or hotfix ran, so both halves end with the seed README only. The pair cost $0.6636 in total.
+At the stall, the serial half had closed A1 and was working on A2. The parallel half had closed A1, B1, C1 and C3, and A2 was held. The pair failed to complete: no release or hotfix ran, so both halves end with the seed's program and README and neither built a product. The pair cost $0.6636 in total.
 
 Code: [run005 serial/main](https://github.com/aaronpiipponen/toy-raytracer/tree/run005/serial/main) and [run005 parallel/main](https://github.com/aaronpiipponen/toy-raytracer/tree/run005/parallel/main). README: [run005 serial README](https://github.com/aaronpiipponen/toy-raytracer/blob/run005/serial/main/README.md) and [run005 parallel README](https://github.com/aaronpiipponen/toy-raytracer/blob/run005/parallel/main/README.md).
 

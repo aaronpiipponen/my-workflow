@@ -46,7 +46,7 @@ The points lost show where each score falls short of 100. Code costs every produ
 
 ## The products
 
-Each run built its own fixed scene, so the six default renders differ. They are shown here at 400 by 200 pixels, the size a run with no options writes:
+Each run built its own fixed scene, so the six default renders differ. They are shown here at 280 pixels wide, from the 400 by 200 image a run with no options writes:
 
 ![Six renders in a grid, labelled baseline, run002, run003, run004, run006 serial and run006 parallel. Each shows a red diffuse sphere in the center, a glass sphere, a metal sphere, a triangle and a ground. The triangle's color and place and the ground's color differ between products, and run002's ground is yellow-green.](/docs/assets/products/product-renders.png)
 
@@ -99,7 +99,7 @@ The scoring command checks each recorded `main` out in a temporary worktree, mea
 A product is scored only when all of these pass:
 
 - `cargo build`, `cargo test`, `cargo clippy -- -D warnings` and `cargo fmt --check`
-- a run with no options writes a 400 by 200 PNG named `render.png` and leaves standard output empty
+- a run with no options exits with status 0, writes nothing to standard output, and writes a valid 400 by 200 PNG named `render.png`
 
 ### Requirements, 40 points
 

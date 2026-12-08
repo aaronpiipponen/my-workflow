@@ -1,12 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 648" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">Phase workflow</title>
-  <desc id="d">The orchestrator owns intent and the plan, and sits in the cycle: it opens or audits a
-  phase with the phase detailer, and the phase implementer returns a receipt to it. The detailer
-  writes the phase document the implementer builds from, and audits the implemented phase. It
-  delegates to read-only scouts and reviewers, and the implementer drives one reviewer pass. Work
-  that needs writing leaves the cycle for the release, whose orchestrator briefs the writers. Every
-  role receives its injected rule sections, the edit guard and on-demand skills through the shared hook.</desc>
+  <desc id="d">The orchestrator owns intent and the plan. It opens or audits a phase with the phase
+  detailer, which details the phase into its document, audits the finished work and fixes small things
+  itself. The detailer hands the phase document to the phase implementer, which builds and verifies one
+  phase and returns a receipt to the orchestrator. The detailer delegates to read-only scouts and the
+  spec audit, and the implementer drives one reviewer pass. Work that needs a whole page leaves the
+  cycle for the release, whose orchestrator briefs the writers that serve the release and the user
+  test. Every role receives its injected rule sections, the edit guard and on-demand skills through
+  the shared hook.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -22,29 +24,31 @@
   <text x="308" y="90" text-anchor="middle" font-size="16" fill="#ececf2">Orchestrator</text>
   <text x="308" y="112" text-anchor="middle" font-size="14" fill="#a3a4b8">owns intent and the plan</text>
   <text x="308" y="140" text-anchor="middle" font-size="14" fill="#a3a4b8">tools: background agents, plan edits</text>
-  <text x="308" y="164" text-anchor="middle" font-size="14" fill="#a3a4b8">skills: plan authoring</text>
-  <text x="308" y="188" text-anchor="middle" font-size="14" fill="#a3a4b8">restriction: plan files only</text>
+  <text x="308" y="164" text-anchor="middle" font-size="14" fill="#a3a4b8">rules: plan authoring, injected</text>
+  <text x="308" y="188" text-anchor="middle" font-size="14" fill="#a3a4b8">bound: delegates detail and build</text>
 
-  <rect x="704" y="104" width="208" height="64" rx="8"
+  <rect x="672" y="104" width="240" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
-  <text x="808" y="130" text-anchor="middle" font-size="16" fill="#ececf2">Writers</text>
-  <text x="808" y="152" text-anchor="middle" font-size="14" fill="#a3a4b8">release-owned</text>
+  <text x="792" y="130" text-anchor="middle" font-size="16" fill="#ececf2">Writers</text>
+  <text x="792" y="152" text-anchor="middle" font-size="14" fill="#a3a4b8">release and user tests</text>
 
-  <rect x="48" y="288" width="360" height="144" rx="8"
+  <rect x="48" y="288" width="360" height="168" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="228" y="314" text-anchor="middle" font-size="16" fill="#ececf2">Phase detailer</text>
   <text x="228" y="336" text-anchor="middle" font-size="14" fill="#a3a4b8">details and audits a phase</text>
-  <text x="228" y="364" text-anchor="middle" font-size="14" fill="#a3a4b8">tools: phase_new, foreground</text>
-  <text x="228" y="388" text-anchor="middle" font-size="14" fill="#a3a4b8">skills: plan detailing, UI building</text>
-  <text x="228" y="412" text-anchor="middle" font-size="14" fill="#a3a4b8">restriction: plan files only</text>
+  <text x="228" y="360" text-anchor="middle" font-size="14" fill="#a3a4b8">tools: phase_new, foreground review</text>
+  <text x="228" y="384" text-anchor="middle" font-size="14" fill="#a3a4b8">skills: plan detailing, remediation,</text>
+  <text x="228" y="408" text-anchor="middle" font-size="14" fill="#a3a4b8">UI building, documentation, shadow</text>
+  <text x="228" y="432" text-anchor="middle" font-size="14" fill="#a3a4b8">fixes small things itself</text>
 
-  <rect x="552" y="288" width="360" height="144" rx="8"
+  <rect x="552" y="288" width="360" height="168" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="732" y="314" text-anchor="middle" font-size="16" fill="#ececf2">Phase implementer</text>
-  <text x="732" y="336" text-anchor="middle" font-size="14" fill="#a3a4b8">builds and verifies</text>
-  <text x="732" y="364" text-anchor="middle" font-size="14" fill="#a3a4b8">tools: edit, gates, foreground review</text>
-  <text x="732" y="388" text-anchor="middle" font-size="14" fill="#a3a4b8">skills: debugging, UI building, docs</text>
-  <text x="732" y="412" text-anchor="middle" font-size="14" fill="#a3a4b8">restriction: one phase only</text>
+  <text x="732" y="336" text-anchor="middle" font-size="14" fill="#a3a4b8">builds and verifies one phase</text>
+  <text x="732" y="360" text-anchor="middle" font-size="14" fill="#a3a4b8">tools: edit, gates, foreground review</text>
+  <text x="732" y="384" text-anchor="middle" font-size="14" fill="#a3a4b8">skills: debugging, UI building,</text>
+  <text x="732" y="408" text-anchor="middle" font-size="14" fill="#a3a4b8">documentation workflow</text>
+  <text x="732" y="432" text-anchor="middle" font-size="14" fill="#a3a4b8">bound: one phase only</text>
 
   <rect x="48" y="496" width="360" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
@@ -58,31 +62,31 @@
 
   <line x1="228" y1="208" x2="228" y2="288" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="236" y="252" font-size="14" fill="#a3a4b8">opens or audits a phase</text>
+  <text x="220" y="252" text-anchor="end" font-size="14" fill="#a3a4b8">opens or audits</text>
 
-  <polyline points="732,288 732,264 468,264 468,208" fill="none" stroke="#a3a4b8"
+  <polyline points="732,288 732,264 308,264 308,208" fill="none" stroke="#a3a4b8"
             stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="600" y="276" text-anchor="middle" font-size="14" fill="#a3a4b8">receipt</text>
+  <text x="600" y="252" text-anchor="middle" font-size="14" fill="#a3a4b8">receipt</text>
 
-  <line x1="568" y1="136" x2="704" y2="136" stroke="#a3a4b8"
+  <line x1="568" y1="136" x2="672" y2="136" stroke="#a3a4b8"
         stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-  <text x="636" y="128" text-anchor="middle" font-size="14" fill="#a3a4b8">release path</text>
+  <text x="620" y="120" text-anchor="middle" font-size="14" fill="#a3a4b8">release</text>
 
   <line x1="408" y1="360" x2="552" y2="360" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
   <text x="480" y="352" text-anchor="middle" font-size="14" fill="#a3a4b8">phase document</text>
 
-  <line x1="176" y1="432" x2="176" y2="496" stroke="#a3a4b8"
+  <line x1="176" y1="456" x2="176" y2="496" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="184" y="468" font-size="14" fill="#a3a4b8">evidence</text>
+  <text x="184" y="480" font-size="14" fill="#a3a4b8">evidence</text>
 
-  <polyline points="300,432 300,464 660,464 660,496" fill="none" stroke="#a3a4b8"
+  <polyline points="300,456 300,476 660,476 660,496" fill="none" stroke="#a3a4b8"
             stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="480" y="456" text-anchor="middle" font-size="14" fill="#a3a4b8">spec audit</text>
+  <text x="470" y="464" text-anchor="middle" font-size="14" fill="#a3a4b8">spec audit</text>
 
-  <line x1="804" y1="432" x2="804" y2="496" stroke="#a3a4b8"
+  <line x1="804" y1="456" x2="804" y2="496" stroke="#a3a4b8"
         stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="812" y="468" font-size="14" fill="#a3a4b8">review pass</text>
+  <text x="812" y="480" font-size="14" fill="#a3a4b8">review pass</text>
 
   <rect x="48" y="576" width="184" height="48" rx="8"
         fill="none" stroke="#4a4c6b" stroke-width="1.5"/>

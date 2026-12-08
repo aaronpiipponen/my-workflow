@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Workspace repositories</title>
+  <desc id="d">A workspace holds a root Git repository, which the workflow plugin commits and which
+  tracks the workspace's own files, and the bare project repository, with one branch per plan and the
+  integration branch. Each worktree is a checkout of one project branch, and it links AGENTS.md and
+  the instruction tree back to the root.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a3a4b8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="480" rx="12" fill="#232434"/>
+
+  <rect x="24" y="56" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="224" y="82" text-anchor="middle" font-size="16" fill="#ececf2">Root repository</text>
+  <text x="224" y="104" text-anchor="middle" font-size="14" fill="#a3a4b8">committed by the plugin</text>
+
+  <rect x="536" y="56" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="736" y="82" text-anchor="middle" font-size="16" fill="#ececf2">project.git</text>
+  <text x="736" y="104" text-anchor="middle" font-size="14" fill="#a3a4b8">bare, one branch per plan</text>
+
+  <text x="24" y="168" font-size="16" fill="#a3a4b8">Tracked entries</text>
+  <rect x="24" y="176" width="400" height="280" rx="8"
+        fill="none" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="48" y="208" font-size="14" fill="#a3a4b8">AGENTS.md (the workspace's bootstrap)</text>
+  <text x="48" y="240" font-size="14" fill="#a3a4b8">.gitignore (the root ignore list)</text>
+  <text x="48" y="272" font-size="14" fill="#a3a4b8">AGENT-INSTRUCTIONS/LOCAL/ (the slots)</text>
+  <text x="48" y="304" font-size="14" fill="#a3a4b8">AGENT-INSTRUCTIONS/PLANS/ (plan folders)</text>
+  <text x="48" y="336" font-size="14" fill="#a3a4b8">AGENT-INSTRUCTIONS/PUBLISHING/selection.py</text>
+  <text x="60" y="368" font-size="14" fill="#a3a4b8">and its public assets</text>
+  <text x="48" y="400" font-size="14" fill="#a3a4b8">AGENT-INSTRUCTIONS/USER-STORIES/archive/</text>
+  <text x="48" y="432" font-size="14" fill="#a3a4b8">AGENT-INSTRUCTIONS/humanized.json</text>
+
+  <text x="536" y="168" font-size="16" fill="#a3a4b8">Worktrees</text>
+  <rect x="536" y="176" width="400" height="152" rx="8"
+        fill="none" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="560" y="208" font-size="14" fill="#a3a4b8">main/ (the integration branch)</text>
+  <text x="560" y="240" font-size="14" fill="#a3a4b8">plan-a/ (branch plan-a)</text>
+  <text x="560" y="272" font-size="14" fill="#a3a4b8">plan-b/ (branch plan-b)</text>
+  <text x="560" y="304" font-size="14" fill="#a3a4b8">each links AGENTS.md and the tree</text>
+
+  <line x1="224" y1="120" x2="224" y2="176" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="232" y="152" font-size="14" fill="#a3a4b8">tracks</text>
+
+  <line x1="736" y1="120" x2="736" y2="176" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="744" y="152" font-size="14" fill="#a3a4b8">checkouts</text>
+
+  <line x1="536" y1="284" x2="424" y2="284" stroke="#a3a4b8"
+        stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="480" y="276" text-anchor="middle" font-size="14" fill="#a3a4b8">links back</text>
+</svg>

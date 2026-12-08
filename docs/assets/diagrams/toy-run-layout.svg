@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 672" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Toy run layout</title>
+  <desc id="d">A run folder holds a serial and a parallel workspace, each with its own project repository and an AGENT-INSTRUCTIONS folder. The record step fetches both halves' project branches and workflow roots into the seed repository as run&lt;n&gt;/serial/* and run&lt;n&gt;/parallel/*, and rebuilds the seed's main from the parallel half.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a3a4b8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="672" rx="12" fill="#232434"/>
+
+  <text x="60" y="44" font-size="16" fill="#a3a4b8">Run folder</text>
+  <rect x="48" y="56" width="560" height="244" rx="8" fill="none" stroke="#4a4c6b" stroke-width="1.5"/>
+
+  <rect x="64" y="76" width="232" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="180" y="102" text-anchor="middle" font-size="16" fill="#ececf2">run&lt;n&gt;/serial</text>
+  <text x="180" y="124" text-anchor="middle" font-size="14" fill="#a3a4b8">one workspace</text>
+  <rect x="64" y="156" width="232" height="40" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="180" y="181" text-anchor="middle" font-size="16" fill="#ececf2">AGENT-INSTRUCTIONS</text>
+  <rect x="64" y="212" width="232" height="40" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="180" y="237" text-anchor="middle" font-size="16" fill="#ececf2">project.git</text>
+
+  <rect x="328" y="76" width="232" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="444" y="102" text-anchor="middle" font-size="16" fill="#ececf2">run&lt;n&gt;/parallel</text>
+  <text x="444" y="124" text-anchor="middle" font-size="14" fill="#a3a4b8">one workspace</text>
+  <rect x="328" y="156" width="232" height="40" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="444" y="181" text-anchor="middle" font-size="16" fill="#ececf2">AGENT-INSTRUCTIONS</text>
+  <rect x="328" y="212" width="232" height="40" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="444" y="237" text-anchor="middle" font-size="16" fill="#ececf2">project.git</text>
+
+  <rect x="356" y="340" width="248" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="480" y="366" text-anchor="middle" font-size="16" fill="#ececf2">record_half</text>
+  <text x="480" y="388" text-anchor="middle" font-size="14" fill="#a3a4b8">fetch and commit</text>
+
+  <path d="M180 300 V316 H440 V340" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M444 300 V324 H520 V340" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <text x="60" y="458" font-size="16" fill="#a3a4b8">Seed repository</text>
+  <rect x="48" y="470" width="864" height="160" rx="8" fill="none" stroke="#4a4c6b" stroke-width="1.5"/>
+
+  <rect x="72" y="514" width="248" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="196" y="540" text-anchor="middle" font-size="16" fill="#ececf2">run&lt;n&gt;/serial/*</text>
+  <text x="196" y="562" text-anchor="middle" font-size="14" fill="#a3a4b8">branches and workflow</text>
+
+  <rect x="344" y="514" width="248" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="468" y="540" text-anchor="middle" font-size="16" fill="#ececf2">run&lt;n&gt;/parallel/*</text>
+  <text x="468" y="562" text-anchor="middle" font-size="14" fill="#a3a4b8">branches and workflow</text>
+
+  <rect x="616" y="514" width="272" height="64" rx="8" fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="752" y="540" text-anchor="middle" font-size="16" fill="#ececf2">main</text>
+  <text x="752" y="562" text-anchor="middle" font-size="14" fill="#a3a4b8">public README, run README</text>
+
+  <path d="M420 404 V432 H230 V514" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M480 404 V514" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M540 404 V442 H752 V514" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="330" y="424" text-anchor="middle" font-size="14" fill="#a3a4b8">fetch</text>
+  <text x="690" y="434" text-anchor="middle" font-size="14" fill="#a3a4b8">publish_main</text>
+</svg>

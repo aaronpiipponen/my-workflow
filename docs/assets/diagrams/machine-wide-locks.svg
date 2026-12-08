@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 632" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Machine-wide locks with a refused cycle</title>
+  <desc id="d">Session A holds lock X in its workspace registry and queues for lock Y, held by session B in the machine-wide registry. B's request for X would close a wait cycle, so it is refused before anything is queued, and a yield marker records Y, the lock B must release. B releases Y, which passes to A because A is queued for it, then requests X and Y together in one call and joins the front of the queue for each.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a3a4b8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="632" rx="12" fill="#232434"/>
+
+  <rect x="48" y="48" width="240" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="168" y="74" text-anchor="middle" font-size="16" fill="#ececf2">Session A</text>
+  <text x="168" y="96" text-anchor="middle" font-size="14" fill="#a3a4b8">holds X, queues for Y</text>
+
+  <rect x="672" y="48" width="240" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="792" y="74" text-anchor="middle" font-size="16" fill="#ececf2">Session B</text>
+  <text x="792" y="96" text-anchor="middle" font-size="14" fill="#a3a4b8">holds Y, requests X</text>
+
+  <path d="M288 64 H672" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="312" y="56" font-size="14" fill="#a3a4b8">1 queued for Y</text>
+  <path d="M672 96 H288" fill="none" stroke="#a3a4b8" stroke-width="1.5"
+        stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="312" y="112" font-size="14" fill="#a3a4b8">2 requests X, refused</text>
+
+  <rect x="48" y="168" width="240" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="168" y="194" text-anchor="middle" font-size="16" fill="#ececf2">Lock X</text>
+  <text x="168" y="216" text-anchor="middle" font-size="14" fill="#a3a4b8">workspace registry</text>
+
+  <rect x="672" y="168" width="240" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="792" y="194" text-anchor="middle" font-size="16" fill="#ececf2">Lock Y</text>
+  <text x="792" y="216" text-anchor="middle" font-size="14" fill="#a3a4b8">machine-wide registry</text>
+
+  <path d="M168 112 V168" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="180" y="144" font-size="14" fill="#a3a4b8">holds</text>
+  <path d="M792 112 V168" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="780" y="144" text-anchor="end" font-size="14" fill="#a3a4b8">holds</text>
+
+  <rect x="672" y="280" width="240" height="64" rx="8" fill="#5a1e9c" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="792" y="306" text-anchor="middle" font-size="16" fill="#ececf2">Yield marker</text>
+  <text x="792" y="328" text-anchor="middle" font-size="14" fill="#a3a4b8">records lock Y</text>
+
+  <path d="M792 232 V280" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="804" y="260" font-size="14" fill="#a3a4b8">3 records</text>
+
+  <rect x="672" y="392" width="240" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="792" y="418" text-anchor="middle" font-size="16" fill="#ececf2">Asks for X and Y</text>
+  <text x="792" y="440" text-anchor="middle" font-size="14" fill="#a3a4b8">after releasing Y</text>
+
+  <path d="M792 344 V392" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="780" y="372" text-anchor="end" font-size="14" fill="#a3a4b8">4 releases Y, asks again</text>
+
+  <rect x="672" y="520" width="240" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="792" y="546" text-anchor="middle" font-size="16" fill="#ececf2">Front of the queues</text>
+  <text x="792" y="568" text-anchor="middle" font-size="14" fill="#a3a4b8">for X and Y</text>
+
+  <path d="M792 456 V520" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="780" y="492" text-anchor="end" font-size="14" fill="#a3a4b8">5 joins the front</text>
+
+  <rect x="48" y="520" width="300" height="64" rx="8" fill="none" stroke="#4a4c6b" stroke-width="1.5"/>
+  <path d="M64 552 H104" fill="none" stroke="#a3a4b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="116" y="557" font-size="14" fill="#a3a4b8">refused, nothing queued</text>
+</svg>

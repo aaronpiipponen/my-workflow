@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 432" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Browser fleet of a user test</title>
+  <desc id="d">A user test run starts one Chromium. Each tester session opens its own isolated context in that Chromium, and the context returns element refs and an annotated screenshot to its tester. The coordinator closes a done tester's context and the run's Chromium at success, cancel or failure, while a paused run holds its browsers. The memory floor refuses a tester start below the configured minimum free memory.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#a3a4b8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="432" rx="12" fill="#232434"/>
+
+  <rect x="48" y="56" width="168" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="132" y="82" text-anchor="middle" font-size="16" fill="#ececf2">User test run</text>
+  <text x="132" y="104" text-anchor="middle" font-size="14" fill="#a3a4b8">one queue</text>
+
+  <rect x="280" y="56" width="152" height="64" rx="8" fill="#2e3045" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="356" y="82" text-anchor="middle" font-size="16" fill="#ececf2">Chromium</text>
+  <text x="356" y="104" text-anchor="middle" font-size="14" fill="#a3a4b8">one per run</text>
+
+  <rect x="488" y="56" width="168" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="572" y="82" text-anchor="middle" font-size="16" fill="#ececf2">Context A</text>
+  <text x="572" y="104" text-anchor="middle" font-size="14" fill="#a3a4b8">isolated storage</text>
+
+  <rect x="488" y="176" width="168" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="572" y="202" text-anchor="middle" font-size="16" fill="#ececf2">Context B</text>
+  <text x="572" y="224" text-anchor="middle" font-size="14" fill="#a3a4b8">isolated storage</text>
+
+  <rect x="760" y="56" width="152" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="836" y="82" text-anchor="middle" font-size="16" fill="#ececf2">Tester A</text>
+  <text x="836" y="104" text-anchor="middle" font-size="14" fill="#a3a4b8">reads results</text>
+
+  <rect x="760" y="176" width="152" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="836" y="202" text-anchor="middle" font-size="16" fill="#ececf2">Tester B</text>
+  <text x="836" y="224" text-anchor="middle" font-size="14" fill="#a3a4b8">reads results</text>
+
+  <rect x="48" y="336" width="200" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="148" y="362" text-anchor="middle" font-size="16" fill="#ececf2">Memory floor</text>
+  <text x="148" y="384" text-anchor="middle" font-size="14" fill="#a3a4b8">min_free_gib floor</text>
+
+  <rect x="560" y="336" width="280" height="64" rx="8" fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="700" y="362" text-anchor="middle" font-size="16" fill="#ececf2">Coordinator</text>
+  <text x="700" y="384" text-anchor="middle" font-size="14" fill="#a3a4b8">paused run holds browsers</text>
+
+  <path d="M216 88 H244 V72 H280" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <path d="M432 72 H452 V88 H488" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M432 104 H472 V192 H488" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="512" y="156" font-size="14" fill="#a3a4b8">one context per tester</text>
+
+  <line x1="656" y1="88" x2="760" y2="88" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="664" y="74" font-size="14" fill="#a3a4b8">snapshot</text>
+  <line x1="656" y1="208" x2="760" y2="208" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="664" y="194" font-size="14" fill="#a3a4b8">snapshot</text>
+
+  <line x1="148" y1="336" x2="148" y2="120" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="156" y="240" font-size="14" fill="#a3a4b8">no start</text>
+
+  <path d="M560 352 H424 V224 H488" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="432" y="300" font-size="14" fill="#a3a4b8">closes a tester</text>
+
+  <path d="M560 384 H264 V104 H280" fill="none" stroke="#a3a4b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="272" y="200" font-size="14" fill="#a3a4b8">closes the Chromium</text>
+</svg>

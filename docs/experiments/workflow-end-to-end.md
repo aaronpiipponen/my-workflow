@@ -88,7 +88,7 @@ The run command creates the pair and starts both halves in two threads, so their
 - Once its releases finish, each half starts its hotfix, answers it with the approval line and waits for the completion line.
 - Each session has a reply limit of 10. The first session that reaches it stops both halves.
 
-The command writes both halves' summaries once both hotfixes finish, or at the stall. A summary holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table. A stall gives both halves the same end and names the half, the session and its last message. The command then records both halves and rebuilds the seed's `main` from the parallel half.
+The command writes both halves' summaries once both hotfixes finish, or at the stall. A summary holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table. A stall gives both halves the same end and names the half, the session and its last message. The command then records both halves, and when neither half stalled it rebuilds the seed's `main` from the parallel half.
 
 ### The baseline
 
@@ -136,7 +136,7 @@ These are the process measures for run001 to run004. The cost and time of every 
 | Root rounds recorded | 16 | 96 | 134, then 1 | 115, then 1 |
 | Tests on `main` at the end | 5 | 23 | 23 | 20 |
 | Phases closed as `done` | 2 | 13 | 17 | 14 |
-| Root README written by the README guide | No | Yes, without a logo | Yes, with a logo | Yes, with a logo |
+| Root README written by the README guide | No | Yes, with a logo | Yes, with a logo | Yes, with a logo |
 
 Each run also found something, and the sections below describe each finding:
 
@@ -220,14 +220,14 @@ run004 ran the three `/plan` orchestrators, the coordinator and the three `/rele
 
 | Pair | Overlap | Leader | Resolution phases |
 |---|---|---|---|
-| A2 and B2 | The hit record and its construction site, once B1 had landed the face side and texture coordinates | plan-a | A2r, B2r |
-| A3 and Z1 (plan-b) | The render loop and the scene once plan-b's B3 had landed | plan-a | A3r, Z1r |
+| A2 and B2 | The hit record and its construction site, once B1 had landed the face side and texture coordinates | plan-a | None, amended in place |
+| A3 and Z1 (plan-b) | The render loop and the scene once plan-b's B3 had landed | plan-a | A3r |
 | A3 and Z1 (plan-c) | The render loop and plan-c's progress line | plan-c | A3r, Z1r |
 
 The run observed four gaps:
 
 - The coordinator session started on `max` reasoning even though the configuration named `low`. The plugin created it without an explicit model, so the session default won.
-- In both pairs, the leader's `DETAIL RESOLUTION` advancer wrote only its own plan's resolution phase. The partner then waited for `RESOLVED` while the leader waited for the partner's file. The driving session told the leader to write both.
+- In both pairs around A3, the leader's `DETAIL RESOLUTION` advancer wrote only its own plan's resolution phase. The partner then waited for `RESOLVED` while the leader waited for the partner's file. The driving session told the leader to write both.
 - The driver's release briefs told plan-c and plan-b to keep their plans open until plan-a's last release. That made plan-a's release close all three and contradicted independent plan closure.
 - The driver waited for the last release to close every plan ahead of the hotfix.
 
@@ -235,7 +235,7 @@ The three releases merged in the order plan-c, plan-b, plan-a. The documentation
 
 ## run005: the pair that stalled
 
-run005 is the first recorded pair. Both halves started at 03:05:14 on 6 December 2026, and the pair stalled at 03:24:55, at 0h 19m 41s. The serial half ran 8 sessions and the parallel half 24. No release or hotfix ran.
+run005 is the first recorded pair. Both halves started at 03:05:14 on 6 December 2026, and the pair stalled at 03:24:55, at 0h 19m 41s. The serial half ran 8 sessions and the parallel half 24. No release or hotfix ran, so the pair did not pass and neither half built a product.
 
 The stall came from a held plan. The coordinator held plan-a's A2 and plan-b's B2 at 3 minutes. From 12.7 minutes the run command saw plan-a idle and answered it with the approval line every 30 to 60 seconds. Plan-a answered each time that it was still holding:
 
@@ -255,7 +255,7 @@ refused and I keep holding. Plan-a's side is ready to move the moment the file i
 
 ![A sequence over four lifelines: the run command, plan-a, the coordinator and plan-b. The coordinator sends HOLD ARMED to both plans at 3 minutes. The run command sends replies 1 to 6 to plan-a from 12.7 minutes, and plan-a answers that it is still holding. The coordinator opens the channel to plan-b at 13.9 minutes, and plan-b settles the design with plan-a at 16.4 minutes. Replies 7 to 10 follow from 17.5 minutes. Plan-b is still writing A2r with no RESOLVED sent when the run command reaches the reply limit and stops both halves.](/docs/assets/diagrams/toy-run005-stall.svg)
 
-At the stall, the serial half had closed A1 and was working on A2. The parallel half had closed A1, B1, C1 and C3, and A2 was held. The plan tables carry one plan-c phase the seed marks not applicable, so the index counts two serial and five parallel closed phases. The pair cost $0.6636 in total, $0.1797 for the serial half and $0.4838 for the parallel half.
+At the stall, the serial half had closed A1 and was working on A2. The parallel half had closed A1, B1, C1 and C3, and A2 was held. The pair cost $0.6636 in total, $0.1797 for the serial half and $0.4838 for the parallel half.
 
 This is the break the runs found. The hold protocol left the waiting plan's turns to reach the reply limit ahead of the partner's resolution phase, so the stall stopped both halves ahead of either release. The run is not a quality or time comparison.
 
@@ -268,13 +268,13 @@ The two halves ran the same plans in their two shapes:
 - The serial half ran one plan at a time, plan-a, plan-b and plan-c, each with its release in the same order, and ended with its documentation hotfix.
 - The parallel half ran the three plans at once under the coordinator. It held pairs around plan-a's A2 and A3, wrote resolution phases A2r, B2r, A3r and Z1r, released in the order plan-c, plan-b, plan-a, and ended with its documentation hotfix.
 
-The serial half ended with 23 tests and 12 closed phases, and the parallel half with 21 tests and 16 closed phases. Both ended with the program's root README and documentation pages. The parallel half finished 42 minutes 59 seconds sooner than the serial half and cost $0.6312 more. [Workflow comparison](/docs/experiments/workflow-comparison.md) sets the two halves against the baseline.
+The serial half ended with 23 tests and 11 closed phases, and the parallel half with 21 tests and 15 closed phases. Both ended with the program's root README and documentation pages. The parallel half finished 42 minutes 59 seconds sooner than the serial half and cost $0.6312 more. [Workflow comparison](/docs/experiments/workflow-comparison.md) sets the two halves against the baseline.
 
 ## Interpretation
 
 ### What the runs show
 
-Run006 completed both halves with the same model and the same seed, and run005 stalled. Across run002 to run004, seven hold pairs were armed at the right phases, and both sides stopped where the protocol says. The channels opened only after both stops, and every pair ended in one shared design and a resolution phase per plan. Every release merged with its conflicts settled by the shared designs, and no plan branch ever received another plan's commits.
+Run006 completed both halves with the same model and the same seed, and run005 stalled. Across run002 to run004, seven hold pairs were armed at the right phases, and both sides stopped where the protocol says. The channels opened only after both stops, and every pair ended in one shared design that each plan reached through a resolution phase or an amendment of its held phase. Every release merged with its conflicts settled by the shared designs, and no plan branch ever received another plan's commits.
 
 The releases do only what their briefs and the release workflow ask. Run003's three releases left the README untouched until a separate hotfix was briefed to write it.
 

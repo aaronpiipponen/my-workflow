@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" role="img"
+     aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">The two edit holds</title>
+  <desc id="d">The workflow material hold covers an edit or write to a workspace's bootstrap and
+  instruction tree and to the workflow workspace's files, and it exempts PLANS/ and Git-ignored files.
+  It lifts after the session loads the my-workflow skill. The documentation hold covers an edit, write
+  or shell write under the documentation root, and it exempts the document-humanizer agent. It lifts
+  after the humanized tool has run, and after the documentation-style skill loads unless the role's
+  injected rules already carry it.</desc>
+  <rect width="960" height="448" rx="12" fill="#232434"/>
+
+  <text x="48" y="44" font-size="16" fill="#a3a4b8">Workflow material hold</text>
+  <text x="512" y="44" font-size="16" fill="#a3a4b8">Documentation hold</text>
+
+  <line x1="480" y1="48" x2="480" y2="416" stroke="#4a4c6b" stroke-width="1.5"/>
+
+  <rect x="48" y="64" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="248" y="90" text-anchor="middle" font-size="16" fill="#ececf2">Covers</text>
+  <text x="248" y="112" text-anchor="middle" font-size="14" fill="#a3a4b8">edit and write to workflow material</text>
+
+  <rect x="48" y="160" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="248" y="186" text-anchor="middle" font-size="16" fill="#ececf2">Exempt</text>
+  <text x="248" y="208" text-anchor="middle" font-size="14" fill="#a3a4b8">PLANS/ and Git-ignored files</text>
+
+  <rect x="48" y="256" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="248" y="282" text-anchor="middle" font-size="16" fill="#ececf2">Lifts after</text>
+  <text x="248" y="304" text-anchor="middle" font-size="14" fill="#a3a4b8">the my-workflow skill loads</text>
+
+  <rect x="512" y="64" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="712" y="90" text-anchor="middle" font-size="16" fill="#ececf2">Covers</text>
+  <text x="712" y="112" text-anchor="middle" font-size="14" fill="#a3a4b8">edit, write or shell write under docs</text>
+
+  <rect x="512" y="160" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="712" y="186" text-anchor="middle" font-size="16" fill="#ececf2">Exempt</text>
+  <text x="712" y="208" text-anchor="middle" font-size="14" fill="#a3a4b8">the document-humanizer agent</text>
+
+  <rect x="512" y="256" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="712" y="282" text-anchor="middle" font-size="16" fill="#ececf2">Lifts after</text>
+  <text x="712" y="304" text-anchor="middle" font-size="14" fill="#a3a4b8">a humanized run</text>
+
+  <rect x="512" y="352" width="400" height="64" rx="8"
+        fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="712" y="378" text-anchor="middle" font-size="16" fill="#ececf2">And the style skill</text>
+  <text x="712" y="400" text-anchor="middle" font-size="14" fill="#a3a4b8">unless the role's injected rules carry it</text>
+</svg>

@@ -5,11 +5,13 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | Page | What it covers |
 |---|---|
 | [User guide](/docs/user-guide.md) | Working with plan orchestrators, running plans in parallel under the coordinator, testing a plan's user stories and releasing plans |
-| [Workspace and sessions](/docs/technical/workspace.md) | How the instructions reach a session, the workspace layout, the roles, plans, phases, phase ids and the user-test queue |
-| [Coordination](/docs/technical/coordination.md) | The coordinator, its feed, holds, the channel, resolution phases and shared-resource locks |
-| [Release and hotfix](/docs/technical/release.md) | The release's review, the merge into the integration branch, plan closure and the hotfix |
-| [Developer guide](/docs/developer.md) | The plugins, the bindings map, the per-role hidden tools, the shared test harness, the state files and the tests |
-| [Setup](/docs/setup.md) | Installing the workflow, setting up a workspace, setting up the workflow's own workspace and running a toy test |
+| [Workspace and sessions](/docs/technical/workspace.md) | How the instructions reach a session, the edit holds, the workspace layout, the roles, plans, phases and phase ids |
+| [User tests](/docs/technical/user-tests.md) | The story suite, the `/user-test` queue, the browser fleet and the merged report |
+| [Coordination](/docs/technical/coordination.md) | The coordinator, its feed, holds, the channel, resolution phases, shared-resource locks and the coordinator tools |
+| [Release and hotfix](/docs/technical/release.md) | The release's sync, export, review, readability pass, merge into the integration branch, closure, public deployment and the hotfix |
+| [Developer guide](/docs/developer.md) | The plugins, the bindings map, the edit holds, the per-role hidden tools, the shared modules, the state files and the tests |
+| [Setup](/docs/setup.md) | Installing the workflow, setting up a workspace, working on the workflow in its own workspace and the setup scripts |
+| [Run a toy test](/docs/toy.md) | Creating, driving, recording and scoring a toy run, the baseline and the report charts and images |
 | [Toy runs](/docs/experiments/toy-runs.md) | Every recorded run of the toy raytracer with its dates, sessions, tokens, cost, tests, outcome and quality score |
 | [Workflow end to end](/docs/experiments/workflow-end-to-end.md) | Whether the workflow builds the toy project end to end and where it breaks |
 | [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline against the latest recorded pair's serial and parallel halves on time, tokens, cost and product quality |
