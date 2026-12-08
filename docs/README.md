@@ -14,7 +14,7 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Run a toy test](/docs/toy.md) | Creating, driving, recording and scoring a toy run, the baseline and the report charts and images |
 | [Toy runs](/docs/experiments/toy-runs.md) | Every recorded run of the toy raytracer with its dates, sessions, tokens, cost, tests, outcome and quality score |
 | [Workflow end to end](/docs/experiments/workflow-end-to-end.md) | Whether the workflow builds the toy project end to end and where it breaks |
-| [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline against the latest recorded pair's serial and parallel halves on time, tokens, cost and product quality |
+| [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline against the most recent recorded pair's serial and parallel halves on time, tokens, cost and product quality |
 | [Product quality](/docs/experiments/product-quality.md) | How each finished toy product scores on requirements, code, tests, documentation and hygiene, and how the score is measured |
 
 The images the pages use live in `docs/assets/`:

@@ -5,6 +5,6 @@
   "public_repo": "https://github.com/example/toy-raytracer",
   "denied_plugins": [],
   "scratch": "/tmp/opencode",
-  "model": "commandcode/deepseek/deepseek-v4.1-flash#low",
+  "model": "<provider>/<model>#<variant>",
   "auto_replies": 10
 }

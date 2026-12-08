@@ -97,7 +97,7 @@ A small Rust raytracer tests the whole flow before it reaches a real project, an
 
 `<n>` resumes a stopped run, and `baseline` drives and records one plain session with no workflow plugin. The command answers an idle session from the state on disk once every session below it has stopped, stops both halves when a session exhausts its replies, and writes a summary of its wall-clock time, tokens, cost and session count for each half. The driving and the recording live in `toy/drive.py` and `toy/record.py`, which the command calls. Each finished run is recorded in the seed under both halves. The finished baseline is recorded as `baseline/main` and listed first in the seed's runs table, while the seed's `main` keeps the code of the run it publishes.
 
-The [documentation](/docs/README.md) has the user guide, the technical pages, the developer guide and setup.
+The [documentation](/docs/README.md) has the user guide, the technical pages, the developer guide, setup, the toy test procedure and the experiment reports.
 
 ## Tech stack
 
@@ -108,7 +108,7 @@ The [documentation](/docs/README.md) has the user guide, the technical pages, th
 | Workflow text | Markdown and JSON | Rules, bindings, commands and skills |
 | Setup and toy harness | Python 3 | Machine wiring, workspace links, run creation, driving and recording |
 | Diagrams and logo | Hand-written SVG | Documentation visuals |
-| Continuous integration | GitHub Actions | Plugin suites and Python checks |
+| Continuous integration | GitHub Actions | Plugin suites, Python checks, the sample workspace and the link check |
 
 ## Architecture
 
@@ -175,7 +175,7 @@ Requirements:
    opencode service restart
    ```
 
-5. Set up a workspace from a bare clone of your project and its integration worktree. The result is a linked instruction tree, the workspace's own slots and stamped agents.
+5. Set up a workspace from a bare clone of your project and its integration worktree. The result is a linked instruction tree, the workspace's own slots and stamped agents. Setup copies the slot templates, so fill the slots before the first `/plan`.
 
    ```bash
    mkdir -p /srv/example && cd /srv/example
