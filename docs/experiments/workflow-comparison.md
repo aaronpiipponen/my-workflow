@@ -6,7 +6,8 @@ The baseline finished fastest and cheapest, and run006's parallel half finished 
 
 **The short version:**
 
-- One plain session built the whole toy product in 23 minutes for $0.10. The workflow took 1.7 to 2.4 hours and $1.38 to $2.01 for a product of about the same quality.
+- One plain session built the whole toy product in 23 minutes for $0.10.
+- The workflow took 1.7 to 2.4 hours and $1.38 to $2.01 for a product of about the same quality.
 - Running the three plans at once under the coordinator saved 43 minutes against running them one after another. It cost 63 cents more, nearly all of it in the plans' own work, which included four extra resolution phases.
 - The toy is far too small to show what the workflow is for, so these numbers say that the workflow works, not that it pays off.
 
@@ -15,7 +16,7 @@ The baseline is one plain session with no workflow plugin. The two workflow halv
 ## Results
 
 | Measure | Baseline | run006 serial | run006 parallel |
-|---|---|---|---|
+|:---|:---|:---|:---|
 | Sessions | 1 | 66 | 83 |
 | Wall clock | 0h 23m 28s | 2h 24m 11s | 1h 41m 12s |
 | Uncached read | 164605 | 3839198 | 5606412 |
@@ -71,7 +72,9 @@ Each session works under one top-level session: a plan orchestrator, the coordin
 | Documentation hotfix and its subagents | $0.1953 | $0.2069 |
 | Total | $1.3796 | $2.0108 |
 
-The plans' own work explains $0.55 of the $0.63 gap. The parallel half closed 15 phases against the serial half's 11, and four of its closed phases are the resolution phases A2r, B2r, A3r and Z1r that the holds produced. The coordinator and its two conflict investigators cost 8 cents.
+The plans' own work explains $0.55 of the $0.63 gap. The parallel half closed 15 phases against the serial half's 11, and four of its closed phases are the resolution phases A2r, B2r, A3r and Z1r that the holds produced.
+
+The coordinator and its two conflict investigators cost 8 cents.
 
 ## Product quality
 
