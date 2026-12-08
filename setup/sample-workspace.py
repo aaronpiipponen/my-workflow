@@ -72,8 +72,8 @@ DENY_TOOLS = (
     "browser",
     "execute",
 )
-# The visual browser tools the tester reaches, from the generator's one tool group.
-BROWSER_TOOLS = TOOL_GROUPS["tester_browser_*"]
+# The tester tools the tester reaches, from the generator's one tool group.
+TESTER_TOOLS = TOOL_GROUPS["tester_browser_*"]
 
 
 def run(*args: str, cwd: Path, env: dict | None = None) -> subprocess.CompletedProcess:
@@ -97,7 +97,7 @@ def agent_findings(workspace: Path) -> list[str]:
             continue
         if f"  {tool}: false" not in text:
             findings.append(f"NEEDS (user-tester does not hide {tool})")
-    for tool in BROWSER_TOOLS:
+    for tool in TESTER_TOOLS:
         if f'  - action: {tool}\n    resource: "*"\n    effect: allow' not in text:
             findings.append(f"NEEDS (user-tester cannot reach {tool})")
     if "tester_close" in text:

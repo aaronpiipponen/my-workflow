@@ -190,10 +190,11 @@ prose scattered through the file, is authoritative.
 | P3 | UI surface | planned | full | P2 | - | - | - |
 ```
 
-Statuses: `done`, `active`, `next`, `planned`, `blocked`, `deferred`, `not applicable`; user
-milestone (`ready`) denotes an operator-owned milestone, not permission for another active
-implementation phase. One active phase at a time while work is selected; zero active phases is
-valid when waiting on a user milestone/decision or after completion.
+Statuses: `done`, `active`, `next`, `planned`, `blocked`, `deferred`, `not applicable`. The user
+milestone `ready` marks a phase the user runs, such as a plan's user-test phase. It is an
+operator-owned milestone, not permission for another active implementation phase. One active phase
+at a time while work is selected; zero active phases is valid when waiting on a user
+milestone/decision or after completion.
 
 Rules:
 
@@ -220,6 +221,7 @@ Rules:
 - Every product phase identifies the public behaviors/data integrity its tests protect
   (REPO-RULES §3a). A plan sets no numeric code/test/document line limits or suite/package
   test-count gates.
+- A plan that includes user tests carries one extra row, `| UT | User test | ready | - | - | - | the user ran /user-test and the report is approved; its approved non-interactive problems have remediation phases | the user approves the report and its remediation is done |`, after the closing survey. It has no scoped body and no detailed phase document. The suite is written when the phase is reached, the user runs `/user-test`, and the orchestrator marks it `done` after the report is approved and its remediation is done.
 
 ### 3b. Phase boundaries
 
@@ -240,12 +242,14 @@ Boundary rules:
 - Do not create child phases reflexively. Split when boundaries are genuinely separate;
   keep moderate multi-file slices together when they share one outcome and gate. Never split to
   evade the test cap (`REPO-RULES.md` §3a).
-- **Closing survey phase (binding).** Every plan's last phase includes a full read-only survey of all
+- **Closing survey phase (binding).** Every plan's last implementation phase includes a full read-only survey of all
   areas the plan added or changed, using the previous plan surveys as the base for method and finding
   classes and following the survey method below. The result is a dated note in the plan's `findings/`. It looks for unnecessary complexity,
   duplication, dead code, redundant checks/records, test bloat, stale docs and drift from the user's
   decisions. Findings go to the user and are not fixed inside that phase. The plan is not closed or
-  archived until the user accepts the survey results. A shadow plan, created with `/shadow-plan`, is
+  archived until the user accepts the survey results. When the plan includes user tests, the
+  user-test phase follows that survey, and the plan is not closed until both the survey and the user
+  test are accepted. The release follows the user test and its remediation. A shadow plan, created with `/shadow-plan`, is
   the one exception: its single cleanup phase S1 is reviewed after every accepted item, those review
   rounds stand in for the survey, and the user's acceptance of S1 takes the place of the survey
   acceptance.
@@ -424,7 +428,8 @@ Use this lighter template for each phase:
 
 When this phase is selected for build, it is expanded into its own
 `phases/<id>-<title>.md` per `PLAN-PHASE-DETAILING.md`. The scoped entry here stays as
-the map; exact steps live in the phase file.
+the map; exact steps live in the phase file. The user-test phase is the one row written without this
+shape, as the table rules state.
 
 Good scoped TODO:
 
@@ -515,7 +520,9 @@ Before handing over a scoped plan, check:
 - [ ] Slow/full/live/manual gates are milestone-scoped with one owner, not duplicated per phase.
 - [ ] Closure belongs to the release (`../BUILDING/RELEASE-WORKFLOW.md`) after the closing survey; the
       release's input includes the plan's `docs-pass.md` list.
-- [ ] The last phase includes the closing survey of all new/changed areas; closure waits for the user's
+- [ ] The last implementation phase includes the closing survey of all new/changed areas; closure waits for the user's
       acceptance of its results. A shadow plan has no survey (§3b).
+- [ ] A plan that includes user tests carries the `UT` row after the closing survey, and closure waits
+      for its report approval and remediation too.
 - [ ] Open questions are explicit.
 - [ ] Later detailed expansion is delegated to `PLAN-PHASE-DETAILING.md`.

@@ -162,7 +162,8 @@ In `REVIEW AND ADVANCE` mode:
   rewrite a phase only because an auditor said so, and never dismiss a gap without checking.
 - If correct, compress phase into `phases/done/` as frozen contract only, flip its
   `full-plan.md` row to `done`, promote next phase, and detail exactly one next phase from
-  current code. Run `phase-spec-auditor` and rewrite detail until implementer can execute
+  current code. A plan's user-test phase is the one exception: leave its `UT` row `ready` and report
+  it, because it has no phase document, advancer or implementer. Run `phase-spec-auditor` and rewrite detail until implementer can execute
   it without inventing contracts or resolving product/architecture choices. If the final
   implementation and verification are complete,
   report readiness without inventing work. The release closes and archives the plan, and it may do

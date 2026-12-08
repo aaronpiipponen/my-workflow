@@ -12,6 +12,11 @@ worktree, links them to the coordinator, starts each plan's release in the order
 plan-a, and ends with its own documentation hotfix. After a half's releases, the driver starts its
 hotfix, answers it with the same approval line and waits for the completion line `HOTFIX COMPLETE`.
 
+When a plan reaches its user-test phase, the driver waits for the plan orchestrator to start and
+finish the suite writer, tells it that the test started, runs `/user-test` in its session, reads the
+merged report and sends its problems back for one remediation phase. The driver starts no shadow
+session.
+
 The pair shares one stop signal and one clock. A session counts its automatic replies against the
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
 and no session below it is running: a background subagent's completion resumes its parent, so the
@@ -65,6 +70,9 @@ HALVES = ("serial", "parallel")
 BASELINE = Path(__file__).resolve().parent / "baseline"
 STATUS_ROW = re.compile(r"^\|\s*([A-Za-z0-9.]+)\s*\|[^|]*\|\s*([A-Za-z ]+?)\s*\|")
 FINISHED = {"done", "not applicable"}
+USER_TEST = "UT"
+# Seconds an accepted /user-test may take to write its run state file.
+USER_TEST_START_WAIT = 120
 APPROVE = "Approved, use your recommendation and continue."
 CONTINUE = "Continue until every plan is complete."
 COMPLETE = "ALL PLANS COMPLETE"
@@ -82,8 +90,10 @@ PLAN_BRIEF = {
 PLAN_RULES = (
     "This is a test run of the toy project. Use autonomous mode for the routine loop: take the "
     "decisions inside the approved scope yourself and record each one in autonomous-decisions.md. "
-    "Ask me only for product decisions, a user test or acceptance, and plan closure, each as one "
+    "Ask me only for product decisions, acceptance, and plan closure, each as one "
     "question with your recommendation so I can answer in a line. The first phase is detailed. "
+    "The plan's user-test phase is part of the run: when you reach it, start the user-story writer "
+    "and wait for its completion message; I run /user-test. Never start a shadow session. "
     f"{AUTONOMOUS}"
 )
 PLAN_LINK = "I link you to the coordinator now."
@@ -186,6 +196,23 @@ def last_line_is(text, line):
     return bool(lines) and lines[-1] == line
 
 
+def user_test_report(root, plan):
+    """The merged report path of a plan's user test."""
+    return Path(root) / "AGENT-INSTRUCTIONS" / "PLANS" / plan / "user-stories" / "report.md"
+
+
+def report_problems(report):
+    """The `###` titles under the merged report's `## Problems` section."""
+    titles = []
+    in_problems = False
+    for line in report.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            in_problems = line.strip() == "## Problems"
+        elif in_problems and line.startswith("### "):
+            titles.append(line[4:].strip())
+    return titles
+
+
 class Run:
     """One half of a run: its folder, the driver's record of its sessions and the plan state."""
 
@@ -202,6 +229,7 @@ class Run:
         self.meta.setdefault("replies", {})
         self.meta.setdefault("created", {})
         self.meta.setdefault("stalled", None)
+        self.meta.setdefault("user_tests", {})
         self.pair = None
 
     def save(self):
@@ -271,6 +299,68 @@ class Run:
         rows = [STATUS_ROW.match(line) for line in full.read_text(encoding="utf-8").splitlines()]
         statuses = [row.group(2) for row in rows if row and row.group(1) != "Phase"]
         return bool(statuses) and all(status.lower() in FINISHED for status in statuses)
+
+    def plan_rows(self, plan):
+        """The plan's status rows, without the header row."""
+        full = self.plan_folder(plan) / "full-plan.md"
+        if not full.is_file():
+            return []
+        return [
+            row
+            for row in (STATUS_ROW.match(line) for line in full.read_text(encoding="utf-8").splitlines())
+            if row and row.group(1) != "Phase"
+        ]
+
+    def user_test_row(self, plan):
+        """The plan's `UT` status row, or None when the plan has no user-test phase."""
+        return next((row for row in self.plan_rows(plan) if row.group(1) == USER_TEST), None)
+
+    def user_test_due(self, plan):
+        """Report whether the plan's user-test phase is the next unit of work."""
+        row = self.user_test_row(plan)
+        if row is None or row.group(2).strip().lower() in FINISHED:
+            return False
+        return all(
+            other.group(2).strip().lower() in FINISHED
+            for other in self.plan_rows(plan)
+            if other.group(1) != USER_TEST
+        )
+
+    def user_test_stage(self, plan):
+        """The driver's recorded user-test stage for the plan, or None before it starts."""
+        return self.meta["user_tests"].get(plan)
+
+    def set_user_test_stage(self, plan, stage, since=None, seen=None):
+        """Record the plan's user-test stage, keeping the start time and the seen mark unless given."""
+        current = self.meta["user_tests"].get(plan) or {}
+        self.meta["user_tests"][plan] = {
+            "stage": stage,
+            "since": current.get("since") if since is None else since,
+            "seen": current.get("seen", False) if seen is None else seen,
+        }
+        self.save()
+
+    def user_test_writer(self, plan):
+        """The suite writer session this plan's orchestrator started, or None until it exists."""
+        parent = self.sessions.get(f"plan {plan}")
+        if not parent:
+            return None
+        writers = [
+            session
+            for session in sessions_in(self.root / plan)
+            if session.get("agent") == "user-story-writer" and session.get("parentID") == parent
+        ]
+        if not writers:
+            return None
+        return max(writers, key=lambda session: session_created(session) or 0)
+
+    def user_test_paused(self, plan):
+        """Report whether the plan's run state file exists and holds a paused job."""
+        file = self.root / ".opencode" / "coordinator" / "user-test" / f"{plan}.json"
+        if not file.exists():
+            return False
+        state = json.loads(file.read_text(encoding="utf-8"))
+        return any(job.get("status") == "paused" for job in state.get("jobs") or [])
 
     def linked(self, plan):
         links = self.root / ".opencode" / "coordinator" / "links.json"
@@ -369,8 +459,13 @@ def start_hotfix(run):
 def new_output(run, key, active=None):
     """Return the session's newest message when it is idle with output the driver has not answered."""
     session = run.sessions[key]
-    if key.startswith("plan ") and run.held(key.split(" ", 1)[1]):
-        return None
+    if key.startswith("plan "):
+        plan = key.split(" ", 1)[1]
+        if run.held(plan):
+            return None
+        stage = run.user_test_stage(plan)
+        if stage and stage["stage"] in ("writing", "merge"):
+            return None
     if not idle(session, active):
         return None
     message = last_assistant(session)
@@ -442,6 +537,84 @@ def half_complete(run, active=None):
     return message is not None and last_line_is(message["text"], HOTFIX_COMPLETE)
 
 
+def drive_user_test(run, plan, key, active=None):
+    """Drive one plan's user-test phase and return whether it handled the plan this pass."""
+    if not run.user_test_due(plan):
+        return False
+    entry = run.user_test_stage(plan)
+    stage = entry["stage"] if entry else None
+    if stage == "reported":
+        return False
+    if stage is None:
+        run.set_user_test_stage(plan, "writing")
+        return True
+    if stage == "writing":
+        # The orchestrator starts the writer itself. Wait for the writer's session to end and for the
+        # orchestrator to finish the turn after it, so the first suite files never start the test.
+        writer = run.user_test_writer(plan)
+        if writer is None or not idle(writer["id"], active) or not idle(run.sessions[key], active):
+            return True
+        message = last_assistant(run.sessions[key])
+        if message is not None:
+            run.replies(run.sessions[key])["last"] = message["id"]
+            run.save()
+        report = user_test_report(run.root, plan)
+        prompt(
+            run.sessions[key],
+            f"I started the user test. Wait for the merged report at {report} and do not run /user-test yourself.",
+        )
+        since = time.time()
+        try:
+            command(run.sessions[key], "user-test")
+        except SystemExit as error:
+            run.stall(key, str(error), "the user test did not start")
+            return True
+        run.set_user_test_stage(plan, "merge", since=since, seen=False)
+        return True
+    if stage != "merge":
+        run.stall(key, "", f"unknown user test stage {stage!r}")
+        return True
+    state_file = run.root / ".opencode" / "coordinator" / "user-test" / f"{plan}.json"
+    report = user_test_report(run.root, plan)
+    if state_file.exists():
+        run.set_user_test_stage(plan, "merge", seen=True)
+        if run.user_test_paused(plan):
+            message = last_assistant(run.sessions[key])
+            run.stall(key, message["text"] if message else "", "the user test paused")
+        return True
+    since = entry.get("since") or 0
+    if not report.exists():
+        if entry.get("seen"):
+            run.stall(key, "", "the user test ended without its report")
+        elif time.time() - since < USER_TEST_START_WAIT:
+            return True
+        else:
+            run.stall(key, "", "the user test did not start")
+        return True
+    if report.stat().st_mtime < since:
+        return True
+    problems = report_problems(report)
+    run.set_user_test_stage(plan, "reported")
+    if problems:
+        text = (
+            f"The user test finished. Report: {report}. Problems: {', '.join(problems)}. "
+            "Treat every problem as real and non-interactive and add one remediation phase for them; "
+            "never start a shadow session. When that phase is done, mark the user-test phase done."
+        )
+    else:
+        text = (
+            f"The user test finished. Report: {report}. It lists no problem. Mark the user-test phase done; "
+            "never start a shadow session."
+        )
+    prompt(run.sessions[key], text)
+    # Answer nothing the orchestrator said before this message, so it starts the remediation.
+    message = last_assistant(run.sessions[key])
+    if message is not None:
+        run.replies(run.sessions[key])["last"] = message["id"]
+        run.save()
+    return True
+
+
 def drive_serial(run):
     """Run the plans one at a time, each followed by its own release, then the hotfix."""
     started = set()
@@ -455,6 +628,8 @@ def drive_serial(run):
         for plan in PLANS:
             key = f"plan {plan}"
             if plan in started or key not in run.sessions:
+                continue
+            if drive_user_test(run, plan, key, active):
                 continue
             message = new_output(run, key, active)
             if message is None:
@@ -508,8 +683,13 @@ def drive_parallel(run):
     start_plans(run, PLANS, True)
     while not run.halted():
         active = active_sessions()
+        handled = {
+            plan
+            for plan in PLANS
+            if f"plan {plan}" in run.sessions and drive_user_test(run, plan, f"plan {plan}", active)
+        }
         next_plan = next((plan for plan in RELEASE_ORDER if plan not in started), None)
-        if next_plan:
+        if next_plan and next_plan not in handled:
             earlier = RELEASE_ORDER[:RELEASE_ORDER.index(next_plan)]
             ready = all(
                 f"release {plan}" in run.sessions
@@ -528,7 +708,7 @@ def drive_parallel(run):
             continue
         for plan in PLANS:
             key = f"plan {plan}"
-            if key in run.sessions and plan not in started and not run.plan_finished(plan):
+            if key in run.sessions and plan not in started and not run.plan_finished(plan) and plan not in handled:
                 message = new_output(run, key, active)
                 if message and not answer(run, key, APPROVE, message):
                     break

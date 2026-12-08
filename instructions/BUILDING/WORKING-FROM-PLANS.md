@@ -16,6 +16,7 @@ these rules apply.
   question requires it. Do not ritualistically reload the whole requirements tree at every handoff.
   Record only directly relevant discrepancies; do not expand unrelated cleanup.
 - **One phase at a time.** Do not start a phase until the previous phase's verification passes. Implementers commit whenever useful, as many commits as they want, with no squashing; the receipt names the base and tested head (`VERIFICATION-COMMITS-DEPLOY.md` §4).
+- The user-test phase is a user milestone: a plan that includes user tests carries its `UT` row after the closing survey, and it has no phase document, advancer or implementer. The orchestrator starts the suite writer when the phase is reached, the user runs `/user-test`, and approved non-interactive problems become remediation phases before the release.
 - **Complete the phase's Completion checklist (gate) before the next phase.** If a phase carries a Completion checklist, every item must be checked and its verification must pass before the next phase starts. Never tick a box you have not actually verified.
 - **Honor the phase's gate level.** Detailed product phases declare `minimal`, `standard`, `full`, or
   `security`; disposable experiments declare `experiment` and follow §0a and the brief-specific gate.

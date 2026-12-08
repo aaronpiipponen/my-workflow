@@ -30,7 +30,8 @@ project branches and its root as `run<n>/<half>/<branch>` and `run<n>/<half>/wor
 table gets one row linking both halves, and its `main` is rebuilt from the parallel half with
 `toy/public-readme.md` as `README.md`, the runs table, and the parallel half's README as
 `README-RUN.md`. The parent folder is deleted. Nothing is pushed. The driving lives in
-`toy/drive.py` and the recording in `toy/record.py`, internal helpers. A person runs this command.
+`toy/drive.py`, which also drives each plan's user-test phase, and the recording in
+`toy/record.py`, internal helpers. A person runs this command.
 
 `<n>` resumes a stopped pair, drives whatever remains, writes any missing summary, records both
 halves the same way, and deletes the folder.
@@ -73,7 +74,7 @@ BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.json"
 BASELINE = WORKFLOW / "toy" / "baseline"
 GLOBAL_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
 # The plugins a run needs from this repository.
-RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator")
+RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator", "browser")
 # The seed's start state sits on branches under this prefix, so no run writes it.
 SEED_PREFIX = "seed/"
 
@@ -120,6 +121,7 @@ def run_config(run, denied, scratch):
             {"package": str(plugins / "workflow"), "options": {"bindings": str(BINDINGS)}},
             {"package": str(plugins / "subagent-foreground")},
             {"package": str(plugins / "coordinator")},
+            {"package": str(plugins / "browser")},
         ],
         "policies": [] if loaded else [{"action": "plugin.use", "resource": path, "effect": "deny"} for path in denied],
         # The last matching rule wins: deny everything outside the run, then allow the run itself,

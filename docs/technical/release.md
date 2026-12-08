@@ -1,6 +1,6 @@
 # Release and hotfix
 
-A release reviews and exports a plan, merges it into the integration branch and closes it, and a hotfix starts in the integration worktree, skips the sync and merges nothing.
+A release reviews and exports a plan, merges it into the integration branch and closes it, and it runs after the plan's phases, its closing survey and its user-test phase. A hotfix starts in the integration worktree, skips the sync and merges nothing.
 
 ## Starting a release
 
@@ -21,6 +21,8 @@ The release exports the work into the public checkout named in `LOCAL/publish.md
 The release also compares the public CI workflow with the one in this repository step by step: every step present in only one file is either a deployment or tooling difference the user accepts, or a missing step to add before the push.
 
 The release reads three inputs: the uncommitted public changes after a fresh export, the plan's `docs-pass.md` list of documentation items the plan deferred, when a plan is open, and the user's messages in the session. When a plan is open, it deletes each `docs-pass.md` item once it is resolved and reports every item left open with its reason.
+
+A plan with user tests runs them after the closing survey. The release starts only after the user approves the merged report and its approved non-interactive problems are fixed in their remediation phases.
 
 ## Review and fixes
 

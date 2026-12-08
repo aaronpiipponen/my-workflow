@@ -2,8 +2,8 @@
 //
 // `LOCAL/workspace.json` supplies the integration branch, the lockable resources and the approval
 // gate. The coordinator's global config supplies the machine-wide locks. `LOCAL/models.json`
-// supplies the model of each session a plugin opens. `LOCAL/user-test.json` supplies the address,
-// pair limit, memory floor and locks of a user test.
+// supplies the model of each session a plugin opens. `LOCAL/user-test.json` supplies the browser
+// address, the pair limit, the memory floor, the locks and the CLI command list of a user test.
 
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
@@ -185,8 +185,9 @@ export function readUserTestConfig(root) {
   } catch (error) {
     throw new Error(`${file}: ${error.message}`)
   }
-  if (typeof settings.base_url !== "string" || !settings.base_url.trim()) {
-    throw new Error(`${file}: "base_url" must name the address under test`)
+  // The browser address is optional: a CLI-only suite leaves it out and its browser tools refuse.
+  if (settings.base_url !== undefined && (typeof settings.base_url !== "string" || !settings.base_url.trim())) {
+    throw new Error(`${file}: "base_url" must name the address under test when it is present`)
   }
   if (!Number.isInteger(settings.max_pairs) || settings.max_pairs < 1) {
     throw new Error(`${file}: "max_pairs" must be a whole number of story pairs, one or more`)
@@ -196,6 +197,14 @@ export function readUserTestConfig(root) {
   }
   if (!Array.isArray(settings.locks) || settings.locks.some((name) => typeof name !== "string" || !name.trim())) {
     throw new Error(`${file}: "locks" must be a list of resource names`)
+  }
+  if (settings.cli === undefined) settings.cli = []
+  if (!Array.isArray(settings.cli) || settings.cli.some((command) => typeof command !== "string" || !command.trim())) {
+    throw new Error(`${file}: "cli" must be a list of exact command strings`)
+  }
+  if (settings.cli_timeout_ms === undefined) settings.cli_timeout_ms = 120000
+  if (!Number.isInteger(settings.cli_timeout_ms) || settings.cli_timeout_ms <= 0) {
+    throw new Error(`${file}: "cli_timeout_ms" must be a whole number of milliseconds above 0`)
   }
   if (settings.settle_ms === undefined) settings.settle_ms = 1000
   if (!Number.isInteger(settings.settle_ms) || settings.settle_ms < 0 || settings.settle_ms > 10_000) {

@@ -159,7 +159,7 @@ Reminders are time-based, not tied to a session round:
 
 The reminder names the queue size when sessions wait.
 
-A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. `LOCAL/user-test.json` may name a machine-wide resource, and `fleet` is a resource of the workspace. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause leaves the lock in place. The terminal shows the reminder's first line as the note's label.
+A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. Every name in `LOCAL/user-test.json` `locks` is in `workspace.json` `resources` or in the machine-wide config, the run takes exactly those names, and `fleet` is one of them only when the list names it. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause leaves the lock in place. The terminal shows the reminder's first line as the note's label.
 
 A holder session that was deleted or archived can release nothing. Before a lock tool or a guarded command reads the locks, every session-owned lock whose holder is gone is released and handed to the first live waiter, which is woken with `LOCK GRANTED`. The sweep covers the caller's workspace registry and the machine-wide registry, not the registries of other workspaces, whose own sessions sweep them. A user-test lock is never released this way.
 

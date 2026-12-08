@@ -1,8 +1,9 @@
 # RELEASE-WORKFLOW.md - From finished work to the user's public commit and push
 
 The release takes finished private work to the point where the user makes the public commit and the
-public push. It runs after a plan's phases and its closing survey (none, for a shadow plan) are done, and for a hotfix the user
-wants released. The `/release` command is the user prompt for it, and the release
+public push. It runs after a plan's phases, its closing survey (none, for a shadow plan) and its
+user-test phase (a plan without user tests has none) are done, and for a hotfix the user wants
+released. The `/release` command is the user prompt for it, and the release
 orchestrator runs it.
 
 The release is a polishing workflow, not only a documentation review. It covers the documentation,
@@ -25,6 +26,10 @@ them. `DOCUMENTATION-STYLE-GUIDE.md` governs every text the release writes.
   `AGENT-INSTRUCTIONS/PLANS/<plan>/docs-pass.md`. Every item on it is in scope. The release deletes
   each item from the list once it is resolved, and reports every item still open with its reason.
 - **The user's messages in the session.** Nothing else carries over between sessions.
+
+A plan with user tests runs them after the closing survey. The release starts only after the user
+approves the merged report and its approved non-interactive problems are fixed in their remediation
+phases.
 
 ## Steps
 

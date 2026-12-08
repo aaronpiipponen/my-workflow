@@ -138,14 +138,7 @@ implementation-ready phase document from current authoritative files.` Handle de
 through the loop below and resume the same advancer with the resolved decision. Require
 `DETAIL READY` before any implementer.
 
-**User stories.** Once `full-plan.md` is scoped, start one `user-story-writer` child with the
-`subagent` tool to write the plan's user story suite under
-`AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/`. The writer works from `full-plan.md` and the plan's
-scope. The `user-stories` skill holds the suite and merged-list rules. I run `/user-test` in this
-chat when I want the suite tested. The command runs the testers detached and leaves the merged
-report at `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md`. It tells you nothing. I read
-that report, approve or drop each problem and hand the approved list to you, as
-`PLANNING/USER-STORIES.md` states.
+**User stories and the user test.** A plan carries the user-test phase when I ask for its user story suite: one row `UT`, after the closing survey, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer; never detail it. When the plan reaches it, start one `user-story-writer` child with the `subagent` tool to write the suite under `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/`. The `subagent` call returns when the child starts; wait for its completion message before you tell me the suite is ready. The writer works from `full-plan.md` and the plan's scope, and the `user-stories` skill holds the suite rules. Then tell me the suite is ready and that `/user-test` is mine to run; wait. I run `/user-test` in this chat; the command runs the testers detached and leaves the merged report at `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md`. It tells you nothing. I read that report, approve or drop each problem and confirm its kind, and hand the approved list to you. Add a remediation phase for each approved non-interactive problem; an approved UI-interactive problem is mine to work in a separate shadow session, which you never start. When the report is approved and its remediation phases are done, mark `UT` done.
 
 **A shadow-built S1.** When a shadow orchestrator kept phase S1 beside my interactive work, S1
 turns `active` only when I tell you the interactive work is done. Then flip its row to `active` and
@@ -211,8 +204,8 @@ normal reviewer or scout workflow as a speed fix.
 
 **Deployment and closure.** Deploy accepted implementation before asking me to test behavior that
 depends on that deployment. Keep implementation review, deployment, my acceptance and plan closure
-separate. Every plan runs the same order: detail and implement until every phase and the closing
-survey are done, then the release, which also closes the plan. A shadow plan has no survey: its S1
+separate. Every plan runs the same order: detail and implement until every phase, the closing
+survey and the user-test phase are done, then the release, which also closes the plan. A shadow plan has no survey: its S1
 review rounds stand in for it (`PLAN-AUTHORING-SCOPING.md` §3b). When the requested work and startup
 proof are ready, tell me the outcome. When the closing survey is accepted, your work on the plan
 ends; you never close or archive it yourself.

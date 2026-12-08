@@ -64,7 +64,7 @@ The user works with orchestrators: long-lived sessions that own one job each and
 | Plan orchestrator | `/plan <name>` | One plan: its scope, its phase sequence and its handoff |
 | Release orchestrator | `/release <name>` | One plan's release: the review, the documentation readability pass, the merge into the integration branch and the plan's closure |
 | Hotfix release | `/release` in the integration worktree | A release with no plan, such as a documentation pass |
-| User-story writer | the plan orchestrator's `subagent` call after scoping | One plan's user story suite |
+| User-story writer | the plan orchestrator's `subagent` call, when the plan reaches its user-test phase | One plan's user story suite |
 | User tester | `/user-test` | One version of one story and its report |
 | Merger | the `/user-test` run, when every tester is done | One plan's merged report |
 | Coordinator | the first `/coordinator-link` | The overlaps between linked plans, in the workspace root |
@@ -101,18 +101,18 @@ The role is stored on the session's metadata as `workflowRole`, so the coordinat
 
 ## User stories and user tests
 
-[User tests](/docs/technical/user-tests.md) covers the story suite, the `/user-test` queue that runs it, the browser fleet and the merged report.
+[User tests](/docs/technical/user-tests.md) covers the story suite, the `/user-test` queue that runs it, the browser fleet, the configured CLI checks and the merged report.
 
 ## Plans and phases
 
 A plan's working state lives in `AGENT-INSTRUCTIONS/PLANS/<plan>/` in the root:
 
-- `full-plan.md` holds the scope, the design rules and the phase status table, with at most one phase `active` and none while the plan waits on a user milestone or a decision.
+- `full-plan.md` holds the scope, the design rules and the phase status table, with at most one phase `active` and none while the plan waits on a user milestone or a decision. A plan that includes user tests carries a `UT` row after the closing survey, with no phase file.
 - `phases/<id>-<title>.md` holds the implementation-grade document of an open phase, and `phases/done/<id>-<title>.md` its frozen contract once it completes.
 - `scope.md` holds the authorized unit and the plan's boundaries, and `handoff.md` the orchestrator's next action, current state and learned rules.
 - `docs-pass.md` holds the documentation items deferred to the release, and `autonomous-decisions.md` each decision the orchestrator took in autonomous mode.
 - `findings/` holds dated experiment, run, survey and scout records.
-- `user-stories/<epic>/<story>/` holds the plan's A and B stories, and `user-stories/report.md` the merged report of a user test run.
+- `user-stories/<epic>/<story>/` holds the plan's A and B stories, written when the plan reaches its user-test phase, and `user-stories/report.md` the merged report of a user test run.
 - `suggestions.md` holds the suggestions a shadow orchestrator records, and exists only when one was recorded.
 
 `PLANS/archive/` holds closed plans, and `PLANS/shared/` the designs that hold pairs agreed on.
@@ -121,7 +121,7 @@ A plan's working state lives in `AGENT-INSTRUCTIONS/PLANS/<plan>/` in the root:
 
 One phase moves through three roles. The orchestrator owns the plan and decides what comes next. The phase detailer, the `phase-advancer` agent, details the active phase into its document, audits the finished work, and fixes a small code or documentation change itself. A `phase-implementer` builds and verifies exactly that one phase and returns a receipt, and a substantive fix goes to an implementer. Read-only scouts and reviewers support the cycle, and the writers serve the release and the user test.
 
-Each role works with its own tools and skills. The orchestrator starts its children in the background and edits the plan files, and the plan authoring and scoping guide is injected into its session. The detailer creates a phase file with `phase_new`, delegates only to foreground children, and loads the `plan-detailing`, `plan-remediation`, `ui-building`, `documentation-style` and `shadow` skills, with `debugging` and `documentation-workflow` when its work needs them. The implementer edits files, runs the gates, drives one foreground review, and loads the `debugging`, `ui-building` and `documentation-workflow` skills.
+Each role works with its own tools and skills. The orchestrator starts its children in the background and edits the plan files, and the plan authoring and scoping guide is injected into its session. The detailer creates a phase file with `phase_new`, delegates only to foreground children, and loads the `plan-detailing`, `plan-remediation`, `ui-building`, `documentation-style` and `shadow` skills, with `debugging` and `documentation-workflow` when its work needs them. The implementer edits files, runs the gates, drives one foreground review, and loads the `debugging`, `ui-building` and `documentation-workflow` skills. The user-test phase is a user milestone: it has no detailer or implementer, and its suite is written when the plan reaches it.
 
 ![The orchestrator opens or audits a phase with the phase detailer, the detailer hands the phase document to the implementer, and the implementer returns a receipt to the orchestrator. The detailer delegates to read-only scouts and the spec audit, the implementer drives one reviewer pass, and work that needs a whole page leaves the cycle for the release, whose orchestrator briefs the writers that serve the release and the user test.](/docs/assets/diagrams/workflow-phase-cycle.svg)
 

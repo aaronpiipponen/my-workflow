@@ -40,7 +40,9 @@ record those decisions instead of reopening them.
 Do not detail multiple vague phases at once unless the user explicitly asks. The goal
 is a coherent implementation session, not the smallest possible diff. Set the selected
 phase to `active` in the status table and create exactly one `phases/<id>-<title>.md`
-file for that active phase.
+file for that active phase. A user-test phase is never detailed: it is a `ready` row after the
+closing survey, with no phase document, no advancer and no implementer. The suite is written when the
+phase is reached.
 
 ---
 

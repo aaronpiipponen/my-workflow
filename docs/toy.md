@@ -32,7 +32,7 @@ The project branches are fixed: `main`, `plan-a`, `plan-b` and `plan-c`. The ser
 
 `denied_plugins` applies when the global OpenCode configuration loads the workflow from another checkout. The run then loads this repository's plugins and denies the copies the global configuration loads. When the global configuration loads this repository's plugins, the run uses them as loaded and adds no plugin entry.
 
-A global configuration that loads only some of the workflow, subagent-foreground and coordinator plugins stops the run with a message naming the missing plugins.
+A global configuration that loads only some of the workflow, subagent-foreground, coordinator and browser plugins stops the run with a message naming the missing plugins.
 
 Every driven session starts on `model`. The coordinator and the documentation hotfix, which the plugins open, run on the `sessions` table of the half's `AGENT-INSTRUCTIONS/LOCAL/models.json`, and the seed sets those entries to the same model. A recording stops unless its sessions report one model, with a message naming each model it finds and the sessions that report it, so `model` and the seed's session entries must name one model.
 
@@ -54,13 +54,23 @@ python toy/run.py new
 
 Before it starts a session, the command clears the service's cached locations of each half and waits until the `plan` and `release` commands are registered. A run path reused after a discard then boots with the workspace registered.
 
-Both halves run in two threads so their sessions start in the same minute. The serial half starts one plan at a time, and each finished plan starts its release. The parallel half starts one `/plan` session per plan, links each to the coordinator, and starts each release once the earlier releases have merged and archived their plans and that plan has finished. After its releases each half starts its documentation hotfix, answers it with the same approval line and waits for its `HOTFIX COMPLETE` line. Each session counts its automatic replies against `auto_replies`.
+Both halves run in two threads so their sessions start in the same minute. The serial half starts one plan at a time, and each finished plan starts its release. The parallel half starts one `/plan` session per plan, links each to the coordinator, and starts each release once the earlier releases have merged and archived their plans and that plan has finished. After its releases each half starts its documentation hotfix, answers it with the same approval line and waits for its `HOTFIX COMPLETE` line. Each session counts its automatic replies against `auto_replies`. A plan's user-test phase runs between its closing survey and its release, as the next section describes.
+
+### The user-test phase
+
+Each of the three seed plans carries a `UT` row after its `Z1` closing survey. The row is `ready` and has no phase file. The seed's `AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds a couple of exact `cargo` commands and no locks, so the run is CLI-only.
+
+The driver never starts the suite writer itself and never polls the suite folder. It waits for the writer's session to end and for the orchestrator's turn after it, so the first suite files alone do not start the test. Then it tells the orchestrator that it started the user test and that it must wait for the merged report.
+
+The driver runs `/user-test` in the orchestrator's session and reads `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` once the run ends. It sends every listed problem to the orchestrator for one remediation phase. It starts no shadow session. The writer and the merger run on the toy model.
+
+A paused user test stalls the pair with that state, and the driver keeps the run's place for the next `python toy/run.py <n>`.
 
 ### Recording
 
 After both halves finish, or one stalls, the command exports every session of each half once, subagents included, writes the summaries and records the run. A completed run is recorded as `run<n>/serial/*` and `run<n>/parallel/*`, its runs table gets one row for the run linking both halves, and the folder is deleted. A stalled run is recorded on its run branches, leaves the seed's `main` unchanged, and its stall record names the stalled half, its session and its reason. Nothing is pushed.
 
-`run-summary.md` holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table with each session's role. `run-data.json` holds the run's `started` and `ended` times, one entry per session with its `created` and `ended` times, tokens and cost, and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and `PAIR RESOLVED`) with their times and pairs. The report charts read it.
+`run-summary.md` holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table with each session's role. The per-session table includes the user-test writer, the testers, the merger and the remediation sessions. `run-data.json` holds the run's `started` and `ended` times, one entry per session with its `created` and `ended` times, tokens and cost, and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and `PAIR RESOLVED`) with their times and pairs. The report charts read it.
 
 Each half's clock starts at the earliest session of either half and ends at its own hotfix. On a stall both halves use the stall end.
 
@@ -80,7 +90,7 @@ The command reads each half's `.opencode/toy-drive.json`, drives whatever remain
 
 ### Read a stalled run
 
-The command replies to an idle plan orchestrator with open phases, to an idle release whose plan is not archived yet, and to an idle hotfix without its completion line. A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone. The coordinator or the partner orchestrator resumes it with the settlement.
+The command replies to an idle plan orchestrator with open phases, to an idle release whose plan is not archived yet, and to an idle hotfix without its completion line. A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone. The coordinator or the partner orchestrator resumes it with the settlement. A paused user test stalls the pair with that state.
 
 Each session counts those replies, up to `auto_replies` in `toy/toy.json`. When a session in either half reaches the limit, the whole run stops. The command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session, its reason and its last message, and records the run as stalled.
 

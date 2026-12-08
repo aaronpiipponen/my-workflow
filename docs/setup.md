@@ -101,13 +101,13 @@ The configuration files are machine state and are ignored by Git. `git submodule
 
 3. Fill the workspace's `LOCAL/` slots. `workspace.json` names the integration branch, the documentation root and its private part, how many changed session rounds go into one commit of the root, the protected worktrees (whose files no writing role may edit, such as a deployed site checkout), the workspace's lockable resources, the shell commands each lock guards and the long and short reminder intervals for a held lock, and the shadow implementer's approval words, scratch directory and gated shell commands.
 
-   `user-test.json` names the address under test, the tested maximum of story pairs in flight, the memory floor a tester waits for, how long a page-changing browser action waits for the settled page, and the shared resources every run locks beside `fleet`. A name `user-test.json` locks belongs in `workspace.json` `resources` or in the coordinator's machine-wide config, and `fleet` is a workspace resource.
+   `user-test.json` names the address under test, which is optional for a CLI-only suite, the tested maximum of story pairs in flight, the memory floor a tester waits for, how long a page-changing browser action waits for the settled page, the complete list of shared resources every run locks, the exact commands a tester may run, and how long one command may run. A browser run lists `fleet` in that list itself. A name `user-test.json` locks belongs in `workspace.json` `resources` or in the coordinator's machine-wide config.
 
    The other slots name the project's sources, gates, documentation set and publication boundary. Each slot's template describes what it holds.
 
    Empty a slot the workspace does not use instead of deleting it: the setup recreates a missing slot, while an empty one injects nothing and passes `--check`. `workspace.json`, `user-test.json`, `models.json` and `workflow.toml` stay filled, because the tooling reads all four: an emptied one passes `--check`, which does not run the settings readers, and the next tool that reads it fails on the missing value.
 
-4. Assign a model to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`, from a provider configured in OpenCode, then stamp the agents again from the workspace root so the roles take it. Its `sessions` table names the model of each session the tooling opens: the `/plan` and `/release` orchestrators it starts in a session of their own, the `shadow-implementer` working session `/shadow-plan` opens, and the coordinator. Its `agents` table names every stamped subagent, including the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached, and the `user-story-writer` the plan orchestrator starts after scoping. A role that has no model in the table it belongs to fails with the missing entry.
+4. Assign a model to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`, from a provider configured in OpenCode, then stamp the agents again from the workspace root so the roles take it. Its `sessions` table names the model of each session the tooling opens: the `/plan` and `/release` orchestrators it starts in a session of their own, the `shadow-implementer` working session `/shadow-plan` opens, and the coordinator. Its `agents` table names every stamped subagent, including the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached, and the `user-story-writer` the plan orchestrator starts when the plan reaches its user-test phase. A role that has no model in the table it belongs to fails with the missing entry.
 
    ```bash
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py
@@ -148,7 +148,7 @@ Four scripts do the setup work.
 
 ### The sample workspace and registration
 
-`setup/sample-workspace.py` creates a workspace in a temporary directory with the workspace setup, fills every `LOCAL/` slot with sample text, validates `workspace.json` and `user-test.json` with the plugins' settings reader, stamps the agents, and checks the permissions stamped for `user-tester`, `user-story-writer` and `user-report-merger`. It then runs `setup-workspace.py --check` on the sample and prints its number of findings.
+`setup/sample-workspace.py` creates a workspace in a temporary directory with the workspace setup, fills every `LOCAL/` slot with sample text, validates `workspace.json` and `user-test.json` with the plugins' settings reader, stamps the agents, and checks the permissions stamped for `user-tester`, `user-story-writer` and `user-report-merger`. It then runs `setup-workspace.py --check` on the sample and prints its number of findings. The tester check covers its browser tools and `tester_cli`.
 
 The sample sets `WORKFLOW_BINDINGS` to a file in its temporary directory. That variable redirects where `setup-workspace.py` registers a workspace, so the sample never writes `plugins/workflow/bindings.json`. CI runs it on every push and pull request.
 

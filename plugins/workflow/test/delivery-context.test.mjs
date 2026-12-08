@@ -48,25 +48,35 @@ const hideRoot = await run("hide-root", "build", roots.main, {
   lock_take: {},
   phase_subagent: {},
   tester_browser_text: {},
+  tester_cli: {},
 })
 check(
-  "hides the root build tools and the visual browser tools",
+  "hides the root build tools and the tester tools",
   !hideRoot.tools.hold_arm &&
     hideRoot.tools.lock_take &&
     !hideRoot.tools.phase_subagent &&
-    !hideRoot.tools.tester_browser_text,
+    !hideRoot.tools.tester_browser_text &&
+    !hideRoot.tools.tester_cli,
 )
 await ctx.storage.set("role/hide-plan", "plan")
-const hidePlan = await run("hide-plan", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_subagent: {}, tester_browser_text: {} })
+const hidePlan = await run("hide-plan", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_subagent: {}, tester_browser_text: {}, tester_cli: {} })
 check(
-  "hides only the hold tools and the removed test tool from a plan orchestrator",
-  !hidePlan.tools.hold_arm && hidePlan.tools.channel_send && hidePlan.tools.phase_subagent && !hidePlan.tools.tester_browser_text,
+  "hides only the hold tools and the tester tools from a plan orchestrator",
+  !hidePlan.tools.hold_arm &&
+    hidePlan.tools.channel_send &&
+    hidePlan.tools.phase_subagent &&
+    !hidePlan.tools.tester_browser_text &&
+    !hidePlan.tools.tester_cli,
 )
 await ctx.storage.set("role/hide-release", "release")
-const hideRelease = await run("hide-release", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_new: {}, lock_take: {} })
+const hideRelease = await run("hide-release", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_new: {}, lock_take: {}, tester_cli: {} })
 check(
-  "hides the hold, channel and planning tools from a release",
-  !hideRelease.tools.hold_arm && !hideRelease.tools.channel_send && !hideRelease.tools.phase_new && hideRelease.tools.lock_take,
+  "hides the hold, channel and planning tools and the tester tools from a release",
+  !hideRelease.tools.hold_arm &&
+    !hideRelease.tools.channel_send &&
+    !hideRelease.tools.phase_new &&
+    hideRelease.tools.lock_take &&
+    !hideRelease.tools.tester_cli,
 )
 await ctx.storage.set("role/hide-shadow", "shadow-implementer")
 const hideShadow = await run("hide-shadow", "build", roots.main, {
@@ -74,14 +84,16 @@ const hideShadow = await run("hide-shadow", "build", roots.main, {
   channel_send: {},
   phase_new: {},
   lock_take: {},
+  tester_cli: {},
 })
 check(
-  "a shadow implementer build session hides the coordination tools",
+  "a shadow implementer build session hides the coordination tools and the tester tools",
   hiddenBuildTools("shadow-implementer") === hiddenBuildTools() &&
     !hideShadow.tools.hold_arm &&
     !hideShadow.tools.channel_send &&
     !hideShadow.tools.phase_new &&
-    hideShadow.tools.lock_take,
+    hideShadow.tools.lock_take &&
+    !hideShadow.tools.tester_cli,
 )
 const shadowOrch = harness(roots.main)
 await plugin.setup(shadowOrch.ctx)
@@ -91,7 +103,7 @@ const shadowOrchEvent = {
   agent: "build",
   system: [],
   messages: [],
-  tools: { hold_arm: {}, channel_send: {}, phase_subagent: {}, phase_new: {}, lock_take: {} },
+  tools: { hold_arm: {}, channel_send: {}, phase_subagent: {}, phase_new: {}, lock_take: {}, tester_cli: {} },
   options: {},
 }
 await shadowOrch.captured.hook(shadowOrchEvent)
@@ -101,10 +113,11 @@ check(
     !shadowOrchEvent.tools.channel_send &&
     !shadowOrchEvent.tools.phase_subagent &&
     shadowOrchEvent.tools.phase_new &&
-    shadowOrchEvent.tools.lock_take,
+    shadowOrchEvent.tools.lock_take &&
+    !shadowOrchEvent.tools.tester_cli,
 )
-const hideTester = await run("hide-tester", "user-tester", roots.main, { tester_browser_text: {} })
-check("keeps the visual browser tools for a tester", hideTester.tools.tester_browser_text)
+const hideTester = await run("hide-tester", "user-tester", roots.main, { tester_browser_text: {}, tester_cli: {} })
+check("keeps the tester tools for a tester", hideTester.tools.tester_browser_text && hideTester.tools.tester_cli)
 mkdirSync(path.join(roots.main, ".opencode", "agents"), { recursive: true })
 writeFileSync(
   path.join(roots.main, ".opencode", "agents", "ops-scout.md"),

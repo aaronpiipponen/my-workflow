@@ -45,9 +45,10 @@ orchestrator retains product intent and workflow state.
   `phase-advancer` is sole completion/remediation/detailing writer, including initial
   active-phase detail. Orchestrator creates scoped `full-plan.md`, then invokes these roles
   serially and never delegates same phase to both concurrently. The orchestrator starts one
-  `user-story-writer` child after scoping to write the plan's user story suite, and the
-  `/user-test` command starts detached `user-tester` sessions and one `user-report-merger`
-  session.
+  `user-story-writer` child when the plan reaches its user-test phase to write the plan's user story
+  suite, and the `/user-test` command starts detached `user-tester` sessions and one
+  `user-report-merger` session. A plan's user test is a user milestone after the closing survey, not
+  an implementation phase.
 - `phase-implementer` may delegate only to read-only `phase-implementation-reviewer` sessions.
   `phase-advancer` may delegate only to its declared read-only
   scouts/reviewers/auditors. New tasks start fresh; continuations follow the session rules below.
@@ -155,7 +156,8 @@ tracked evidence, never bypass the reader boundary.
   unchanged revision, prepares remediation or completion, and details exactly one next
   phase. Review mode runs after required user-specific test.
 - `user-story-writer` - OpenCode-only writer of one plan's user story suite, started by the plan
-  orchestrator after `full-plan.md` is scoped. It writes only under the plan's `user-stories/`.
+  orchestrator when the plan reaches its user-test phase. It writes only under the plan's
+  `user-stories/`.
 - `user-report-merger` - OpenCode-only merger of a finished `/user-test` run, started as a detached
   session by `/user-test`. It writes only the plan's `user-stories/report.md`.
 - `user-tester` - OpenCode-only tester of one story version, started as a detached session by

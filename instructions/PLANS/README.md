@@ -15,7 +15,7 @@ PLANS/<slug>/         # <slug> is the plan's branch and worktree name; never `sh
   phases/<id>-<title>.md      # one detailed, implementation-grade phase, created only when that phase is active
   phases/done/<id>-<title>.md # a completed phase compressed to its frozen contract
   findings/<name>-<YYYY-MM-DD>.md  # dated findings: experiment, run, survey and scout notes
-  user-stories/<epic>/<story>/     # A.md, B.md and optional context files for /user-test
+  user-stories/<epic>/<story>/     # A.md, B.md and optional context files, written just before the user-test run
   user-stories/report.md           # the merged list a user test run writes
 ```
 
@@ -39,6 +39,8 @@ then archives the plan. A writer for another plan reads that archive and copies 
   forgetting and hallucinating.
 - On completion, compress `phases/<id>-<title>.md` into `phases/done/<id>-<title>.md` (frozen
   contract only) and flip the status table row to `done`.
+- The user-test phase (`UT`) has no phase file. Its row stays `ready` until the report is approved
+  and its remediation is done.
 - If a phase lands but fails its retest, re-detail the same `phases/<id>-<title>.md` in place per
   `../PLANNING/PLAN-PHASE-REMEDIATION.md` (keep working parts, fix steps at full grade). The row
   stays `active` until the retest passes.
@@ -50,7 +52,9 @@ then archives the plan. A writer for another plan reads that archive and copies 
   scope/review note for a split phase) stay at the plan root.
 
 - Every plan runs the same lifecycle: detail and implement phases until every phase, the closing
-  survey included, is done. Then the release (`../BUILDING/RELEASE-WORKFLOW.md`, the `/release` command) runs and ends with
+  survey included, is done. A plan with user tests then runs them after the survey: the orchestrator
+  starts the suite writer when the phase is reached, the user runs `/user-test`, and approved
+  non-interactive problems become remediation phases. Then the release (`../BUILDING/RELEASE-WORKFLOW.md`, the `/release` command) runs and ends with
   closure. A shadow plan, which `/shadow-plan` creates with its one cleanup phase S1 already filled
   in, has no survey phase: S1's review rounds stand in for it (`../PLANNING/PLAN-AUTHORING-SCOPING.md` §3b).
 - Phases update every page their change touches and may create new pages. Splitting existing pages

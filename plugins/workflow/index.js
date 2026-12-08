@@ -53,6 +53,8 @@ const EDIT_ACTIONS = new Set(["edit", "write"])
 const HOLD_TOOLS = TOOL_GROUPS.hold
 const CHANNEL_TOOLS = TOOL_GROUPS.channel
 const PHASE_TOOLS = TOOL_GROUPS.phase
+// The tester tools every session except a user tester loses.
+const TESTER_TOOLS = new Set(TOOL_GROUPS["tester_browser_*"])
 // The workflow tools a build session does not see, by the role it runs.
 const HIDDEN_BUILD_TOOLS = {
   root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
@@ -633,7 +635,7 @@ export default {
         const root = rootOf(directory)
         const hidden = event.agent === "build" ? hiddenBuildTools(role) : root ? hiddenToolsForAgent(root, event.agent) : new Set()
         for (const name of Object.keys(event.tools)) {
-          if (name.startsWith("tester_browser_") && event.agent !== "user-tester") delete event.tools[name]
+          if (TESTER_TOOLS.has(name) && event.agent !== "user-tester") delete event.tools[name]
           else if (hidden.has(name)) delete event.tools[name]
         }
       }

@@ -414,5 +414,23 @@ check("closes Chromium on plugin unload", launched.length === 2 && launched.ever
 check("closes every remaining context on plugin unload", launched.every((fake) => fake.browser.contexts.every((context) => context.closed)))
 check("logs no cleanup failure", errors.length === 0, errors.join("\n"))
 
+// A CLI-only run omits the base URL: the browser tools refuse and tester_cli runs one listed command
+// in the plan worktree. No later browser call depends on the rewritten configuration.
+writeFileSync(
+  path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json"),
+  JSON.stringify({ max_pairs: 2, min_free_gib: 1, settle_ms: 700, locks: [], cli: ["printf cli-ok"], cli_timeout_ms: 5000 }),
+)
+const cliOk = await call(tools, "tester_cli", { command: "printf cli-ok" }, "ses_a")
+const cliRefused = await call(tools, "tester_cli", { command: "printf nope" }, "ses_a")
+const noBaseURL = await call(tools, "tester_browser_text", {}, "ses_a")
+check(
+  "runs a listed CLI command, refuses an unlisted one, and refuses the browser without a base URL",
+  String(cliOk).startsWith("Exit code: 0") &&
+    String(cliOk).includes("cli-ok") &&
+    /not one of the commands/.test(cliRefused.error?.message ?? "") &&
+    /has no base_url in AGENT-INSTRUCTIONS\/LOCAL\/user-test\.json/.test(noBaseURL.error?.message ?? ""),
+  JSON.stringify({ cliOk, refused: cliRefused.error?.message, browser: noBaseURL.error?.message }),
+)
+
 rmSync(root, { recursive: true, force: true })
 report()

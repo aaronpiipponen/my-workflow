@@ -8,7 +8,8 @@
     "tester_browser_key",
     "tester_browser_scroll",
     "tester_browser_back",
-    "tester_browser_upload"
+    "tester_browser_upload",
+    "tester_cli"
   ],
   "hold": ["hold_arm", "hold_release"],
   "channel": ["channel_open", "channel_send", "channel_notify", "channel_close"],
