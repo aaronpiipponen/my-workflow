@@ -68,7 +68,11 @@ A held plan can change. When a held phase leaves the status table or turns `not 
 
 ## Shared resources
 
-A workspace names its shared resources, such as a deployed instance, a worker machine or a heavy-job memory slot, in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`, and declares which shell commands each lock guards and the long and short intervals for a holder's reminder. These are the file's lock keys beside its integration branch:
+A workspace names its shared resources, such as a deployed instance, a worker machine or a heavy-job memory slot, in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`, and declares which shell commands each lock guards and the long and short intervals for a holder's reminder. The machine-wide locks live in the coordinator's `config.json` beside `plugins/coordinator/index.js`, with the same lock keys. `setup/setup-machine.py` creates that file from `config.example.json`, and a missing file names no machine-wide resource. The machine-wide registry is `locks.json` beside the config.
+
+Every registered workspace respects the machine-wide locks, with no opt-in, and a holder and a waiter may be in different workspaces. A resource name belongs to one store. A name in both the workspace's `workspace.json` and the coordinator's config fails the lock read with an error that names both files. `lock_list` shows each lock with its `workspace` or `global` scope.
+
+These are `workspace.json`'s lock keys beside its integration branch. The machine-wide config holds the same four lock keys:
 
 ```json
 {
@@ -78,17 +82,21 @@ A workspace names its shared resources, such as a deployed instance, a worker ma
   "lock_reminder_short_minutes": 15,
   "locked_commands": {
     "shared deployment": {
-      "comment_free": "This lock governs the shared deployment. It is free but not held by you. Take it with lock_take \"shared deployment\" \"<reason>\", then run the command again.",
-      "comment_held": "This lock governs the shared deployment. Another session holds it. Queue with lock_request \"shared deployment\" \"<reason>\".",
+      "comment_free": "This lock governs the shared deployment. It is free but not held by you. Take it with lock_take [\"shared deployment\"] \"<reason>\", then run the command again.",
+      "comment_held": "This lock governs the shared deployment. Another session holds it. Queue with lock_request [\"shared deployment\"] \"<reason>\".",
       "shell": ["docker\\s+compose\\b.*\\b(up|build|restart)\\b"]
     }
   }
 }
 ```
 
-A matching shell command is refused before it runs unless the session, or an ancestor of the session, holds the lock. The refusal is the entry's comment: `comment_free` when the lock is free, and `comment_held` plus the holder, plan, time and reason when another session holds it. An unknown resource, an empty comment or an invalid pattern fails the workspace settings loudly.
+A matching shell command is refused before it runs unless the session, or an ancestor of the session, holds every matched lock. Each matched entry contributes its comment: `comment_free` when the lock is free, and `comment_held` plus the holder, plan, time and reason when another session holds it. The refusal ends with one `lock_take` or `lock_request` call carrying every matched resource, `lock_request` when another session holds one of them. An empty comment or an invalid pattern fails the lock settings loudly, and a resource name neither store knows fails the lock call that names it.
 
-A session takes a free lock with `lock_take` and a reason, and releases it with `lock_release` as soon as the work is done. `lock_request` takes a free lock or queues behind its holder, first in, first out. When the lock is released, the first waiting session receives it and is woken with `LOCK GRANTED`. A waiter whose session ended or was archived is dropped. `lock_list` shows the holder and the queue.
+A session takes locks with `lock_take` and a reason, and releases each with `lock_release` as soon as the work is done. `lock_take` and `lock_request` each accept a list of resources from either store. `lock_take` takes every free lock in the list or none, and names every holder when it takes none. `lock_request` takes each free lock and queues behind the holder of each held one, first in, first out. It reports each lock as taken, already held, or queued with its position. When the lock is released, the first waiting session receives it and is woken with `LOCK GRANTED`. A waiter whose session ended or was archived is dropped. A queue entry tells the session to call `lock_wait` when it cannot continue without the lock, and to keep working otherwise.
+
+`lock_wait` takes no parameters. It blocks in the foreground until every lock the session is queued for, workspace or machine-wide, is granted, then returns the locks it holds. It polls the registries while it waits. With nothing queued it returns at once. A turn that ends while it waits stops it and leaves the queue entries in place, and `LOCK GRANTED` arrives when a lock is released to the session. `lock_list` shows each held lock, its holder and its queue.
+
+A session may hold some locks and queue for others, and it works with the locks it holds. A request that would close a wait cycle is refused before anything is queued. The wait graph spans the machine-wide registry and every registered workspace's registry, and a lock held by a session's ancestor counts as that session's own. A queued session waits for the holder of each lock it queued for and for every session ahead of it in that queue. The refusal names the cycle hop by hop, who holds what and who waits for what, and tells the session to finish what needs the lock it or its ancestor holds, release that lock with `lock_release` (the ancestor does it when the lock is the ancestor's), then request the set together. That next request joins the front of each queue it enters for the set, unless the front position would itself close a cycle, in which case it queues at the back. The marker is used once. No lock is taken from a session except the abandoned-lock cleanup.
 
 A child session works under a lock its parent or an earlier ancestor holds, so an orchestrator can take a machine for its implementer. The holder always releases its own lock. After the holder stops, only its lowest active ancestor may release it. Reminders are time-based, not tied to a session round:
 
@@ -101,20 +109,21 @@ A child session works under a lock its parent or an earlier ancestor holds, so a
 - The same lowest active ancestor is the only ancestor that may release the lock. No other ancestor may.
 - A user-test lock sends no reminder and no session may release it.
 
-The reminder names the queue size when sessions wait. A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause keeps it. The terminal shows the reminder's first line as the note's label. A holder session that was deleted or archived can release nothing, so before a lock tool or a locked command reads the locks, every session-owned lock whose holder is gone is released and handed to the first live waiter, who is woken with `LOCK GRANTED`. A user-test lock is never released this way.
+The reminder names the queue size when sessions wait. A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. `LOCAL/user-test.json` may name a machine-wide resource, and `fleet` is a resource of the workspace. No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause keeps it. The terminal shows the reminder's first line as the note's label. A holder session that was deleted or archived can release nothing, so before a lock tool or a locked command reads the locks, every session-owned lock whose holder is gone is released and handed to the first live waiter, who is woken with `LOCK GRANTED`. A user-test lock is never released this way.
 
 The hook guards only the commands declared in `locked_commands`. A command no entry matches, a direct edit, or a command a person runs outside OpenCode is not blocked.
 
 | Outcome | Result |
 |---|---|
-| A resource the workspace does not name | Refused, with the workspace's resource list |
+| A resource neither store names | Refused, with both stores' resource lists |
 | An empty reason | Refused |
-| A resource another session holds | Refused, naming the holder, its plan, the time and the reason |
+| A `lock_take` naming a resource another session holds | Refused, naming every holder, its plan, the time and the reason, and none of the locks is taken |
+| A request that would close a wait cycle | Refused, naming the cycle, and nothing is queued |
 | A release by a session that is neither the holder nor its lowest active ancestor | Refused, naming the holder |
-| A matching shell command while the session does not hold the lock | Refused with the entry's comment, and the holder when another session holds it |
+| A matching shell command while the session does not hold every matched lock | Refused with each entry's comment, the holder when another session holds it, and one call for all matched resources |
 
 ## Reliability
 
-The feed, the links, the holds and the locks live in files under `.opencode/coordinator/`, written whole on every change, so a plugin reload in the middle of a round loses nothing and the pending feed is sent at the next round end. After the coordinator's conversation is compacted, every linked plan sends a `REFRESH` with its whole full plan, its touched-files blocks, its orchestrator's last messages and the armed holds.
+The feed, the links, the holds and a workspace's locks live in files under `.opencode/coordinator/`, written whole on every change, and the machine-wide lock config and its registry live beside the coordinator plugin. A plugin reload in the middle of a round loses nothing, and the pending feed is sent at the next round end. After the coordinator's conversation is compacted, every linked plan sends a `REFRESH` with its whole full plan, its touched-files blocks, its orchestrator's last messages and the armed holds.
 
 A plan whose folder moves to `PLANS/archive/` is unlinked at its worktree's next round end, or when the plugin loads in that worktree, and the coordinator receives `PLAN CLOSED`. `/orchestrators` in the workspace root lists the linked orchestrators with their running state and hold, and unlinks, interrupts or archives one. A plan in an armed pair keeps its link until the pair resolves.

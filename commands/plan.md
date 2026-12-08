@@ -272,12 +272,17 @@ link yourself. Once linked:
   nothing until `RESOLVED` arrives. Then run your acceptance check on the resolution phase file the
   `RESOLVED` message names and continue your loop with it.
 - After a resolution, the held phase is `planned` again; detail it fresh before its implementer.
-- *Shared resources.* Before using a resource the workspace names in `LOCAL/workspace.json`,
-  take it with `lock_take`, and tell children that use it to do the same; release it with
-  `lock_release` as soon as the work that needs it is done. A shell command the workspace declares
-  under `locked_commands` is refused until you hold its resource. Use `lock_request` to queue for a
-  held lock; it transfers to you when released and wakes you with `LOCK GRANTED`. A refused lock
-  names its holder: wait, queue, or carry the work as your own unit and move on.
+- *Shared resources.* Before using a resource the workspace names in `LOCAL/workspace.json`, or the
+  coordinator's machine-wide config names, take it with `lock_take` and a reason, and tell children
+  that use it to do the same. Release it with `lock_release` as soon as the work that needs it is
+  done. `lock_take` takes every named lock or none. A shell command declared under `locked_commands`
+  is refused until you hold every resource it matches. Use `lock_request` to take the free locks and
+  queue for the held ones in one call. A held lock transfers to you when released and wakes you with
+  `LOCK GRANTED`. When you cannot continue without a lock you queued for, call `lock_wait`, which
+  returns when every lock you are queued for is granted. A request that would deadlock is refused
+  with the cycle named: release the lock you hold and request the set together, and you go first in
+  line. A refused lock names its holder: wait, queue, or carry the work as your own unit and move
+  on.
 
 Notification-recovery wakes recover missed completed handoffs. They never poll active children,
 inspect in-progress transcripts, duplicate their work or grant new permissions. Preserve the

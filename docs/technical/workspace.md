@@ -84,7 +84,7 @@ The user runs `/user-test [N|continue|cancel]` from any session in the plan's wo
 | `continue` | Resumes the paused testers and a paused merger, then continues the queue |
 | `cancel` | Interrupts every running or paused tester and the merger, closes their browsers and the run's Chromium, releases the run's locks, deletes the run state and leaves the partial reports in place |
 
-Both A and B run for each story, as two independent detached tester sessions. The pair count only sets how many jobs are in flight. The command reads `LOCAL/user-test.json` for `base_url`, `max_pairs`, `min_free_gib`, `settle_ms` and `locks`, and it always adds `fleet`. Every lock name must be in `workspace.json` `resources`.
+Both A and B run for each story, as two independent detached tester sessions. The pair count only sets how many jobs are in flight. The command reads `LOCAL/user-test.json` for `base_url`, `max_pairs`, `min_free_gib`, `settle_ms` and `locks`, and it always adds `fleet`. Every lock name must be in `workspace.json` `resources` or the coordinator's machine-wide config, and `fleet` must be a workspace resource.
 
 The run takes the names in sorted order under its run identity, writes the run state at `.opencode/coordinator/user-test/<plan>.json`, and works the flat queue of every tester job and the merger job. The state records the starting session in `holder` and the run identity in `run`. The lock records carry the `userTest` run marker, so no session can release them or hand them to another session. Another session may queue, and the run's success, cancel or failure releases them. A job starts `queued`. The scheduler gives a tester job an id and a slot, gives the merger an id only, and marks it `running`.
 
