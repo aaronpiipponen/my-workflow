@@ -25,7 +25,7 @@ file, not a template.
 |---|---|
 | `workflow.toml` | the named permission capabilities a role declares |
 | `models.json` | the model and variant each agent runs on, and each session the workflow opens for `/plan`, `/release`, `/shadow-plan` and the coordinator |
-| `workspace.json` | the integration branch, the documentation root and its private part, how many changed rounds go into one root commit, the shared resources plans lock one at a time, including the `fleet` resource every user test takes, the shell commands each lock guards and how often a holder is reminded, and the shadow implementer's approval words, scratch directory and gated shell commands |
+| `workspace.json` | the integration branch, the documentation root and its private part, how many changed rounds go into one root commit, the shared resources plans lock one at a time, including the `fleet` resource a browser user test takes when its `user-test.json` `locks` names it, the shell commands each lock guards and how often a holder is reminded, and the shadow implementer's approval words, scratch directory and gated shell commands |
 | `user-test.json` | the optional address under test, the tested maximum number of story pairs in flight, the memory floor a tester waits for, the page settle time before a browser action is read back, the complete list of shared resources every user test takes, and the exact CLI commands a tester may run with their timeout |
 | `project.md` | the workspace's own sources of truth, named for every agent |
 | `repo-rules-domain.md` | the workspace's product, hard invariants, code style and named exceptions |

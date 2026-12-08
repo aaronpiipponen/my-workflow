@@ -90,7 +90,7 @@ A run's first browser call starts one headless Chromium, and each tester session
 
 A context opens empty, with no stored page state, and loads `base_url`. Navigation is confined to that origin. Another origin is refused, and a cross-origin document request is blocked. The coordinator closes every context and the Chromium. No tester closes its own. When the run has no `base_url`, the browser tools refuse and the tester uses `tester_cli`.
 
-A tester drives its context with these tools:
+A tester works with these tools:
 
 | Tool | What it does |
 |---|---|

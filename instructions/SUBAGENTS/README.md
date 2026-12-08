@@ -161,8 +161,8 @@ tracked evidence, never bypass the reader boundary.
 - `user-report-merger` - OpenCode-only merger of a finished `/user-test` run, started as a detached
   session by `/user-test`. It writes only the plan's `user-stories/report.md`.
 - `user-tester` - OpenCode-only tester of one story version, started as a detached session by
-  `/user-test`. It acts as the person in the story through the visual browser fleet, writes only
-  its own report and never reads project files.
+  `/user-test`. It acts as the person in the story through the visual browser or the configured CLI
+  commands, writes only its own report and never reads project files.
 
 ### The release
 

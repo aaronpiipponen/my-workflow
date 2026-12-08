@@ -58,7 +58,7 @@ Both halves run in two threads so their sessions start in the same minute. The s
 
 ### The user-test phase
 
-Each of the three seed plans carries a `UT` row after its `Z1` closing survey. The row is `ready` and has no phase file. The seed's `AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds a couple of exact `cargo` commands and no locks, so the run is CLI-only.
+Each of the three seed plans carries a `UT` row after its `Z1` closing survey. The row is `ready` and has no phase file. The seed's `AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds exact `cargo` commands and no locks, so the run is CLI-only.
 
 The driver never starts the suite writer itself and never polls the suite folder. It waits for the writer's session to end and for the orchestrator's turn after it, so the first suite files alone do not start the test. Then it tells the orchestrator that it started the user test and that it must wait for the merged report.
 
