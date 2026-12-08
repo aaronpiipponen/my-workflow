@@ -62,7 +62,9 @@ This page installs the workflow on a machine, sets up a workspace and the workfl
    opencode service restart
    ```
 
-   `opencode api get /api/plugin` lists every plugin the running service loads, and this repository's plugins appear as local entries with their paths. A plugin that fails to load logs its error in the service log.
+   To check the result, run `opencode api get /api/plugin`. It lists every plugin the running service loads, and this repository's plugins appear as local entries with their paths.
+
+   A plugin that fails to load logs its error in the service log.
 
 | Plugin | Configuration |
 |---|---|
