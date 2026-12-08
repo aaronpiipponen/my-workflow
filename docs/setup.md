@@ -33,7 +33,7 @@ This page installs the workflow on a machine, sets up a workspace and the workfl
     Some entries and files change what the script prints or whether it continues:
 
     - An entry that loads the same plugin from another path is kept and printed as `kept`.
-    - An entry whose path does not exist prints `NEEDS` and stops the script before it writes.
+    - An entry whose path does not exist prints `NEEDS`. The script still applies its other pending writes, then exits with status 1 and skips the restart instructions.
     - A missing plugin directory or a global file that is not plain JSON also stops the script before the global write, after the local configuration files and the Playwright note.
 
     The output lists every created file, added entry, added option and kept entry. It writes the global file only when it adds an entry or an option, or removes the stale `skills` entry.
