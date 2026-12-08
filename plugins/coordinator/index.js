@@ -369,9 +369,10 @@ export default {
         }
       }
       if (refused.length) {
-        const names = JSON.stringify(matched.map(({ resource }) => resource))
+        const resources = matched.map(({ resource }) => resource)
         const call = blocked ? "lock_request" : "lock_take"
-        refused.push(`Take every matched lock in one call with ${call} ${names} "<reason>", then run the command again.`)
+        const input = JSON.stringify({ resources, reason: "<reason>" })
+        refused.push(`Take every matched lock in one call with ${call} ${input}, then run the command again.`)
       }
       if (refused.length) throw new Error(refused.join("\n\n"))
     }

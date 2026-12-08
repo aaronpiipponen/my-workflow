@@ -227,11 +227,11 @@ def main(argv):
             print(f"NEEDS    {problem}")
         return 1 if problems else 0
 
-    if dead:
-        return 1
-
     if missing or stale_skills or upgrades:
         write_config(config, GLOBAL_CONFIG, existed)
+
+    if dead:
+        return 1
 
     print()
     print("Restart the OpenCode service to load a changed plugin list:")

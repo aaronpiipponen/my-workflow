@@ -617,6 +617,8 @@ check("lists no locks afterwards", (await a.call("lock_list", {}, "orch-a")) ===
 
 // Locked shell commands and the queue.
 const shell = (sessionID, command) => a.start(sessionID, { command }, "shell")
+// The closing line of a locked-command refusal, which suggests the call that takes the locks.
+const suggestionOf = (text) => text.split("\n\n").at(-1)
 // A command no lock guards skips the ancestor walk and the abandoned-lock cleanup: a lock whose
 // holder session ended stays until a guarded command or a lock tool runs the cleanup.
 session("hold-gone", "plan-c")
@@ -637,14 +639,28 @@ check(
 )
 repoInstance.dispose()
 const refuses = (await shell("orch-a", "deploy-private-instance --now")) ?? ""
-check("refuses a locked command while both locks are free", refuses.includes('lock_take ["private instance","worker"]'))
+const refusedSuggestion = suggestionOf(refuses)
+check(
+  "refuses a locked command while both locks are free",
+  refusedSuggestion.includes("lock_take") && ["private instance", "worker"].every((name) => refusedSuggestion.includes(name)),
+)
 await a.call("lock_take", { resources: ["private instance"], reason: "deploy a" }, "orch-a")
-check("still refuses while one of two matched locks is free", ((await shell("orch-a", "deploy-private-instance")) ?? "").includes('lock_take ["private instance","worker"]'))
+const partialSuggestion = suggestionOf((await shell("orch-a", "deploy-private-instance")) ?? "")
+check(
+  "still refuses while one of two matched locks is free",
+  partialSuggestion.includes("lock_take") && ["private instance", "worker"].every((name) => partialSuggestion.includes(name)),
+)
 await a.call("lock_take", { resources: ["worker"], reason: "deploy a" }, "orch-a")
 check("allows the holder of every matched lock", (await shell("orch-a", "deploy-private-instance")) === null)
 check("allows a child under the holder", (await shell("impl-a", "deploy-private-instance")) === null)
 const heldRefusal = (await shell("orch-b", "deploy-private-instance")) ?? ""
-check("names the holder and the queue command", heldRefusal.includes('lock_request ["private instance","worker"]') && heldRefusal.includes("Held by session orch-a"))
+const heldSuggestion = suggestionOf(heldRefusal)
+check(
+  "names the holder and the queue command",
+  heldSuggestion.includes("lock_request") &&
+    ["private instance", "worker"].every((name) => heldSuggestion.includes(name)) &&
+    heldRefusal.includes("Held by session orch-a"),
+)
 await a.call("lock_request", { resources: ["worker"], reason: "deploy b" }, "orch-b")
 check("queues a request behind the holder", readLocks(workspaceLockStore).find((lock) => lock.resource === "worker")?.waiters.length === 1)
 await a.call("lock_release", { resource: "worker" }, "orch-a")
@@ -687,9 +703,12 @@ sessions.get("hold-archived").time = { archived: 1 }
 await a.call("lock_take", { resources: ["worker"], reason: "deploy a" }, "orch-a")
 check("an archived holder's lock is free to take", (await a.call("lock_list", {}, "orch-a")).includes("worker (workspace): session orch-a"))
 const deadHolderRefusal = (await shell("orch-a", "deploy-private-instance")) ?? ""
+const deadHolderSuggestion = suggestionOf(deadHolderRefusal)
 check(
   "a locked command no longer waits for a dead holder",
-  deadHolderRefusal.includes('lock_take ["private instance","worker"]') && !deadHolderRefusal.includes("Held by"),
+  deadHolderSuggestion.includes("lock_take") &&
+    ["private instance", "worker"].every((name) => deadHolderSuggestion.includes(name)) &&
+    !deadHolderRefusal.includes("Held by"),
 )
 await a.call("lock_release", { resource: "worker" }, "orch-a")
 
