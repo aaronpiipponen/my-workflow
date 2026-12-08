@@ -1,40 +1,18 @@
-// The workspace settings and model tables that the workflow, coordinator and browser plugins read.
+// The workspace settings, the machine-wide lock config and the model tables the plugins read.
 //
 // `LOCAL/workspace.json` supplies the integration branch, the lockable resources and the approval
-// gate; `LOCAL/models.json` supplies the model of each session a plugin opens; `LOCAL/user-test.json`
-// supplies the address, pair limit, memory floor and locks of a user test.
+// gate. The coordinator's global config supplies the machine-wide locks. `LOCAL/models.json`
+// supplies the model of each session a plugin opens. `LOCAL/user-test.json` supplies the address,
+// pair limit, memory floor and locks of a user test.
 
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 /**
- * Read the workspace settings: the integration branch, the lockable resources and their reminder
- * interval, how often the root is committed, and the shadow implementer's approval gate.
+ * Validate the lock settings a workspace's `workspace.json` and the coordinator's global config
+ * share: the resource names, the locked shell commands and the two reminder intervals.
  */
-export function readSettings(root) {
-  const file = path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json")
-  if (!existsSync(file)) throw new Error(`${file} is missing; copy it from setup/local.example/workspace.json`)
-  let settings
-  try {
-    settings = JSON.parse(readFileSync(file, "utf8"))
-  } catch (error) {
-    throw new Error(`${file}: ${error.message}`)
-  }
-  if (typeof settings.integration !== "string" || !settings.integration.trim()) {
-    throw new Error(`${file}: "integration" must name the integration branch`)
-  }
-  for (const key of ["docs_root", "docs_private"]) {
-    if (typeof settings[key] !== "string" || !settings[key].trim() || path.isAbsolute(settings[key])) {
-      throw new Error(`${file}: "${key}" must name a directory relative to the checkout`)
-    }
-    if (settings[key].split(/[\\/]/).includes("..")) {
-      throw new Error(`${file}: "${key}" must not contain a ".." segment`)
-    }
-    settings[key] = settings[key].replace(/\/+$/, "")
-  }
-  if (!settings.docs_private.startsWith(`${settings.docs_root}/`)) {
-    throw new Error(`${file}: "docs_private" must be inside "docs_root"`)
-  }
+function validateLockSettings(file, settings) {
   if (!Array.isArray(settings.resources) || settings.resources.some((name) => typeof name !== "string" || !name.trim())) {
     throw new Error(`${file}: "resources" must be a list of resource names`)
   }
@@ -65,9 +43,6 @@ export function readSettings(root) {
       }
     }
   }
-  if (!Number.isInteger(settings.commit_every_rounds) || settings.commit_every_rounds < 1) {
-    throw new Error(`${file}: "commit_every_rounds" must be a whole number of rounds, 1 or more`)
-  }
   for (const key of ["lock_reminder_minutes", "lock_reminder_short_minutes"]) {
     if (typeof settings[key] !== "number" || !(settings[key] > 0)) {
       throw new Error(`${file}: "${key}" must be a number of minutes above 0`)
@@ -75,6 +50,41 @@ export function readSettings(root) {
   }
   if (settings.lock_reminder_short_minutes >= settings.lock_reminder_minutes) {
     throw new Error(`${file}: "lock_reminder_short_minutes" must be shorter than "lock_reminder_minutes"`)
+  }
+  return settings
+}
+
+/**
+ * Read the workspace settings: the integration branch, the lockable resources and their reminder
+ * interval, how often the root is committed, and the shadow implementer's approval gate.
+ */
+export function readSettings(root) {
+  const file = path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json")
+  if (!existsSync(file)) throw new Error(`${file} is missing; copy it from setup/local.example/workspace.json`)
+  let settings
+  try {
+    settings = JSON.parse(readFileSync(file, "utf8"))
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`)
+  }
+  if (typeof settings.integration !== "string" || !settings.integration.trim()) {
+    throw new Error(`${file}: "integration" must name the integration branch`)
+  }
+  for (const key of ["docs_root", "docs_private"]) {
+    if (typeof settings[key] !== "string" || !settings[key].trim() || path.isAbsolute(settings[key])) {
+      throw new Error(`${file}: "${key}" must name a directory relative to the checkout`)
+    }
+    if (settings[key].split(/[\\/]/).includes("..")) {
+      throw new Error(`${file}: "${key}" must not contain a ".." segment`)
+    }
+    settings[key] = settings[key].replace(/\/+$/, "")
+  }
+  if (!settings.docs_private.startsWith(`${settings.docs_root}/`)) {
+    throw new Error(`${file}: "docs_private" must be inside "docs_root"`)
+  }
+  validateLockSettings(file, settings)
+  if (!Number.isInteger(settings.commit_every_rounds) || settings.commit_every_rounds < 1) {
+    throw new Error(`${file}: "commit_every_rounds" must be a whole number of rounds, 1 or more`)
   }
   const gate = settings.approval_gate
   if (!gate || typeof gate !== "object" || Array.isArray(gate)) {
@@ -98,6 +108,27 @@ export function readSettings(root) {
     }
   }
   return settings
+}
+
+/**
+ * Read the coordinator's machine-wide lock config, which holds the same lock keys as a workspace's
+ * settings. A missing file means the machine names no global resource.
+ */
+export function readLockConfig(file) {
+  if (!existsSync(file)) {
+    // No resource is named, so no machine-wide lock exists and the intervals never apply.
+    return { resources: [], locked_commands: {}, lock_reminder_minutes: 60, lock_reminder_short_minutes: 15 }
+  }
+  let settings
+  try {
+    settings = JSON.parse(readFileSync(file, "utf8"))
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`)
+  }
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new Error(`${file}: must hold "resources", "locked_commands" and the two reminder intervals`)
+  }
+  return validateLockSettings(file, settings)
 }
 
 /** Read the workspace's `LOCAL/models.json`, or fail naming the file. */

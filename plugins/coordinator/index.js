@@ -9,10 +9,13 @@
 // implementer and records the phase on its session. The coordinator arms hold pairs that make
 // `phase_subagent` refuse a held phase, opens a channel through which the leading orchestrator talks to its
 // partner, and the leader closes it when the overlap is settled. Every session may lock the
-// workspace's shared resources. The state lives in `<workspace root>/.opencode/coordinator/`.
+// workspace's shared resources and the machine-wide ones a global config names. Workspace state
+// lives in `<workspace root>/.opencode/coordinator/`. The machine-wide lock config and its registry
+// live in the global config's directory.
 
 import { existsSync } from "node:fs"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 
 import { closeRunBrowser, closeTesterBrowser } from "../shared/browser-close.js"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
@@ -37,7 +40,17 @@ import {
   sidesOf,
 } from "./holds.js"
 import { readInbox, writeInbox } from "./inbox.js"
-import { describeLocks, isUserTestLock, readLocks, releaseLock, requestLock, takeLock } from "./locks.js"
+import {
+  describeLocks,
+  isUserTestLock,
+  lockOwner,
+  readLocks,
+  releaseLock,
+  requestLocks,
+  resolveStore,
+  stores,
+  takeLocks,
+} from "./locks.js"
 import { phaseStatuses, planDir } from "./plans.js"
 import { LockReminders, lowestActiveAncestor, REMINDER_CHECK_MS } from "./reminders.js"
 import { Coordinator } from "./rpc.js"
@@ -58,6 +71,8 @@ import {
 const SUBAGENT_TOOLS = new Set(["subagent", "subagent_foreground"])
 const PHASE_TOOL = "phase_subagent"
 const COORDINATOR_AGENT = "coordinator"
+// The plugin directory holds the coordinator's machine-wide lock config and its registry.
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROUND_ENDS = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"]
 const FEED_EVENTS = ["session.created", "session.text.ended", "session.compaction.ended", ...ROUND_ENDS]
 // How many of an orchestrator's latest user and assistant messages a refresh after compaction sends.
@@ -92,6 +107,9 @@ export default {
     const location = ctx.location?.directory ?? ""
     const locationRoot = location ? rootOf(location) : null
     const locationPlan = locationRoot ? planOf(location) : null
+    // The machine-wide lock config every registered workspace respects, and its registry beside it.
+    const globalConfig = ctx.options?.config ?? path.join(PLUGIN_DIR, "config.json")
+    const lockStores = (root) => stores(root, globalConfig)
 
     const info = (sessionID) => ctx.session.get({ sessionID })
     const workspaceOf = async (sessionID) => {
@@ -226,22 +244,25 @@ export default {
       tell(lock.holder, `LOCK GRANTED: "${lock.resource}" is yours now (since ${lock.since}: ${lock.reason}). Release it with lock_release when done.`)
 
     // Release every lock whose holder session is gone, handing it to the first live waiter, before
-    // any lock is read, so an abandoned lock never blocks the workspace.
-    const releaseAbandoned = async (root) => {
-      for (const held of readLocks(root)) {
-        // A user test owns its locks under the run id, which is no session; only its own success or
-        // cancel path releases them.
-        if (isUserTestLock(held)) continue
-        if (!(await gone(held.holder))) continue
-        const waiters = await liveWaiters(held)
-        const next = waiters.shift() ?? null
-        const { granted } = releaseLock(root, { resource: held.resource, caller: held.holder, next, waiters })
-        if (granted) await grant(granted)
+    // any lock is read, so an abandoned lock never blocks its store.
+    const releaseAbandoned = async (storage) => {
+      for (const store of [storage.workspace, storage.global]) {
+        for (const held of readLocks(store)) {
+          // A user test owns its locks under the run id, which is no session. Only its own success or
+          // cancel path releases them.
+          if (isUserTestLock(held)) continue
+          if (!(await gone(held.holder))) continue
+          const waiters = await liveWaiters(held)
+          const next = waiters.shift() ?? null
+          const { granted } = releaseLock(store, { resource: held.resource, caller: held.holder, next, waiters })
+          if (granted) await grant(granted)
+        }
       }
     }
 
-    // A shell command whose pattern a workspace locks is refused until the session, or one of its
-    // ancestors, holds the lock. The two comments in the workspace settings are the refusal text.
+    // A shell command whose pattern a workspace or the machine-wide config locks is refused until
+    // the session, or one of its ancestors, holds the lock. The two comments in the config that
+    // names the resource are the refusal text.
     const refusedShell = async (event) => {
       const command = event.input?.command
       if (typeof command !== "string" || !command.trim()) return
@@ -252,28 +273,39 @@ export default {
       if (!root) return
       // A checkout of the workflow repository itself has an instruction tree but is no workspace.
       if (!existsSync(path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"))) return
-      const locked = readSettings(root).locked_commands ?? {}
-      // Only a command a lock guards pays for the ancestor walk and the abandoned-lock cleanup.
-      const matched = Object.entries(locked).filter(([, entry]) =>
-        entry.shell.some((pattern) => new RegExp(pattern).test(command)),
-      )
+      const storage = lockStores(root)
+      const matched = []
+      for (const store of [storage.workspace, storage.global]) {
+        for (const [resource, entry] of Object.entries(store.settings.locked_commands ?? {})) {
+          if (entry.shell.some((pattern) => new RegExp(pattern).test(command))) matched.push({ resource, entry })
+        }
+      }
       if (!matched.length) return
       const ancestors = []
       for (let parent = session?.parentID; parent; parent = (await info(parent))?.parentID) ancestors.push(parent)
-      await releaseAbandoned(root)
-      const locks = readLocks(root)
+      await releaseAbandoned(storage)
+      const locks = new Map()
+      for (const store of [storage.workspace, storage.global]) {
+        for (const lock of readLocks(store)) locks.set(lock.resource, lock)
+      }
       const refused = []
-      for (const [resource, entry] of matched) {
-        const held = locks.find((lock) => lock.resource === resource)
+      let blocked = false
+      for (const { resource, entry } of matched) {
+        const held = locks.get(resource)
         if (held && (held.holder === event.sessionID || ancestors.includes(held.holder))) continue
         if (held) {
-          const owner = held.userTest ? `user test ${held.userTest}` : `session ${held.holder}`
+          blocked = true
           refused.push(
-            `LOCK REQUIRED: "${resource}"\n${entry.comment_held}\nHeld by ${owner} (plan ${held.plan ?? "none"}) since ${held.since}: ${held.reason}.`,
+            `LOCK REQUIRED: "${resource}"\n${entry.comment_held}\nHeld by ${lockOwner(held)} (plan ${held.plan ?? "none"}) since ${held.since}: ${held.reason}.`,
           )
         } else {
           refused.push(`LOCK REQUIRED: "${resource}"\n${entry.comment_free}`)
         }
+      }
+      if (refused.length) {
+        const names = JSON.stringify(matched.map(({ resource }) => resource))
+        const call = blocked ? "lock_request" : "lock_take"
+        refused.push(`Take every matched lock in one call with ${call} ${names} "<reason>", then run the command again.`)
       }
       if (refused.length) throw new Error(refused.join("\n\n"))
     }
@@ -384,9 +416,8 @@ export default {
     let reminderTimer = null
     if (locationRoot) {
       const reminders = new LockReminders({
-        root: locationRoot,
+        stores: () => Object.values(lockStores(locationRoot)),
         location,
-        settings: () => readSettings(locationRoot),
         existing,
         liveWaiters,
         note,
@@ -613,35 +644,33 @@ export default {
     // A user test takes the run's locks, starts detached tester sessions, waits for them and has the
     // report merged. The state lives per plan worktree, so `continue` and `cancel` find the run.
     const releaseRunLocks = async (root, holder, resources) => {
+      const storage = lockStores(root)
       for (const resource of [...resources].reverse()) {
-        const held = readLocks(root).find((lock) => lock.resource === resource)
-        if (!held || held.holder !== holder) continue
+        const store = [storage.workspace, storage.global].find((candidate) =>
+          readLocks(candidate).some((lock) => lock.resource === resource && lock.holder === holder),
+        )
+        if (!store) continue
+        const held = readLocks(store).find((lock) => lock.resource === resource)
         const waiters = await liveWaiters(held)
         const next = waiters.shift() ?? null
-        const { granted } = releaseLock(root, { resource, caller: holder, next, waiters })
+        const { granted } = releaseLock(store, { resource, caller: holder, next, waiters })
         if (granted) await grant(granted)
       }
     }
-    // Take every named lock in sorted order under the run's identity. The run owns them, so no
-    // session can release or transfer them.
+    // Take every named lock in sorted order under the run's identity, from the store that names it.
+    // The run owns them, so no session can release or transfer them.
     const takeRunLocks = async (root, { names, plan, run }) => {
-      const { resources } = readSettings(root)
-      for (const resource of names) {
-        if (!resources.includes(resource)) {
-          throw new Error(`"${resource}" from LOCAL/user-test.json is not in workspace.json "resources"`)
+      const storage = lockStores(root)
+      const entries = [...new Set(names)].sort().map((resource) => {
+        if (!storage.workspace.settings.resources.includes(resource) && !storage.global.settings.resources.includes(resource)) {
+          throw new Error(`"${resource}" from LOCAL/user-test.json is named by neither the workspace settings nor the machine-wide lock config`)
         }
+        return { store: resolveStore(resource, storage), resource }
+      })
+      if (entries.find((entry) => entry.resource === "fleet")?.store !== storage.workspace) {
+        throw new Error('"fleet" from LOCAL/user-test.json must be a resource of the workspace, not of the machine-wide config')
       }
-      const taken = []
-      try {
-        for (const resource of [...new Set(names)].sort()) {
-          takeLock(root, { resource, holder: run, plan, reason: `user test ${run}`, userTest: run })
-          taken.push(resource)
-        }
-      } catch (error) {
-        await releaseRunLocks(root, run, taken)
-        throw error
-      }
-      return taken
+      return takeLocks(entries, { holder: run, plan, reason: `user test ${run}`, userTest: run }).map((entry) => entry.resource)
     }
     const testerPrompt = (story, suffix, reportPath, config, plan) => {
       const lines = [
@@ -1391,51 +1420,67 @@ export default {
       editor.add(
         tool(
           "lock_take",
-          "Lock one of the workspace's shared resources before using it. Fails, naming the holder, when another session holds it; then queue with lock_request or wait.",
+          "Lock one or more shared resources before using them. Takes all of them or none: when another session holds any listed resource it takes none and names every holder; then queue with lock_request or wait.",
           {
-            resource: { type: "string", description: "Resource name from the workspace settings." },
-            reason: { type: "string", description: "What the lock is for." },
+            resources: {
+              type: "array",
+              items: { type: "string" },
+              minItems: 1,
+              description: "Resource names, from the workspace settings or the machine-wide lock config.",
+            },
+            reason: { type: "string", description: "What the locks are for." },
           },
-          async ({ resource, reason }, sessionID) => {
+          async ({ resources, reason }, sessionID) => {
             const { root, plan, session } = await workspaceOf(sessionID)
             const ancestors = []
             for (let parent = session?.parentID; parent; parent = (await info(parent))?.parentID) ancestors.push(parent)
-            await releaseAbandoned(root)
-            const lock = takeLock(root, { resource, holder: sessionID, ancestors, plan, reason })
-            if (lock.holder !== sessionID) {
-              return `Granted: you may use "${lock.resource}" now, under the lock your parent session ${lock.holder} holds. That session releases it.`
-            }
-            return `Locked "${lock.resource}" since ${lock.since}. Release it with lock_release when done.`
+            const storage = lockStores(root)
+            await releaseAbandoned(storage)
+            const entries = [...new Set(resources)].map((resource) => ({ store: resolveStore(resource, storage), resource }))
+            const results = takeLocks(entries, { holder: sessionID, ancestors, plan, reason })
+            return results
+              .map(({ resource, lock, inherited }) =>
+                inherited
+                  ? `Granted: you may use "${resource}" now, under the lock your parent session ${lock.holder} holds. That session releases it.`
+                  : `Locked "${resource}" since ${lock.since}. Release it with lock_release when done.`,
+              )
+              .join("\n")
           },
         ),
       )
       editor.add(
         tool(
           "lock_request",
-          "Take a shared resource, or queue for it when another session holds it. The lock transfers to the first waiting session when it is released, and that session is woken with LOCK GRANTED.",
+          "Take one or more shared resources, or queue for each held one, in one call. A free lock is taken at once; a held one queues behind its holder. The lock transfers to the first waiting session when it is released, and that session is woken with LOCK GRANTED.",
           {
-            resource: { type: "string", description: "Resource name from the workspace settings." },
-            reason: { type: "string", description: "What the lock is for." },
+            resources: {
+              type: "array",
+              items: { type: "string" },
+              minItems: 1,
+              description: "Resource names, from the workspace settings or the machine-wide lock config.",
+            },
+            reason: { type: "string", description: "What the locks are for." },
           },
-          async ({ resource, reason }, sessionID) => {
+          async ({ resources, reason }, sessionID) => {
             const { root, plan, session } = await workspaceOf(sessionID)
             const ancestors = []
             for (let parent = session?.parentID; parent; parent = (await info(parent))?.parentID) ancestors.push(parent)
-            await releaseAbandoned(root)
-            const result = requestLock(root, { resource, holder: sessionID, ancestors, plan, reason })
-            if (result.kind === "taken") {
-              return `Locked "${result.lock.resource}" since ${result.lock.since}. Release it with lock_release when done.`
-            }
-            if (result.kind === "held") {
-              if (result.lock.holder === sessionID) return `You already hold "${result.lock.resource}" since ${result.lock.since}.`
-              return `Granted: you may use "${result.lock.resource}" now, under the lock your parent session ${result.lock.holder} holds. That session releases it.`
-            }
-            const holder = result.lock
-            const owner = holder.userTest ? `user test ${holder.userTest}` : `session ${holder.holder}`
-            return (
-              `Queued for "${resource}" behind ${owner} (plan ${holder.plan ?? "none"}) since ${holder.since}: ${holder.reason}. ` +
-              `You are position ${result.position}; you will be woken with LOCK GRANTED when it is released.`
-            )
+            const storage = lockStores(root)
+            await releaseAbandoned(storage)
+            const entries = [...new Set(resources)].map((resource) => ({ store: resolveStore(resource, storage), resource }))
+            return requestLocks(entries, { holder: sessionID, ancestors, plan, reason })
+              .map(({ resource, kind, lock, position }) => {
+                if (kind === "taken") return `Locked "${resource}" since ${lock.since}. Release it with lock_release when done.`
+                if (kind === "held") {
+                  if (lock.holder === sessionID) return `You already hold "${resource}" since ${lock.since}.`
+                  return `Granted: you may use "${resource}" now, under the lock your parent session ${lock.holder} holds. That session releases it.`
+                }
+                return (
+                  `Queued for "${resource}" behind ${lockOwner(lock)} (plan ${lock.plan ?? "none"}) since ${lock.since}: ${lock.reason}. ` +
+                  `You are position ${position}; you will be woken with LOCK GRANTED when it is released.`
+                )
+              })
+              .join("\n")
           },
         ),
       )
@@ -1446,8 +1491,11 @@ export default {
           { resource: { type: "string", description: "Resource name." } },
           async ({ resource }, sessionID) => {
             const { root } = await workspaceOf(sessionID)
-            await releaseAbandoned(root)
-            const held = readLocks(root).find((lock) => lock.resource === resource)
+            const storage = lockStores(root)
+            await releaseAbandoned(storage)
+            const store = [storage.workspace, storage.global].find((candidate) => readLocks(candidate).some((lock) => lock.resource === resource))
+            if (!store) throw new Error(`"${resource}" is not locked`)
+            const held = readLocks(store).find((lock) => lock.resource === resource)
             if (isUserTestLock(held)) {
               throw new Error(`"${resource}" belongs to user test ${held.userTest}; only the run's success or cancel releases it`)
             }
@@ -1470,7 +1518,7 @@ export default {
             }
             const waiters = held ? await liveWaiters(held) : []
             const next = waiters.shift() ?? null
-            const { granted } = releaseLock(root, { resource, caller: sessionID, byAncestor, next, waiters })
+            const { granted } = releaseLock(store, { resource, caller: sessionID, byAncestor, next, waiters })
             if (!granted) return `Released "${resource}".`
             await grant(granted)
             return `Released "${resource}"; granted to session ${granted.holder}.`
@@ -1478,10 +1526,14 @@ export default {
         ),
       )
       editor.add(
-        tool("lock_list", "List the workspace's resource locks.", {}, async (_input, sessionID) => {
+        tool("lock_list", "List the workspace's and the machine-wide resource locks.", {}, async (_input, sessionID) => {
           const { root } = await workspaceOf(sessionID)
-          await releaseAbandoned(root)
-          return describeLocks(readLocks(root))
+          const storage = lockStores(root)
+          await releaseAbandoned(storage)
+          return describeLocks([
+            ...readLocks(storage.workspace).map((lock) => ({ scope: "workspace", lock })),
+            ...readLocks(storage.global).map((lock) => ({ scope: "global", lock })),
+          ])
         }),
       )
     })

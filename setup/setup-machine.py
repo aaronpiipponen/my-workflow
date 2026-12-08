@@ -60,6 +60,9 @@ PLUGINS = {
     },
     "coordinator": {
         "path": ROOT / "plugins" / "coordinator",
+        "option": "config",
+        "config": ROOT / "plugins" / "coordinator" / "config.json",
+        "example": ROOT / "plugins" / "coordinator" / "config.example.json",
     },
     "browser": {
         "path": ROOT / "plugins" / "browser",

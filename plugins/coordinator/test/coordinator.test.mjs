@@ -8,7 +8,7 @@ import { registerBrowserCloser, registerRunCloser } from "../../shared/browser-c
 import plugin from "../index.js"
 import { holdsFile, readHolds } from "../holds.js"
 import { readInbox } from "../inbox.js"
-import { readLocks, releaseLock, takeLock } from "../locks.js"
+import { readLocks, releaseLock, takeLock, workspaceStore } from "../locks.js"
 import { LockReminders } from "../reminders.js"
 import { Coordinator } from "../rpc.js"
 import { readLinks } from "../state.js"
@@ -23,6 +23,24 @@ const write = (relative, text) => {
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, text)
 }
+// The machine-wide lock config each instance reads. A temporary file keeps the suite off the
+// machine's own config and its registry, and one resource proves a lock crosses workspaces.
+const globalConfig = path.join(mkdtempSync(path.join(tmpdir(), "coord-global-")), "config.json")
+writeFileSync(
+  globalConfig,
+  JSON.stringify({
+    resources: ["machine"],
+    locked_commands: {
+      machine: {
+        comment_free: 'The machine lock is free. Take it with lock_take ["machine"] "<reason>", then run the command again.',
+        comment_held: 'The machine lock is held by another session. Queue with lock_request ["machine"] "<reason>".',
+        shell: ["machine-deploy"],
+      },
+    },
+    lock_reminder_minutes: 60,
+    lock_reminder_short_minutes: 15,
+  }),
+)
 // A full plan with a phase status table of [phase id, status] rows.
 const plan = (name, rows) =>
   write(
@@ -74,6 +92,8 @@ write(
   "AGENT-INSTRUCTIONS/LOCAL/user-test.json",
   JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: 0.0001, locks: ["site"] }),
 )
+// The workspace lock store the direct fixtures below read and write.
+const workspaceLockStore = workspaceStore(root)
 for (const [story, a, b] of [
   ["search/find-course", "Goal: find a course by name.", "Run search ai and expect a result."],
   ["search/find-teacher", "Goal: find a teacher by name.", "Run search teacher and expect a result."],
@@ -98,6 +118,23 @@ const directories = { "plan-a": worktree("plan-a"), "plan-b": worktree("plan-b")
 const workflowCheckout = mkdtempSync(path.join(tmpdir(), "workflow-checkout-"))
 mkdirSync(path.join(workflowCheckout, "instructions"))
 directories.repo = workflowCheckout
+// A second workspace, so a machine-wide lock visibly crosses workspace boundaries.
+const otherRoot = mkdtempSync(path.join(tmpdir(), "coord-other-"))
+mkdirSync(path.join(otherRoot, "AGENT-INSTRUCTIONS", "LOCAL"), { recursive: true })
+writeFileSync(
+  path.join(otherRoot, "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"),
+  JSON.stringify({
+    integration: "main",
+    docs_root: "docs",
+    docs_private: "docs/private",
+    commit_every_rounds: 1,
+    resources: [],
+    lock_reminder_minutes: 60,
+    lock_reminder_short_minutes: 15,
+    approval_gate: { words: ["go"], scratch: "/tmp/scratch", shell: [] },
+  }),
+)
+directories.other = otherRoot
 
 const stream = eventStream()
 const emit = stream.emit
@@ -198,9 +235,10 @@ const rpc = rpcCapture()
 const emitted = rpc.captured.events
 const session = (id, where, extra = {}) => sessions.set(id, { id, agent: "build", location: { directory: directories[where] }, ...extra })
 
-const setup = async (where) => {
+const setup = async (where, options = { config: globalConfig }) => {
   const mock = mockContext({
     directory: directories[where],
+    options,
     event: stream,
     rpc,
     sessions: store,
@@ -472,13 +510,13 @@ await a.call("hold_release", { pair: "plan-a-A3.2.1+plan-b-B1" }, coordinator)
 
 // Locks.
 session("impl-a", "plan-a", { parentID: "orch-a", agent: "phase-implementer" })
-check("refuses a resource the workspace does not name", (await a.call("lock_take", { resource: "gpu", reason: "x" }, "impl-a")).startsWith("ERROR"))
-await a.call("lock_take", { resource: "private instance", reason: "deploy A3" }, "impl-a")
-check("takes a free resource", (await a.call("lock_list", {}, "impl-a")).includes("private instance: session impl-a"))
+check("refuses a resource the workspace does not name", (await a.call("lock_take", { resources: ["gpu"], reason: "x" }, "impl-a")).startsWith("ERROR"))
+await a.call("lock_take", { resources: ["private instance"], reason: "deploy A3" }, "impl-a")
+check("takes a free resource", (await a.call("lock_list", {}, "impl-a")).includes("private instance (workspace): session impl-a"))
 session("impl-a-child", "plan-a", { parentID: "impl-a", agent: "ops-scout" })
-await a.call("lock_take", { resource: "private instance", reason: "check" }, "impl-a-child")
-check("a child works under its parent's lock", (await a.call("lock_list", {}, "impl-a-child")).includes("private instance: session impl-a"))
-check("refuses a held resource", (await b.call("lock_take", { resource: "private instance", reason: "deploy B1" }, "orch-b")).startsWith("ERROR"))
+await a.call("lock_take", { resources: ["private instance"], reason: "check" }, "impl-a-child")
+check("a child works under its parent's lock", (await a.call("lock_list", {}, "impl-a-child")).includes("private instance (workspace): session impl-a"))
+check("refuses a held resource", (await b.call("lock_take", { resources: ["private instance"], reason: "deploy B1" }, "orch-b")).startsWith("ERROR"))
 const reminders = () => notes.filter((entry) => entry.text.startsWith("LOCK REMINDER"))
 const beforeRounds = reminders().length
 emit({ type: "session.execution.succeeded", data: { sessionID: "impl-a" } })
@@ -488,14 +526,13 @@ check("a round end sends no lock reminder", reminders().length === beforeRounds)
 session("top-a", "plan-a")
 sessions.get("orch-a").parentID = "top-a"
 const reminderEngine = new LockReminders({
-  root,
+  stores: () => [workspaceLockStore],
   location: directories["plan-a"],
-  settings: () => ({ lock_reminder_minutes: 60, lock_reminder_short_minutes: 15 }),
   existing: async (sessionID) => sessions.get(sessionID) ?? null,
   liveWaiters: async (lock) => (lock.waiters ?? []).filter((waiter) => sessions.has(waiter.holder)),
   note: async (sessionID, text) => notes.push({ sessionID, text, description: `coordinator: ${text.split("\n")[0]}` }),
 })
-const held = () => readLocks(root).find((lock) => lock.resource === "private instance")
+const held = () => readLocks(workspaceLockStore).find((lock) => lock.resource === "private instance")
 const lockBase = new Date(held().since)
 const lockAt = (minutes) => new Date(lockBase.getTime() + minutes * 60_000)
 sessions.get("orch-a").time = { busy: lockBase.getTime() + 1, idle: lockBase.getTime() }
@@ -538,14 +575,14 @@ check(
   reminders().some((entry) => entry.sessionID === "top-a" && entry.text.includes("impl-a")),
 )
 
-await b.call("lock_request", { resource: "private instance", reason: "wait for the holder" }, "orch-b")
+await b.call("lock_request", { resources: ["private instance"], reason: "wait for the holder" }, "orch-b")
 await reminderEngine.tick(lockAt(61 + 17))
 check(
   "a queued waiter brings the holder's short-interval reminder",
   reminders().some((entry) => entry.sessionID === "impl-a" && entry.text.includes("queued")),
 )
 
-const userTest = takeLock(root, { resource: "worker", holder: "ut-run", plan: "plan-a", reason: "user test", userTest: "ut-run", now: lockBase })
+const userTest = takeLock(workspaceLockStore, { resource: "worker", holder: "ut-run", plan: "plan-a", reason: "user test", userTest: "ut-run", now: lockBase })
 const userTestRefusal = (await a.start("orch-a", { command: "deploy-private-instance" }, "shell")) ?? ""
 check("a user-test lock is named as a user test", userTestRefusal.includes("Held by user test ut-run"))
 await reminderEngine.tick(lockAt(1000))
@@ -553,7 +590,7 @@ check(
   "a user-test lock sends no reminder",
   !reminders().some((entry) => entry.text.includes("worker") || entry.text.includes("ut-run")),
 )
-releaseLock(root, { resource: userTest.resource, caller: "ut-run" })
+releaseLock(workspaceLockStore, { resource: userTest.resource, caller: "ut-run" })
 
 check("a session that is not an ancestor cannot release", (await b.call("lock_release", { resource: "private instance" }, "orch-b")).startsWith("ERROR"))
 const beforeGrant = held()
@@ -567,7 +604,7 @@ check(
     Date.parse(afterGrant.holderSince) >= Date.parse(beforeGrant.since),
 )
 await b.call("lock_release", { resource: "private instance" }, "orch-b")
-check("the granted waiter releases it", !readLocks(root).some((lock) => lock.resource === "private instance"))
+check("the granted waiter releases it", !readLocks(workspaceLockStore).some((lock) => lock.resource === "private instance"))
 check("lists no locks afterwards", (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
 
 // Locked shell commands and the queue.
@@ -575,14 +612,14 @@ const shell = (sessionID, command) => a.start(sessionID, { command }, "shell")
 // A command no lock guards skips the ancestor walk and the abandoned-lock cleanup: a lock whose
 // holder session ended stays until a guarded command or a lock tool runs the cleanup.
 session("hold-gone", "plan-c")
-await a.call("lock_take", { resource: "worker", reason: "left behind" }, "hold-gone")
+await a.call("lock_take", { resources: ["worker"], reason: "left behind" }, "hold-gone")
 sessions.delete("hold-gone")
 const unguarded = await shell("orch-a", "echo hello")
-const keptAfterUnguarded = readLocks(root).some((lock) => lock.resource === "worker" && lock.holder === "hold-gone")
+const keptAfterUnguarded = readLocks(workspaceLockStore).some((lock) => lock.resource === "worker" && lock.holder === "hold-gone")
 await a.call("lock_list", {}, "orch-a")
 check(
   "a shell command that matches no locked pattern runs no abandoned-lock cleanup",
-  unguarded === null && keptAfterUnguarded && !readLocks(root).some((lock) => lock.resource === "worker"),
+  unguarded === null && keptAfterUnguarded && !readLocks(workspaceLockStore).some((lock) => lock.resource === "worker"),
 )
 session("repo-a", "repo")
 const repoInstance = await setup("repo")
@@ -592,57 +629,99 @@ check(
 )
 repoInstance.dispose()
 const refuses = (await shell("orch-a", "deploy-private-instance --now")) ?? ""
-check("refuses a locked command while both locks are free", refuses.includes('lock_take "private instance"') && refuses.includes('lock_take "worker"'))
-await a.call("lock_take", { resource: "private instance", reason: "deploy a" }, "orch-a")
-check("still refuses while one of two matched locks is free", ((await shell("orch-a", "deploy-private-instance")) ?? "").includes('lock_take "worker"'))
-await a.call("lock_take", { resource: "worker", reason: "deploy a" }, "orch-a")
+check("refuses a locked command while both locks are free", refuses.includes('lock_take ["private instance","worker"]'))
+await a.call("lock_take", { resources: ["private instance"], reason: "deploy a" }, "orch-a")
+check("still refuses while one of two matched locks is free", ((await shell("orch-a", "deploy-private-instance")) ?? "").includes('lock_take ["private instance","worker"]'))
+await a.call("lock_take", { resources: ["worker"], reason: "deploy a" }, "orch-a")
 check("allows the holder of every matched lock", (await shell("orch-a", "deploy-private-instance")) === null)
 check("allows a child under the holder", (await shell("impl-a", "deploy-private-instance")) === null)
 const heldRefusal = (await shell("orch-b", "deploy-private-instance")) ?? ""
-check("names the holder and the queue command", heldRefusal.includes('lock_request "private instance"') && heldRefusal.includes("Held by session orch-a"))
-await a.call("lock_request", { resource: "worker", reason: "deploy b" }, "orch-b")
-check("queues a request behind the holder", readLocks(root).find((lock) => lock.resource === "worker")?.waiters.length === 1)
+check("names the holder and the queue command", heldRefusal.includes('lock_request ["private instance","worker"]') && heldRefusal.includes("Held by session orch-a"))
+await a.call("lock_request", { resources: ["worker"], reason: "deploy b" }, "orch-b")
+check("queues a request behind the holder", readLocks(workspaceLockStore).find((lock) => lock.resource === "worker")?.waiters.length === 1)
 await a.call("lock_release", { resource: "worker" }, "orch-a")
 check(
   "transfers the lock and wakes the waiter",
   prompts.at(-1).sessionID === "orch-b" &&
     prompts.at(-1).text.startsWith("LOCK GRANTED") &&
-    readLocks(root).find((lock) => lock.resource === "worker")?.holder === "orch-b",
+    readLocks(workspaceLockStore).find((lock) => lock.resource === "worker")?.holder === "orch-b",
 )
-check("the granted session owns the lock", (await a.call("lock_list", {}, "orch-b")).includes("worker: session orch-b"))
+check("the granted session owns the lock", (await a.call("lock_list", {}, "orch-b")).includes("worker (workspace): session orch-b"))
 await a.call("lock_release", { resource: "private instance" }, "orch-a")
-await a.call("lock_request", { resource: "private instance", reason: "deploy b" }, "orch-b")
+await a.call("lock_request", { resources: ["private instance"], reason: "deploy b" }, "orch-b")
 check("the granted session runs the command once it holds every match", (await shell("orch-b", "deploy-private-instance")) === null)
 await a.call("lock_release", { resource: "worker" }, "orch-b")
 await a.call("lock_release", { resource: "private instance" }, "orch-b")
 
 // A waiter whose session ended is dropped when the lock is released.
 session("wait-dead", "plan-c")
-await a.call("lock_take", { resource: "worker", reason: "deploy a" }, "orch-a")
+await a.call("lock_take", { resources: ["worker"], reason: "deploy a" }, "orch-a")
 check(
   "queues a second waiter",
-  !(await a.call("lock_request", { resource: "worker", reason: "deploy c" }, "wait-dead")).startsWith("ERROR") &&
-    readLocks(root).find((lock) => lock.resource === "worker")?.waiters.length === 1,
+  !(await a.call("lock_request", { resources: ["worker"], reason: "deploy c" }, "wait-dead")).startsWith("ERROR") &&
+    readLocks(workspaceLockStore).find((lock) => lock.resource === "worker")?.waiters.length === 1,
 )
 sessions.delete("wait-dead")
 await a.call("lock_release", { resource: "worker" }, "orch-a")
-check("drops a waiter whose session ended", !readLocks(root).some((lock) => lock.resource === "worker"))
+check("drops a waiter whose session ended", !readLocks(workspaceLockStore).some((lock) => lock.resource === "worker"))
 check("no lock remains after the dead waiter is dropped", (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.")
 
 // A lock whose holder session ended is released, to the first live waiter if any.
 session("hold-dead", "plan-c")
-await a.call("lock_take", { resource: "worker", reason: "deploy c" }, "hold-dead")
-await a.call("lock_request", { resource: "worker", reason: "deploy b" }, "orch-b")
+await a.call("lock_take", { resources: ["worker"], reason: "deploy c" }, "hold-dead")
+await a.call("lock_request", { resources: ["worker"], reason: "deploy b" }, "orch-b")
 sessions.delete("hold-dead")
-check("grants a dead holder's lock to the first waiter", (await a.call("lock_list", {}, "orch-a")).includes("worker: session orch-b") && prompts.at(-1).sessionID === "orch-b")
+check("grants a dead holder's lock to the first waiter", (await a.call("lock_list", {}, "orch-a")).includes("worker (workspace): session orch-b") && prompts.at(-1).sessionID === "orch-b")
 await a.call("lock_release", { resource: "worker" }, "orch-b")
 session("hold-archived", "plan-c")
-await a.call("lock_take", { resource: "worker", reason: "deploy c" }, "hold-archived")
+await a.call("lock_take", { resources: ["worker"], reason: "deploy c" }, "hold-archived")
 sessions.get("hold-archived").time = { archived: 1 }
-await a.call("lock_take", { resource: "worker", reason: "deploy a" }, "orch-a")
-check("an archived holder's lock is free to take", (await a.call("lock_list", {}, "orch-a")).includes("worker: session orch-a"))
-check("a locked command no longer waits for a dead holder", ((await shell("orch-a", "deploy-private-instance")) ?? "").includes('lock_take "private instance"') && !((await shell("orch-a", "deploy-private-instance")) ?? "").includes("worker"))
+await a.call("lock_take", { resources: ["worker"], reason: "deploy a" }, "orch-a")
+check("an archived holder's lock is free to take", (await a.call("lock_list", {}, "orch-a")).includes("worker (workspace): session orch-a"))
+const deadHolderRefusal = (await shell("orch-a", "deploy-private-instance")) ?? ""
+check(
+  "a locked command no longer waits for a dead holder",
+  deadHolderRefusal.includes('lock_take ["private instance","worker"]') && !deadHolderRefusal.includes("Held by"),
+)
 await a.call("lock_release", { resource: "worker" }, "orch-a")
+
+// A machine-wide lock crosses workspaces: one session's global lock refuses its locked command in
+// another workspace, and lock_list marks it global.
+session("global-holder", "plan-a")
+session("other-a", "other")
+await a.call("lock_take", { resources: ["machine"], reason: "run the shared machine" }, "global-holder")
+const machineRefusal = (await a.start("other-a", { command: "machine-deploy" }, "shell")) ?? ""
+check(
+  "a global lock refuses its locked command in another workspace's session and shows as global",
+  machineRefusal.includes("Held by session global-holder") &&
+    ((await a.call("lock_list", {}, "other-a")).includes("machine (global): session global-holder")),
+)
+await a.call("lock_release", { resource: "machine" }, "global-holder")
+
+// A multi-lock take is all or nothing: one held resource refuses the call and takes nothing else.
+session("take-holder", "plan-c")
+await a.call("lock_take", { resources: ["worker"], reason: "keep worker" }, "take-holder")
+const takeBoth = await a.call("lock_take", { resources: ["site", "worker"], reason: "deploy both" }, "orch-a")
+const afterTakeBoth = await a.call("lock_list", {}, "orch-a")
+check(
+  "a multi-lock take of a free and a held resource takes neither and names the holder",
+  takeBoth.startsWith("ERROR") && takeBoth.includes("session take-holder") && !afterTakeBoth.includes("site"),
+)
+await a.call("lock_release", { resource: "worker" }, "take-holder")
+
+// A resource the machine and a workspace both name is an error naming both configuration files.
+const collisionConfig = path.join(path.dirname(globalConfig), "collision.json")
+writeFileSync(
+  collisionConfig,
+  JSON.stringify({ resources: ["site"], locked_commands: {}, lock_reminder_minutes: 60, lock_reminder_short_minutes: 15 }),
+)
+const collided = await setup("plan-a", { config: collisionConfig })
+const collision = await collided.call("lock_list", {}, "orch-a")
+check(
+  "a resource named by both the machine config and a workspace is an error naming both files",
+  collision.startsWith("ERROR") && collision.includes("workspace.json") && collision.includes("collision.json"),
+)
+collided.dispose()
 
 // The user test: one flat queue, independent A and B jobs, the error pause, continue, cancel and
 // the manual close. The command reports through a toast and never writes a conversation note.
@@ -655,9 +734,9 @@ const runUserTest = async (argument, sessionID = "orch-a") => {
 const testers = () => [...sessions.values()].filter((entry) => entry.agent === "user-tester")
 const mergerSession = () => [...sessions.values()].find((entry) => entry.agent === "user-story-writer")
 const runState = () => JSON.parse(readFileSync(stateFile, "utf8"))
-const runLocks = () => readLocks(root).filter((lock) => lock.userTest)
+const runLocks = () => readLocks(workspaceLockStore).filter((lock) => lock.userTest)
 
-await a.call("lock_take", { resource: "site", reason: "hold the site" }, "orch-b")
+await a.call("lock_take", { resources: ["site"], reason: "hold the site" }, "orch-b")
 await runUserTest("1")
 check("a held run lock refuses the user test and takes none", !existsSync(stateFile) && runLocks().length === 0)
 await a.call("lock_release", { resource: "site" }, "orch-b")
@@ -776,8 +855,8 @@ check(
 )
 await a.call("lock_release", { resource: "fleet" }, "plain-a")
 check("the starting session cannot release a run-owned lock", runLocks().length === 2)
-const queuedWaiter = await b.call("lock_request", { resource: "fleet", reason: "wait for the run" }, "orch-b")
-check("another session queues behind a run-owned lock", queuedWaiter.includes("Queued for") && readLocks(root).find((lock) => lock.userTest && lock.resource === "fleet")?.waiters.length === 1)
+const queuedWaiter = await b.call("lock_request", { resources: ["fleet"], reason: "wait for the run" }, "orch-b")
+check("another session queues behind a run-owned lock", queuedWaiter.includes("Queued for") && readLocks(workspaceLockStore).find((lock) => lock.userTest && lock.resource === "fleet")?.waiters.length === 1)
 const activeTesters = testers().length
 await runUserTest("1")
 check("a start refuses while a run is active", testers().length === activeTesters && existsSync(stateFile))
@@ -831,7 +910,7 @@ check(
   "a finished run releases its locks and grants the first waiter",
   !existsSync(stateFile) &&
     prompts.some((prompt) => prompt.sessionID === "orch-b" && prompt.text.startsWith('LOCK GRANTED: "fleet"')) &&
-    (await a.call("lock_list", {}, "orch-a")).includes("fleet: session orch-b"),
+    (await a.call("lock_list", {}, "orch-a")).includes("fleet (workspace): session orch-b"),
 )
 check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
 

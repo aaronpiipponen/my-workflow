@@ -11,6 +11,7 @@ node_modules/
 .DS_Store
 plugins/workflow/bindings.json
 plugins/*/config.json
+plugins/coordinator/locks.json
 plugins/*/state.json
 plugins/*/*.log
 toy/toy.json

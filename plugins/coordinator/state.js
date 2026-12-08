@@ -1,8 +1,9 @@
 // The coordinator's state files.
 //
-// Every file lives under `<workspace root>/.opencode/coordinator/`, outside the root's tracked
-// instruction tree, and is written whole through a renamed sibling so a reader never sees half a
-// file.
+// Workspace state lives under `<workspace root>/.opencode/coordinator/`, outside the root's tracked
+// instruction tree. Each file is written whole through a renamed sibling so a reader never sees half
+// a file. The machine-wide lock registry is the one state file outside a workspace, beside its
+// global config.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import path from "node:path"
