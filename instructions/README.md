@@ -32,7 +32,8 @@ The tree is kept once in the workflow repository and mounted by every workspace 
 The workflow plugin injects each role's sections into every request, and
 `plugins/workflow/bindings.default.json` is the map of who receives what. Each skill under `skills/`
 carries the text of the shared file its `source` names. `commands/` holds the `/plan` and `/release`
-orchestrator procedures. Every session also loads the workspace's `AGENTS.md`.
+command entry points, and each orchestrator's procedure is injected from this tree. Every session
+also loads the workspace's `AGENTS.md`.
 
 ## How a workspace mounts it
 
