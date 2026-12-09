@@ -53,6 +53,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from drive import Run, drive_baseline, drive_pair, pair_complete, prepare_pair
@@ -63,9 +64,11 @@ from record import (
     record_baseline,
     record_half,
     recorded_runs,
+    run_directories,
     seed_refs,
     write_summary,
 )
+from service import active_sessions, api, interrupt, session_directory, sessions_in
 from settings import settings
 
 WORKFLOW = Path(__file__).resolve().parents[1]
@@ -77,6 +80,9 @@ GLOBAL_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
 RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator", "browser")
 # The seed's start state sits on branches under this prefix, so no run writes it.
 SEED_PREFIX = "seed/"
+# Seconds a discard polls interrupted sessions before it refuses.
+DISCARD_WAIT_S = 120
+RAW = Path(__file__).resolve().parent / "raw"
 
 
 def globally_loaded():
@@ -154,6 +160,60 @@ def ensure_idle(ignore=None):
             f"{runs} still holds {', '.join(sorted(active))}; finish it with `run.py <n>` or "
             "`run.py baseline`, or delete it with `run.py discard <n>` or `run.py discard baseline`"
         )
+
+
+def pair_session_ids(root):
+    """Return the session ids the service lists in every directory of one run root."""
+    ids = set()
+    for directory in run_directories(root):
+        ids |= {session["id"] for session in sessions_in(directory)}
+    return ids
+
+
+def active_run_sessions():
+    """Return the active session ids whose directory sits inside the runs folder."""
+    runs = settings()["runs"]
+    found = set()
+    for session_id in active_sessions():
+        info = (api("get", f"/api/session/{session_id}") or {}).get("data") or {}
+        directory = session_directory(info)
+        if not directory:
+            continue
+        try:
+            Path(directory).resolve().relative_to(runs.resolve())
+        except ValueError:
+            continue
+        found.add(session_id)
+    return found
+
+
+def stop_run(roots):
+    """Write the discard marker in each root and interrupt the run's active sessions until they stop.
+
+    The wait interrupts only session ids of the roots. Past `DISCARD_WAIT_S`
+    seconds the wait fails and names the active session ids.
+    """
+    roots = list(roots)
+    ids = set()
+    for root in roots:
+        marker = Path(root) / ".opencode" / "toy-discarded"
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("", encoding="utf-8")
+        ids |= pair_session_ids(root)
+    started_at = time.monotonic()
+    while True:
+        targets = ids & active_sessions()
+        if not targets:
+            return
+        for session_id in sorted(targets):
+            interrupt(session_id)
+            print(f"interrupted {session_id}")
+        if time.monotonic() - started_at >= DISCARD_WAIT_S:
+            raise SystemExit(
+                f"discard refused: sessions {', '.join(sorted(targets))} are active "
+                f"after {DISCARD_WAIT_S} seconds; the folder stays"
+            )
+        time.sleep(2)
 
 
 def create_half(root, config):
@@ -278,6 +338,34 @@ def unregister(run):
     BINDINGS.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
+def archive_pair(pair, exports):
+    """Write one half's session exports and run data under `toy/raw/` and rewrite the sessions index.
+
+    A second call for the same pair replaces its index entries and overwrites the same files.
+    """
+    entries = []
+    for half in ("serial", "parallel"):
+        for entry in exports[half]:
+            info_id = entry["data"]["info"]["id"]
+            target = RAW / "sessions" / half / f"{info_id}.json"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(entry["text"], encoding="utf-8")
+            entries.append({"run": pair.name, "half": half, "id": info_id, "export": f"sessions/{half}/{info_id}.json"})
+        source = pair / half / "AGENT-INSTRUCTIONS" / "run-data.json"
+        copied = RAW / pair.name / half / "run-data.json"
+        copied.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, copied)
+    index_path = RAW / "sessions-index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else []
+    for entry in index:
+        entry.setdefault("run", "run008")
+    written = {(item["run"], item["half"], item["id"]) for item in entries}
+    index = [item for item in index if (item.get("run", "run008"), item.get("half"), item.get("id")) not in written]
+    index.extend(entries)
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 def record_pair(pair, result):
     """Write both summaries and run data, record both halves, publish `main` when the pair did not
     stall, and delete the pair."""
@@ -287,6 +375,7 @@ def record_pair(pair, result):
         ended = result["ended"] if result["stall"] else result["ends"][half]
         recorded = Run(pair / half).sessions
         exports[half] = write_summary(pair / half, recorded, started=result["started"], ended=ended, stall=result["stall"])
+    archive_pair(pair, exports)
     for half in ("serial", "parallel"):
         record_half(pair / half, f"{pair.name}/{half}", exports[half], config)
     if not result["stall"]:
@@ -298,9 +387,15 @@ def record_pair(pair, result):
 
 def drive_and_record(pair):
     """Drive a pair, record it and return the command's exit status."""
+    if any((pair / half / ".opencode" / "toy-discarded").exists() for half in ("serial", "parallel")):
+        print(f"{pair} was discarded; nothing was recorded.")
+        return 1
     result = pair_complete(pair)
     if result is None:
         result = drive_pair(pair)
+    if result.get("discarded"):
+        print(f"{pair} was discarded; nothing was recorded.")
+        return 1
     record_pair(pair, result)
     number = int(RUN_NAME.match(pair.name).group(1))
     if result["stall"]:
@@ -319,6 +414,12 @@ def drive_and_record(pair):
 
 def new():
     ensure_idle()
+    active = active_run_sessions()
+    if active:
+        raise SystemExit(
+            f"sessions {', '.join(sorted(active))} are active under {settings()['runs']}; "
+            "stop them before a new run"
+        )
     number = next_number()
     return drive_and_record(create_pair(number))
 
@@ -330,6 +431,7 @@ def resume(number):
         raise SystemExit(f"{pair} does not exist")
     if number in recorded_runs(config["seed"]):
         raise SystemExit(f"the seed already records run {number}")
+    ensure_idle(f"run{number:03d}")
     return drive_and_record(pair)
 
 
@@ -340,6 +442,9 @@ def baseline():
     replaced = "baseline/main" in seed_refs(seed)
     run = baseline_run()
     result = drive_baseline(run)
+    if result["result"] == "discarded":
+        print(f"{run} was discarded; nothing was recorded.")
+        return 1
     exports = write_summary(run, Run(run).sessions, started=result["started"], ended=result["ended"], stall=result["stall"])
     record_baseline(run, exports, config)
     unregister(run)
@@ -364,6 +469,7 @@ def discard(number):
         raise SystemExit(f"{pair} does not exist")
     if number in recorded_runs(seed):
         raise SystemExit(f"the seed records run {number}; it is not a test run")
+    stop_run([pair / half for half in ("serial", "parallel")])
     for half in ("serial", "parallel"):
         unregister(pair / half)
     shutil.rmtree(pair)
@@ -374,6 +480,7 @@ def discard_baseline():
     baseline = settings()["runs"] / "baseline"
     if not baseline.is_dir():
         raise SystemExit(f"{baseline} does not exist")
+    stop_run([baseline])
     unregister(baseline)
     shutil.rmtree(baseline)
     print(f"Discarded {baseline}; nothing was recorded.")

@@ -255,8 +255,14 @@ class Run:
     def replies(self, session):
         return self.meta["replies"].setdefault(session, {"count": 0, "last": ""})
 
+    def discarded(self):
+        """Return whether the discard marker file exists for this run."""
+        return (self.root / ".opencode" / "toy-discarded").exists()
+
     def halted(self):
-        return self.pair.stop.is_set() if self.pair else bool(self.meta["stalled"])
+        """Return whether the run stops for a stall or a discard."""
+        # `save` rewrites `toy-drive.json` from memory, so the discard marker is a separate file.
+        return (self.pair.stop.is_set() if self.pair else bool(self.meta["stalled"])) or self.discarded()
 
     def wait(self):
         if self.pair:
@@ -749,11 +755,15 @@ def baseline_complete(run, active=None):
 def drive_baseline(root):
     """Drive the plain baseline session and return its result and clock."""
     run = Run(root)
+    if run.discarded():
+        return {"result": "discarded", "started": run.meta["created"].get(run.sessions.get("baseline")), "ended": None, "stall": None}
     if "baseline" not in run.sessions:
         session = start_session(run.root, "Baseline")
         run.remember("baseline", session)
         prompt(session["id"], (BASELINE / "prompt.txt").read_text(encoding="utf-8").strip())
     started = run.meta["created"].get(run.sessions["baseline"])
+    if run.discarded():
+        return {"result": "discarded", "started": started, "ended": None, "stall": None}
     if run.halted():
         stall = run.meta["stalled"]
         return {"result": "stalled", "started": started, "ended": stall.get("at"), "stall": stall}
@@ -766,6 +776,8 @@ def drive_baseline(root):
             if not answer(run, "baseline", CONTINUE, message):
                 break
         run.wait()
+    if run.discarded():
+        return {"result": "discarded", "started": started, "ended": None, "stall": None}
     stall = run.meta.get("stalled")
     return {"result": "stalled", "started": started, "ended": (stall or {}).get("at"), "stall": stall}
 
@@ -826,8 +838,12 @@ def drive_pair(root):
         thread.start()
     for thread in threads:
         thread.join()
+    discarded = pair.stall is None and any(run.discarded() for run in pair.halves)
     if pair.stall:
         interrupt_running(pair)
+        ends = {run.root.name: pair.end for run in pair.halves}
+    elif discarded:
+        pair.end = time.time() * 1000
         ends = {run.root.name: pair.end for run in pair.halves}
     else:
         if set(results.values()) != {"done"}:
@@ -836,10 +852,13 @@ def drive_pair(root):
         pair.end = max(ends.values())
     for name, result in sorted(results.items()):
         print(f"{name}: {result}")
-    return {
+    result = {
         "started": pair.start_time(),
         "ended": pair.end,
         "ends": ends,
         "stall": pair.stall,
         "halves": {run.root.name: results.get(run.root.name, "stalled") for run in pair.halves},
     }
+    if discarded:
+        result["discarded"] = True
+    return result
