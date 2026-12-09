@@ -241,7 +241,8 @@ def assemble(workspace, settings, generator, agent, role):
         if text is None:
             continue
         source = entry["file"].replace("{plan}", workspace["plan"])
-        add("entry", source, entry.get("sections"), text, source)
+        delivered = f"<!-- role-context: {source} -->\n{text}"
+        add("entry", source, entry.get("sections"), delivered, source)
 
     injected = "\n\n".join(part["text"] for part in parts) + "\n"
     return injected, parts
