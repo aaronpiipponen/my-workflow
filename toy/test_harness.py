@@ -250,6 +250,7 @@ class HarnessTest(unittest.TestCase):
     def test_user_test_writing_stalls_past_the_start_wait(self):
         """Assert the writing stage stalls once its start wait passes with no writer."""
         stalls = []
+        lookups = []
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
@@ -268,13 +269,47 @@ class HarnessTest(unittest.TestCase):
                 return None
 
             def user_test_writer(self, plan):
+                lookups.append(plan)
                 return None
 
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
         self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
+        self.assertEqual(lookups, ["plan-a"])
         self.assertEqual(stalls, [("plan plan-a", "", "the user test suite writer did not finish")])
+
+    def test_user_test_writing_with_busy_writer_does_not_stall_past_the_start_wait(self):
+        """Assert a busy writer past the start wait keeps the writing stage handled with no stall."""
+        stalls = []
+        stage_changes = []
+
+        class StubRun:
+            sessions = {"plan plan-a": "ses_plan"}
+
+            def user_test_due(self, plan):
+                return True
+
+            def user_test_stage(self, plan):
+                return {
+                    "stage": "writing",
+                    "since": time.time() - drive.USER_TEST_START_WAIT - 1,
+                    "seen": False,
+                }
+
+            def set_user_test_stage(self, plan, stage, since=None, seen=None):
+                stage_changes.append((plan, stage))
+
+            def user_test_writer(self, plan):
+                return {"id": "ses_writer"}
+
+            def stall(self, key, message, reason):
+                stalls.append((key, message, reason))
+
+        with patch.object(drive, "idle", lambda session, active=None: session != "ses_writer"):
+            self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
+        self.assertEqual(stalls, [])
+        self.assertEqual(stage_changes, [])
 
     def test_run_naming_round_trips(self):
         """Assert pair and baseline names parse back and foreign names parse to None."""

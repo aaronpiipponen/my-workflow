@@ -84,7 +84,7 @@ so a run starts no user test. The driver still supports a plan that carries a `U
 the writer, runs `/user-test`, and sends the report's problems back for one remediation phase. The
 seed's `AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds exact `cargo` commands and no locks.
 
-The driver never starts the suite writer itself and never polls the suite folder. It waits for the writer's session to end and for the orchestrator's turn after it, so the first suite files alone do not start the test. Then it tells the orchestrator that it started the user test and that it must wait for the merged report.
+The driver never starts the suite writer itself and never polls the suite folder. It waits for the writer's session to end and for the orchestrator's turn after it, so the first suite files alone do not start the test. Then it tells the orchestrator that it started the user test and that it must wait for the merged report. If no suite writer session exists 120 seconds after the writing stage starts, the driver stalls the pair.
 
 The driver runs `/user-test` in the orchestrator's session and reads `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md` once the run ends. It sends every listed problem to the orchestrator for one remediation phase. It starts no shadow session. The writer and the merger run on the toy model.
 

@@ -598,13 +598,14 @@ def drive_user_test(run, plan, key, active=None):
         if since is None:
             run.set_user_test_stage(plan, "writing", since=time.time())
             return True
-        if time.time() - since >= USER_TEST_START_WAIT:
-            run.stall(key, "", "the user test suite writer did not finish")
-            return True
         # The orchestrator starts the writer itself. Wait for the writer's session to end and for the
         # orchestrator to finish the turn after it, so the first suite files never start the test.
         writer = run.user_test_writer(plan)
-        if writer is None or not idle(writer["id"], active) or not idle(run.sessions[key], active):
+        if writer is None:
+            if time.time() - since >= USER_TEST_START_WAIT:
+                run.stall(key, "", "the user test suite writer did not finish")
+            return True
+        if not idle(writer["id"], active) or not idle(run.sessions[key], active):
             return True
         message = last_assistant(run.sessions[key])
         if message is not None:
