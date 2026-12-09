@@ -17,15 +17,16 @@ Caller must name plan and active phase. If either is missing, phase is not activ
 or an unresolved required contract/user-owned decision actually prevents implementation,
 return `BLOCKED` with the exact missing contract/decision, phase section and evidence. Ordinary
 conditional steps or discoverable implementation facts are not unresolved decisions. Do not
-repair a genuinely missing contract by guessing. An `experiment` brief (REPO-RULES §0a)
+repair a genuinely missing contract by guessing. An `experiment` brief (REPO-RULES §0a. Load
+the `experiments` skill when the phase is an experiment.)
 deliberately leaves mechanics and iteration over its listed values to you; block only when
 its question, inputs, binding rules or decision owner are missing.
 
 ## Read first
 
 1. The repository rules, the verification protocol, the plan-execution rules, the workspace's gate
-   commands and the documentation style guide's content, writing, Markdown and code documentation
-   rules are injected above; follow them. The style rules govern every governed prose you write: a
+   commands and the documentation style guide's Content rules, Writing rules, Terminology and
+   values, Humanized paragraphs and Code documentation sections are injected above; follow them. The style rules govern every governed prose you write: a
    `docs/` page, README prose, a file header, a doc comment, a configuration, ignore-file or script
    comment, or a test name, whether or not the phase touches `docs/`. Load the
    `documentation-workflow` skill when the change touches `docs/`, the `ui-building` skill when it
@@ -82,6 +83,7 @@ its question, inputs, binding rules or decision owner are missing.
 - Experiment phase: write disposable code in the experiment directory that gets the answer fast.
   Hardcoding, copy-paste and no tests are fine; product code never imports it. Obey only the
   REPO-RULES §0a binding rules and record the run in the brief's result note. Never pick policy.
+  Load the `experiments` skill when the phase is an experiment.
 - If code and phase disagree, stop and report proven drift. Do not silently reinterpret
   phase.
 - Commit only when current user/workflow has granted authorization.

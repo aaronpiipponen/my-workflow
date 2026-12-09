@@ -161,8 +161,8 @@ function modelRef(file, table, name, entry) {
 /**
  * The model of a session the workflow opens for `role` (`plan`, `release` or `shadow-implementer`), from the
  * `sessions` table of the workspace's `LOCAL/models.json`, as the service's model reference. A role
- * with no named entry uses the table's `default` entry. These roles have no stamped agent persona;
- * their procedure is the command text.
+ * with no named entry uses the table's `default` entry. These roles carry no stamped agent persona
+ * and their procedure arrives through the bindings map's role delivery.
  */
 export function sessionModel(root, role) {
   const { file, models } = readModels(root)

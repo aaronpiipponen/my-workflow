@@ -43,7 +43,7 @@ Each run is recorded as a set of branches:
 <!-- runs -->
 
 `main` holds the latest run's code, this README and `README-RUN.md`. The baseline is recorded as
-`baseline/main`, listed first in the runs table, and never becomes `main`.
+`rt-baseline-<model>-001/main`, listed first in the runs table, and never becomes `main`.
 
 - **baseline** is one plain session with no workflow plugin that works through the whole job from
   `toy/baseline/plans.md`.
@@ -73,15 +73,15 @@ started on `max` and was switched to `low`.
 ### Branches
 
 ```text
-main              the latest run's code, this README and README-RUN.md
-baseline/main     the baseline
-run001/*          the first run, branch by branch
-run002/*          the second run, branch by branch
-run003/*          the third run, branch by branch
-run004/*          the fourth run, branch by branch
-run<n>/serial/*   a pair's serial half, branch by branch (run005 and run006)
-run<n>/parallel/* a pair's parallel half, branch by branch (run005 and run006)
-seed/*            the starting state every run begins from
+main                         the latest run's code, this README and README-RUN.md
+rt-baseline-<model>-001/main  the baseline
+run001/*                     the first run, branch by branch
+run002/*                     the second run, branch by branch
+run003/*                     the third run, branch by branch
+run004/*                     the fourth run, branch by branch
+run<n>/serial/*              a pair's serial half, branch by branch (run005 and run006)
+run<n>/parallel/*            a pair's parallel half, branch by branch (run005 and run006)
+seed/*                       the starting state every run begins from
 ```
 
 Each half of a pair holds its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. The

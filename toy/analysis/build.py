@@ -94,7 +94,7 @@ def build_dataset(run_id, rows):
     export_files = 0
     if loaded["coverage"] == "exports":
         sources += ["toy/raw/sessions-index.json", "toy/raw/sessions"]
-        export_files = len(read_json(source.RAW / "sessions-index.json"))
+        export_files = sum(1 for entry in read_json(source.RAW / "sessions-index.json") if entry.get("run") == run_id)
     return {
         "schema_version": 1,
         "run": run_id,

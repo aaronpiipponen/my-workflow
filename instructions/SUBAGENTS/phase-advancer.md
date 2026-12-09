@@ -84,7 +84,8 @@ In `DETAIL ACTIVE` mode:
 - Apply any explicit caller-provided correction only when it records settled user intent;
   update `full-plan.md` or directly relevant permanent docs when needed to record that
   correction. Otherwise preserve plan scope and return user-owned ambiguity for decision.
-- Determine the phase kind (REPO-RULES §0a). For gate level `experiment`, write a short
+- Determine the phase kind (REPO-RULES §0a). Load the `experiments` skill when the phase is an
+  experiment. For gate level `experiment`, write a short
   experiment brief from the `phase-template.md` variant instead of an implementation-grade
   phase, skip `phase-spec-auditor`, and keep it cheap: no config keys, frameworks, runbooks,
   permanent docs or test suites. Ask the orchestrator when the kind is unclear.

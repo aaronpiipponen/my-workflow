@@ -105,17 +105,17 @@ def reply_form(session, form_id, answer):
 def form_answer(form):
     """Return the first-option answer of a pending form, or None when no first value exists.
 
-    A hidden field contributes no key. An external field, or a field type outside `string`,
-    `multiselect`, `boolean`, `integer`, `number` and `external`, makes the whole form
-    unanswerable.
+    A hidden field contributes no key. A non-hidden external field, or a field type outside
+    `string`, `multiselect`, `boolean`, `integer`, `number` and `external`, makes the whole
+    form unanswerable.
     """
     answer = {}
     for field in form.get("fields") or []:
         field_type = field.get("type")
-        if field_type == "external":
-            return None
         if field.get("hidden"):
             continue
+        if field_type == "external":
+            return None
         key = field.get("key")
         if not isinstance(key, str) or not key:
             return None

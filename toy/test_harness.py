@@ -107,6 +107,26 @@ class HarnessTest(unittest.TestCase):
                     run.resume(4)
             self.assertEqual(driven, [])
 
+    def test_archive_pair_refuses_a_run_less_index_entry(self):
+        """Assert a sessions-index entry with no run raises KeyError instead of defaulting to run 008."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            raw = root / "raw"
+            raw.mkdir()
+            (raw / "sessions-index.json").write_text(
+                '[{"half": "serial", "id": "ses_legacy", "export": "sessions/serial/ses_legacy.json"}]\n',
+                encoding="utf-8",
+            )
+            pair = root / "rt-deepseek-v4.1-flash-004"
+            for half in ("serial", "parallel"):
+                source = pair / half / "AGENT-INSTRUCTIONS" / "run-data.json"
+                source.parent.mkdir(parents=True)
+                source.write_text("{}\n", encoding="utf-8")
+            with patch.object(run, "RAW", raw):
+                with self.assertRaises(KeyError) as raised:
+                    run.archive_pair(pair, {"serial": [], "parallel": []})
+            self.assertEqual(raised.exception.args, ("run",))
+
     def test_form_answer_picks_first_options(self):
         """Assert the first-option answer skips hidden fields and replies through the service route."""
         form = {
@@ -118,6 +138,7 @@ class HarnessTest(unittest.TestCase):
                 {"key": "flag", "type": "boolean"},
                 {"key": "count", "type": "integer", "minimum": 3},
                 {"key": "secret", "type": "string", "hidden": True, "default": "hidden-value"},
+                {"key": "hiddenpick", "type": "external", "hidden": True, "url": "https://example.org/pick"},
             ],
         }
         answer = service.form_answer(form)

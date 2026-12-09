@@ -16,10 +16,11 @@ these rules apply.
   question requires it. Do not ritualistically reload the whole requirements tree at every handoff.
   Record only directly relevant discrepancies; do not expand unrelated cleanup.
 - **One phase at a time.** Do not start a phase until the previous phase's verification passes. Implementers commit whenever useful, as many commits as they want, with no squashing; the receipt names the base and tested head (`VERIFICATION-COMMITS-DEPLOY.md` §4).
-- The user-test phase is a user milestone: a plan that includes user tests carries its `UT` row after the closing survey, and it has no phase document, advancer or implementer. The orchestrator starts the suite writer when the phase is reached, the user runs `/user-test`, and approved non-interactive problems become remediation phases before the release.
+- The user-test phase is a user milestone: a plan that includes user tests carries its `UT` row after the closing survey and its remediation, and it has no phase document, advancer or implementer. The orchestrator starts the suite writer when the phase is reached, the user runs `/user-test`, and approved non-interactive problems become remediation phases that run before the release row.
 - **Complete the phase's Completion checklist (gate) before the next phase.** If a phase carries a Completion checklist, every item must be checked and its verification must pass before the next phase starts. Never tick a box you have not actually verified.
 - **Honor the phase's gate level.** Detailed product phases declare `minimal`, `standard`, `full`, or
-  `security`; disposable experiments declare `experiment` and follow §0a and the brief-specific gate.
+  `security`; disposable experiments declare `experiment` and follow §0a (load the `experiments`
+  skill when the phase is an experiment) and the brief-specific gate.
   Treat the declared level as the minimum verification/review bar from `PLAN-PHASE-DETAILING.md`; add
   stricter checks when the code or risk demands it.
 - **Run separate acceptance only when required, then compress.** Every phase file has a
@@ -32,7 +33,8 @@ these rules apply.
   not duplicated signatures/config values: current source owns
   those (one source of truth, REPO-RULES §0b).
 - **Know the phase kind.** A phase with gate level `experiment` is disposable experiment work
-  (REPO-RULES §0a): it carries a short brief, not an implementation-grade spec. Follow the brief's
+  (REPO-RULES §0a, load the `experiments` skill when the phase is an experiment): it carries a
+  short brief, not an implementation-grade spec. Follow the brief's
   question, fixed inputs, values to try, run steps and budget; choose mechanics and iterate on the
   listed values yourself, but never pick policy or change the question.
 - **Shape the phase detail before implementation.** The phase-advancer shapes and writes the

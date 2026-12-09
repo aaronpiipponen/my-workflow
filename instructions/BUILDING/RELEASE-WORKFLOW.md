@@ -40,11 +40,16 @@ phases.
    the release orchestrator applies them. A conflict neither source covers, a resolution requiring
    code beyond those sources, and a gate failure requiring a code fix stop the merge. On the user's
    word, a fresh `phase-advancer` writes the merge-resolution spec: the intended merged shape per
-   file from the designs and contracts, with uncovered choices put to the user. A
-   `phase-implementer` applies the spec with the normal review loop. The release orchestrator keeps
-   the git mechanics, verification and closure.
+   file from the designs and contracts, with uncovered choices put to the user. The release spawns
+   the advancer plainly in the background. The release starts the implementer with `phase_subagent`
+   and phase `MR`, so the hold check and the active check apply as they do for any phase, and the
+   implementer applies the spec with the normal review loop. The release session consumes the
+   implementer's verification receipt and the advancer's review verdict before marking `MR` done
+   and continuing the merge. The release orchestrator keeps the git mechanics, verification and
+   closure.
 
-   Autonomy follows `PLANNING/AUTONOMOUS.md`. The sync merge in this step, with its advancer and
+   Autonomy follows `PLANNING/AUTONOMOUS.md`. Before deciding a sync merge autonomously, the
+   release loads the `plan-autonomous` skill. The sync merge in this step, with its advancer and
    implementer pass when the pass applies, may be autonomous when it meets that threshold: easily
    undoable, behavior-neutral or restoring stated intent, within the approved scope, and recorded
    with its undo. A sync-merge decision beyond the threshold is the user's. The decision is
@@ -55,10 +60,12 @@ phases.
    the pass is decided, the release session inserts one row directly before the `REL` row of that
    plan's status table: id `MR`, title `Merge resolution`, status `active`, gate `standard`, depends
    on the last finished cleanup row, phase file `phases/MR-merge-resolution.md`, with the exit and
-   move-on cells in the table's existing columns. The pass runs as that row's phase under the normal
-   advancer and implementer loop, detailed by the advancer into that phase file. The release session
-   marks `MR` done when the pass lands and its gates pass, then the merge continues. A sync merge
-   decided mechanical carries no `MR` row at any point.
+   move-on cells in the table's existing columns. The row inserted `active` satisfies the active
+   check, and `REL` stays `ready` while `MR` runs, so `MR` is the sole active row. A coordinator
+   hold on `MR` stops the implementer start like any phase. The pass runs as that row's phase under
+   the normal advancer and implementer loop, detailed by the advancer into that phase file. The
+   release session marks `MR` done when the pass lands and its gates pass, then the merge
+   continues. A sync merge decided mechanical carries no `MR` row at any point.
 
    Run the fast gate. The export and every audit then see the tree
    the merge will produce, not the tree the plan branched from. Releases run one at a time, so the
@@ -134,11 +141,14 @@ phases.
    `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/`, close and archive the plan
    (`../PLANS/README.md`, "Archive"), then push the integration branch. The integration branch
    is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` and checked out in its own worktree, the
-   sibling folder of the same name. Merge there with `git merge --no-ff <plan>`. Other plans may
-   have merged since this plan began, so the merge can conflict. Step 1 states the rule for textual
-   conflicts, for a conflict neither source covers, and for a gate failure requiring a code fix,
-   together with the conditional `MR` row and the merge-resolution pass. This step applies that
-   rule. After the merge, run `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, then the fast
+   sibling folder of the same name. Merge there with `git merge --no-ff <plan>`. Step 1 has just
+   synced to the integration head and releases run one at a time, so a same-release final-merge
+   conflict does not arise in the normal path. If a conflict somehow occurs, it is textual only
+   and resolves from the shared designs and done contracts. A conflict neither source covers, or
+   a resolution needing code, stops the merge and goes to the user. The final merge is never
+   autonomous and always takes the user's approval. As it closes and archives the plan, the
+   release marks the `REL` row `done`, so the archive criteria read a finished table. After the
+   merge, run `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, then the fast
    gate and every conditional gate the merged files touch (`AGENT-INSTRUCTIONS/LOCAL/gates.md`) and
    `AGENT-INSTRUCTIONS/TOOLS/humanized --check` over the documentation root minus the private set in
    the integration worktree. Fix a gate failure there only on the user's word, and send a page the
@@ -272,8 +282,13 @@ check by the user before the push. A release that the user checks first is deplo
 - **`phase-advancer` and `phase-implementer` for the merge-resolution pass.** At the sync step in
   step 1, when the pass is decided, the release session may start a fresh advancer and implementer
   for the `MR` row on the user's word, or autonomously for a sync merge that meets the threshold
-  step 1 states. The advancer details the merge-resolution spec into the `MR` phase file, and the
-  implementer applies it with the normal review loop.
+  step 1 states. The release spawns the advancer plainly in the background and starts the
+  implementer with `phase_subagent` and phase `MR`, so the hold check and the active check apply
+  as they do for any phase. The advancer details the merge-resolution spec into the `MR` phase
+  file, and the implementer applies it with the normal review loop. The release session consumes
+  the implementer's verification receipt and the advancer's review verdict before marking `MR`
+  done and continuing the merge. The plain implementer exemption serves only the user's-word
+  defect fix with no phase.
 
 Before it writes or judges governed prose, the orchestrator loads the `documentation-style` skill;
 the writers it starts carry their own rules.

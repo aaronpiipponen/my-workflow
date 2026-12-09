@@ -119,7 +119,7 @@ def load_run(run_id):
         if coverage == "exports":
             entries = [
                 entry for entry in index
-                if entry.get("half") == half and entry.get("run", pair_name(8)) == run_id
+                if entry.get("half") == half and entry.get("run") == run_id
             ]
             if len(entries) != len(data["sessions"]):
                 raise SystemExit(

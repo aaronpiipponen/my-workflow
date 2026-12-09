@@ -26,7 +26,8 @@ problems only. Do not edit files.
   file.
 - The supplied diff (inline, file path, or commit range), the caller's `Symbol evidence`
   table, and the completed verification receipt.
-- The documentation style guide's rules, injected above, when the diff changes governed prose: a
+- The documentation style guide's Content rules and Writing rules, injected above, when the
+  diff changes governed prose: a
   Markdown page, README prose, a file header, a doc comment, a configuration, ignore-file or script
   comment, or test text, so the style checks rest on the guide rather than memory.
 - The `ui-building` skill, loaded when the diff changes anything a user sees or touches: check reuse

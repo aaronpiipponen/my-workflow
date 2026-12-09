@@ -360,10 +360,8 @@ def archive_pair(pair, exports):
         shutil.copyfile(source, copied)
     index_path = RAW / "sessions-index.json"
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else []
-    for entry in index:
-        entry.setdefault("run", pair_name(8))
     written = {(item["run"], item["half"], item["id"]) for item in entries}
-    index = [item for item in index if (item.get("run", pair_name(8)), item.get("half"), item.get("id")) not in written]
+    index = [item for item in index if (item["run"], item.get("half"), item.get("id")) not in written]
     index.extend(entries)
     index_path.parent.mkdir(parents=True, exist_ok=True)
     index_path.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")

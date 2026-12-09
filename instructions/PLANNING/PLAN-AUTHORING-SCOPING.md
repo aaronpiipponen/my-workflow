@@ -175,13 +175,15 @@ Rules:
   test-count gates.
 A plan's status table ends with two cleanup rows after its last implementation phase, and a third when it includes user tests:
 
-| SV | Closing survey | ready | - | - | - | the survey note is accepted, or its remediation is done | the user accepts the survey results and its remediation is done |
+| SV | Closing survey | planned | - | - | - | the survey note is accepted, or its remediation is done | the user accepts the survey results and its remediation is done |
 | UT | User test | ready | - | - | - | the user ran `/user-test` and the report is approved, or its remediation is done | the user approves the report and its remediation is done |
 | REL | Release | ready | - | - | - | the release is complete and the plan is archived | the user runs `/release` and it completes |
 
 The `UT` row is omitted when the plan has no user tests. The rows run in table order: `SV`, then its remediation when needed, then `UT` when present, then its remediation when needed, then `REL`. A remediation row takes the next free normal phase id (`P<n>`), sits directly after its gate, and is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions.
 
-The user milestone `ready` marks a cleanup stop point: the closing survey, the user test and the release. It is a trigger for that stage, not permission for another active implementation phase.
+The user milestone `ready` marks a cleanup stop point: the user test and the release. `SV` is
+planned orchestrator work the plan orchestrator runs. `ready` is a trigger for that stage, not
+permission for another active implementation phase.
 
 ### 3b. Phase boundaries
 
@@ -202,7 +204,7 @@ Boundary rules:
 - Do not create child phases reflexively. Split when boundaries are genuinely separate;
   keep moderate multi-file slices together when they share one outcome and gate. Never split to
   evade the test cap (`REPO-RULES.md` §3a).
-- **Cleanup stage (binding).** The plan status table ends with the cleanup stage rows: a survey row, then the `UT` row when the plan includes user tests, then a release row. The survey and the user test, when their findings need work, are followed by a remediation row. The orchestrator adds that row, the advancer details it, and it is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions and the stopping point; the first full-plan is authored from this rule without loading it.
+- **Cleanup stage (binding).** The plan status table ends with the cleanup stage rows: a survey row, then the `UT` row when the plan includes user tests, then a release row. The survey and the user test, when their findings need work, are followed by a remediation row. The orchestrator adds that row, the advancer details it, and it is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions and the stopping point; the first full-plan is authored from this rule without loading it. A shadow plan has no survey row; a shadow-built S1's review rounds stand in for the closing survey.
 - **No artificial run caps.** Phases and prompts set no browser-launch or
   rerun limits.
   - Implementers fix their own test or harness mistakes and rerun until the check is valid,

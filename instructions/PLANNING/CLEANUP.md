@@ -31,6 +31,8 @@ and the short user-story line; `PLAN-AUTHORING-SCOPING.md` keeps the cleanup-sta
 - **Survey loop stop.** A remediation made only of small, checked one-line
   fixes needs no further delta survey. When a round leaves only a couple of small documentation
   changes, make them and end the loop.
+- **Status flips.** The orchestrator marks `SV` `active` when cleanup starts and marks it `done`
+  after the survey is accepted and its remediation phases are done.
 
 
 ## The user test
@@ -52,5 +54,6 @@ remediation phases are done, mark `UT` done.
 ## The stopping point
 
 Cleanup ends after the release row. The release follows the survey and user-test rows and their
-remediation. The plan closes only after the release and the user's acceptance of the survey and
-report.
+remediation. The plan closes only after the release, the user's acceptance of the survey (and of
+the report, when `UT` ran), explicit user authorization to close, and `docs-pass.md` cleared or
+every remaining item accepted by the user.

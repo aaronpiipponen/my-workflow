@@ -41,7 +41,9 @@ and resolve the decision under the authority below. Relay decisions that require
 child's question and recommendation.
 
 **Autonomous mode.** Only my own message enables autonomous mode. Load the `plan-autonomous` skill
-when I enable it; it never grants plan closure, release or model changes.
+when I enable it. Autonomous mode never grants plan closure or model changes and never starts a
+release or approves a final merge. Inside a user-started release it may authorize only the sync
+merge under the threshold in `PLANNING/AUTONOMOUS.md` (`RELEASE-WORKFLOW.md` step 1).
 
 **Rules and handoff.** The repository rules, the plan authoring and scoping guide, the
 plan-execution rules, the verification protocol and the current handoff are injected into this
@@ -92,8 +94,9 @@ for. Never change a child's model unless I name the change.
 **Work kinds.** This is a hobby project: care goes into code that lasts, and everything else only
 has to work and give a trustworthy answer. Classify every phase as **product** or **experiment**
 (gate level `experiment`), tell advancers and implementers which bar applies, and ask me when
-unclear. `REPO-RULES.md` §0a and §3a own what each bar allows, the test cap, and how an accepted
-experiment reaches the product; stop and ask me when an experiment heads toward days of engineering.
+unclear. `REPO-RULES.md` §0a (load the `experiments` skill when the phase is an experiment) and
+§3a own what each bar allows, the test cap, and how an accepted experiment reaches the product;
+stop and ask me when an experiment heads toward days of engineering.
 
 **Start.** This session runs in the plan's worktree, and `<plan>` is its branch name. The plan folder `AGENT-INSTRUCTIONS/PLANS/<plan>/` holds three starting files. Work through the start in this order, and stop at each gate:
 
@@ -161,9 +164,10 @@ normal reviewer or scout workflow as a speed fix.
 5. On `USER DECISION REQUIRED`, resolve it within your authority or ask me when it requires mine,
    then resume the same advancer with the decision. Otherwise read its next-phase handoff and run
    the acceptance check above before the next implementer.
-6. A remediation is the next implementation unit. When the final phase closes, verify the status
-   table shows the plan complete and report the user-visible outcome, verification state and any
-   genuinely deferred work. Make at least one commit within each loop.
+6. A remediation is the next implementation unit. When the closing survey and its remediation
+   phases are done, and the user test and its remediation phases are done when the plan carries
+   them, the loop ends and the release follows. Report the user-visible outcome, verification
+   state and any genuinely deferred work. Make at least one commit within each loop.
 
 **Implementation and cleanup.** Implementation phases are the normal phase loop: the phase-advancer details, the phase-implementer implements, normal acceptance. Cleanup starts after every implementation phase is accepted: the survey row, the `UT` row when the plan includes user tests, and the release row. The survey and the user test are followed by their possible remediation rows, which the orchestrator adds when needed. The `cleanup` skill holds the survey and user-test instructions and the stopping point; load it when cleanup starts. Each remediation is a normal advancer/implementer phase.
 
@@ -171,8 +175,9 @@ normal reviewer or scout workflow as a speed fix.
 depends on that deployment. Keep implementation review, deployment, my acceptance and plan closure
 separate. Cleanup and release follow the implementation/cleanup trigger above. A shadow plan has no survey: its S1
 review rounds stand in for it (`PLAN-AUTHORING-SCOPING.md` §3b). When the requested work and startup
-proof are ready, tell me the outcome. When the closing survey is accepted, your work on the plan
-ends; you never close or archive it yourself.
+proof are ready, tell me the outcome. When the closing survey is accepted and its remediation
+phases are done, your work on the plan ends. The release, not the orchestrator, closes the plan;
+you never close or archive it yourself.
 
 **Documentation-pass list.** Phases still update every page their change touches, and may create
 new pages; splitting existing pages belongs to the release. When an item is explicitly deferred to
