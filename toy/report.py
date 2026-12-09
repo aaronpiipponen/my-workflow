@@ -16,7 +16,8 @@ It writes each chart's data file into DIR and draws its SVG beside it:
 
 `images` composes PNGs from a `toy/score.py export` folder EXPORT and its label key beside it into
 DIR: `product-renders.png` with every product's default render, `logos.png` with the baseline's logo
-beside run003's, and `diagrams.png` with the baseline's render pipeline diagram above run003's. The images are laid
+beside the parallel product's logo of the pair `latest_pair` returns, and `diagrams.png` with the
+baseline's render pipeline diagram above that parallel product's diagram. The images are laid
 out and captured in the Chromium headless shell `toy/score.py` uses.
 """
 
@@ -30,12 +31,11 @@ from pathlib import Path
 
 import chart
 import score
+from record import baseline_name
 from settings import PLANS, rates_off_peak, settings
 
 # A recorded run's product branch: a single run or one half of a pair.
-RUN_BRANCH = re.compile(r"^run(\d+)/(?:(serial|parallel)/)?main$")
-# The logo and diagram figures compare these recorded runs; the pair is the figure's choice.
-FIGURE_LABELS = ("baseline", "run003")
+RUN_BRANCH = re.compile(r"^(rt-(?:baseline-)?[\w.+-]+-\d+)/(?:(serial|parallel)/)?main$")
 PARTS = ["requirements", "code", "tests", "docs", "hygiene"]
 MAXIMUM = {"requirements": 40, "code": 20, "tests": 10, "docs": 20, "hygiene": 10}
 
@@ -56,11 +56,18 @@ def seed_runs(seed):
     """The seed's recorded runs as label, product branch and run-data ref, in display order."""
     refs = branch_names(seed)
     runs = []
-    if "baseline/main" in refs:
-        runs.append(("baseline", "baseline/main", "baseline/main:run-data.json"))
-    numbers = sorted({int(match.group(1)) for name in refs if (match := RUN_BRANCH.match(name))})
-    for number in numbers:
-        name = f"run{number:03d}"
+    baseline = baseline_name()
+    if f"{baseline}/main" in refs:
+        runs.append((baseline, f"{baseline}/main", f"{baseline}/main:run-data.json"))
+    names = sorted(
+        {
+            match.group(1)
+            for name in refs
+            if (match := RUN_BRANCH.match(name)) and not match.group(1).startswith("rt-baseline-")
+        },
+        key=lambda name: (name.rsplit("-", 1)[0], int(name.rsplit("-", 1)[1])),
+    )
+    for name in names:
         halves = [half for half in ("serial", "parallel") if f"{name}/{half}/main" in refs]
         if halves:
             for half in halves:
@@ -276,8 +283,9 @@ def images(folder, export):
             raise SystemExit(f"{label} has no rendered {kind}")
         return found[0]
 
-    compose([(f"{label} logo", drawing(label, "logo")) for label in FIGURE_LABELS], 2, 420, folder / "logos.png")
-    compose([(f"{label} diagram", drawing(label, "diagram")) for label in FIGURE_LABELS], 1, 860, folder / "diagrams.png")
+    figure_labels = (baseline_name(), f"{latest_pair(runs)} parallel")
+    compose([(f"{label} logo", drawing(label, "logo")) for label in figure_labels], 2, 420, folder / "logos.png")
+    compose([(f"{label} diagram", drawing(label, "diagram")) for label in figure_labels], 1, 860, folder / "diagrams.png")
 
 
 def main(argv):

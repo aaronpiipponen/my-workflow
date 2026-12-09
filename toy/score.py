@@ -6,8 +6,8 @@ Usage:
     python toy/score.py total MEASURED JUDGED
 
 With no branch, every recorded end state in the seed named in `toy/toy.json` is scored: the
-baseline's `baseline/main`, and each run's `run<n>/main` or `run<n>/serial/main` and
-`run<n>/parallel/main`.
+baseline run name's `main` branch, and each run's `rt-<model>-<n>/main` or
+`rt-<model>-<n>/serial/main` and `rt-<model>-<n>/parallel/main`.
 
 `measure` checks each branch out in a temporary worktree and measures everything a program can
 decide. The gate is the four Cargo checks of requirement 14 and a default run writing a 400 by 200
@@ -49,6 +49,7 @@ import tomllib
 import zlib
 from pathlib import Path
 
+from record import baseline_name
 from settings import settings
 
 # Files a run's harness adds beside the project; they are not the run's product.
@@ -58,7 +59,7 @@ CARGO_LIMIT = 900
 RENDER_LIMIT = 300
 # The probe image: small enough to render fast, large enough to show the scene.
 PROBE = ["--width", "40", "--height", "20", "--samples", "2"]
-RUN_BRANCH = re.compile(r"^run\d+/(?:(?:serial|parallel)/)?main$")
+RUN_BRANCH = re.compile(r"^rt-(?!baseline-)[\w.+-]+-\d+/(?:(?:serial|parallel)/)?main$")
 # Plan and phase names that must not leak into the product's permanent files.
 PLAN_IDS = re.compile(r"\bplan-[abc]\b|\b[ABCZ]\d+r\d*\b|\bphase [A-Z]?\d|\bresolution phase\b", re.IGNORECASE)
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img[^>]*\bsrc=\"([^\"]+)\"")
@@ -140,9 +141,11 @@ def git(*args, cwd):
 
 
 def recorded_branches(seed):
+    """Return the seed's recorded product branches in display order."""
     names = git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split()
     runs = sorted(name for name in names if RUN_BRANCH.match(name))
-    return (["baseline/main"] if "baseline/main" in names else []) + runs
+    baseline = f"{baseline_name()}/main"
+    return ([baseline] if baseline in names else []) + runs
 
 
 def run(command, cwd, limit, env=None):

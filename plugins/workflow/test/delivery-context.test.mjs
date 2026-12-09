@@ -71,10 +71,10 @@ check(
 await ctx.storage.set("role/hide-release", "release")
 const hideRelease = await run("hide-release", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_new: {}, lock_take: {}, tester_cli: {} })
 check(
-  "hides the hold, channel and planning tools and the tester tools from a release",
+  "hides the hold, channel and tester tools from a release, phase tools stand",
   !hideRelease.tools.hold_arm &&
     !hideRelease.tools.channel_send &&
-    !hideRelease.tools.phase_new &&
+    hideRelease.tools.phase_new &&
     hideRelease.tools.lock_take &&
     !hideRelease.tools.tester_cli,
 )
@@ -154,6 +154,30 @@ check("omits sections that were not requested", !injected.includes("domain one")
 check("injects a whole file when no sections are named", injected.includes("verification rules"))
 check("injects the scope of the branch's plan", injected.includes("<!-- role-context: AGENT-INSTRUCTIONS/PLANS/demo/scope.md -->\ncurrent scope"))
 check("marks the source of each part", injected.includes("<!-- role-context: AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md -->"))
+const brokenRoot = workspace()
+writeFileSync(path.join(brokenRoot, "AGENT-INSTRUCTIONS/BUILDING/BROKEN.md"), "text <!-- open\n")
+const broken = harness(brokenRoot, {
+  agents: { build: [{ file: "AGENT-INSTRUCTIONS/BUILDING/BROKEN.md" }] },
+})
+await plugin.setup(broken.ctx)
+let unterminatedThrew = false
+let unterminatedNamed = false
+try {
+  await broken.captured.hook({ sessionID: "broken", agent: "build", system: [], messages: [], tools: {}, options: {} })
+} catch (error) {
+  unterminatedThrew = true
+  unterminatedNamed = /BROKEN\.md: unterminated HTML comment/.test(error.message)
+}
+check("an unterminated comment in an entry fails naming its file", unterminatedThrew && unterminatedNamed)
+let commandUnterminatedThrew = false
+let commandUnterminatedNamed = false
+try {
+  renderCommand("Act <!-- open", "go", "commands/plan.md")
+} catch (error) {
+  commandUnterminatedThrew = true
+  commandUnterminatedNamed = error.message === "commands/plan.md: unterminated HTML comment"
+}
+check("an unterminated comment in a command body fails naming its file", commandUnterminatedThrew && commandUnterminatedNamed)
 execFileSync("git", ["-C", roots.other, "checkout", "-q", "-b", "no-plan"])
 const planless = harness(roots.other)
 await plugin.setup(planless.ctx)
@@ -357,5 +381,35 @@ check("matches whole path segments", isPathPrefix(["/a", "b"], ["/a", "b", "c"])
 check("renders the product skeleton by default", renderPhase(TEMPLATE, { id: "P1", title: "Thing" }).includes("**Scope:**"))
 check("renders the experiment skeleton on request", renderPhase(TEMPLATE, { id: "E1", title: "Thing", kind: "experiment" }).includes("**Question:**"))
 check("substitutes the id and title", renderPhase(TEMPLATE, { id: "P1", title: "Thing" }).includes("## Phase P1 - Thing"))
+
+const commentedRoot = workspace()
+writeFileSync(
+  path.join(commentedRoot, "AGENT-INSTRUCTIONS/BUILDING/COMMENTED.md"),
+  "kept before <!-- entry note --> kept after\n",
+)
+const commented = harness(commentedRoot, {
+  agents: { build: [{ file: "AGENT-INSTRUCTIONS/BUILDING/COMMENTED.md" }] },
+})
+await plugin.setup(commented.ctx)
+const commentedEvent = { sessionID: "commented", agent: "build", system: [], messages: [], tools: {}, options: {} }
+await commented.captured.hook(commentedEvent)
+const commentedText = commentedEvent.system.map((part) => part.text).join("\n")
+const entryStripped =
+  !commentedText.includes("entry note") &&
+  commentedText.includes("kept before") &&
+  commentedText.includes("kept after") &&
+  commentedText.includes("<!-- role-context: AGENT-INSTRUCTIONS/BUILDING/COMMENTED.md -->")
+const firstSkill = roled.captured.skills.find((entry) => entry.id === "debugging")
+const skillWorkflowRoot = path.resolve(path.dirname(firstSkill.path), "..", "..")
+writeFileSync(path.join(skillWorkflowRoot, "instructions/BUILDING/DEBUGGING.md"), "debugging loop text <!-- skill note -->\n")
+const skillsBefore = roled.captured.skills.length
+await plugin.setup(roled.ctx)
+const strippedSkill = roled.captured.skills.slice(skillsBefore).find((entry) => entry.id === "debugging")
+const skillStripped =
+  strippedSkill?.content.includes("debugging loop text") &&
+  !strippedSkill?.content.includes("skill note") &&
+  strippedSkill?.content.includes("<!-- skill-source: instructions/BUILDING/DEBUGGING.md -->")
+const commandStripped = renderCommand("Act <!-- command note --> $ARGUMENTS", "go", "commands/plan.md") === "Act  go"
+check("delivered entry, skill and command text carry no HTML comment", entryStripped && skillStripped && commandStripped)
 
 report()

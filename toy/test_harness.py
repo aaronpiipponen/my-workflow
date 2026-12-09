@@ -1,5 +1,6 @@
 """Test discard stops and the resume refusal on synthetic run folders."""
 
+import importlib.util
 import sys
 import tempfile
 import unittest
@@ -8,7 +9,10 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import drive
 import run
+import service
+from record import baseline_name, model_name, pair_name, parse_run_name
 
 SESSION = "ses_synthetic"
 
@@ -21,7 +25,7 @@ class HarnessTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             runs = root / "runs"
-            pair = runs / "run004"
+            pair = runs / "rt-deepseek-v4.1-flash-004"
             for half in ("serial", "parallel"):
                 (pair / half).mkdir(parents=True)
             settings = {"runs": runs, "seed": root / "seed"}
@@ -58,7 +62,7 @@ class HarnessTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             runs = root / "runs"
-            pair = runs / "run004"
+            pair = runs / "rt-deepseek-v4.1-flash-004"
             for half in ("serial", "parallel"):
                 (pair / half).mkdir(parents=True)
             settings = {"runs": runs, "seed": root / "seed"}
@@ -89,9 +93,9 @@ class HarnessTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             runs = root / "runs"
-            (runs / "run003").mkdir(parents=True)
-            (runs / "run004" / "serial").mkdir(parents=True)
-            (runs / "run004" / "parallel").mkdir(parents=True)
+            (runs / "rt-deepseek-v4.1-flash-003").mkdir(parents=True)
+            (runs / "rt-deepseek-v4.1-flash-004" / "serial").mkdir(parents=True)
+            (runs / "rt-deepseek-v4.1-flash-004" / "parallel").mkdir(parents=True)
             settings = {"runs": runs, "seed": root / "seed"}
             driven = []
             with (
@@ -102,6 +106,123 @@ class HarnessTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     run.resume(4)
             self.assertEqual(driven, [])
+
+    def test_form_answer_picks_first_options(self):
+        """Assert the first-option answer skips hidden fields and replies through the service route."""
+        form = {
+            "id": "frm_1",
+            "title": "Pick",
+            "fields": [
+                {"key": "one", "type": "string", "options": [{"label": "Alpha", "value": "alpha"}, {"label": "Beta", "value": "beta"}]},
+                {"key": "many", "type": "multiselect", "options": [{"label": "A", "value": "a"}, {"label": "B", "value": "b"}]},
+                {"key": "flag", "type": "boolean"},
+                {"key": "count", "type": "integer", "minimum": 3},
+                {"key": "secret", "type": "string", "hidden": True, "default": "hidden-value"},
+            ],
+        }
+        answer = service.form_answer(form)
+        self.assertEqual(answer, {"one": "alpha", "many": ["a"], "flag": True, "count": 3})
+        calls = []
+
+        def fake_api(method, route, data=None):
+            calls.append((method, route, data))
+
+        with patch.object(service, "api", fake_api):
+            service.reply_form("ses_form", "frm_1", answer)
+        self.assertEqual(calls, [("post", "/api/session/ses_form/form/frm_1/reply", {"answer": answer})])
+
+    def test_rendered_agent_body_strips_comments_after_partials(self):
+        """Assert a stamped body strips comments after partial expansion and keeps the generator note."""
+        repo = Path(__file__).resolve().parent.parent
+        spec = importlib.util.spec_from_file_location("p7_gen_agents", repo / "instructions" / "SUBAGENTS" / "gen_agents.py")
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        body = "Before.\n\n<!-- why this stands -->\n\n<!-- partial: read-only-shell -->\n\nAfter.\n"
+        rendered = generator.render_opencode(
+            "seam-scout",
+            {"description": "Synthetic scout.", "access": "read-only"},
+            body,
+            {"model": "provider/model"},
+            {},
+        )
+        partial = repo / "instructions" / "SUBAGENTS" / "partials" / "read-only-shell.md"
+        first_line = next(line for line in partial.read_text(encoding="utf-8").splitlines() if line.strip())
+        self.assertNotIn("why this stands", rendered)
+        self.assertEqual(rendered.count("<!--"), 1)
+        self.assertNotIn("partial: read-only-shell", rendered)
+        self.assertIn(first_line, rendered)
+        with self.assertRaises(ValueError) as raised:
+            generator.render_opencode(
+                "seam-scout",
+                {"description": "Synthetic scout.", "access": "read-only"},
+                "broken <!-- open\n",
+                {"model": "provider/model"},
+                {},
+            )
+        self.assertIn("seam-scout.md", str(raised.exception))
+
+    def test_external_form_field_stalls_the_pair(self):
+        """Assert an external-field form stalls through new_output without spending a reply."""
+        stalls = []
+
+        class StubRun:
+            sessions = {"baseline": "ses_form"}
+
+            def held(self, plan):
+                return False
+
+            def user_test_stage(self, plan):
+                return None
+
+            def halted(self):
+                return False
+
+            def stall(self, key, message, reason):
+                stalls.append((key, message, reason))
+
+        form = {"id": "frm_1", "title": "External pick", "fields": [{"key": "choice", "type": "external", "url": "https://example.org/pick"}]}
+        with patch.object(drive, "pending_forms", lambda session: [form]):
+            self.assertIsNone(drive.new_output(StubRun(), "baseline"))
+        self.assertEqual(
+            stalls,
+            [("baseline", "pending form frm_1 (External pick) on session ses_form", "pending form needs an external or unknown field answer")],
+        )
+
+    def test_run_naming_round_trips(self):
+        """Assert pair and baseline names parse back and foreign names parse to None."""
+        self.assertEqual(model_name(), "deepseek-v4.1-flash")
+        self.assertEqual(parse_run_name(pair_name(9, "deepseek-v4.1-flash")), ("pair", "deepseek-v4.1-flash", 9))
+        self.assertEqual(parse_run_name(baseline_name(1, "deepseek-v4.1-flash")), ("baseline", "deepseek-v4.1-flash", 1))
+        self.assertIsNone(parse_run_name("run009"))
+        self.assertIsNone(parse_run_name("px-deepseek-v4.1-flash-001"))
+
+    def test_release_due_handles_conditional_mr_row(self):
+        """Assert release_due is true without an MR row, false with one active and true with one done."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            plan = root / "AGENT-INSTRUCTIONS" / "PLANS" / "plan-x"
+            plan.mkdir(parents=True)
+            table = plan / "full-plan.md"
+
+            def write_table(mr_status):
+                rows = [
+                    "# Plan x",
+                    "",
+                    "| Phase | Title | Status | Gate | Depends on | Phase file | Exit | Move-on |",
+                    "|---|---|---|---|---|---|---|---|",
+                    "| SV | Closing survey | done | - | - | - | - | - |",
+                ]
+                if mr_status is not None:
+                    rows.append(f"| MR | Merge resolution | {mr_status} | standard | SV | phases/MR-merge-resolution.md | - | - |")
+                rows.append("| REL | Release | planned | - | SV | - | - | - |")
+                table.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+            write_table(None)
+            self.assertTrue(drive.Run(root).release_due("plan-x"))
+            write_table("active")
+            self.assertFalse(drive.Run(root).release_due("plan-x"))
+            write_table("done")
+            self.assertTrue(drive.Run(root).release_due("plan-x"))
 
 
 if __name__ == "__main__":

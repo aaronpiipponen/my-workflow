@@ -78,7 +78,7 @@ class AnalysisTest(unittest.TestCase):
         empty_measures = {"tokens": dict(ZERO_TOKENS), "cost": 0.0, "by_owner": {}}
         dataset = {
             "schema_version": 1,
-            "run": "run008",
+            "run": "rt-deepseek-v4.1-flash-008",
             "coverage": "exports",
             "halves": {
                 "serial": {"measures": measures, "sessions": [session]},

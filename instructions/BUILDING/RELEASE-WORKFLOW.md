@@ -36,7 +36,31 @@ phases.
 1. **Sync with the integration branch.** In the plan's worktree, merge the integration branch into the
    plan branch, with the branch named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`. Resolve each
    conflict by the `PLANS/shared/<pair>.md` designs whose pair names this plan and by the plans'
-   done contracts, as step 8 does. Run the fast gate. The export and every audit then see the tree
+   done contracts, as step 8 does. Textual conflicts those sources fully cover are mechanical, and
+   the release orchestrator applies them. A conflict neither source covers, a resolution requiring
+   code beyond those sources, and a gate failure requiring a code fix stop the merge. On the user's
+   word, a fresh `phase-advancer` writes the merge-resolution spec: the intended merged shape per
+   file from the designs and contracts, with uncovered choices put to the user. A
+   `phase-implementer` applies the spec with the normal review loop. The release orchestrator keeps
+   the git mechanics, verification and closure.
+
+   Autonomy follows `PLANNING/AUTONOMOUS.md`. The sync merge in this step, with its advancer and
+   implementer pass when the pass applies, may be autonomous when it meets that threshold: easily
+   undoable, behavior-neutral or restoring stated intent, within the approved scope, and recorded
+   with its undo. A sync-merge decision beyond the threshold is the user's. The decision is
+   recorded as an open question while independent work continues. The final merge in step 8 is
+   never autonomous and always takes the user's approval.
+
+   No plan table carries a merge-resolution row at authoring time. At this sync step, in the moment
+   the pass is decided, the release session inserts one row directly before the `REL` row of that
+   plan's status table: id `MR`, title `Merge resolution`, status `active`, gate `standard`, depends
+   on the last finished cleanup row, phase file `phases/MR-merge-resolution.md`, with the exit and
+   move-on cells in the table's existing columns. The pass runs as that row's phase under the normal
+   advancer and implementer loop, detailed by the advancer into that phase file. The release session
+   marks `MR` done when the pass lands and its gates pass, then the merge continues. A sync merge
+   decided mechanical carries no `MR` row at any point.
+
+   Run the fast gate. The export and every audit then see the tree
    the merge will produce, not the tree the plan branched from. Releases run one at a time, so the
    integration branch does not move again before this release merges. A hotfix has no plan branch
    and runs in the integration worktree, so it skips this step.
@@ -111,12 +135,10 @@ phases.
    (`../PLANS/README.md`, "Archive"), then push the integration branch. The integration branch
    is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` and checked out in its own worktree, the
    sibling folder of the same name. Merge there with `git merge --no-ff <plan>`. Other plans may
-   have merged since this plan began, so the merge can conflict: resolve each conflict by the
-   `PLANS/shared/<pair>.md` designs whose pair names this plan and by the plans' done contracts.
-   When the overlapping work of one plan is already done, that plan's done contract fixes the shape
-   the other branch adapts to. Two done phases are reconciled here from their contracts, because no
-   hold can settle them. Report to the user any conflict neither source covers instead of choosing
-   a side. After the merge, run `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, then the fast
+   have merged since this plan began, so the merge can conflict. Step 1 states the rule for textual
+   conflicts, for a conflict neither source covers, and for a gate failure requiring a code fix,
+   together with the conditional `MR` row and the merge-resolution pass. This step applies that
+   rule. After the merge, run `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, then the fast
    gate and every conditional gate the merged files touch (`AGENT-INSTRUCTIONS/LOCAL/gates.md`) and
    `AGENT-INSTRUCTIONS/TOOLS/humanized --check` over the documentation root minus the private set in
    the integration worktree. Fix a gate failure there only on the user's word, and send a page the
@@ -247,6 +269,11 @@ check by the user before the push. A release that the user checks first is deplo
   declares `AUTHORIZED ELEVATED PERMISSIONS`, names the fix as the authorized action, and carries
   every requirement directly: the defect and its evidence, the files, the expected behavior, the
   boundaries, the test budget and the verification. No phase file is written for it.
+- **`phase-advancer` and `phase-implementer` for the merge-resolution pass.** At the sync step in
+  step 1, when the pass is decided, the release session may start a fresh advancer and implementer
+  for the `MR` row on the user's word, or autonomously for a sync merge that meets the threshold
+  step 1 states. The advancer details the merge-resolution spec into the `MR` phase file, and the
+  implementer applies it with the normal review loop.
 
 Before it writes or judges governed prose, the orchestrator loads the `documentation-style` skill;
 the writers it starts carry their own rules.

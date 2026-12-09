@@ -7,10 +7,10 @@ nothing outside that archive and the methodology record beside this module.
 import json
 from pathlib import Path
 
-from record import session_end, session_role
+from record import pair_name, session_end, session_role
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
-RUNS = {"run007": "run-data", "run008": "exports", "run009": "exports"}
+RUNS = {pair_name(7): "run-data", pair_name(8): "exports", pair_name(9): "exports"}
 METHODOLOGY = json.loads((Path(__file__).resolve().parent / "methodology.json").read_text(encoding="utf-8"))
 
 
@@ -119,7 +119,7 @@ def load_run(run_id):
         if coverage == "exports":
             entries = [
                 entry for entry in index
-                if entry.get("half") == half and entry.get("run", "run008") == run_id
+                if entry.get("half") == half and entry.get("run", pair_name(8)) == run_id
             ]
             if len(entries) != len(data["sessions"]):
                 raise SystemExit(

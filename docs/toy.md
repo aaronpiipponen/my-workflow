@@ -6,13 +6,13 @@ The toy project is a small Rust raytracer in a separate seed repository. One run
 
 ## The seed and the run folder
 
-The seed repository holds the starting state on `seed/` branches and a record of every finished run. `new` creates the next numbered pair beside the seed, never from another run.
+The seed repository holds the starting state on `seed/` branches and a record of every finished run. `new` creates the next numbered pair beside the seed, never from another run. Numbering counts recorded pair runs of the current toy model only. The baseline run name is `rt-baseline-<model>-001`.
 
-A run folder `run<n>` holds two complete workspaces, `serial` and `parallel`. Each half has its own root, a `project.git` with one worktree per project branch, and an `AGENT-INSTRUCTIONS/` folder. Neither half can reach an earlier run. Each root is a clone of only `seed/workflow`, its project repository receives only the project branches, and both lose their link to the seed.
+A run folder `rt-<model>-<n>` holds two complete workspaces, `serial` and `parallel`. Each half has its own root, a `project.git` with one worktree per project branch, and an `AGENT-INSTRUCTIONS/` folder. Neither half can reach an earlier run. Each root is a clone of only `seed/workflow`, its project repository receives only the project branches, and both lose their link to the seed.
 
 ![A run folder with a serial and a parallel workspace, each holding a project repository and an AGENT-INSTRUCTIONS folder, and a record step that fetches both halves' project branches and workflow roots into the seed repository and rebuilds main from the parallel half.](/docs/assets/diagrams/toy-run-layout.svg)
 
-`record_half` fetches each half's project branches and its workflow root into the seed as `run<n>/<half>/<branch>` and `run<n>/<half>/workflow`. The command writes each half's `run-summary.md` and `run-data.json` into that half's `AGENT-INSTRUCTIONS/` folder, beside `PLANS/`.
+`record_half` fetches each half's project branches and its workflow root into the seed as `rt-<model>-<n>/<half>/<branch>` and `rt-<model>-<n>/<half>/workflow`. The command writes each half's `run-summary.md` and `run-data.json` into that half's `AGENT-INSTRUCTIONS/` folder, beside `PLANS/`.
 
 ## Settings
 
@@ -36,6 +36,8 @@ A global configuration that loads only some of the workflow, subagent-foreground
 
 Every driven session starts on `model`. The coordinator and the documentation hotfix, which the plugins open, run on the `sessions` table of the half's `AGENT-INSTRUCTIONS/LOCAL/models.json`, and the seed sets those entries to the same model. A recording stops unless its sessions report one model, with a message naming each model it finds and the sessions that report it, so `model` and the seed's session entries must name one model.
 
+The seed `workflow` branch's `AGENT-INSTRUCTIONS/LOCAL/workflow.toml` grants `shell.docs` and `shell.reports` the pattern `AGENT-INSTRUCTIONS/TOOLS/humanized *`. Its `shell.reports` also grants `python toy/chart.py *` and `python .github/scripts/check-links.py*`.
+
 ### Costs
 
 `toy/costs.json` holds four rates for each `provider/model`, in dollars per million tokens: uncached read 0.15, cached read 0.003, uncached write 0.60 and cached write 0.60. DeepSeek prices both writes at the output price. These are the off-peak rates, and peak is twice them. A model with no entry stops the summary with a message naming the key. `off_peak: true` adds the off-peak note to each summary and labels the charts with off-peak rates. The provider's own cost field is ignored.
@@ -50,7 +52,7 @@ One run compares the two workflow shapes. The serial half has no coordinator and
 python toy/run.py new
 ```
 
-`new` refuses while the runs folder holds a numbered pair or a baseline, and names the folder to finish or discard.
+`new` refuses while the runs folder holds a pair run folder or a baseline run folder, and names the folder to finish or discard.
 
 Before it starts a session, the command clears the service's cached locations of each half and waits until the `plan` and `release` commands are registered. A run path reused after a discard then boots with the workspace registered.
 
@@ -60,9 +62,20 @@ The parallel half starts one `/plan` session per plan, links each to the coordin
 each release once the earlier releases have merged and archived their plans and that plan's cleanup
 rows before `REL` are done. After its releases each half starts its documentation hotfix, answers it
 with the same approval line and waits for its `HOTFIX COMPLETE` line. Each session counts its
-automatic replies against `auto_replies`. The seed plans carry `SV` and `REL` only, so the run
+automatic replies against `auto_replies`. A pending question form on a session receives a
+first-option answer through `new_output`, counted as one automatic reply. A form with an external
+field, or a field type outside the service form union, stalls the pair, naming the session and the
+form. Held-plan and user-test stage suppression stands before form handling, so a suppressed
+session receives no form answer and no stall.
+
+The seed plans carry `SV` and `REL` only, and no standing `MR` row, so the run
 starts no user test; the driver starts one only for a plan that carries a `UT` row, as the next
-section describes.
+section describes. A release that decides a merge-resolution pass inserts an `MR` row directly
+before `REL` at its sync step. With no `MR` row, releases start as they do with every other row
+finished. With an unfinished `MR` row standing before a release starts, `release_due` returns
+false, so the driver does not start or restart the release. A row inserted after the release
+session starts does not stop that session, because `answer_releases` keeps answering a running
+release through the pass.
 
 ### User tests in a run
 
@@ -79,7 +92,7 @@ A paused user test stalls the pair with that state, and a resumed pair stalls on
 
 ### Recording
 
-After both halves finish, or one stalls, the command exports every session of each half once, subagents included, writes the summaries and records the run. A completed run is recorded as `run<n>/serial/*` and `run<n>/parallel/*`, its runs table gets one row for the run linking both halves, and the folder is deleted. A stalled run is recorded on its run branches, leaves the seed's `main` unchanged, and its stall record names the stalled half, its session and its reason. Nothing is pushed.
+After both halves finish, or one stalls, the command exports every session of each half once, subagents included, writes the summaries and records the run. A completed run is recorded as `rt-<model>-<n>/serial/*` and `rt-<model>-<n>/parallel/*`, its runs table gets one row for the run linking both halves, and the folder is deleted. A stalled run is recorded on its run branches, leaves the seed's `main` unchanged, and its stall record names the stalled half, its session and its reason. Nothing is pushed.
 
 `run-summary.md` holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table with each session's role. The per-session table includes any user-test writer, testers, merger and remediation sessions a plan with a `UT` row adds. `run-data.json` holds the run's `started` and `ended` times, one entry per session with its `created` and `ended` times, tokens and cost, and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and `PAIR RESOLVED`) with their times and pairs. The report charts read it.
 
@@ -121,9 +134,9 @@ The baseline is one plain session in a checkout of the project with no workflow.
 python toy/run.py baseline
 ```
 
-The command refuses while the runs folder holds a numbered pair. It creates or resumes `<runs>/baseline` from the seed's `seed/main` branch, adds the two files, and sends the prompt in `toy/baseline/prompt.txt` to the session on the model in `toy/toy.json`. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins.
+The command refuses while the runs folder holds a pair run folder. It creates or resumes `<runs>/rt-baseline-<model>-001` from the seed's `seed/main` branch, adds the two files, and sends the prompt in `toy/baseline/prompt.txt` to the session on the model in `toy/toy.json`. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins.
 
-The command writes `run-summary.md` and `run-data.json`, records the run as `baseline/main`, and adds its row first in the seed's runs table by refreshing only the published `README.md` on the seed's `main`. The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn. Recording a baseline replaces the recorded `baseline/main`.
+The command writes `run-summary.md` and `run-data.json`, records the run under the baseline run name's `main` branch, and adds its row first in the seed's runs table by refreshing only the published `README.md` on the seed's `main`. The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn. Recording a baseline replaces the recorded baseline `main` branch.
 
 `python toy/run.py discard baseline` deletes a test checkout without recording it. The template in `toy/baseline/` is the rerunnable input. To repeat the baseline by hand, copy `toy/baseline/` into a checkout of the project, open OpenCode there and send the prompt text.
 
@@ -144,7 +157,7 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
 2. Export the products that passed the gate for the judge.
 
    ```bash
-   python toy/score.py export scores/trees --measured scores/measured.json baseline/main run001/main
+   python toy/score.py export scores/trees --measured scores/measured.json rt-baseline-deepseek-v4.1-flash-001/main rt-deepseek-v4.1-flash-001/main
    ```
 
    The folder holds one copy per branch under a shuffled label, `T1` to `T<n>`, without `transcripts/`, `AGENTS.md`, `plans.md`, `run-summary.md` and `run-data.json`. Each copy holds the default render as `render.png`, every SVG rendered to a PNG under `rendered/`, and any edit of `docs/requirements.md` as `requirements.diff`. The label key is written beside the folder as `trees-key.json`, where a judge reading the folder does not see it.
@@ -179,7 +192,7 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
    python toy/report.py images docs/assets/products scores/trees
    ```
 
-   The command writes `product-renders.png` with every product's default render at 280 pixels wide, `logos.png` with the baseline's logo beside run003's, and `diagrams.png` with the baseline's render pipeline diagram above run003's.
+   The command writes `product-renders.png` with every product's default render at 280 pixels wide, `logos.png` with the baseline's logo beside the highest-numbered pair's parallel product logo, and `diagrams.png` with the baseline's render pipeline diagram above that parallel product's diagram.
 
 `toy/chart.py` draws one chart from a hand-written data file the same way.
 

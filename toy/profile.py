@@ -177,7 +177,7 @@ def agent_body(workspace, agent, generator):
     if not text.startswith("---"):
         raise ProfileError(f"{canonical}: missing front matter")
     _, _front, body = text.split("---", 2)
-    body = generator._apply_partials(agent, body.strip())
+    body = generator._strip_comments(generator._apply_partials(agent, body.strip()), agent)
     return f"{generator._gen_note(agent)}\n\n{body}\n"
 
 

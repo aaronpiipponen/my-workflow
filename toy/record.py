@@ -25,7 +25,34 @@ from settings import PLANS, cost_rates, rates_off_peak, settings, token_cost
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 PUBLIC_README = WORKFLOW / "toy" / "public-readme.md"
-RUN_NAME = re.compile(r"^run(\d+)$")
+
+
+def model_name(model=None):
+    """Return a toy model name with the provider and variant removed."""
+    raw = settings()["model"] if model is None else model
+    core = raw.split("#", 1)[0]
+    return core.split("/", 1)[1] if "/" in core else core
+
+
+def pair_name(number, model=None):
+    """Return the pair run name for a number and model."""
+    return f"rt-{model_name(model)}-{number:03d}"
+
+
+def baseline_name(number=1, model=None):
+    """Return the baseline run name for a number and model."""
+    return f"rt-baseline-{model_name(model)}-{number:03d}"
+
+
+def parse_run_name(name):
+    """Return the kind, model and number of a run name, or None for another name."""
+    baseline = re.match(r"^rt-baseline-(.+)-(\d+)$", name)
+    if baseline:
+        return ("baseline", baseline.group(1), int(baseline.group(2)))
+    pair = re.match(r"^rt-(.+)-(\d+)$", name)
+    if pair:
+        return ("pair", pair.group(1), int(pair.group(2)))
+    return None
 # The coordinator messages a plan or the coordinator receives, by the line that opens them.
 EVENT = re.compile(r"^(HOLD ARMED|CHANNEL OPEN|RESOLVED) \(pair ([^)\s]+)\)|^(PAIR RESOLVED): ([^,\s]+),")
 
@@ -316,9 +343,15 @@ def commit_transcripts(root, exports, branches):
 # The seed
 
 
-def recorded_runs(seed):
-    names = git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split()
-    return {int(match.group(1)) for name in names if (match := RUN_NAME.match(name.split("/")[0]))}
+def recorded_runs(seed, model=None):
+    """Return the pair run numbers recorded for one model."""
+    wanted = model_name(model)
+    numbers = set()
+    for name in git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split():
+        parsed = parse_run_name(name.split("/")[0])
+        if parsed and parsed[0] == "pair" and parsed[1] == wanted:
+            numbers.add(parsed[2])
+    return numbers
 
 
 def seed_refs(seed):
@@ -335,10 +368,11 @@ def runs_table(seed, repo):
     """The markdown table of every recorded run, the baseline first, linked to its code and README."""
     refs = seed_refs(seed)
     rows = ["| Run | Code | The run's README |", "|---|---|---|"]
-    if "baseline/main" in refs:
-        rows.append(f"| baseline | [baseline/main]({repo}/tree/baseline/main) | [README]({repo}/blob/baseline/main/README.md) |")
+    baseline = baseline_name()
+    if f"{baseline}/main" in refs:
+        rows.append(f"| {baseline} | [{baseline}/main]({repo}/tree/{baseline}/main) | [README]({repo}/blob/{baseline}/main/README.md) |")
     for number in sorted(recorded_runs(seed)):
-        name = f"run{number:03d}"
+        name = pair_name(number)
         if f"{name}/parallel/main" in refs:
             code = f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)"
             readme = f"{name}/parallel/main"
@@ -425,8 +459,8 @@ def record_half(half, prefix, exports, config):
 
 
 def record_baseline(baseline, exports, config):
-    """Commit the baseline's transcripts, summary and run data, record it under `baseline/main`
-    (overwriting that branch), and list it in the seed's published README."""
+    """Commit the baseline's transcripts, summary and run data, record it under the baseline
+    run name's `main` branch, and list it in the seed's published README."""
     seed = config["seed"]
     commit_transcripts(baseline, exports, [])
     # The checkout ignores the summary, the run data and the runtime state; the record keeps them.
@@ -434,5 +468,5 @@ def record_baseline(baseline, exports, config):
     if git("status", "--porcelain", cwd=baseline).strip():
         git("commit", "-q", "-m", "Record the end of the baseline", cwd=baseline)
     root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
-    git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/baseline/main", cwd=seed)
+    git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/{baseline_name()}/main", cwd=seed)
     refresh_main_readme(seed)

@@ -91,6 +91,58 @@ def prompt(session, text):
     api("post", f"/api/session/{session}/prompt", {"text": text})
 
 
+def pending_forms(session):
+    """Return a session's pending forms, or an empty list when the service reports none."""
+    response = api("get", f"/api/session/{session}/form") or {}
+    return response.get("data") or []
+
+
+def reply_form(session, form_id, answer):
+    """Send an answer to one pending form of a session."""
+    api("post", f"/api/session/{session}/form/{form_id}/reply", {"answer": answer})
+
+
+def form_answer(form):
+    """Return the first-option answer of a pending form, or None when no first value exists.
+
+    A hidden field contributes no key. An external field, or a field type outside `string`,
+    `multiselect`, `boolean`, `integer`, `number` and `external`, makes the whole form
+    unanswerable.
+    """
+    answer = {}
+    for field in form.get("fields") or []:
+        field_type = field.get("type")
+        if field_type == "external":
+            return None
+        if field.get("hidden"):
+            continue
+        key = field.get("key")
+        if not isinstance(key, str) or not key:
+            return None
+        if field_type in ("string", "multiselect"):
+            options = field.get("options")
+            if options:
+                first = options[0]
+                if not isinstance(first, dict) or "value" not in first:
+                    return None
+                answer[key] = [first["value"]] if field_type == "multiselect" else first["value"]
+            elif field_type == "multiselect":
+                return None
+            else:
+                answer[key] = field["default"] if "default" in field else ""
+        elif field_type == "boolean":
+            answer[key] = field["default"] if "default" in field else True
+        elif field_type in ("integer", "number"):
+            if "default" in field:
+                answer[key] = field["default"]
+            else:
+                minimum = field.get("minimum")
+                answer[key] = minimum if isinstance(minimum, (int, float)) and not isinstance(minimum, bool) else 0
+        else:
+            return None
+    return answer
+
+
 def interrupt(session):
     api("post", f"/api/session/{session}/interrupt", {})
 

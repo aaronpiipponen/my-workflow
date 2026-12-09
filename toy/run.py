@@ -7,7 +7,7 @@ Usage:
     python toy/run.py discard <n>
     python toy/run.py discard baseline
 
-A run is a pair of workspaces, `run<n>/serial` and `run<n>/parallel`, laid out as
+A run is a pair of workspaces, `rt-<model>-<n>/serial` and `rt-<model>-<n>/parallel`, laid out as
 `setup/setup-workspace.py` describes. The seed repository named in `toy/toy.json` holds the
 starting state on `seed/` branches (`seed/main`, `seed/plan-a`, `seed/plan-b`, `seed/plan-c` and
 `seed/workflow`), a record of every finished run, and `main` as the published view of the latest
@@ -26,7 +26,7 @@ After both halves exist, the command disposes the service's cached locations of 
 for their `plan` and `release` commands before starting any session, so a run path reused after a
 discard boots with the workspace registered. It then drives both halves in the same minute, writes
 each half's `run-summary.md` and `run-data.json`, and records the run: the seed fetches each half's
-project branches and its root as `run<n>/<half>/<branch>` and `run<n>/<half>/workflow`, its runs
+project branches and its root as `rt-<model>-<n>/<half>/<branch>` and `rt-<model>-<n>/<half>/workflow`, its runs
 table gets one row linking both halves, and its `main` is rebuilt from the parallel half with
 `toy/public-readme.md` as `README.md`, the runs table, and the parallel half's README as
 `README-RUN.md`. The parent folder is deleted. Nothing is pushed. The driving lives in
@@ -38,11 +38,12 @@ halves the same way, and deletes the folder.
 
 `baseline` creates or resumes the plain baseline checkout: a clone of `seed/main` with
 `toy/baseline/AGENTS.md` and `toy/baseline/plans.md` on top and a configuration that loads none of
-this repository's plugins. It drives the single session, writes its summary, records it as
-`baseline/main`, lists it first in the seed's runs table on `main`, and deletes the folder. The
-baseline never becomes the seed's `main` code. `main` keeps the code of the run the seed publishes.
-A baseline session that is already complete is finalized without a model turn. The seed keeps one
-baseline: recording a baseline replaces `baseline/main` and refreshes the seed's published README.
+this repository's plugins. It drives the single session, writes its summary, records it under the
+baseline run name's `main` branch, lists it first in the seed's runs table on `main`, and deletes
+the folder. The baseline never becomes the seed's `main` code. `main` keeps the code of the run the
+seed publishes. A baseline session that is already complete is finalized without a model turn. The
+seed keeps one baseline: recording a baseline replaces the baseline `main` branch and refreshes
+the seed's published README.
 The template in `toy/baseline/` is the rerunnable input.
 
 `discard <n>` deletes a test pair and `discard baseline` a test baseline checkout without recording
@@ -58,8 +59,10 @@ from pathlib import Path
 
 from drive import Run, drive_baseline, drive_pair, pair_complete, prepare_pair
 from record import (
-    RUN_NAME,
+    baseline_name,
     git,
+    pair_name,
+    parse_run_name,
     publish_main,
     record_baseline,
     record_half,
@@ -153,7 +156,7 @@ def ensure_idle(ignore=None):
     active = [
         entry.name
         for entry in runs.iterdir()
-        if (RUN_NAME.match(entry.name) or entry.name == "baseline") and entry.name != ignore
+        if parse_run_name(entry.name) is not None and entry.name != ignore
     ]
     if active:
         raise SystemExit(
@@ -248,11 +251,11 @@ def create_half(root, config):
 
 
 def create_pair(number):
-    """Create `run<n>/serial` and `run<n>/parallel` and return the parent folder."""
+    """Create the pair run folder's `serial` and `parallel` halves and return the parent folder."""
     config = settings()
     runs = config["runs"]
     runs.mkdir(parents=True, exist_ok=True)
-    pair = runs / f"run{number:03d}"
+    pair = runs / pair_name(number)
     if pair.exists():
         raise SystemExit(f"{pair} already exists")
     for half in ("serial", "parallel"):
@@ -288,7 +291,7 @@ def baseline_run():
     config = settings()
     runs = config["runs"]
     runs.mkdir(parents=True, exist_ok=True)
-    run = runs / "baseline"
+    run = runs / baseline_name()
     if (run / "opencode.json").exists():
         return run
     if run.exists():
@@ -358,9 +361,9 @@ def archive_pair(pair, exports):
     index_path = RAW / "sessions-index.json"
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else []
     for entry in index:
-        entry.setdefault("run", "run008")
+        entry.setdefault("run", pair_name(8))
     written = {(item["run"], item["half"], item["id"]) for item in entries}
-    index = [item for item in index if (item.get("run", "run008"), item.get("half"), item.get("id")) not in written]
+    index = [item for item in index if (item.get("run", pair_name(8)), item.get("half"), item.get("id")) not in written]
     index.extend(entries)
     index_path.parent.mkdir(parents=True, exist_ok=True)
     index_path.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -397,7 +400,7 @@ def drive_and_record(pair):
         print(f"{pair} was discarded; nothing was recorded.")
         return 1
     record_pair(pair, result)
-    number = int(RUN_NAME.match(pair.name).group(1))
+    number = parse_run_name(pair.name)[2]
     if result["stall"]:
         stall = result["stall"]
         print(
@@ -426,20 +429,20 @@ def new():
 
 def resume(number):
     config = settings()
-    pair = config["runs"] / f"run{number:03d}"
+    pair = config["runs"] / pair_name(number)
     if not pair.is_dir():
         raise SystemExit(f"{pair} does not exist")
     if number in recorded_runs(config["seed"]):
         raise SystemExit(f"the seed already records run {number}")
-    ensure_idle(f"run{number:03d}")
+    ensure_idle(pair_name(number))
     return drive_and_record(pair)
 
 
 def baseline():
-    ensure_idle("baseline")
+    ensure_idle(baseline_name())
     config = settings()
     seed = config["seed"]
-    replaced = "baseline/main" in seed_refs(seed)
+    replaced = f"{baseline_name()}/main" in seed_refs(seed)
     run = baseline_run()
     result = drive_baseline(run)
     if result["result"] == "discarded":
@@ -449,7 +452,7 @@ def baseline():
     record_baseline(run, exports, config)
     unregister(run)
     shutil.rmtree(run)
-    replaced_note = ", replacing the recorded baseline/main" if replaced else ""
+    replaced_note = f", replacing the recorded {baseline_name()}/main" if replaced else ""
     if result["result"] == "stalled":
         stall = result["stall"]
         print(
@@ -457,14 +460,14 @@ def baseline():
             f"{replaced_note}; {run} is deleted."
         )
         return 1
-    print(f"The seed records the baseline as baseline/main{replaced_note} and keeps its `main`; {run} is deleted.")
+    print(f"The seed records the baseline as {baseline_name()}/main{replaced_note} and keeps its `main`; {run} is deleted.")
     return 0
 
 
 def discard(number):
     config = settings()
     seed = config["seed"]
-    pair = config["runs"] / f"run{number:03d}"
+    pair = config["runs"] / pair_name(number)
     if not pair.is_dir():
         raise SystemExit(f"{pair} does not exist")
     if number in recorded_runs(seed):
@@ -477,7 +480,7 @@ def discard(number):
 
 
 def discard_baseline():
-    baseline = settings()["runs"] / "baseline"
+    baseline = settings()["runs"] / baseline_name()
     if not baseline.is_dir():
         raise SystemExit(f"{baseline} does not exist")
     stop_run([baseline])

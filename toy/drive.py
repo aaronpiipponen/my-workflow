@@ -48,12 +48,15 @@ from service import (
     command,
     delete,
     evict_location,
+    form_answer,
     idle,
     interrupt,
     last_assistant,
     location_commands,
     model_ref,
+    pending_forms,
     prompt,
+    reply_form,
     session_created,
     sessions_in,
     start_command,
@@ -470,7 +473,11 @@ def start_hotfix(run):
 
 
 def new_output(run, key, active=None):
-    """Return the session's newest message when it is idle with output the driver has not answered."""
+    """Return the session's newest message when it is idle with output the driver has not answered.
+
+    A pending form on the session receives its first-option answer before the idle check, counted
+    as one automatic reply. A form with an external or unknown field stalls the pair.
+    """
     session = run.sessions[key]
     if key.startswith("plan "):
         plan = key.split(" ", 1)[1]
@@ -478,6 +485,31 @@ def new_output(run, key, active=None):
             return None
         stage = run.user_test_stage(plan)
         if stage and stage["stage"] in ("writing", "merge"):
+            return None
+    if not run.halted():
+        forms = pending_forms(session)
+        if forms:
+            form = forms[0]
+            form_message = f"pending form {form.get('id') or '?'} ({form.get('title') or 'pending form'}) on session {session}"
+            value = form_answer(form)
+            if value is None:
+                run.stall(key, form_message, "pending form needs an external or unknown field answer")
+                return None
+            state = run.replies(session)
+            limit = settings()["auto_replies"]
+            if state["count"] >= limit:
+                run.stall(key, form_message, "reply limit")
+                return None
+            state["count"] += 1
+            run.save()
+            try:
+                reply_form(session, form.get("id"), value)
+            except SystemExit as error:
+                print(f"{key}: the reply failed: {error}")
+                if state["count"] >= limit:
+                    run.stall(key, form_message, "failed replies")
+                return None
+            print(f"{key}: replied {state['count']}/{limit}")
             return None
     if not idle(session, active):
         return None
