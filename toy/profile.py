@@ -41,12 +41,11 @@ WORKSPACES = {
     },
     "course-explorer": {
         "root": COURSE_ROOT,
-        "tree": os.path.join(WORKFLOW_ROOT, "main", "instructions"),
+        "tree": os.path.join(WORKTREE, "instructions"),
         "agents": os.path.join(COURSE_ROOT, ".opencode", "agents"),
         "plan": "module-search-and-filters",
-        "defaults": os.path.join(
-            WORKFLOW_ROOT, "main", "plugins", "workflow", "bindings.default.json"
-        ),
+        "defaults": os.path.join(WORKTREE, "plugins", "workflow", "bindings.default.json"),
+        "verify_stamps": False,
     },
 }
 
