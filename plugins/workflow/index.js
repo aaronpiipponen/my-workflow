@@ -59,7 +59,7 @@ const TESTER_TOOLS = new Set(TOOL_GROUPS["tester_browser_*"])
 const HIDDEN_BUILD_TOOLS = {
   root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
   plan: new Set([...HOLD_TOOLS, "execute"]),
-  release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
+  release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, "execute"]),
   // A shadow orchestrator details its S1 phase with phase_new but starts no implementer and
   // holds no pair.
   [SHADOW_ORCHESTRATOR]: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, "phase_subagent", "execute"]),
@@ -231,10 +231,11 @@ function approves(text, words) {
 }
 
 /** Place a command's arguments at `$ARGUMENTS`, or append them when it names no place. */
-export function renderCommand(body, args) {
+export function renderCommand(body, args, file = "command") {
+  const stripped = stripComments(body, file)
   const text = (args ?? "").trim()
-  if (body.includes("$ARGUMENTS")) return body.replaceAll("$ARGUMENTS", text)
-  return text ? `${body}\n\n${text}` : body
+  if (stripped.includes("$ARGUMENTS")) return stripped.replaceAll("$ARGUMENTS", text)
+  return text ? `${stripped}\n\n${text}` : stripped
 }
 
 /** Resolve a path to its real path, joining the segments of a path that does not exist yet. */
@@ -333,8 +334,20 @@ function loadsSkill(message, id) {
 
 /** Return a skill's guidance followed by its source file's text. */
 function skillContent(skill) {
-  const source = readFileSync(skill.sourceFile, "utf8").trim()
-  return `${skill.body}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
+  const source = stripComments(readFileSync(skill.sourceFile, "utf8"), skill.sourceFile).trim()
+  return `${stripComments(skill.body, skill.file)}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
+}
+
+/**
+ * Remove every HTML comment from delivered text.
+ *
+ * An unterminated comment marker throws an error naming `file`. A closing marker without an
+ * opener stands as ordinary text.
+ */
+export function stripComments(text, file) {
+  const stripped = text.replace(/<!--[\s\S]*?-->/g, "")
+  if (stripped.includes("<!--")) throw new Error(`${file}: unterminated HTML comment`)
+  return stripped
 }
 
 /**
@@ -349,7 +362,7 @@ function loadEntry(workspace, entry, plan = null) {
     if (entry.optional) return null
     throw new Error(`bindings: ${entry.file} is missing in ${workspace}`)
   }
-  const text = readFileSync(file, "utf8")
+  const text = stripComments(readFileSync(file, "utf8"), file)
   // An emptied slot is one the workspace does not use; it has no sections to select.
   if (!text.trim()) return null
   if (!entry.sections) return text.trim()
@@ -958,7 +971,7 @@ export default {
     // A command typed in the root or the integration worktree starts its own session there, so the
     // chat it was typed in keeps its own role and directory. The new session runs on the model the
     // workspace names for the role.
-    const startSession = async (sourceID, role, target, body, delivery) => {
+    const startSession = async (sourceID, role, target, body, delivery, file) => {
       const source = await ctx.session.get({ sessionID: sourceID })
       const model = sessionModel(rootOf(target.directory), role)
       const title = target.hotfix ? "Release hotfix" : `${role === "plan" ? "Plan" : "Release"} ${path.basename(target.directory)}`
@@ -971,7 +984,7 @@ export default {
       const sessionID = created?.id
       if (!sessionID) throw new Error("the new session was not created")
       await setRole(sessionID, role)
-      await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args), delivery })
+      await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args, file), delivery })
       log(`started ${role} in ${target.directory} as ${sessionID}`)
       if (rpc?.events?.emit) await rpc.events.emit("started", { sessionID, from: sourceID })
       return sessionID
@@ -994,7 +1007,7 @@ export default {
               const existing = await roleOf(sessionID)
               if (existing) throw new Error(`this session already runs the ${existing} role; open a new chat for /${command}`)
               await setRole(sessionID, command)
-              await ctx.session.prompt({ ...prompt, sessionID, text: renderCommand(body, prompt.text), delivery })
+              await ctx.session.prompt({ ...prompt, sessionID, text: renderCommand(body, prompt.text, file), delivery })
               return
             }
             const target = await commandTarget(sessionID, prompt.text, command)
@@ -1002,9 +1015,9 @@ export default {
             if (target.here) {
               await setRole(sessionID, command)
               log(`role ${command} for ${sessionID}`)
-              await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args), delivery })
+              await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args, file), delivery })
             } else {
-              await startSession(sessionID, command, target, body, delivery)
+              await startSession(sessionID, command, target, body, delivery, file)
             }
           }),
         })

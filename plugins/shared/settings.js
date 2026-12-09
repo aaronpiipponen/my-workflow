@@ -160,12 +160,13 @@ function modelRef(file, table, name, entry) {
 
 /**
  * The model of a session the workflow opens for `role` (`plan`, `release` or `shadow-implementer`), from the
- * `sessions` table of the workspace's `LOCAL/models.json`, as the service's model reference. These
- * roles have no stamped agent persona; their procedure is the command text.
+ * `sessions` table of the workspace's `LOCAL/models.json`, as the service's model reference. A role
+ * with no named entry uses the table's `default` entry. These roles have no stamped agent persona;
+ * their procedure is the command text.
  */
 export function sessionModel(root, role) {
   const { file, models } = readModels(root)
-  return modelRef(file, "sessions", role, models.sessions?.[role])
+  return modelRef(file, "sessions", role, models.sessions?.[role] ?? models.sessions?.default)
 }
 
 /** The model of a session the coordinator plugin starts: one `sessions` entry, like the orchestrators'. */

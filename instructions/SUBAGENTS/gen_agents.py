@@ -144,6 +144,17 @@ def _apply_partials(name, body):
     return PARTIAL_MARKER.sub(replace, body)
 
 
+def _strip_comments(text, name):
+    """Remove every HTML comment from delivered agent text.
+
+    An unterminated comment marker raises an error naming the agent source.
+    """
+    stripped = re.sub(r"<!--[\s\S]*?-->", "", text)
+    if "<!--" in stripped:
+        raise ValueError(f"{name}.md: unterminated HTML comment")
+    return stripped
+
+
 def _load_workflow():
     if not os.path.exists(WORKFLOW):
         raise SystemExit(
@@ -268,7 +279,7 @@ def _shell_rules(name, metadata, workflow, readonly):
 
 def render_opencode(name, metadata, body, assignment, workflow):
     readonly = metadata.get("access") == "read-only"
-    body = _apply_partials(name, body)
+    body = _strip_comments(_apply_partials(name, body), name)
     model = assignment["model"]
     if assignment.get("variant"):
         model = f"{assignment['model']}#{assignment['variant']}"
@@ -329,9 +340,9 @@ def _load_models():
 
 def _assignment_for(models, tool, name):
     table = models.get(tool, {})
-    if name not in table:
+    if name not in table and "default" not in table:
         raise ValueError(f"models: no {tool} assignment for agent '{name}'")
-    assignment = table[name]
+    assignment = table[name] if name in table else table["default"]
     if isinstance(assignment, str):
         return {"model": assignment}
     if not isinstance(assignment, dict) or not isinstance(assignment.get("model"), str):
