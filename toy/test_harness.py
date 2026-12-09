@@ -19,7 +19,7 @@ SESSION = "ses_synthetic"
 
 
 class HarnessTest(unittest.TestCase):
-    """Hold the three synthetic discard and resume checks."""
+    """Hold the synthetic discard and resume checks."""
 
     def test_discard_interrupts_waits_and_deletes(self):
         """Assert discard interrupts a busy pair session, writes both markers and deletes the folder."""
