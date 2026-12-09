@@ -40,7 +40,7 @@ The two submodules are separate repositories, and CI runs their suites in a sepa
 
 ### workflow
 
-`setup` in `plugins/workflow/index.js` registers a `context` session hook that resolves the session's directory, reads the bindings, appends each role's text to the system prompt and hides the role's unused tools from the request's tool list, and a `permission` evaluate hook that refuses a `user-tester` or `user-report-merger` subagent, holds an edit to workflow material until the `my-workflow` skill is loaded, holds a documentation edit or write, or a shell write under the documentation root, until the `documentation-style` skill is loaded (unless the role's injected rules already carry it) and `AGENT-INSTRUCTIONS/TOOLS/humanized` has run, and applies the shadow implementer's approval gate.
+`setup` in `plugins/workflow/index.js` registers a `context` session hook that resolves the session's directory, reads the bindings, appends each role's text to the system prompt and hides the role's unused tools from the request's tool list, and a `permission` evaluate hook that refuses a `user-tester` or `user-report-merger` subagent, holds an edit to workflow material until the `my-workflow` skill is loaded, holds a documentation edit or write, or a shell write under the documentation root, until the `documentation-style` skill is loaded (unless the role's injected rules already carry the guide's page-writing section) and `AGENT-INSTRUCTIONS/TOOLS/humanized` has run, and applies the shadow implementer's approval gate.
 
 A `prompt` session hook records that approval. An `execute.before` tool hook refuses a `document-humanizer` start on a dirty checkout.
 
@@ -165,13 +165,13 @@ The role, skill and humanized-run sets are adopted only when `STATE_VERSION` mat
 
 ## Edit holds and the workflow workspace
 
-![A write to workflow material waits for the my-workflow skill, and a write under the documentation root waits for one humanized run and for the documentation-style skill unless the role's injected rules already carry it. PLANS/, Git-ignored files and the document-humanizer agent are exempt.](/docs/assets/diagrams/edit-holds.svg)
+![A write to workflow material waits for the my-workflow skill, and a write under the documentation root waits for one humanized run and for the documentation-style skill unless the role's injected rules already carry the guide's page-writing section. PLANS/, Git-ignored files and the document-humanizer agent are exempt.](/docs/assets/diagrams/edit-holds.svg)
 
 `workflowWorkspace` decides whether a checkout runs as the workflow's own workspace. It returns the checkout's parent when that directory holds `project.git` and the checkout's Git common directory is that repository, and the checkout's own path otherwise. The parent holds the workspace root, the bare repository and one worktree per plan.
 
 `isWorkflowPath` decides what counts as workflow material. It covers the workspace's own `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/`, and every file of the workflow workspace that Git does not ignore. `PLANS/` and an ignored file are not held. An edit or a write to a held path waits until the session has loaded the `my-workflow` skill.
 
-The documentation hold covers every file under `docs_root`. An edit or write there waits until the session has loaded the `documentation-style` skill and has run `AGENT-INSTRUCTIONS/TOOLS/humanized` at least once. The hold accepts the tool run directly and through `node`, `bash` or `sh`. A role whose injected rules already carry the style guide needs only the humanized run. The `document-humanizer` agent is exempt, so its pass can rewrite the pages it was started on.
+The documentation hold covers every file under `docs_root`. An edit or write there waits until the session has loaded the `documentation-style` skill and has run `AGENT-INSTRUCTIONS/TOOLS/humanized` at least once. The hold accepts the tool run directly and through `node`, `bash` or `sh`. A role whose injected rules already carry the guide's page-writing section needs only the humanized run. The `document-humanizer` agent is exempt, so its pass can rewrite the pages it was started on.
 
 A shell command that writes an instruction file or a file under the workflow checkout's `instructions/` tree is refused outright. The guard judges the write target rather than any instruction path the command mentions: a redirection, `tee`, or the destination or operand of a writing command, in the command segment that writes. It checks the body of a `$( )` or backtick substitution and an interpreter one-liner that names a writing call too. A command that only mentions an instruction path is allowed, and a write into `PLANS/` is allowed. The documentation hold also covers a shell write under the documentation root.
 
@@ -247,7 +247,7 @@ npm test --prefix plugins/config-reload
 
 - `delivery-context.test.mjs` covers section selection, the `optional` and `{plan}` rules, the injection snapshot and `/workflow-reload`, the per-role tool hiding with the shadow orchestrator's `phase_new` and the shadow implementer's hidden coordination tools, the workspace registration, an emptied slot, and the hold on workflow material.
 - `approval.test.mjs` covers the shadow implementer's approval gate and the refusal of a user tester or report merger subagent start.
-- `documentation.test.mjs` covers the humanizer's empty-checkout start, the documentation hold, the humanized record with its growth and prune, the `/humanize` command and the humanized check.
+- `documentation.test.mjs` covers the humanizer's empty-checkout start, the documentation hold, the humanized record with its growth and prune, the `/humanize` command, the humanized check and a partial style-guide carry.
 - `commands.test.mjs` covers `phase_new`, `/plan`, `/release`, `/shadow-plan`, the session models and the started event, the command routing with its picker and role refusals, and the hotfix target.
 - `commits.test.mjs` covers the root round commits and the forced plan and phase transition commits.
 

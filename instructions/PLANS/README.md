@@ -51,8 +51,9 @@ then archives the plan. A writer for another plan reads that archive and copies 
   `../../findings/<note>.md`. Plan-scope working documents that are not dated records (for example a
   scope/review note for a split phase) stay at the plan root.
 
-- Every plan runs the same lifecycle: detail and implement phases until every phase, the closing
-  survey included, is done. A plan with user tests then runs them after the survey: the orchestrator
+- Every plan runs the same lifecycle: detail and implement every implementation phase, then run cleanup:
+the survey row, the `UT` row when the plan has one, and the release row, with a normal
+remediation phase after the survey or the user test when needed. A plan with user tests then runs them after the survey: the orchestrator
   starts the suite writer when the phase is reached, the user runs `/user-test`, and approved
   non-interactive problems become remediation phases. Then the release (`../BUILDING/RELEASE-WORKFLOW.md`, the `/release` command) runs and ends with
   closure. A shadow plan, which `/shadow-plan` creates with its one cleanup phase S1 already filled

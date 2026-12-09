@@ -6,7 +6,7 @@
   It lifts after the session loads the my-workflow skill. The documentation hold covers an edit, write
   or shell write under the documentation root, and it exempts the document-humanizer agent. It lifts
   after the humanized tool has run, and after the documentation-style skill loads unless the role's
-  injected rules already carry it.</desc>
+  injected rules already carry the guide's page-writing section.</desc>
   <rect width="960" height="448" rx="12" fill="#232434"/>
 
   <text x="48" y="44" font-size="16" fill="#a3a4b8">Workflow material hold</text>
@@ -47,5 +47,5 @@
   <rect x="512" y="352" width="400" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="712" y="378" text-anchor="middle" font-size="16" fill="#ececf2">And the style skill</text>
-  <text x="712" y="400" text-anchor="middle" font-size="14" fill="#a3a4b8">unless the role's injected rules carry it</text>
+  <text x="712" y="400" text-anchor="middle" font-size="14" fill="#a3a4b8">unless the role carries page-writing rules</text>
 </svg>

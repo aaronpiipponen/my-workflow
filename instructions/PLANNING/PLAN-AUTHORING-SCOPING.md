@@ -222,7 +222,15 @@ Rules:
 - Every product phase identifies the public behaviors/data integrity its tests protect
   (REPO-RULES §3a). A plan sets no numeric code/test/document line limits or suite/package
   test-count gates.
-- A plan that includes user tests carries one extra row, `| UT | User test | ready | - | - | - | the user ran /user-test and the report is approved; its approved non-interactive problems have remediation phases | the user approves the report and its remediation is done |`, after the closing survey. It has no scoped body and no detailed phase document. The suite is written when the phase is reached, the user runs `/user-test`, and the orchestrator marks it `done` after the report is approved and its remediation is done.
+A plan's status table ends with two cleanup rows after its last implementation phase, and a third when it includes user tests:
+
+| SV | Closing survey | ready | - | - | - | the survey note is accepted, or its remediation is done | the user accepts the survey results and its remediation is done |
+| UT | User test | ready | - | - | - | the user ran `/user-test` and the report is approved, or its remediation is done | the user approves the report and its remediation is done |
+| REL | Release | ready | - | - | - | the release is complete and the plan is archived | the user runs `/release` and it completes |
+
+The `UT` row is omitted when the plan has no user tests. The rows run in table order: `SV`, then its remediation when needed, then `UT` when present, then its remediation when needed, then `REL`. A remediation row takes the next free normal phase id (`P<n>`), sits directly after its gate, and is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions.
+
+The user milestone `ready` marks a cleanup stop point: the closing survey, the user test and the release. It is a trigger for that stage, not permission for another active implementation phase.
 
 ### 3b. Phase boundaries
 
@@ -243,43 +251,7 @@ Boundary rules:
 - Do not create child phases reflexively. Split when boundaries are genuinely separate;
   keep moderate multi-file slices together when they share one outcome and gate. Never split to
   evade the test cap (`REPO-RULES.md` §3a).
-- **Closing survey phase (binding).** Every plan's last implementation phase includes a full read-only survey of all
-  areas the plan added or changed, using the previous plan surveys as the base for method and finding
-  classes and following the survey method below. The result is a dated note in the plan's `findings/`. It looks for unnecessary complexity,
-  duplication, dead code, redundant checks/records, test bloat, stale docs and drift from the user's
-  decisions. Findings go to the user and are not fixed inside that phase. The plan is not closed or
-  archived until the user accepts the survey results. When the plan includes user tests, the
-  user-test phase follows that survey, and the plan is not closed until both the survey and the user
-  test are accepted. The release follows the user test and its remediation. A shadow plan, created with `/shadow-plan`, is
-  the one exception: its single cleanup phase S1 is reviewed after every accepted item, those review
-  rounds stand in for the survey, and the user's acceptance of S1 takes the place of the survey
-  acceptance.
-- **Survey method (binding).** This method covers every survey: full, closing
-  and delta. Follow it exactly; do not add steps.
-  1. The orchestrator dispatches one independent read-only `ops-scout` per area, and the areas run
-     in parallel.
-  2. Then it dispatches ONE independent read-only `ops-scout` that cross-checks ALL findings
-     together, claim by claim with evidence. Areas get no per-area checker.
-  3. Then the orchestrator itself writes the dated survey note from the saved returns. No
-     implementer or other child writes it.
-
-  Scout scope:
-  - A scout's scope is its assigned area or diff, and it reads whatever context outside that
-    scope it needs to judge it.
-  - If it notices a problem, or a possible problem, outside its scope, it does not investigate
-    further. It must still report it, as an out-of-scope observation with the evidence it already
-    has.
-  - Dispatch prompts must not tell scouts to report only on the diff.
-- **Survey rounds.** The second round is a full survey from the branch start; later rounds survey
-  the previous round's diff. Fix clear defects and drift from the user's decisions in remediation
-  rounds. A change is "big" only when that single change would need a whole phase of its own,
-  judged against completed phases; ten medium changes that together fill a phase are not big. A big
-  change that fixes broken behavior toward the intended state is made; a big change of correct
-  behavior only to be cleaner, a fix that drifts from a requirement, and every user-owned decision
-  go to the survey note's user-review list instead.
-- **Survey loop stop.** A remediation made only of small, checked one-line
-  fixes needs no further delta survey. When a round leaves only a couple of small documentation
-  changes, make them and end the loop.
+- **Cleanup stage (binding).** The plan status table ends with the cleanup stage rows: a survey row, then the `UT` row when the plan includes user tests, then a release row. The survey and the user test, when their findings need work, are followed by a remediation row. The orchestrator adds that row, the advancer details it, and it is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions and the stopping point; the first full-plan is authored from this rule without loading it.
 - **No artificial run caps.** Phases and prompts set no browser-launch or
   rerun limits.
   - Implementers fix their own test or harness mistakes and rerun until the check is valid,
@@ -521,8 +493,7 @@ Before handing over a scoped plan, check:
 - [ ] Slow/full/live/manual gates are milestone-scoped with one owner, not duplicated per phase.
 - [ ] Closure belongs to the release (`../BUILDING/RELEASE-WORKFLOW.md`) after the closing survey; the
       release's input includes the plan's `docs-pass.md` list.
-- [ ] The last implementation phase includes the closing survey of all new/changed areas; closure waits for the user's
-      acceptance of its results. A shadow plan has no survey (§3b).
+- [ ] The plan status table ends with the cleanup rows: `SV` always, `UT` when the plan includes user tests, and `REL` always, with a remediation row after the survey or the user test when needed; the `cleanup` skill holds the survey and user-test instructions.
 - [ ] A plan that includes user tests carries the `UT` row after the closing survey, and closure waits
       for its report approval and remediation too.
 - [ ] Open questions are explicit.

@@ -9,7 +9,7 @@ so the detailing model can load it without re-reading the whole guide each phase
 ```markdown
 ## Phase <id> - <short title>
 
-**Status:** planned.
+**Status:** active.
 **Depends on:** <real completed phase/contract or none>.
 **Scope:** <exact boundary of this phase>.
 **Gate level:** <minimal | standard | full | security> - <why this level fits the risk>.

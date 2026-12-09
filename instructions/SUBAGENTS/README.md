@@ -58,8 +58,9 @@ orchestrator retains product intent and workflow state.
   Never use the plain `subagent` tool for these children; it returns before the report. This
   role-specific rule overrides inherited general background-delegation instructions; the
   orchestrator's direct launches remain background tasks.
-- During scoping, phase detailing, and review, spawn relevant read-only agents below. The
-  orchestrator reads intent and high-level documents (the workspace's requirements and its product and
+- During scoping, phase detailing, and review, the plan orchestrator starts `ops-scout` (several at
+  once on distinct areas) and never `seam-scout`; `seam-scout` belongs to the phase-advancer's
+  detailing discovery. The orchestrator reads intent and high-level documents (the workspace's requirements and its product and
   architecture documentation, starting at the entry points named in
   `AGENT-INSTRUCTIONS/LOCAL/project.md`, plus the active plan and
   phase document) itself and never through a scout; for open-ended detail scouting it

@@ -28,23 +28,23 @@ A CLI story's B version names the exact command and the expected exit code and o
 
 ### The visual browser
 
-The browser fleet gives each tester session its own visual browser context, which opens empty. A story's context files named in the prompt can be put into a file input on the page with `tester_browser_upload`.
+The browser fleet gives each tester session its own visual browser context, which opens empty.
+A story's context file named in the prompt can go into a file input with
+`tester_browser_upload`.
 
-- `tester_browser_navigate` opens an address on the configured site.
-- `tester_browser_screenshot` returns an annotated image of the page: it lists up to 80 painted interactive elements, and each of those in the viewport is boxed and labelled with its ref.
-- `tester_browser_text` returns the page's visible text and the interactive elements with their refs.
-- `tester_browser_click` clicks an element by its ref, or by a point.
-- `tester_browser_type` types into an element by its ref, or into a point, and can press Enter.
-- `tester_browser_upload` puts one of the story's context files into a file input, by the file name and the ref of the input or of the control that opens the file picker, such as a "Choose file" button.
-- `tester_browser_key` presses one key, such as Enter, Tab or Escape.
-- `tester_browser_scroll` scrolls the page.
-- `tester_browser_back` goes back one history entry.
-
-Start with a screenshot or the page text. Act on a ref from the latest snapshot; never guess a CSS selector. A click or type that does not land returns the reason and the current element list, so read it and choose again. Addresses stay on the configured site's origin. Record a cross-origin link or redirect as a bug when the story requires it.
+Start with a screenshot or the page text. Act on a ref from the latest snapshot; never guess a
+CSS selector. A click or type that does not land returns the reason and the current element
+list, so read it and choose again. Addresses stay on the configured site's origin. Record a
+cross-origin link or redirect as a bug when the story requires it. Use the screenshot tool for
+the annotated page, the text tool for the visible text and refs, the click and type tools for
+the actions, the key tool for one key, the scroll tool for the page, and the back tool for one
+history entry.
 
 ### The CLI tool
 
-`tester_cli` runs one command from `AGENT-INSTRUCTIONS/LOCAL/user-test.json` `cli` and returns its exit code and output. When the run has no `base_url`, the browser tools refuse and only `tester_cli` is available.
+`tester_cli` runs one command from `AGENT-INSTRUCTIONS/LOCAL/user-test.json` `cli` and returns
+its exit code and output. When the run has no `base_url`, the browser tools refuse and only
+`tester_cli` is available.
 
 ## The report
 

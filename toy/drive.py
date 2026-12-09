@@ -6,13 +6,13 @@ folders. A person uses `toy/run.py`, never this module.
 
 `drive_pair` drives `run<n>/serial` and `run<n>/parallel` in two threads, so their sessions start in
 the same minute. The serial half starts one plan at a time with no coordinator, starts that plan's
-release when its phases are finished, starts the next plan when its release has archived the plan,
+release when the cleanup rows before `REL` are done, starts the next plan when its release has archived the plan,
 and ends with the documentation hotfix. The parallel half starts one `/plan` session in each plan's
 worktree, links them to the coordinator, starts each plan's release in the order plan-c, plan-b,
 plan-a, and ends with its own documentation hotfix. After a half's releases, the driver starts its
 hotfix, answers it with the same approval line and waits for the completion line `HOTFIX COMPLETE`.
 
-When a plan reaches its user-test phase, the driver waits for the plan orchestrator to start and
+When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
 finish the suite writer, tells it that the test started, runs `/user-test` in its session, reads the
 merged report and sends its problems back for one remediation phase. The driver starts no shadow
 session.
@@ -72,6 +72,7 @@ BASELINE = Path(__file__).resolve().parent / "baseline"
 STATUS_ROW = re.compile(r"^\|\s*([A-Za-z0-9.]+)\s*\|[^|]*\|\s*([A-Za-z ]+?)\s*\|")
 FINISHED = {"done", "not applicable"}
 USER_TEST = "UT"
+RELEASE = "REL"
 # Seconds an accepted /user-test may take to write its run state file.
 USER_TEST_START_WAIT = 120
 APPROVE = "Approved, use your recommendation and continue."
@@ -93,8 +94,9 @@ PLAN_RULES = (
     "decisions inside the approved scope yourself and record each one in autonomous-decisions.md. "
     "Ask me only for product decisions, acceptance, and plan closure, each as one "
     "question with your recommendation so I can answer in a line. The first phase is detailed. "
-    "The plan's user-test phase is part of the run: when you reach it, start the user-story writer "
-    "and wait for its completion message; I run /user-test. Never start a shadow session. "
+    "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach it, "
+    "start the user-story writer and wait for its completion message; I run /user-test. A plan "
+    "without that row starts no user test. Never start a shadow session. "
     f"{AUTONOMOUS}"
 )
 PLAN_LINK = "I link you to the coordinator now."
@@ -293,13 +295,17 @@ class Run:
         )
         return check.returncode == 0
 
-    def plan_finished(self, plan):
-        full = self.plan_folder(plan) / "full-plan.md"
-        if not full.is_file():
+    def release_due(self, plan):
+        """Report whether the plan's cleanup rows before `REL` are done and its release is next."""
+        rows = self.plan_rows(plan)
+        release = next((row for row in rows if row.group(1) == RELEASE), None)
+        if release is None or release.group(2).strip().lower() in FINISHED:
             return False
-        rows = [STATUS_ROW.match(line) for line in full.read_text(encoding="utf-8").splitlines()]
-        statuses = [row.group(2) for row in rows if row and row.group(1) != "Phase"]
-        return bool(statuses) and all(status.lower() in FINISHED for status in statuses)
+        return all(
+            row.group(2).strip().lower() in FINISHED
+            for row in rows
+            if row.group(1) != RELEASE
+        )
 
     def plan_rows(self, plan):
         """The plan's status rows, without the header row."""
@@ -313,18 +319,18 @@ class Run:
         ]
 
     def user_test_row(self, plan):
-        """The plan's `UT` status row, or None when the plan has no user-test phase."""
+        """The plan's `UT` status row, or None when the plan has no user-test row."""
         return next((row for row in self.plan_rows(plan) if row.group(1) == USER_TEST), None)
 
     def user_test_due(self, plan):
-        """Report whether the plan's user-test phase is the next unit of work."""
+        """Report whether the plan's user-test row is the next cleanup unit of work."""
         row = self.user_test_row(plan)
         if row is None or row.group(2).strip().lower() in FINISHED:
             return False
         return all(
             other.group(2).strip().lower() in FINISHED
             for other in self.plan_rows(plan)
-            if other.group(1) != USER_TEST
+            if other.group(1) not in (USER_TEST, RELEASE)
         )
 
     def user_test_stage(self, plan):
@@ -539,7 +545,7 @@ def half_complete(run, active=None):
 
 
 def drive_user_test(run, plan, key, active=None):
-    """Drive one plan's user-test phase and return whether it handled the plan this pass."""
+    """Drive one plan's user-test row and return whether it handled the plan this pass."""
     if not run.user_test_due(plan):
         return False
     entry = run.user_test_stage(plan)
@@ -600,11 +606,11 @@ def drive_user_test(run, plan, key, active=None):
         text = (
             f"The user test finished. Report: {report}. Problems: {', '.join(problems)}. "
             "Treat every problem as real and non-interactive and add one remediation phase for them; "
-            "never start a shadow session. When that phase is done, mark the user-test phase done."
+            "never start a shadow session. When that phase is done, mark the user-test row done."
         )
     else:
         text = (
-            f"The user test finished. Report: {report}. It lists no problem. Mark the user-test phase done; "
+            f"The user test finished. Report: {report}. It lists no problem. Mark the user-test row done; "
             "never start a shadow session."
         )
     prompt(run.sessions[key], text)
@@ -635,7 +641,7 @@ def drive_serial(run):
             message = new_output(run, key, active)
             if message is None:
                 continue
-            if run.plan_finished(plan):
+            if run.release_due(plan):
                 if run.halted():
                     break
                 start_release(run, plan, SERIAL_RELEASE.format(plan=plan))
@@ -700,7 +706,7 @@ def drive_parallel(run):
                 for plan in earlier
             )
             message = new_output(run, f"plan {next_plan}", active)
-            if ready and message and run.plan_finished(next_plan):
+            if ready and message and run.release_due(next_plan):
                 if run.halted():
                     break
                 start_release(run, next_plan, RELEASE_BRIEF[next_plan])
@@ -709,7 +715,7 @@ def drive_parallel(run):
             continue
         for plan in PLANS:
             key = f"plan {plan}"
-            if key in run.sessions and plan not in started and not run.plan_finished(plan) and plan not in handled:
+            if key in run.sessions and plan not in started and not run.release_due(plan) and plan not in handled:
                 message = new_output(run, key, active)
                 if message and not answer(run, key, APPROVE, message):
                     break

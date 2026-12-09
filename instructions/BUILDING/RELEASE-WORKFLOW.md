@@ -248,6 +248,9 @@ check by the user before the push. A release that the user checks first is deplo
   every requirement directly: the defect and its evidence, the files, the expected behavior, the
   boundaries, the test budget and the verification. No phase file is written for it.
 
+Before it writes or judges governed prose, the orchestrator loads the `documentation-style` skill;
+the writers it starts carry their own rules.
+
 The release orchestrator spawns only these agents, all in the background. Any other subagent requires
 the user's explicit permission. There is no general-purpose writing agent. No `docs/` page says who
 or what wrote it, and none links to agent material. A page may name an agent role when the product

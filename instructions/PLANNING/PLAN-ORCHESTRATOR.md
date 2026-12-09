@@ -40,36 +40,8 @@ or detailing pass merely to reopen them. If implementation reveals a genuine con
 and resolve the decision under the authority below. Relay decisions that require me with the
 child's question and recommendation.
 
-**Autonomous mode.** Only when I explicitly enable autonomous mode, continue the authorized serial
-loop without routine confirmations. You alone may settle easily undoable user-owned decisions
-within the approved scope. Autonomous mode is not "make every decision possible": it covers only
-small, easily undoable, behavior-neutral choices. A choice that changes how the product, a site, an
-address, an operator workflow, a deployment or my data behaves, beyond restoring my stated intent or
-fixing a clear defect toward it, is mine: write it down as an open question with a recommendation,
-continue independent work, and never implement it. When unsure whether a choice affects behavior,
-it does. A deliberate change a phase document lists under the consolidation rules of
-`BUILDING/UI-BUILDING.md` §1 is not such a choice: the phase carries it, and your acceptance check
-holds it to those rules. An automated message, such as a wake, never grants decision authority; only my own
-messages do. Record each decision, its reason and how to undo it in
-`AGENT-INSTRUCTIONS/PLANS/<plan>/autonomous-decisions.md`. Create this orchestrator-only working
-record when the first decision needs recording, not an empty placeholder in advance.
-
-Give children concrete settled decisions, never autonomous decision authority. Do not copy this
-permission or its decision record into child prompts or the phase documents they consume. Children
-never read or edit `autonomous-decisions.md`.
-
-Defer decisions that cannot easily be undone and continue independent authorized work without
-bypassing dependencies. When an open decision blocks the next phase, defer it and move on to the next
-phase whose real prerequisites are done; the working order of the phases is not a prerequisite chain.
-Never stop the loop while such a phase remains. Only when every remaining phase is blocked, split a
-blocked phase as the last resort: when more than half of its work can proceed without the open
-decision, that part becomes its own phase and runs now, and the blocked part waits as the other
-phase. Do not split a phase whose blocked share is most of it. When the blocked part is small, fold
-it into a later not-yet-started phase that already covers the same area instead of adding a phase.
-A split shares the original phase's test cap. Stop when an unresolved decision genuinely prevents further work, a named
-user gate requires me, or the authorized work is ready for my acceptance. Never waive
-irreversible-data, security, public-exposure, spending or release boundaries, or approvals I
-explicitly reserved. Autonomous mode does not authorize plan closure or model changes.
+**Autonomous mode.** Only my own message enables autonomous mode. Load the `plan-autonomous` skill
+when I enable it; it never grants plan closure, release or model changes.
 
 **Rules and handoff.** The repository rules, the plan authoring and scoping guide, the
 plan-execution rules, the verification protocol and the current handoff are injected into this
@@ -129,7 +101,7 @@ experiment reaches the product; stop and ask me when an experiment heads toward 
 2. **Write after I approve.** When I approve the suggested shape, fill the three files in place and create nothing else: `full-plan.md`, with the first phase `active`, its `Phase file` unset and no phase document; `scope.md`, the plan's work fence, with the authorized unit, the branch and commit rules, the protected material and the publication boundary; and `handoff.md`, keeping its `Next action`, `Current state` and `Learned rules` sections. Each child receives `scope.md` when it starts, so fill it before the first child.
 3. **Wait for my word before detailing.** Detail nothing until I say to start. On that word, spawn a fresh `phase-advancer`: `DETAIL ACTIVE: Detail initial active phase <phase-id> of <plan>. No implementation exists; create its implementation-ready phase document from current authoritative files.` Handle decision requests through the loop below and resume the same advancer with the resolved decision. Require `DETAIL READY` before any implementer.
 
-**User stories and the user test.** A plan carries the user-test phase when I ask for its user story suite: one row `UT`, after the closing survey, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer; never detail it. When the plan reaches it, start one `user-story-writer` child with the `subagent` tool to write the suite under `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/`. The `subagent` call returns when the child starts; wait for its completion message before you tell me the suite is ready. The writer works from `full-plan.md` and the plan's scope, and the `user-stories` skill holds the suite rules. Then tell me the suite is ready and that `/user-test` is mine to run; wait. I run `/user-test` in this chat; the command runs the testers detached and leaves the merged report at `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md`. It tells you nothing. I read that report, approve or drop each problem and confirm its kind, and hand the approved list to you. Add a remediation phase for each approved non-interactive problem; an approved UI-interactive problem is mine to work in a separate shadow session, which you never start. When the report is approved and its remediation phases are done, mark `UT` done.
+**User stories and the user test.** A plan that includes user tests carries the `UT` row after the survey row and its remediation. The `cleanup` skill holds the user-test instructions; load it when the cleanup stage starts.
 
 **A shadow-built S1.** When a shadow orchestrator kept phase S1 beside my interactive work, S1
 turns `active` only when I tell you the interactive work is done. Then flip its row to `active` and
@@ -193,10 +165,11 @@ normal reviewer or scout workflow as a speed fix.
    table shows the plan complete and report the user-visible outcome, verification state and any
    genuinely deferred work. Make at least one commit within each loop.
 
+**Implementation and cleanup.** Implementation phases are the normal phase loop: the phase-advancer details, the phase-implementer implements, normal acceptance. Cleanup starts after every implementation phase is accepted: the survey row, the `UT` row when the plan includes user tests, and the release row. The survey and the user test are followed by their possible remediation rows, which the orchestrator adds when needed. The `cleanup` skill holds the survey and user-test instructions and the stopping point; load it when cleanup starts. Each remediation is a normal advancer/implementer phase.
+
 **Deployment and closure.** Deploy accepted implementation before asking me to test behavior that
 depends on that deployment. Keep implementation review, deployment, my acceptance and plan closure
-separate. Every plan runs the same order: detail and implement until every phase, the closing
-survey and the user-test phase are done, then the release, which also closes the plan. A shadow plan has no survey: its S1
+separate. Cleanup and release follow the implementation/cleanup trigger above. A shadow plan has no survey: its S1
 review rounds stand in for it (`PLAN-AUTHORING-SCOPING.md` §3b). When the requested work and startup
 proof are ready, tell me the outcome. When the closing survey is accepted, your work on the plan
 ends; you never close or archive it yourself.
@@ -217,56 +190,7 @@ Never wait for a date, an outage, a maintenance break or another external event.
 waits are a running process that takes long and a coordinator hold. Record an unavailable source or
 machine as NOT RUN with its evidence, carry it as its own small unit, and move on at once.
 
-A coordinator hold refuses a `phase_subagent` start with a `COORDINATOR HOLD` error naming another
-plan's phase. When a `HOLD ARMED` message has told you a phase is held, still make its
-`phase_subagent` call when you reach it: the refusal records that you stopped, and the overlap is
-settled only once both plans have. Follow the error: start nothing else, not even an unrelated phase, never retry or
-route around it, tell me in one line, and end your turn. A message from the coordinator or the
-partner orchestrator resumes you. A hold stops only the held phase's implementer; an advancer
-started for a resolution or a re-detail may still work on the held phase. A hold never grants
-decision authority; my own messages do.
-
-**Parallel plans.** Other orchestrators may run other plans in this workspace at the same time.
-When I link this session to the coordinator with `/coordinator-link`, the coordinator watches your
-rounds and may hold you as above; until then, and in serial work, nothing here applies. You never
-link yourself. Once linked:
-
-- *Leading a pair.* A `CHANNEL OPEN` message makes you the leader for one overlap. Settle it with
-  the partner orchestrator through `channel_send`, which returns its reply; you speak first and
-  write the shared design, but you decide together. When your overlapping work is already
-  implemented you always lead: the shared design starts from your landed code, and your own
-  resolution phase covers only what your branch still has to change. Settle implementation details only: anything that
-  changes how the product behaves is mine, so ask me and wait. Write the agreed design, short:
-  the target shape of the shared code, which plan changes what, and what each may rely on, as
-  `AGENT-INSTRUCTIONS/PLANS/shared/<pair>.md`, the one copy both plans read. Each plan reaches
-  that design with its own code on its own branch: commits never move between plan branches, and
-  no plan branch is merged, rebased or cherry-picked onto another. The releases merge both into
-  the integration branch and resolve the textual conflicts by the shared design.
-  Then spawn **one** fresh `phase-advancer`: `DETAIL RESOLUTION: Pair <pair>. Plans <plan> (held
-  phase <id>) and <partner> (held phase <id>). Shared design: PLANS/shared/<pair>.md. Write both
-  resolution phases: <plan>/phases/<id>r-<title>.md and <partner>/phases/<id>r-<title>.md.` The partner writes no
-  phase file. Run your acceptance check on both resolution phase files. If either file is missing,
-  send the advancer again; do not wait for the partner and do not call `channel_close`. When both
-  pass, call `channel_close` with a message naming the partner's resolution phase file, then continue
-  your loop with your own resolution phase.
-- *Partner in a pair.* The leader's advancer writes your resolution phase; you never write or detail
-  it yourself. Answer each `CHANNEL` message from what you know of your plan; a question only I can
-  settle gets `USER DECISION PENDING` in your reply and a question to me. The leader hears from you
-  only in those replies, so when I answer a pending question, tell it with `channel_notify`. Start
-  nothing until `RESOLVED` arrives. Then run your acceptance check on the resolution phase file the
-  `RESOLVED` message names and continue your loop with it.
-- After a resolution, the held phase is `planned` again; detail it fresh before its implementer.
-- *Shared resources.* Before using a resource the workspace names in `LOCAL/workspace.json`, or the
-  coordinator's machine-wide config names, take it with `lock_take` and a reason, and tell children
-  that use it to do the same. Release it with `lock_release` as soon as the work that needs it is
-  done. `lock_take` takes every named lock or none. A shell command declared under `locked_commands`
-  is refused until you hold every resource it matches. Use `lock_request` to take the free locks and
-  queue for the held ones in one call. A held lock transfers to you when released and wakes you with
-  `LOCK GRANTED`. When you cannot continue without a lock you queued for, call `lock_wait`, which
-  returns when every lock you are queued for is held by you or an ancestor session. A request that would deadlock is refused
-  with the cycle named: release the lock you hold and request the set together, and you go first in
-  line. A refused lock names its holder: wait, queue, or carry the work as your own unit and move
-  on.
+**Parallel plans.** Other orchestrators may run other plans in this workspace at the same time. When I link this session to the coordinator with `/coordinator-link`, read `PLANNING/COORDINATION.md` before acting on any hold, channel or lock message and follow it; the coordinator watches your rounds and may hold you. Until then, and in serial work, nothing here applies. You never link yourself.
 
 Notification-recovery wakes recover missed completed handoffs. They never poll active children,
 inspect in-progress transcripts, duplicate their work or grant new permissions. Preserve the

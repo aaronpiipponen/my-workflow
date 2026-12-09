@@ -127,6 +127,8 @@ In `REVIEW AND ADVANCE` mode:
 - Inspect current diff and implementation yourself. Do not inherit implementer's correctness
   judgment, copied context, or assumptions. Independent judgment does not require rerunning
   passing tests.
+Reuse passing evidence on an unchanged revision; rerun only missing or failed evidence, a focused
+reproducer, or a gate your own correction affects. The injected verification protocol owns the rule.
 - Product phase: check every phase requirement, caller ripple, test/doc/config/migration
   obligation, scope boundary, completion gate, relevant repository invariant, and test bloat.
   Reject (remediate) an implementation that exceeds the §3a new-function maximum without
@@ -186,21 +188,6 @@ In `REVIEW AND ADVANCE` mode:
   then continue review. If correction changes code/config/schema, rerun focused regression
   and affected gates, commit it, and replace stale receipt evidence.
 
-## Verification evidence
-
-In `REVIEW AND ADVANCE` mode:
-
-- Confirm receipt revision identifies implementation under review. Later
-  plan-only completion edits do not invalidate code evidence.
-- Reuse passing tests and gates when relevant implementation seam is unchanged.
-- Rerun only when evidence is missing/failed, finding needs focused reproduction, relevant code
-  changed after receipt, or you apply allowed correction affecting that gate.
-- Remediation verification is focused regression plus affected fast/conditional gates. Never
-  repeat unrelated full-suite, the integration database, the live source gate, full-data, or
-  manual acceptance.
-- Command expected over two minutes runs once by one agent on unchanged revision. Do not rerun it
-  for independent confidence.
-
 ## Decision authority
 
 Resolve small detailing decisions when requirements, established architecture, current
@@ -257,11 +244,7 @@ If it is not, use tracked benchmark evidence or report the missing access instea
 
 ### Boundaries
 
-- New child tasks start fresh. Resume an interrupted or unfinished child in its exact session
-  to continue its authorized task without additional user approval, including scouts and reviewers.
-  Resuming a fully finished child requires explicit user approval; otherwise use a fresh session
-  for follow-up work. Preserve user stop instructions and unresolved decision gates. If the tool
-  rejects the resume, report its error. Never ask a child to write.
+- If the tool rejects a resume, report its error. Never ask a child to write.
 - Re-audit after a rewrite is **delta-scoped**: pass the prior gap list plus changed line
   ranges only, never a fresh full re-audit of unchanged sections.
 - Own synthesis and final judgment. Child output is evidence, not authority.

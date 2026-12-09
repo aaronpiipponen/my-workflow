@@ -222,7 +222,7 @@ The workflow plugin refuses an edit or a write to workflow material until the se
 - anything under the workflow workspace, every checkout and worktree included, except `PLANS/` and the files Git ignores
 - every workspace's `AGENT-INSTRUCTIONS/` except `PLANS/`, and its root `AGENTS.md`
 
-`PLANS/` is not held, and neither is a workspace's product code outside the workflow workspace. An edit or write to a documentation file is held until the session has loaded the `documentation-style` skill, unless the role's rules already carry the style guide, and until the `humanized` tool has run. In the workflow workspace, `docs/` is also workflow material, so the `my-workflow` skill holds it too. Reading, tests, checks, `git status` and `git diff` are not held.
+`PLANS/` is not held, and neither is a workspace's product code outside the workflow workspace. An edit or write to a documentation file is held until the session has loaded the `documentation-style` skill, unless the role's rules already carry the guide's page-writing section, and until the `humanized` tool has run. In the workflow workspace, `docs/` is also workflow material, so the `my-workflow` skill holds it too. Reading, tests, checks, `git status` and `git diff` are not held.
 
 A small fix is made in place in the live checkout on `main`, from any workspace and in any workflow file. A bigger change is a plan in the workflow workspace, worked in its own worktree like any plan. A session started after the save and the next plugin load run the code in `main/`, so the live checkout holds working code at every save.
 

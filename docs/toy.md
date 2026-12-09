@@ -54,11 +54,22 @@ python toy/run.py new
 
 Before it starts a session, the command clears the service's cached locations of each half and waits until the `plan` and `release` commands are registered. A run path reused after a discard then boots with the workspace registered.
 
-Both halves run in two threads so their sessions start in the same minute. The serial half starts one plan at a time, and each finished plan starts its release. The parallel half starts one `/plan` session per plan, links each to the coordinator, and starts each release once the earlier releases have merged and archived their plans and that plan has finished. After its releases each half starts its documentation hotfix, answers it with the same approval line and waits for its `HOTFIX COMPLETE` line. Each session counts its automatic replies against `auto_replies`. A plan's user-test phase runs between its closing survey and its release, as the next section describes.
+Both halves run in two threads so their sessions start in the same minute. The serial half starts
+one plan at a time, and each plan starts its release once its cleanup rows before `REL` are done.
+The parallel half starts one `/plan` session per plan, links each to the coordinator, and starts
+each release once the earlier releases have merged and archived their plans and that plan's cleanup
+rows before `REL` are done. After its releases each half starts its documentation hotfix, answers it
+with the same approval line and waits for its `HOTFIX COMPLETE` line. Each session counts its
+automatic replies against `auto_replies`. The seed plans carry `SV` and `REL` only, so the run
+starts no user test; the driver starts one only for a plan that carries a `UT` row, as the next
+section describes.
 
-### The user-test phase
+### User tests in a run
 
-Each of the three seed plans carries a `UT` row after its `Z1` closing survey. The row is `ready` and has no phase file. The seed's `AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds exact `cargo` commands and no locks, so the run is CLI-only.
+The three seed plans carry `SV` (closing survey) and `REL` (release) cleanup rows and no `UT` row,
+so a run starts no user test. The driver still supports a plan that carries a `UT` row: it starts
+the writer, runs `/user-test`, and sends the report's problems back for one remediation phase. The
+seed's `AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds exact `cargo` commands and no locks.
 
 The driver never starts the suite writer itself and never polls the suite folder. It waits for the writer's session to end and for the orchestrator's turn after it, so the first suite files alone do not start the test. Then it tells the orchestrator that it started the user test and that it must wait for the merged report.
 
@@ -70,7 +81,7 @@ A paused user test stalls the pair with that state, and a resumed pair stalls on
 
 After both halves finish, or one stalls, the command exports every session of each half once, subagents included, writes the summaries and records the run. A completed run is recorded as `run<n>/serial/*` and `run<n>/parallel/*`, its runs table gets one row for the run linking both halves, and the folder is deleted. A stalled run is recorded on its run branches, leaves the seed's `main` unchanged, and its stall record names the stalled half, its session and its reason. Nothing is pushed.
 
-`run-summary.md` holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table with each session's role. The per-session table includes the user-test writer, the testers, the merger and the remediation sessions. `run-data.json` holds the run's `started` and `ended` times, one entry per session with its `created` and `ended` times, tokens and cost, and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and `PAIR RESOLVED`) with their times and pairs. The report charts read it.
+`run-summary.md` holds the wall clock, the uncached read, cached read, uncached write and cached write tokens, the cost, the session count and a per-session table with each session's role. The per-session table includes any user-test writer, testers, merger and remediation sessions a plan with a `UT` row adds. `run-data.json` holds the run's `started` and `ended` times, one entry per session with its `created` and `ended` times, tokens and cost, and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and `PAIR RESOLVED`) with their times and pairs. The report charts read it.
 
 Each half's clock starts at the earliest session of either half and ends at its own hotfix. On a stall both halves use the stall end.
 
@@ -90,7 +101,7 @@ The command reads each half's `.opencode/toy-drive.json`, drives whatever remain
 
 ### Read a stalled run
 
-The command replies to an idle plan orchestrator with open phases, to an idle release whose plan is not archived yet, and to an idle hotfix without its completion line. A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone. The coordinator or the partner orchestrator resumes it with the settlement. A paused user test stalls the pair with that state.
+The command replies to an idle plan orchestrator with open phases or cleanup rows, to an idle release whose plan is not archived yet, and to an idle hotfix without its completion line. A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone. The coordinator or the partner orchestrator resumes it with the settlement. A paused user test stalls the pair with that state.
 
 Each session counts those replies, up to `auto_replies` in `toy/toy.json`. When a session in either half reaches the limit, the whole run stops. The command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session, its reason and its last message, and records the run as stalled.
 

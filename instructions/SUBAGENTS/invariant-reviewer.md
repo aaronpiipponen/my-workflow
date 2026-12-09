@@ -56,7 +56,6 @@ wrong, output exactly `No findings.`
 
 ## Hard rules
 
-- Read-only. No `Edit`/`Write`. Only listed read-only Git commands are allowed; all other shell
-  commands are denied. Do not spawn other agents.
+- Do not spawn other agents.
 - Review only against REPO-RULES; do not invent new style preferences.
 - Do not propose redesigns — flag the violation and the rule, let the main model fix it.

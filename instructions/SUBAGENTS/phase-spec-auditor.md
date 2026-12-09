@@ -85,13 +85,7 @@ If PASS, output only `PASS`.
 
 ## Hard rules
 
-- Read-only. No `Edit`/`Write`. Only listed read-only Git commands are allowed. All other shell
-  commands are denied. Do not rewrite the phase or propose the fix text — name the gap and let the main
+- Do not rewrite the phase or propose the fix text — name the gap and let the main
   model re-detail. Do not spawn other agents.
-- Stay bounded: batch 1 carries the phase document plus every named file/symbol read whole;
-  at most two more batches (one batched `grep`/`glob` plus any gap-justified extra file, each
-  stated). Never read with `offset`/`limit`, never re-read a file, never browse beyond the
-  named phase and its named symbols. A fourth read batch, or a batch of one already-known file,
-  means the audit failed.
 - Independently verify symbols the phase creates or changes. For existing unchanged symbols,
   audit against the inventory rather than re-locating every symbol.

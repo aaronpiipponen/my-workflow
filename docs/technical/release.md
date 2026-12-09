@@ -1,6 +1,8 @@
 # Release and hotfix
 
-A release reviews and exports a plan, merges it into the integration branch and closes it, and it runs after the plan's phases, its closing survey and its user-test phase, when the plan has one. A hotfix starts in the integration worktree, skips the sync and merges nothing.
+A release reviews and exports a plan, merges it into the integration branch and closes it, and a hotfix starts in the integration worktree, skips the sync and merges nothing.
+
+A release runs after the plan's phases, its closing survey and its user-test phase, when the plan has one.
 
 ## Starting a release
 
@@ -31,6 +33,8 @@ Read-only scouts audit every changed file of the public checkout, on disjoint fi
 ### Findings and fixes
 
 The release reports the findings, grouped, with a recommendation for everything the user owns. Documentation, presentation, export and security findings are fixed at their source in this repository, through the documentation writers and the comment writer, and the export runs again.
+
+The release loads the `documentation-style` skill before it writes or judges governed prose, and the writers it starts carry their own rules.
 
 The release makes small edits itself and fixes the exporter's file selection. A product defect is reported and fixed only on the user's word, through a fresh phase implementer. Nothing is fixed in the public checkout except the public-only files that [Public fixes and deployment](#public-fixes-and-deployment) describes.
 

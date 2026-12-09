@@ -683,9 +683,14 @@ export default {
       if (found) humanizedRuns.add(sessionID)
       return found
     }
-    // A role whose injected rules already carry the documentation style guide reads it every turn.
+    // A role whose injected rules already carry the guide's page-writing section reads the guide every turn.
     const hasStyleGuide = (agent, role) =>
-      entriesFor(settings(), agent, role).some((entry) => entry.file === STYLE_GUIDE_FILE)
+      entriesFor(settings(), agent, role).some(
+        (entry) =>
+          entry.file === STYLE_GUIDE_FILE &&
+          (!entry.sections ||
+            entry.sections.some((section) => section.trim().toLowerCase() === "markdown documents")),
+      )
 
     // A humanizer starts only on a clean checkout, so every change during its run is its own.
     await ctx.tool.hook("execute.before", async (event) => {

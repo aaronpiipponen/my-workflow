@@ -36,6 +36,8 @@ WORKSPACES = {
         "agents": os.path.join(WORKFLOW_ROOT, ".opencode", "agents"),
         "plan": "cost-reduction",
         "defaults": os.path.join(WORKTREE, "plugins", "workflow", "bindings.default.json"),
+        "agents_file": os.path.join(WORKTREE, "instructions", "AGENTS.template.md"),
+        "verify_stamps": False,
     },
     "course-explorer": {
         "root": COURSE_ROOT,
@@ -227,12 +229,13 @@ def assemble(workspace, settings, generator, agent, role):
             }
         )
 
-    with open(os.path.join(workspace["root"], "AGENTS.md"), encoding="utf-8") as handle:
+    agents_file = workspace.get("agents_file") or os.path.join(workspace["root"], "AGENTS.md")
+    with open(agents_file, encoding="utf-8") as handle:
         add("root", "AGENTS.md", None, handle.read())
 
     if agent != "build":
         exact = agent_body(workspace, agent, generator)
-        if agent in VERIFY_AGENTS:
+        if agent in VERIFY_AGENTS and workspace.get("verify_stamps", True):
             verify_agent_body(workspace, agent, exact)
         add("agent", f"AGENT-INSTRUCTIONS/SUBAGENTS/{agent}.md", None, exact)
 
@@ -253,7 +256,16 @@ def stored_parts(parts):
     return [{key: value for key, value in part.items() if key != "text"} for part in parts]
 
 
-def build():
+def workspace_names(workspaces):
+    """Return the requested workspace names in order, rejecting an unknown name."""
+    names = workspaces or list(WORKSPACES)
+    for name in names:
+        if name not in WORKSPACES:
+            raise ProfileError(f"unknown workspace: {name}")
+    return names
+
+
+def build(output_root=OUTPUT_ROOT, workspaces=None):
     """Build every unit's injected text and parts, and record the fixed inputs."""
     os.makedirs(SCRATCH, exist_ok=True)
     local = read_json(LOCAL_BINDINGS)
@@ -269,7 +281,9 @@ def build():
         "workspaces": {},
     }
     total = 0
-    for name, workspace in WORKSPACES.items():
+    names = workspace_names(workspaces)
+    for name in names:
+        workspace = WORKSPACES[name]
         settings = load_settings(workspace, local)
         generator = generator_for(workspace)
         units, agents = unit_names(workspace)
@@ -279,18 +293,20 @@ def build():
             "agents_dir": workspace["agents"],
             "plan": workspace["plan"],
             "defaults": workspace["defaults"],
+            "agents_file": workspace.get("agents_file"),
+            "verify_stamps": workspace.get("verify_stamps", True),
             "agents": agents,
         }
         for unit, agent, role in units:
             injected, parts = assemble(workspace, settings, generator, agent, role)
-            directory = os.path.join(OUTPUT_ROOT, name, unit)
+            directory = os.path.join(output_root, name, unit)
             os.makedirs(directory, exist_ok=True)
             with open(os.path.join(directory, "injected.txt"), "w", encoding="utf-8") as handle:
                 handle.write(injected)
             write_json(os.path.join(directory, "parts.json"), stored_parts(parts))
             total += 1
-    write_json(os.path.join(OUTPUT_ROOT, "sources.json"), sources)
-    print(f"Built {total} units from {len(WORKSPACES)} workspaces into {OUTPUT_ROOT}")
+    write_json(os.path.join(output_root, "sources.json"), sources)
+    print(f"Built {total} units from {len(names)} workspaces into {output_root}")
 
 
 def parse_probe(stdout):
@@ -373,10 +389,10 @@ def record(session, tokens):
     }
 
 
-def probe():
+def probe(output_root=OUTPUT_ROOT, workspaces=None):
     """Probe the envelope and every built unit once, recording each provider count."""
     os.makedirs(SCRATCH, exist_ok=True)
-    envelope_path = os.path.join(OUTPUT_ROOT, "envelope.json")
+    envelope_path = os.path.join(output_root, "envelope.json")
     if os.path.exists(envelope_path):
         envelope = read_json(envelope_path)
         if envelope.get("model") != MODEL or envelope.get("directive") != DIRECTIVE:
@@ -387,8 +403,8 @@ def probe():
         write_json(envelope_path, envelope)
         print(f"envelope: {envelope['full_prompt']} full prompt tokens")
 
-    for name in WORKSPACES:
-        tokens_path = os.path.join(OUTPUT_ROOT, name, "tokens.json")
+    for name in workspace_names(workspaces):
+        tokens_path = os.path.join(output_root, name, "tokens.json")
         state = (
             read_json(tokens_path)
             if os.path.exists(tokens_path)
@@ -396,7 +412,7 @@ def probe():
         )
         if state.get("model") != MODEL or state.get("directive") != DIRECTIVE:
             raise ProfileError(f"{tokens_path}: another model or directive")
-        units_directory = os.path.join(OUTPUT_ROOT, name)
+        units_directory = os.path.join(output_root, name)
         units = sorted(
             entry
             for entry in os.listdir(units_directory)
@@ -432,25 +448,26 @@ def ordered_blocks(text):
     return blocks
 
 
-def attribute():
+def attribute(output_root=OUTPUT_ROOT, workspaces=None):
     """Recompute each unit's derived tokens and the byte-share split over its parts."""
-    envelope = read_json(os.path.join(OUTPUT_ROOT, "envelope.json"))
+    envelope = read_json(os.path.join(output_root, "envelope.json"))
     local = read_json(LOCAL_BINDINGS)
     result = {
         "model": MODEL,
         "envelope_full_prompt": envelope["full_prompt"],
         "workspaces": {},
     }
-    for name, workspace in WORKSPACES.items():
+    for name in workspace_names(workspaces):
+        workspace = WORKSPACES[name]
         settings = load_settings(workspace, local)
         generator = generator_for(workspace)
         units, _agents = unit_names(workspace)
-        tokens = read_json(os.path.join(OUTPUT_ROOT, name, "tokens.json"))
+        tokens = read_json(os.path.join(output_root, name, "tokens.json"))
         if set(tokens["units"]) != {unit for unit, _agent, _role in units}:
             raise ProfileError(f"{name}: tokens.json does not hold every unit")
         attributed = {}
         for unit, agent, role in units:
-            directory = os.path.join(OUTPUT_ROOT, name, unit)
+            directory = os.path.join(output_root, name, unit)
             injected, parts = assemble(workspace, settings, generator, agent, role)
             with open(os.path.join(directory, "injected.txt"), encoding="utf-8") as handle:
                 built = handle.read()
@@ -493,17 +510,33 @@ def attribute():
                 "parts": rows,
             }
         result["workspaces"][name] = attributed
-    write_json(os.path.join(OUTPUT_ROOT, "attribution.json"), result)
-    print(f"Wrote {os.path.join(OUTPUT_ROOT, 'attribution.json')}")
+    write_json(os.path.join(output_root, "attribution.json"), result)
+    print(f"Wrote {os.path.join(output_root, 'attribution.json')}")
 
 
 def main(argv):
+    """Run one profile command, with an optional output root and workspace."""
     commands = {"build": build, "probe": probe, "attribute": attribute}
-    if len(argv) != 1 or argv[0] not in commands:
-        print("usage: python toy/profile.py {build|probe|attribute}", file=sys.stderr)
+    usage = "usage: python toy/profile.py {build|probe|attribute} [--out <dir>] [--workspace <name>]"
+    if not argv or argv[0] not in commands:
+        print(usage, file=sys.stderr)
         return 2
+    output_root = OUTPUT_ROOT
+    workspaces = None
+    rest = argv[1:]
+    index = 0
+    while index < len(rest):
+        flag = rest[index]
+        if flag not in ("--out", "--workspace") or index + 1 >= len(rest):
+            print(usage, file=sys.stderr)
+            return 2
+        if flag == "--out":
+            output_root = os.path.abspath(rest[index + 1])
+        else:
+            workspaces = [rest[index + 1]]
+        index += 2
     try:
-        commands[argv[0]]()
+        commands[argv[0]](output_root=output_root, workspaces=workspaces)
     except ProfileError as error:
         print(f"BLOCKED: {error}", file=sys.stderr)
         return 1

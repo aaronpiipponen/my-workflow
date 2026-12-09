@@ -43,29 +43,7 @@ these rules apply.
 - **Do exactly the phase's scope, no more.** Plans deliberately defer things. Do not pull future features forward, and do not improve unrelated code while you are there.
 - **If the plan and code disagree, stop and surface it.** Do not silently reinterpret the plan or quietly diverge.
 - **Match the phase's exit criteria literally.** "Behavior unchanged" means the app must look and act identically. Verify; do not assume.
-
----
-
-## 2. Pre-implementation spec
-
-Before coding a product phase, the phase-advancer writes a short spec from current code. Include:
-
-- exact file paths to edit;
-- exact existing signatures/classes/routes/tables/config keys read from code;
-- exact before -> after signatures for changed functions;
-- gate level and why that level fits the phase risk;
-- targeted/fast checks, affected conditional gates, and each slow gate's reason plus sole owner;
-- every caller/wiring point that must change;
-- migration filename and schema/version convention if schema changes;
-- new, changed and deleted test files and names, within REPO-RULES §3a;
-- the exact `docs/` pages to create, update or delete;
-- the governed prose the change writes outside the pages (file headers, doc comments,
-  configuration, ignore-file and script comments, and test names), all to
-  `AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md`;
-- explicit MUST NOT rules for this phase.
-
-If you cannot write this from current code, keep reading. If a named symbol does not
-exist, stop and surface the drift.
+- The phase detail bar is `PLAN-PHASE-DETAILING.md` §4; the phase-advancer loads it as the `plan-detailing` skill.
 
 ---
 
@@ -84,14 +62,6 @@ exist, stop and surface the drift.
 Renaming or relocating a big file and calling it "modularized" is not enough.
 Splitting means state and responsibility actually move into smaller units with clear
 contracts, not the same blob under a new name.
-
----
-
-## 5. Verification for planned work
-
-The phase implementer owns verification per `VERIFICATION-COMMITS-DEPLOY.md` §1 and returns the tested commit SHA
-plus a compact receipt; the advancer reuses valid evidence; reviewers and auditors follow `../SUBAGENTS/README.md`.
-Tests must not need real provider keys or network unless a declared live conditional gate owns that source seam.
 
 ---
 
