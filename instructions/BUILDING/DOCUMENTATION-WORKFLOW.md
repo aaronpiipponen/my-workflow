@@ -21,7 +21,7 @@ checker, chart generator and the workspace's own capture setup are in `docs-tool
 - **Agent material** (`AGENTS.md`, `AGENT-INSTRUCTIONS/`, plans, requirements, decision records,
   ledgers, scope) never appears in the documentation, and no page links to it. Instruction files may
   point into the documentation.
-- A file the workspace marks user-owned is never read as task input, edited, moved or linked.
+- A file the workspace marks user-owned is read only where a workspace slot names it, and is never edited, moved or linked.
 - Code documentation states its facts locally. Source does not name a document. When a fact spans
   modules, it belongs in a developer page, and the code carries no pointer to it.
 

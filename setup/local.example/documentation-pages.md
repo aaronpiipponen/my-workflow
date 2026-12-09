@@ -46,7 +46,7 @@ defect. Delete the list when the workspace has none.>
 - <The shared set is the part exported to the public checkout. The private set is the part that is
   never exported. Name both paths here.> A shared page never links into the private set, and no page
   links to `AGENTS.md` or `AGENT-INSTRUCTIONS/`.
-- <The user-owned file, if any, is never read as task input, edited, moved, listed or linked.>
+- <The user-owned file, if any, is read only where a workspace slot names it, and is never edited, moved, listed or linked.>
 - Group related subjects into broad areas. A package or leaf subject does not require its own
   folder. Technical and developer pages about the same subject belong together.
 - Give each substantive area one `README.md` overview. It explains the area, relates its subjects,
