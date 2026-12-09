@@ -4,7 +4,7 @@ The functions here start, resume and answer the workflow sessions of a run pair 
 `toy/run.py` creates the workspaces, calls these functions, writes the run record and deletes the
 folders. A person uses `toy/run.py`, never this module.
 
-`drive_pair` drives `run<n>/serial` and `run<n>/parallel` in two threads, so their sessions start in
+`drive_pair` drives `rt-<model>-<n>/serial` and `rt-<model>-<n>/parallel` in two threads, so their sessions start in
 the same minute. The serial half starts one plan at a time with no coordinator, starts that plan's
 release when the cleanup rows before `REL` are done, starts the next plan when its release has archived the plan,
 and ends with the documentation hotfix. The parallel half starts one `/plan` session in each plan's

@@ -269,6 +269,6 @@ It also covers the direct `/user-test` command with its toast, the user test's f
 
 `.github/workflows/ci.yml` runs the workflow, coordinator, subagent-foreground, browser and config-reload suites on Node 22 and 24 for every push and pull request, without the submodules. It runs the opencode-keepalive and shadow-orchestrator suites in a separate job on Node 22 and 24 with the submodules checked out.
 
-It compiles `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `setup/sample-workspace.py`, `instructions/SUBAGENTS/gen_agents.py`, `toy/run.py`, `toy/drive.py`, `toy/record.py`, `toy/service.py`, `toy/settings.py`, `toy/score.py`, `toy/chart.py`, `toy/report.py`, `toy/analysis/source.py`, `toy/analysis/normalize.py`, `toy/analysis/analyze.py`, `toy/analysis/build.py` and `.github/scripts/check-links.py` with `python -m py_compile`.
+It compiles `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `setup/sample-workspace.py`, `instructions/SUBAGENTS/gen_agents.py`, `toy/run.py`, `toy/drive.py`, `toy/record.py`, `toy/service.py`, `toy/settings.py`, `toy/score.py`, `toy/chart.py`, `toy/report.py`, `toy/profile.py`, `toy/analysis/source.py`, `toy/analysis/normalize.py`, `toy/analysis/analyze.py`, `toy/analysis/build.py` and `.github/scripts/check-links.py` with `python -m py_compile`.
 
 One job installs Node 24 and sets up a sample workspace, where Node reads the sample settings with the plugins' reader, and one checks every link and heading anchor in the tracked Markdown.

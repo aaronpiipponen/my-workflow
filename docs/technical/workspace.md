@@ -133,7 +133,7 @@ The status table is the single source of truth for a plan's phases, and a phase 
 
 In a plan orchestrator's session, every implementer starts through `phase_subagent`, which takes only the phase id. The tool checks the workspace's holds and refuses a held phase, refuses a phase that is not `active`, then creates the implementer session with the phase id on its metadata and writes the prompt itself. A plain subagent start of an implementer in a plan is refused, so the recorded phase is always the phase being implemented. A release session in the plan's worktree may start a plain implementer with the `subagent` tool when the user authorizes a fix for a reported defect, and the plan's holds do not apply to it.
 
-`phase_new` creates one phase file from `AGENT-INSTRUCTIONS/PLANNING/phase-template.md`, from the plan, the phase id, a short title and a kind of `product` or `experiment`. It refuses a plan folder that does not exist, a plan or id that is not one path segment, a title with no slug, and a file that already exists. A plan session and a shadow orchestrator session can call it, and the root and release sessions do not see it.
+`phase_new` creates one phase file from `AGENT-INSTRUCTIONS/PLANNING/phase-template.md`, from the plan, the phase id, a short title and a kind of `product` or `experiment`. It refuses a plan folder that does not exist, a plan or id that is not one path segment, a title with no slug, and a file that already exists. A plan session, a release session and a shadow orchestrator session can call it, and the root session does not see it.
 
 ## Documentation guides
 
