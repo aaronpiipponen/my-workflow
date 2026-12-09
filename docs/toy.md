@@ -117,6 +117,8 @@ The command deletes both halves without recording them, so the next `new` reuses
 
 The baseline is one plain session in a checkout of the project with no workflow. It reads `toy/baseline/AGENTS.md` and `toy/baseline/plans.md`, a single plan for the whole job: the three areas of the raytracer, their tests, and the documentation and README release at the end.
 
+`toy/baseline-physics/` holds the physics toy baseline template in the same shape, with `AGENTS.md`, a five-stage pre-made roadmap in `plans.md`, and `prompt.txt`. The baseline run command reads `toy/baseline/`.
+
 ```bash
 python toy/run.py baseline
 ```
