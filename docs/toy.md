@@ -186,3 +186,13 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
 ```bash
 python toy/chart.py docs/assets/charts/run-costs.json
 ```
+
+## Analyze a recorded run
+
+The analysis loads the archived runs under `toy/raw/`, applies the completion boundary and writes one dataset per run with a run index under `toy/raw/analysis/`. The build command rebuilds every dataset from the archive. The validate command recomputes the named checks and prints `ok` when each check passes. [Methodology](/docs/experiments/methodology.md) defines the boundary, the time parts, the reference speed, the pause rule, the cost basis, the quality source and the limits.
+
+```bash
+python toy/analysis/build.py build
+python toy/analysis/build.py validate
+python toy/analysis/test_analysis.py
+```

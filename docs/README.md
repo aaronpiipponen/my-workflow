@@ -16,6 +16,7 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Workflow end to end](/docs/experiments/workflow-end-to-end.md) | Whether the workflow builds the toy project end to end and where it breaks |
 | [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline against the most recent recorded pair's serial and parallel halves on time, tokens, cost and product quality |
 | [Product quality](/docs/experiments/product-quality.md) | How each finished toy product scores on requirements, code, tests, documentation and hygiene, and how the score is measured |
+| [Methodology](/docs/experiments/methodology.md) | The completion boundary, the time parts, the reference speed, the pause rule, the cost basis, the quality source and the limits on comparing recorded runs |
 
 The images the pages use live in `docs/assets/`:
 
