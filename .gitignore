@@ -16,3 +16,4 @@ plugins/coordinator/locks.json
 plugins/*/state.json
 plugins/*/*.log
 toy/toy.json
+/toy/raw/
