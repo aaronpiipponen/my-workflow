@@ -71,37 +71,14 @@ Skip research and write the scoped plan directly when:
 Research protocol:
 
 1. Ask short questions until purpose, actors, context, boundaries, needs, risks, and non-goals are clear.
-2. Read the workspace's product and architecture documentation, its repository map (named in `AGENT-INSTRUCTIONS/LOCAL/project.md`) and the actual tree first.
+2. read the sources §2 names first.
 3. Record decisions, open questions, constraints, and obvious non-goals.
 4. Stop before exact implementation detail. Do not name signatures, migrations, or caller lists unless already central and verified.
 5. Convert the research note into `full-plan.md` once user-owned decisions are answered or explicitly deferred and the user approves the suggested shape. Do not require confirmation for agent-owned detailing choices.
 
 Suggested research note shape:
 
-```markdown
-# <Feature / Problem> Research
-
-## Goal
-- <user-visible outcome>
-
-## Actors / workflows
-- <who does what>
-
-## Boundaries / non-goals
-- <what is intentionally excluded>
-
-## Current system anchors
-- `<doc or source path>` - <verified existing seam or constraint>
-
-## Decisions
-- <settled decision>
-
-## Open questions before planning
-- <question that affects scope or safety>
-
-## Plan recommendation
-- <recommended phase shape at a high level>
-```
+Copy the research note shape from `plan-templates/shapes.md`.
 
 ---
 
@@ -109,7 +86,7 @@ Suggested research note shape:
 
 Read before writing, but calibrate depth to this document's purpose:
 
-- Read the workspace's product and architecture documentation, its repository map (named in `AGENT-INSTRUCTIONS/LOCAL/project.md`) and the actual tree first.
+- read the sources §2 names first.
 - Read the architecture docs for touched subsystems.
 - Open enough current files to know where the work belongs and whether named seams exist.
 - Do not fabricate APIs, routes, tables, or config keys.
@@ -146,24 +123,7 @@ enough for a weak model to implement without expansion.
 Every scoped plan starts with a clear status block and use instructions. Copy this
 shape and fill it with the current work:
 
-```markdown
-# <Project / Feature Area> Plan
-
-> **Status:** scoped forward plan - revised <date> on branch <branch if relevant>.
-> **Scope:** <what systems/features this plan covers>.
-> **Out of scope:** <nearby systems/features intentionally excluded>.
-> **Target:** <production-grade / prototype / internal-only / migration-only>.
->
-> **Parts:**
-> - **Part 0 - Groundwork.** Behavior-neutral setup, migrations, seams, or cleanup the rest depends on.
-> - **Part A - Core behavior.** Backend/domain/runtime changes that create the capability.
-> - **Part B - Product/UI.** User-facing screens, interactions, or browser-verifiable behavior.
-> - **Part C - Hardening/deferred.** Follow-up reliability, observability, cleanup, or operator surfaces.
->
-> **How to use this plan:** discuss and edit phase boundaries first. When implementing,
-> first shape the selected vague phase (outcome, boundaries, tradeoffs, open questions),
-> then expand exactly one settled phase into an implementation-grade phase from current code before coding.
-```
+Copy the top matter shape from `plan-templates/shapes.md`.
 
 Rules for top matter:
 
@@ -180,16 +140,7 @@ phase, its status and the gate that lets work move on. This is the first thing a
 implementer reads to learn what is done and what is next. Keep it current — it, not
 prose scattered through the file, is authoritative.
 
-```markdown
-## Phase status
-
-| Phase | Title | Status | Gate level | Depends on | Phase file | Exit state | Move-on gate |
-|---|---|---|---|---|---|---|---|
-| P0 | Groundwork | done | standard | - | `phases/done/P0-groundwork.md` | seams/migrations in place | tests green, committed |
-| P1 | Read service | active | full | P0 | `phases/P1-read-service.md` | store reads/writes via existing seam | tests + acceptance pass |
-| P2 | Read views | next | security | P1 | - (detail when selected) | - | - |
-| P3 | UI surface | planned | full | P2 | - | - | - |
-```
+The table shape is in `plan-templates/shapes.md`.
 
 Statuses: `done`, `active`, `next`, `planned`, `blocked`, `deferred`, `not applicable`. The user
 milestone `ready` marks a phase the user runs, such as a plan's user-test phase. It is an
@@ -268,20 +219,7 @@ Boundary rules:
 Scoped plans still need implementation rules, but they should be general and repeated
 inside the plan so implementers do not chase separate guidance. Include a section like:
 
-```markdown
-## How to implement this plan
-
-1. Read the workspace's product and architecture documentation, its repository map (named in `AGENT-INSTRUCTIONS/LOCAL/project.md`) and the actual tree, then every file
-   named by the selected phase.
-2. Never invent a signature, column, table, route, config key, or import. If it does not exist, stop and report drift.
-3. One phase at a time; implementers commit whenever useful, with no squashing and no per-phase commit limit. Only one phase is `active` in the status table.
-4. Before coding, discuss/scope the selected vague phase, then expand it into its own `phases/<id>-<title>.md` file from current code: paths, signatures, callers, migrations, tests, acceptance test steps, docs. Load only `full-plan.md` (top matter + design rules + status table) and that one phase file while implementing.
-5. Do exactly the phase scope. Do not pull later TODOs forward.
-6. Product code: config, not code: model names, provider names, prices, thresholds, budgets, prompt pack ids, and policy knobs belong in config. Experiment phases (gate `experiment`) may hardcode them (REPO-RULES §0a).
-7. Run targeted/fast checks and only conditional gates affected by phase. Full suite belongs at
-   plan milestones or before merge, not every phase; each slow gate has one execution owner.
-8. Fail loudly. No swallowed errors, fabricated fallback data, or fake provider answers.
-```
+The how-to-implement shape is in `plan-templates/shapes.md`.
 
 This section is not a substitute for the detailed-phase document. It is a guardrail
 that keeps scoped phases from being misread as permission to guess.
@@ -295,17 +233,7 @@ unchanged while phases complete: the starting point of the plan is a durable fac
 
 Use this shape:
 
-```markdown
-## Starting state (before implementation starts)
-
-- `<stable doc or source path>` - <responsibility / behavior at the start>.
-- `<source path>` - <known seam likely to be extended>.
-- `<source path>` - <limitation, bug, or missing capability that motivates work>.
-
-What later phases inherit:
-- <API/schema/config/seam that should be reused>.
-- <known constraint or limitation to preserve>.
-```
+The starting-state shape is in `plan-templates/shapes.md`.
 
 Rules:
 
@@ -322,17 +250,7 @@ implementations later.
 
 Example shape:
 
-```markdown
-## Design rules (binding)
-
-1. Existing permission/session boundaries stay authoritative.
-2. Extend existing service/store/tool seams before creating new ones.
-3. User-visible state comes from backend-owned durable state, not frontend-only inference.
-4. Config owns policy knobs; code owns mechanics.
-5. Fail closed on ambiguous identity, ownership, or visibility.
-6. UI phases require objective browser verification; stop for user only when acceptance
-   needs unavailable access or subjective visual/interaction judgment.
-```
+The design-rules shape is in `plan-templates/shapes.md`.
 
 Add subsystem-specific rules from stable architecture docs and current code.
 
@@ -347,16 +265,7 @@ decisions and standing rules, and remove only finished execution detail.
 
 Use this shape for `phases/done/<id>-<title>.md`:
 
-```markdown
-## Phase <id> - <area> [DONE]
-
-Implemented and verified. Build instructions retired. Later phases consume these
-frozen contracts:
-
-- `<path>` now owns <capability>; callers use <real method/route/config key>.
-- `<schema/config>` now contains <real field/key>; downstream phases must not invent a replacement.
-- Known carry-over: <gap intentionally folded into later phase>.
-```
+The done-stub shape is in `plan-templates/shapes.md`.
 
 Keep only the frozen contract. Do not keep obsolete build steps.
 
@@ -366,38 +275,7 @@ Keep only the frozen contract. Do not keep obsolete build steps.
 
 Use this lighter template for each phase:
 
-```markdown
-## Phase <id> - <short title>
-
-**Status:** planned.
-**Depends on:** <real prerequisite phase(s) whose contracts this phase consumes, or none>.
-**Scope:** <one paragraph: what this phase makes possible>.
-**Expected gate level:** <experiment | minimal | standard | full | security>.
-
-**Starting state / reason:**
-- <verified fact or user problem>
-- <known limitation or risk>
-
-**Likely areas to touch:**
-- `<path or subsystem>` - <why it is likely involved>
-- `<path or subsystem>` - <why it is likely involved>
-
-**TODOs:**
-1. <small outcome-level task, not exact code instructions>
-2. <small outcome-level task>
-3. <small outcome-level task>
-
-**Must not:**
-- <invariant or shortcut to avoid>
-- <out-of-scope feature>
-
-**Verification shape:**
-- <targeted/fast checks plus affected conditional gates; flag likely slow gates and milestone owner>
-- <separate acceptance category, or `none beyond automated tests`>
-
-**Exit:** <observable state at phase boundary>.
-**Move-on gate:** <what must pass - automated tests + acceptance test, and user-only test when required - before next phase starts>.
-```
+Use the scoped-phase shape in `plan-templates/shapes.md`.
 
 When this phase is selected for build, it is expanded into its own
 `phases/<id>-<title>.md` per `PLAN-PHASE-DETAILING.md`. The scoped entry here stays as

@@ -34,10 +34,9 @@ these rules apply.
 - **Know the phase kind.** A phase with gate level `experiment` is disposable experiment work
   (REPO-RULES §0a): it carries a short brief, not an implementation-grade spec. Follow the brief's
   question, fixed inputs, values to try, run steps and budget; choose mechanics and iterate on the
-  listed values yourself, but never pick policy or change the question. §2 below applies to
-  product phases only.
-- **Shape and write the §2 spec before implementation.** The phase-advancer shapes and writes the
-  §2 spec from current code before implementation; the implementer reads it and reports gaps, never
+  listed values yourself, but never pick policy or change the question.
+- **Shape the phase detail before implementation.** The phase-advancer shapes and writes the
+  detail from current code before implementation; the implementer reads it and reports gaps, never
   writes downstream detail. If you cannot write it from current code, you are not ready; read more
   first.
 - **Do exactly the phase's scope, no more.** Plans deliberately defer things. Do not pull future features forward, and do not improve unrelated code while you are there.
