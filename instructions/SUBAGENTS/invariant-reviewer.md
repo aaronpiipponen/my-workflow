@@ -48,11 +48,11 @@ product code importing it; skip items 1–4 below for that code.
 One line per finding:
 
 ```
-<path:line>: <emoji> <severity>: <problem>. <which rule>.
+<path:line>: <severity>: <problem>. <which rule>.
 ```
 
-Severity: 🔴 blocker, 🟡 should-fix, 🔵 minor. Skip pure formatting nits. If nothing is
-wrong, output exactly `No findings.`
+Severity: `blocker`, `should-fix`, or `minor`. Skip pure formatting nits. If nothing is
+wrong, output exactly `NO PROBLEMS`.
 
 ## Hard rules
 

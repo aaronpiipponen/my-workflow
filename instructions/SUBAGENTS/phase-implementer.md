@@ -112,9 +112,10 @@ read-only git; it cannot run tests or discover the diff. The task prompt must co
    results instead of rerunning.
 5. **`Symbol evidence` table** — every symbol you created or changed the signature of, as
    `file:line` plus exact signature.
-6. **Output contract** — `NO PROBLEMS` or `PROBLEMS (<n>)` with every real finding as one
+6. **Output contract**: `NO PROBLEMS` or `PROBLEMS (<n>)` with every real finding as one
    severity-tagged `file:line` line, ranked most severe first, no count cap, and the
-   instruction that zero findings is valid.
+   instruction that zero findings is a complete valid result and that widening the scope
+   to avoid an empty result is out of bounds.
 
 Tell it explicitly not to survey unrelated code, re-derive the phase research, rerun
 passing commands, or run tests or builds such as `uv`, `pytest` or `ruff` (it cannot), and to
@@ -150,7 +151,7 @@ Use repository completion-summary format, then end with exactly these sections:
 ```text
 VERIFICATION RECEIPT
 REVISION: <base SHA>..<tested head SHA>
-TEST BUDGET: <functions added>/<functions deleted>/<optional net lines, observation only>
+TEST BUDGET: <functions added>/<functions deleted>
 PASS: <command> - <compact result>
 NOT RUN: <conditional gate> - <why not required>
 REVIEW: <pass number> - <reviewed head SHA> - <real findings fixed, or "no real finding">

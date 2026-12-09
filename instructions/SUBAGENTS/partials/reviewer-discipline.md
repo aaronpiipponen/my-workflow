@@ -25,10 +25,15 @@ modules. The caller supplies the whole working set: an exact diff (a commit rang
 patch or a file path) and a named read list of changed and context files with one-line reasons.
 Breaking one of these rules is a failed pass, not a style nit. Any file outside the named set that
 the answer depends on is stated as `read <path>: <finding it settles>`; never browse a directory,
-package or subsystem, and never follow a symbol into an unrelated module.
+package or subsystem, and never follow a symbol into an unrelated module. The round's scope is
+the supplied scope and diff. Reading beyond it is allowed for a specific finding the diff or a
+listed file raises, as a supplement and never as a substitute.
+Whole-plan coverage belongs to the closing survey, not to this pass.
 
 Verify only what the phase creates or changes the signature of; for existing unchanged symbols
 consume the caller's `Symbol evidence` table or the receipt instead of re-locating them. A
 delta re-audit gets the prior gap list and changed line ranges, never a fresh full audit. Report
-every real finding, ranked most severe first, and never withhold one to keep a short list; zero
-findings is valid. The calling implementer or advancer judges which findings are real.
+every real finding, ranked most severe first, and never withhold one to keep a short list. A
+pass with no real finding is a complete valid result in the reviewer's own empty token
+(`NO PROBLEMS`, `PASS`). Never widen the scope to fill it. The calling implementer or advancer
+judges which findings are real.

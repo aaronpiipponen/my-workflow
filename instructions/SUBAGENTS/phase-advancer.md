@@ -128,7 +128,8 @@ In `REVIEW AND ADVANCE` mode:
   judgment, copied context, or assumptions. Independent judgment does not require rerunning
   passing tests.
 Reuse passing evidence on an unchanged revision; rerun only missing or failed evidence, a focused
-reproducer, or a gate your own correction affects. The injected verification protocol owns the rule.
+reproducer, or a gate your own correction affects. The injected verification protocol owns the rule. This review covers the phase scope and diff.
+Whole-plan coverage belongs to the closing survey.
 - Product phase: check every phase requirement, caller ripple, test/doc/config/migration
   obligation, scope boundary, completion gate, relevant repository invariant, and test bloat.
   Reject (remediate) an implementation that exceeds the §3a new-function maximum without
@@ -234,8 +235,9 @@ so every prompt must contain, explicitly:
 5. **Verification receipt / revision** — when reviewing an implementation, the `<base>..<head>`
    commit range and the compact receipt; when there is none, say so.
 6. **Stop condition and output format** — the agent's own output contract (e.g. `PASS` /
-   `NOT READY (n)`, or every real finding ranked most severe first with no count cap; zero
-   is a valid result).
+   `NOT READY (n)`, or every real finding ranked most severe first with no count cap. Zero findings is a
+   complete valid result in the reviewer's own empty token, and widening the scope to
+   avoid it is out of bounds).
 
 State plainly that bounded reviewers must not survey the repo, re-derive prior research,
 iterate, or run tests or builds such as `uv`, `pytest` or `ruff` (they cannot), and that they

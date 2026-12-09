@@ -82,7 +82,8 @@ Then one line per finding:
 
 Severity: `blocker`, `should-fix`, or `minor`. Use exact file/line refs when available.
 Skip formatting nits unless they change meaning. If there are no problems, output only
-`NO PROBLEMS`.
+`NO PROBLEMS`. That line is a complete valid result. The pass does not widen its scope
+to avoid returning it.
 
 ## Hard rules
 
