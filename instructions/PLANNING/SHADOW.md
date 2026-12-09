@@ -67,7 +67,7 @@ watches the shadow session.
 
 ## The handover to `/plan`
 
-The handover steps live in `commands/plan.md`, which is the plan orchestrator's procedure. This file
+The handover steps live in `PLANNING/PLAN-ORCHESTRATOR.md`, which is the plan orchestrator's procedure. This file
 adds only what the shadow must know about it. S1 turns `active` when the user tells the orchestrator
 the interactive work is done, never on the shadow's own judgement, and the orchestrator then has a
 fresh `phase-advancer` audit the existing S1 phase file instead of detailing it from scratch. S1

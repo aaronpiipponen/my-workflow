@@ -8,6 +8,8 @@ A plan orchestrator is a long-lived chat that owns one plan from its scope to it
 
 Start a plan with `/plan-new`, which asks for the plan's name and creates its branch, its own working copy and its starting plan files. Then type `/plan <name>` to start its orchestrator. Typed in the workspace root, the command opens the orchestrator in a chat of its own in the plan's working copy, and your own chat is unaffected. Without a name, it offers the workspace's plans to pick from. The session list (Ctrl+O) opens any orchestrator's chat from any folder.
 
+Your orchestrator discusses the plan's parts and its phase list with you, then writes the plan after you approve that shape. It details the first phase when you tell it to start.
+
 The orchestrator asks you for every product decision, each with its recommendation. Before an implementer starts, it gives a short rundown of what the phase changes and why it is ready. A phase that needs your own test stops there with numbered steps and the expected result of each.
 
 The orchestrator waits only on a running process, a coordinator hold, or a shared resource lock its work is queued for. It never waits on a date or an outage. When its last phase is done, it reports the plan ready for its release.
@@ -72,7 +74,7 @@ A plan that is held holds its link until its hold is resolved, so unlinking or a
 
 ## Testing user stories
 
-When a plan reaches its user-test phase, after the closing survey, its orchestrator has a writer produce a user story suite. Each story describes one thing a person can do and judge in the product, in two versions. The A version gives the starting context and goal, and the B version gives the detailed steps and expected results.
+When you ask for user stories, the plan carries a user-test phase after its closing survey, and the orchestrator has a writer produce a suite when that phase is reached. Each story describes one thing a person can do and judge in the product, in two versions. The A version gives the starting context and goal, and the B version gives the detailed steps and expected results.
 
 Run `/user-test` from any chat in the plan's worktree when the plan reaches its user-test phase and the suite is ready. The command runs in that chat without changing its role. Without an argument it runs the suite with the default number of pairs in flight. `/user-test N` runs N pairs at a time, so 2N tester chats are live, and the run works through the queue, starting the next tester when a slot frees. `/user-test continue` resumes the paused testers and a paused merger, then continues the queue. `/user-test cancel` stops the run and leaves the partial reports on disk.
 

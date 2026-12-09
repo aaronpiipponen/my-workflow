@@ -83,7 +83,7 @@ Working state is read, not injected: the plan named for the work (`AGENT-INSTRUC
 a completed plan moves to `PLANS/archive/`), and the canonical subagents and their allowed use in
 `AGENT-INSTRUCTIONS/SUBAGENTS/README.md`. Writing subagents are forbidden except the named agents
 and the sanctioned workflows defined there: the serial phase workflow, the release, and the plan's one
-`user-story-writer` child.
+`user-story-writer` child, when the user asks for user stories.
 
 Each plan works in its own Git worktree, on a branch named after the plan. `AGENT-INSTRUCTIONS/` is
 a link to the workspace root, shared by every worktree, and is not part of the project repository:

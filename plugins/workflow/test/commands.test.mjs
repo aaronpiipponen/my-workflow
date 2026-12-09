@@ -160,7 +160,7 @@ check(
   "/plan in the root starts a new session in the plan's worktree",
   planned === null && spaced.captured.created === 1 && last().sessionID === "new-1" && spaced.captured.directories.get("new-1") === path.join(space, "plan-x"),
 )
-check("/plan sends the rest of the words to the new session", last().text === "Act as plan orchestrator. This plan: build the thing")
+check("/plan sends the rest of the words to the new session", last().text === "Act as plan orchestrator for this repository. Your procedure is injected into this session. This plan: build the thing")
 check("/plan records the plan role on the new session and leaves the root chat alone", spaced.captured.metadata.get("new-1")?.workflowRole === "plan" && !spaced.captured.metadata.get("p1"))
 check("/plan opens the new session", spaced.captured.events.at(-1)?.name === "started" && spaced.captured.events.at(-1).data.sessionID === "new-1" && spaced.captured.events.at(-1).data.from === "p1")
 check("/plan's new session runs on the workspace's plan model", JSON.stringify(spaced.captured.models.get("new-1")) === JSON.stringify({ providerID: "prov", id: "plan-model", variant: "high" }))
@@ -168,7 +168,7 @@ const secondPlan = await runCommand(planCommand, "new-1", "more")
 check("/plan refuses a session that already runs a role with a toast", secondPlan === null && spaced.captured.created === 1 && lastNotice().startsWith("/plan failed:"))
 spaced.captured.directories.set("p2", path.join(space, "plan-x"))
 const here = await runCommand(planCommand, "p2", "more")
-check("/plan in a plan's worktree runs in the session", here === null && spaced.captured.created === 1 && last().sessionID === "p2" && last().text === "Act as plan orchestrator. This plan: more")
+check("/plan in a plan's worktree runs in the session", here === null && spaced.captured.created === 1 && last().sessionID === "p2" && last().text === "Act as plan orchestrator for this repository. Your procedure is injected into this session. This plan: more")
 spaced.captured.directories.set("p3", space)
 spaced.captured.agents.set("p3", "coordinator")
 const coord = await runCommand(planCommand, "p3", "plan-x")
@@ -258,5 +258,21 @@ check(
     lastNotice().startsWith("/plan failed:"),
 )
 check("shadow-plan refuses an unknown kind", !(await spaced.captured.rpc.planNew({ directory: space, name: "z", kind: "other" })).message.startsWith("Created"))
+
+const workflowRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..", "..", "..")
+const realBindings = JSON.parse(readFileSync(path.join(workflowRoot, "plugins/workflow/bindings.default.json"), "utf8"))
+const orchestratorFile = readFileSync(path.join(workflowRoot, "instructions/PLANNING/PLAN-ORCHESTRATOR.md"), "utf8")
+const shadowFile = readFileSync(path.join(workflowRoot, "instructions/PLANNING/SHADOW.md"), "utf8")
+const commandBody = readFileSync(path.join(workflowRoot, "commands/plan.md"), "utf8")
+check(
+  "the plan and shadow orchestrators take their procedures from the bindings map, and the plan command carries only its trigger",
+  realBindings.roles.plan[0].file === "AGENT-INSTRUCTIONS/PLANNING/PLAN-ORCHESTRATOR.md" &&
+    realBindings.roles["shadow-orchestrator"][0].file === "AGENT-INSTRUCTIONS/PLANNING/SHADOW.md" &&
+    orchestratorFile.includes("**Start.**") &&
+    orchestratorFile.includes("**User stories and the user test.**") &&
+    shadowFile.startsWith("# SHADOW.md") &&
+    commandBody.includes("Act as plan orchestrator for this repository. Your procedure is injected into this session. This plan: $ARGUMENTS") &&
+    !["**Start.**", "**Subagents.**", "**Before every implementer**", "**User stories and the user test.**"].some((text) => commandBody.includes(text)),
+)
 
 report()

@@ -1,6 +1,6 @@
 # User stories and the merged report
 
-A plan carries one user story suite. The suite feeds `/user-test`, and the report a run produces is the approval gate for the plan's user-facing work.
+A plan carries one user story suite when the user asks for one. The suite feeds `/user-test`, and the report a run produces is the approval gate for the plan's user-facing work.
 
 ## The suite
 
@@ -21,7 +21,7 @@ user-stories/
 - The writer writes only inside the plan's `user-stories/`.
 - At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/` before archiving the plan. A writer for another plan reads the archive and copies what applies.
 
-The plan's `full-plan.md` carries the user-test phase as row `UT` after the closing survey, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer.
+A plan that includes user tests carries the user-test phase as row `UT` after the closing survey, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer.
 
 ## Writing the suite
 

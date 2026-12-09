@@ -8,7 +8,7 @@ A plan's suite lives under `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/<epic>/
 
 A story is a folder inside an epic folder that holds both `A.md` and `B.md`, and a folder missing either file is not a story. The run orders the stories by their `epic/story` name. A story with no context file is valid.
 
-The plan orchestrator starts one `user-story-writer` child when the plan reaches its user-test phase, and that writer writes only inside the plan's `user-stories/`.
+When the user asks for user stories, the plan orchestrator starts one `user-story-writer` child at the plan's user-test phase, and that writer writes only inside the plan's `user-stories/`.
 
 At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/`, as [Release and hotfix](/docs/technical/release.md#closing-the-plan) describes. The move runs in the workspace root, because a worktree's `AGENT-INSTRUCTIONS` is a link that the project repository excludes. A writer for another plan reads the archive. The workspace setup creates `AGENT-INSTRUCTIONS/USER-STORIES/archive/`.
 

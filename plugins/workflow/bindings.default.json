@@ -400,6 +400,9 @@
   "roles": {
     "plan": [
       {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/PLAN-ORCHESTRATOR.md"
+      },
+      {
         "file": "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md",
         "sections": [
           "0",
@@ -432,6 +435,11 @@
       {
         "file": "AGENT-INSTRUCTIONS/PLANS/{plan}/handoff.md",
         "optional": true
+      }
+    ],
+    "shadow-orchestrator": [
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/SHADOW.md"
       }
     ],
     "release": [

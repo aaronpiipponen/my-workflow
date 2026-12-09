@@ -47,6 +47,8 @@ over a build script. Phases should be small enough to implement safely, but not
 artificially tiny: a cohesive vertical slice may span multiple files when it has one
 clear outcome and one verification story.
 
+Do not write `full-plan.md` before the user approves the suggested shape, and do not detail a phase before the user asks for it.
+
 ### 1a. Research pass for fuzzy ideas
 
 Use a research pass before writing `full-plan.md` when the user gives an idea rather
@@ -72,8 +74,7 @@ Research protocol:
 2. Read the workspace's product and architecture documentation, its repository map (named in `AGENT-INSTRUCTIONS/LOCAL/project.md`) and the actual tree first.
 3. Record decisions, open questions, constraints, and obvious non-goals.
 4. Stop before exact implementation detail. Do not name signatures, migrations, or caller lists unless already central and verified.
-5. Convert research note into `full-plan.md` once user-owned decisions are answered or
-   explicitly deferred; do not require confirmation for agent-owned detailing choices.
+5. Convert the research note into `full-plan.md` once user-owned decisions are answered or explicitly deferred and the user approves the suggested shape. Do not require confirmation for agent-owned detailing choices.
 
 Suggested research note shape:
 

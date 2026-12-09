@@ -33,7 +33,7 @@ orchestrator retains product intent and workflow state.
 - Outside serial plan orchestration, main model reads context and edits directly. Do not invent
   writing-agent workflows beyond the sanctioned ones below. They are the serial phase
   workflow, the release (`../BUILDING/RELEASE-WORKFLOW.md`), and the plan orchestrator's one
-  `user-story-writer` child. The user's `/user-test` command alone starts user testers and the
+  `user-story-writer` child, started when the user asks for user stories. The user's `/user-test` command alone starts user testers and the
   report merger, and no agent starts them. A release
   orchestrator uses `document-writer`, `comment-writer`, `document-humanizer` and read-only
   `ops-scout`, all in the background, and a `phase-implementer` with `AUTHORIZED ELEVATED
@@ -44,10 +44,10 @@ orchestrator retains product intent and workflow state.
 - Within serial plan orchestration, `phase-implementer` is sole implementation writer and
   `phase-advancer` is sole completion/remediation/detailing writer, including initial
   active-phase detail. Orchestrator creates scoped `full-plan.md`, then invokes these roles
-  serially and never delegates same phase to both concurrently. The orchestrator starts one
-  `user-story-writer` child when the plan reaches its user-test phase to write the plan's user story
-  suite, and the `/user-test` command starts detached `user-tester` sessions and one
-  `user-report-merger` session. A plan's user test is a user milestone after the closing survey, not
+  serially and never delegates same phase to both concurrently. A plan carries a user-test phase only
+  when the user asks for its user story suite. The orchestrator starts one `user-story-writer` child
+  when the plan reaches that phase to write the suite, and the `/user-test` command starts detached
+  `user-tester` sessions and one `user-report-merger` session. A plan's user test is a user milestone after the closing survey, not
   an implementation phase.
 - `phase-implementer` may delegate only to read-only `phase-implementation-reviewer` sessions.
   `phase-advancer` may delegate only to its declared read-only
@@ -156,7 +156,7 @@ tracked evidence, never bypass the reader boundary.
   unchanged revision, prepares remediation or completion, and details exactly one next
   phase. Review mode runs after required user-specific test.
 - `user-story-writer` - OpenCode-only writer of one plan's user story suite, started by the plan
-  orchestrator when the plan reaches its user-test phase. It writes only under the plan's
+  orchestrator at the plan's user-test phase, when the user asks for the suite. It writes only under the plan's
   `user-stories/`.
 - `user-report-merger` - OpenCode-only merger of a finished `/user-test` run, started as a detached
   session by `/user-test`. It writes only the plan's `user-stories/report.md`.
