@@ -193,8 +193,8 @@ def active_run_sessions():
 def stop_run(roots):
     """Write the discard marker in each root and interrupt the run's active sessions until they stop.
 
-    The wait interrupts only session ids of the roots. Past `DISCARD_WAIT_S`
-    seconds the wait fails and names the active session ids.
+    The wait interrupts only session ids of the roots and collects those ids again on every pass
+    of the poll loop. Past `DISCARD_WAIT_S` seconds the wait fails and names the active session ids.
     """
     roots = list(roots)
     ids = set()
@@ -205,6 +205,8 @@ def stop_run(roots):
         ids |= pair_session_ids(root)
     started_at = time.monotonic()
     while True:
+        for root in roots:
+            ids |= pair_session_ids(root)
         targets = ids & active_sessions()
         if not targets:
             return
@@ -346,6 +348,13 @@ def archive_pair(pair, exports):
 
     A second call for the same pair replaces its index entries and overwrites the same files.
     """
+    index_path = RAW / "sessions-index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else []
+    for position, item in enumerate(index):
+        if "run" not in item:
+            raise SystemExit(
+                f"archive refused: sessions-index.json entry {position} has no run field; nothing was written"
+            )
     entries = []
     for half in ("serial", "parallel"):
         for entry in exports[half]:
@@ -358,8 +367,6 @@ def archive_pair(pair, exports):
         copied = RAW / pair.name / half / "run-data.json"
         copied.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, copied)
-    index_path = RAW / "sessions-index.json"
-    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else []
     written = {(item["run"], item["half"], item["id"]) for item in entries}
     index = [item for item in index if (item["run"], item.get("half"), item.get("id")) not in written]
     index.extend(entries)

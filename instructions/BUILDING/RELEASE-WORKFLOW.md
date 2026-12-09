@@ -39,8 +39,9 @@ phases.
    done contracts, as step 8 does. Textual conflicts those sources fully cover are mechanical, and
    the release orchestrator applies them. A conflict neither source covers, a resolution requiring
    code beyond those sources, and a gate failure requiring a code fix stop the merge. On the user's
-   word, a fresh `phase-advancer` writes the merge-resolution spec: the intended merged shape per
-   file from the designs and contracts, with uncovered choices put to the user. The release spawns
+   word, or autonomously when the sync merge meets the threshold in the autonomy paragraph below,
+   a fresh `phase-advancer` writes the merge-resolution spec: the intended merged shape per file
+   from the designs and contracts, with uncovered choices put to the user. The release spawns
    the advancer plainly in the background. The release starts the implementer with `phase_subagent`
    and phase `MR`, so the hold check and the active check apply as they do for any phase, and the
    implementer applies the spec with the normal review loop. The release session consumes the
@@ -59,7 +60,7 @@ phases.
    No plan table carries a merge-resolution row at authoring time. At this sync step, in the moment
    the pass is decided, the release session inserts one row directly before the `REL` row of that
    plan's status table: id `MR`, title `Merge resolution`, status `active`, gate `standard`, depends
-   on the last finished cleanup row, phase file `phases/MR-merge-resolution.md`, with the exit and
+   on `-`, phase file `phases/MR-merge-resolution.md`, with the exit and
    move-on cells in the table's existing columns. The row inserted `active` satisfies the active
    check, and `REL` stays `ready` while `MR` runs, so `MR` is the sole active row. A coordinator
    hold on `MR` stops the implementer start like any phase. The pass runs as that row's phase under

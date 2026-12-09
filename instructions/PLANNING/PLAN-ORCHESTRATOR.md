@@ -176,8 +176,9 @@ depends on that deployment. Keep implementation review, deployment, my acceptanc
 separate. Cleanup and release follow the implementation/cleanup trigger above. A shadow plan has no survey: its S1
 review rounds stand in for it (`PLAN-AUTHORING-SCOPING.md` §3b). When the requested work and startup
 proof are ready, tell me the outcome. When the closing survey is accepted and its remediation
-phases are done, your work on the plan ends. The release, not the orchestrator, closes the plan;
-you never close or archive it yourself.
+phases are done, and the user test and its remediation phases are done when the plan carries
+them, your work on the plan ends. The release, not the orchestrator, closes the plan; you never
+close or archive it yourself.
 
 **Documentation-pass list.** Phases still update every page their change touches, and may create
 new pages; splitting existing pages belongs to the release. When an item is explicitly deferred to

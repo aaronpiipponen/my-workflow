@@ -37,7 +37,10 @@ orchestrator retains product intent and workflow state.
   report merger, and no agent starts them. A release
   orchestrator uses `document-writer`, `comment-writer`, `document-humanizer` and read-only
   `ops-scout`, all in the background, and a `phase-implementer` with `AUTHORIZED ELEVATED
-  PERMISSIONS` only on the user's word for a named fix. Report writing
+  PERMISSIONS` only on the user's word for a named fix. A release also uses a fresh
+  `phase-advancer` and a `phase-implementer` for the `MR` row, on the user's word or
+  autonomously under the step 1 threshold, the implementer started with `phase_subagent`
+  and phase `MR`. Report writing
   (`../BUILDING/DOCUMENTATION-WORKFLOW.md`, Rule 3) uses `report-writer` and read-only `ops-scout`.
   Any other subagent requires the user's explicit permission. Document writers capture the
   screenshots.
@@ -47,8 +50,8 @@ orchestrator retains product intent and workflow state.
   serially and never delegates same phase to both concurrently. A plan carries a user-test phase only
   when the user asks for its user story suite. The orchestrator starts one `user-story-writer` child
   when the plan reaches that phase to write the suite, and the `/user-test` command starts detached
-  `user-tester` sessions and one `user-report-merger` session. A plan's user test is a user milestone after the closing survey, not
-  an implementation phase.
+  `user-tester` sessions and one `user-report-merger` session. A plan's user test is a user
+  milestone after the closing survey and its remediation when needed, not an implementation phase.
 - `phase-implementer` may delegate only to read-only `phase-implementation-reviewer` sessions.
   `phase-advancer` may delegate only to its declared read-only
   scouts/reviewers/auditors. New tasks start fresh; continuations follow the session rules below.
@@ -170,7 +173,10 @@ tracked evidence, never bypass the reader boundary.
 One sanctioned workflow beside the serial phase workflow, invoked by the user after a plan's
 work or for a hotfix. `../BUILDING/RELEASE-WORKFLOW.md` and the `/release` command own it. Its agents are background `document-writer`, `comment-writer` and `document-humanizer` sessions, read-only
 `ops-scout` audits, and a `phase-implementer` with `AUTHORIZED ELEVATED PERMISSIONS` only on the
-user's word. The user commits and pushes publicly unless the user explicitly says otherwise.
+user's word. It also uses a fresh `phase-advancer` and a `phase-implementer` for the `MR` row, on
+the user's word or autonomously under the step 1 threshold, the implementer started with
+`phase_subagent` and phase `MR`. The user commits and pushes publicly unless the user explicitly
+says otherwise.
 
 ## Reviewer tool-call discipline
 

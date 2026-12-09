@@ -3,6 +3,7 @@
 import importlib.util
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -88,6 +89,39 @@ class HarnessTest(unittest.TestCase):
             for half in ("serial", "parallel"):
                 self.assertTrue((pair / half / ".opencode" / "toy-discarded").exists())
 
+    def test_discard_interrupts_a_session_spawned_after_the_snapshot(self):
+        """Assert discard interrupts a session that appears after the first collection pass."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runs = root / "runs"
+            pair = runs / "rt-deepseek-v4.1-flash-004"
+            for half in ("serial", "parallel"):
+                (pair / half).mkdir(parents=True)
+            settings = {"runs": runs, "seed": root / "seed"}
+            interrupted = []
+            collections = {"count": 0}
+
+            def fake_sessions(directory):
+                # The first pass collects once per root for the snapshot and holds no session.
+                collections["count"] += 1
+                return [{"id": SESSION}] if collections["count"] > 2 else []
+
+            def fake_active():
+                return set() if SESSION in interrupted else {SESSION}
+
+            with (
+                patch.object(run, "settings", lambda: settings),
+                patch.object(run, "recorded_runs", lambda seed: set()),
+                patch.object(run, "sessions_in", fake_sessions),
+                patch.object(run, "active_sessions", fake_active),
+                patch.object(run, "interrupt", interrupted.append),
+                patch.object(run, "unregister", lambda path: None),
+                patch.object(run.time, "sleep", lambda seconds: None),
+            ):
+                run.discard(4)
+            self.assertEqual(interrupted, [SESSION])
+            self.assertFalse(pair.exists())
+
     def test_resume_refuses_while_another_pair_exists(self):
         """Assert resume refuses while the runs folder holds another pair and starts no drive."""
         with tempfile.TemporaryDirectory() as temporary:
@@ -108,24 +142,28 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(driven, [])
 
     def test_archive_pair_refuses_a_run_less_index_entry(self):
-        """Assert a sessions-index entry with no run raises KeyError instead of defaulting to run 008."""
+        """Assert a sessions-index entry with no run refuses before any write and names its position."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             raw = root / "raw"
             raw.mkdir()
-            (raw / "sessions-index.json").write_text(
-                '[{"half": "serial", "id": "ses_legacy", "export": "sessions/serial/ses_legacy.json"}]\n',
-                encoding="utf-8",
-            )
+            index_text = '[{"half": "serial", "id": "ses_legacy", "export": "sessions/serial/ses_legacy.json"}]\n'
+            (raw / "sessions-index.json").write_text(index_text, encoding="utf-8")
             pair = root / "rt-deepseek-v4.1-flash-004"
             for half in ("serial", "parallel"):
                 source = pair / half / "AGENT-INSTRUCTIONS" / "run-data.json"
                 source.parent.mkdir(parents=True)
                 source.write_text("{}\n", encoding="utf-8")
             with patch.object(run, "RAW", raw):
-                with self.assertRaises(KeyError) as raised:
+                with self.assertRaises(SystemExit) as raised:
                     run.archive_pair(pair, {"serial": [], "parallel": []})
-            self.assertEqual(raised.exception.args, ("run",))
+            self.assertEqual(
+                str(raised.exception),
+                "archive refused: sessions-index.json entry 0 has no run field; nothing was written",
+            )
+            self.assertFalse((raw / "sessions").exists())
+            self.assertFalse((raw / pair.name).exists())
+            self.assertEqual((raw / "sessions-index.json").read_text(encoding="utf-8"), index_text)
 
     def test_form_answer_picks_first_options(self):
         """Assert the first-option answer skips hidden fields and replies through the service route."""
@@ -208,6 +246,35 @@ class HarnessTest(unittest.TestCase):
             stalls,
             [("baseline", "pending form frm_1 (External pick) on session ses_form", "pending form needs an external or unknown field answer")],
         )
+
+    def test_user_test_writing_stalls_past_the_start_wait(self):
+        """Assert the writing stage stalls once its start wait passes with no writer."""
+        stalls = []
+
+        class StubRun:
+            sessions = {"plan plan-a": "ses_plan"}
+
+            def user_test_due(self, plan):
+                return True
+
+            def user_test_stage(self, plan):
+                return {
+                    "stage": "writing",
+                    "since": time.time() - drive.USER_TEST_START_WAIT - 1,
+                    "seen": False,
+                }
+
+            def set_user_test_stage(self, plan, stage, since=None, seen=None):
+                return None
+
+            def user_test_writer(self, plan):
+                return None
+
+            def stall(self, key, message, reason):
+                stalls.append((key, message, reason))
+
+        self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
+        self.assertEqual(stalls, [("plan plan-a", "", "the user test suite writer did not finish")])
 
     def test_run_naming_round_trips(self):
         """Assert pair and baseline names parse back and foreign names parse to None."""

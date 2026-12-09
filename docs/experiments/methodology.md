@@ -51,6 +51,8 @@ Quality enters a dataset only from supplied measured and judged score records. T
 
 ## Coverage
 
+Run009 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
+
 Run008 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
 
 Run007 has run-data coverage. Session records hold no messages. Model time, tool time and child-wait time are zero in that coverage. Other time equals the session wall time. Pauses are absent, the reference speed is absent and normalized time is absent. Token totals and recorded session costs are computable in that coverage.

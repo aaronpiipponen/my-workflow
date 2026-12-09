@@ -31,8 +31,10 @@ and the short user-story line; `PLAN-AUTHORING-SCOPING.md` keeps the cleanup-sta
 - **Survey loop stop.** A remediation made only of small, checked one-line
   fixes needs no further delta survey. When a round leaves only a couple of small documentation
   changes, make them and end the loop.
-- **Status flips.** The orchestrator marks `SV` `active` when cleanup starts and marks it `done`
-  after the survey is accepted and its remediation phases are done.
+- **Status flips.** The orchestrator marks `SV` `active` when cleanup starts. `SV` returns to
+  `planned` while a survey remediation phase runs, so the remediation phase is the sole `active`
+  row. The orchestrator marks `SV` `done` only after the survey is accepted and its remediation
+  phases are done.
 
 
 ## The user test

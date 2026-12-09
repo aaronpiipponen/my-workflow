@@ -179,7 +179,7 @@ A plan's status table ends with two cleanup rows after its last implementation p
 | UT | User test | ready | - | - | - | the user ran `/user-test` and the report is approved, or its remediation is done | the user approves the report and its remediation is done |
 | REL | Release | ready | - | - | - | the release is complete and the plan is archived | the user runs `/release` and it completes |
 
-The `UT` row is omitted when the plan has no user tests. The rows run in table order: `SV`, then its remediation when needed, then `UT` when present, then its remediation when needed, then `REL`. A remediation row takes the next free normal phase id (`P<n>`), sits directly after its gate, and is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions.
+The `UT` row is omitted when the plan has no user tests. The rows run in table order: `SV`, then its remediation when needed, then `UT` when present, then its remediation when needed, then `REL`. A remediation row takes the next free normal phase id (`P<n>`), sits directly after its gate, and is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions. `SV` returns to `planned` while a survey remediation phase runs, so the remediation phase is the sole `active` row.
 
 The user milestone `ready` marks a cleanup stop point: the user test and the release. `SV` is
 planned orchestrator work the plan orchestrator runs. `ready` is a trigger for that stage, not
@@ -371,8 +371,9 @@ Before handing over a scoped plan, check:
 - [ ] Phase TODOs are specific enough to discuss but not enough to implement blindly.
 - [ ] Non-phase sections carry enough operational discipline for a weaker implementer.
 - [ ] Slow/full/live/manual gates are milestone-scoped with one owner, not duplicated per phase.
-- [ ] Closure belongs to the release (`../BUILDING/RELEASE-WORKFLOW.md`) after the closing survey; the
-      release's input includes the plan's `docs-pass.md` list.
+- [ ] Closure belongs to the release (`../BUILDING/RELEASE-WORKFLOW.md`) after the closing survey
+      and, for a plan with user tests, the user test and its remediation. The release's input
+      includes the plan's `docs-pass.md` list.
 - [ ] The plan status table ends with the cleanup rows: `SV` always, `UT` when the plan includes user tests, and `REL` always, with a remediation row after the survey or the user test when needed; the `cleanup` skill holds the survey and user-test instructions.
 - [ ] A plan that includes user tests carries the `UT` row after the closing survey, and closure waits
       for its report approval and remediation too.

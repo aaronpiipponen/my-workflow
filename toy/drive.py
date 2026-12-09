@@ -591,9 +591,16 @@ def drive_user_test(run, plan, key, active=None):
     if stage == "reported":
         return False
     if stage is None:
-        run.set_user_test_stage(plan, "writing")
+        run.set_user_test_stage(plan, "writing", since=time.time())
         return True
     if stage == "writing":
+        since = entry.get("since")
+        if since is None:
+            run.set_user_test_stage(plan, "writing", since=time.time())
+            return True
+        if time.time() - since >= USER_TEST_START_WAIT:
+            run.stall(key, "", "the user test suite writer did not finish")
+            return True
         # The orchestrator starts the writer itself. Wait for the writer's session to end and for the
         # orchestrator to finish the turn after it, so the first suite files never start the test.
         writer = run.user_test_writer(plan)
