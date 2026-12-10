@@ -1,13 +1,13 @@
 {
  "type": "bars",
  "title": "Summed derived tokens before and after the cuts",
- "desc": "Summed derived text tokens across 21 units: workflow units fall from 205360 to 150547, and product workspace units fall from 305530 to 245784, with an envelope of 17796 tokens in every profile.",
+ "desc": "Summed derived text tokens across 21 workflow units fall from 205360 to 150547, with an envelope of 17796 tokens in every profile.",
  "series": [
   "Derived text tokens"
  ],
  "axis": {
   "label": "Summed derived text tokens across 21 units",
-  "max": 350000,
+  "max": 250000,
   "step": 50000,
   "decimals": 0,
   "tick_decimals": 0
@@ -23,18 +23,6 @@
    "label": "Workflow after",
    "values": [
     150547
-   ]
-  },
-  {
-   "label": "Product before",
-   "values": [
-    305530
-   ]
-  },
-  {
-   "label": "Product after",
-   "values": [
-    245784
    ]
   }
  ]

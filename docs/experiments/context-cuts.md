@@ -7,7 +7,6 @@ Summed derived tokens across 21 workflow units fell from 205,360 to 150,547 afte
 ## What the cuts and the toy runs show
 
 - Shared cuts lowered summed derived tokens across 21 workflow units by 54,813 tokens, from 205,360 to 150,547.
-- Local cuts in a product workspace, with the shared cuts, lowered summed derived tokens across 21 units by 59,746 tokens, from 305,530 to 245,784.
 - The envelope measured 17,796 tokens in every profile, before the cuts and after the cuts.
 - rt-deepseek-v4.1-flash-008 cost $4.032125 across both halves. rt-deepseek-v4.1-flash-009 cost $2.532994 across both halves, $1.499131 less.
 - Quality in one scoring round put rt-baseline-deepseek-v4.1-flash-001 at 86.7, rt-deepseek-v4.1-flash-008 at 80.0 in the serial half and 87.6 in the parallel half, and rt-deepseek-v4.1-flash-009 at 93.0 in the serial half and 96.0 in the parallel half.
@@ -35,11 +34,10 @@ Conditional procedures moved to skills loaded on demand. The cleanup procedure, 
 
 Role bodies were trimmed and deliveries narrowed. Writer role bodies left the release delivery, and each writer receives its own body when it starts. Document, report, review, scout, user story, and user test deliveries narrowed to the sections each role needs. Compressed wording in the delivered shared text kept the held edit, working state, worktree, commit, stop and ask, and resume boundaries.
 
-A product workspace received the shared cuts and local cuts of its own. Local instruction files shortened. Three runbooks moved to local files with no delivery binding, and delivered files point to those runbooks for reading on demand. The workspace root text took the shared template form. The summed product change covers the local edits and the shared tree and delivery matrix together, and the profile measurement does not separate those two effects.
 
 ## Injected tokens per unit
 
-![Bars show summed derived text tokens across 21 units. Workflow units fall from 205,360 to 150,547. Product workspace units fall from 305,530 to 245,784. The envelope is 17,796 tokens in every profile.](/docs/assets/charts/context-cuts-derived-tokens.svg)
+![Bars show summed derived text tokens across 21 workflow units. Units fall from 205,360 to 150,547. The envelope is 17,796 tokens in every profile.](/docs/assets/charts/context-cuts-derived-tokens.svg)
 
 The summed figure adds units that share a rule. Each role pays its own derived count on every request, so the sum measures delivered text across roles and not a saving in any single session. The per-unit change is the saving a session in that role receives.
 
@@ -71,35 +69,6 @@ Workflow units, derived text tokens:
 | Total across 21 units | 205,360 | 150,547 | -54,813 |
 
 The largest workflow reduction is build-release at 15,177 tokens. Phase-implementation-reviewer falls by 7,639 tokens and invariant-reviewer by 7,547 tokens.
-
-Product workspace units, derived text tokens:
-
-| Unit | Before | After | Change |
-|---|---:|---:|---:|
-| build | 11,321 | 10,161 | -1,160 |
-| build-plan | 22,685 | 23,818 | +1,133 |
-| build-release | 39,624 | 22,214 | -17,410 |
-| build-shadow-implementer | 13,565 | 12,405 | -1,160 |
-| build-shadow-orchestrator | 11,321 | 11,359 | +38 |
-| comment-writer | 7,846 | 7,701 | -145 |
-| conflict-investigator | 3,848 | 3,703 | -145 |
-| coordinator | 3,665 | 3,520 | -145 |
-| document-humanizer | 12,618 | 10,613 | -2,005 |
-| document-writer | 25,214 | 19,672 | -5,542 |
-| invariant-reviewer | 21,675 | 13,773 | -7,902 |
-| ops-scout | 6,006 | 4,539 | -1,467 |
-| phase-advancer | 22,908 | 20,447 | -2,461 |
-| phase-implementation-reviewer | 22,416 | 14,449 | -7,967 |
-| phase-implementer | 29,297 | 22,754 | -6,543 |
-| phase-spec-auditor | 16,188 | 13,408 | -2,780 |
-| report-writer | 16,786 | 13,701 | -3,085 |
-| seam-scout | 7,533 | 7,385 | -148 |
-| user-report-merger | 2,868 | 2,729 | -139 |
-| user-story-writer | 4,888 | 4,290 | -598 |
-| user-tester | 3,258 | 3,143 | -115 |
-| Total across 21 units | 305,530 | 245,784 | -59,746 |
-
-The product build-plan unit includes plan scope and living handoff text at build time. That text basis differs between the two profiles, so the +1,133 change for that unit has no cut reading. The product build-shadow-orchestrator unit gains the shadow orchestrator part in the after profile. That unit has 211 fewer text bytes and 38 more derived tokens after the cuts.
 
 ## Full toy build before and after
 
@@ -168,7 +137,7 @@ The hotfix therefore used somewhat more tokens than the intended writer flow, wi
 
 Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with a baseline, uses normalized measures and carries the limits of one pair per run with no controlled repetition. A pause is compatible with a provider request rate limit and is not proof of a rate limit, and pause totals are an upper bound on rate limit time. Provider speed variation, pause composition, and the absence of repetition bound a cross-run reading.
 
-Profile sums add delivered text across roles, and shared text counts once per unit that receives the text. Quality scores from one scoring round are comparable among themselves only, with judge variation of 5.3 points observed on the identical baseline tree. The product build-plan profile unit has a different text basis between profiles and carries no cut reading.
+Profile sums add delivered text across roles, and shared text counts once per unit that receives the text. Quality scores from one scoring round are comparable among themselves only, with judge variation of 5.3 points observed on the identical baseline tree.
 
 ## Open questions
 
