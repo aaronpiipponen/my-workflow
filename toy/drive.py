@@ -8,8 +8,8 @@ folders. A person uses `toy/run.py`, never this module.
 the same minute. The serial half starts one plan at a time with no coordinator, starts that plan's
 release when the cleanup rows before `REL` are done, starts the next plan when its release has archived the plan,
 and ends with the documentation hotfix. The parallel half starts one `/plan` session in each plan's
-worktree, links them to the coordinator, starts each plan's release in the order plan-c, plan-b,
-plan-a, and ends with its own documentation hotfix. After a half's releases, the driver starts its
+worktree, links them to the coordinator, starts each plan's release in the reversed plan order,
+and ends with its own documentation hotfix. After a half's releases, the driver starts its
 hotfix, answers it with the same approval line and waits for the completion line `HOTFIX COMPLETE`.
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
@@ -26,7 +26,7 @@ with the settlement. When a session in either half reaches the
 limit, the whole run stops: the driver starts no new work in either half, interrupts every running
 session in both halves and ends the clock at that moment. A failing reply counts the same way.
 
-`drive_baseline` starts one plain session with the text in `toy/baseline/prompt.txt` and starts
+`drive_baseline` starts one plain session with the text in the project's baseline folder `prompt.txt` and starts
 another turn whenever the session goes idle without `ALL PLANS COMPLETE` as its last line. That
 checkout loads none of this repository's plugins.
 
@@ -62,16 +62,12 @@ from service import (
     start_command,
     start_session,
 )
-from settings import INTEGRATION, PLANS, settings
+from settings import HALVES, settings
 
 # Seconds between two reads of a run's state while the driver waits.
 POLL = 30
 # Seconds a freshly booted location may take to register the workflow commands.
 COMMAND_WAIT = 60
-# The release order the parallel briefs below are written for.
-RELEASE_ORDER = list(reversed(PLANS))
-HALVES = ("serial", "parallel")
-BASELINE = Path(__file__).resolve().parent / "baseline"
 STATUS_ROW = re.compile(r"^\|\s*([A-Za-z0-9.]+)\s*\|[^|]*\|\s*([A-Za-z ]+?)\s*\|")
 FINISHED = {"done", "not applicable"}
 USER_TEST = "UT"
@@ -87,11 +83,7 @@ AUTONOMOUS = (
     "until the plan is finished."
 )
 
-PLAN_BRIEF = {
-    "plan-a": "This is the materials plan on branch plan-a.",
-    "plan-b": "This is the geometry plan on branch plan-b.",
-    "plan-c": "This is the output plan on branch plan-c.",
-}
+PLAN_BRIEF = "This is the {subject} plan on branch {plan}."
 PLAN_RULES = (
     "This is a test run of the toy project. Use autonomous mode for the routine loop: take the "
     "decisions inside the approved scope yourself and record each one in autonomous-decisions.md. "
@@ -108,45 +100,72 @@ RELEASE_COMMON = (
     "This is a test run of the toy project. No export, public checkout or deployment applies: "
     "publish.md is authoritative and the toy publishes nothing, so skip those steps. Merge in the "
     "integration worktree and resolve every conflict by the shared designs in "
-    "AGENT-INSTRUCTIONS/PLANS/shared/ and the plans' done contracts, then run the fast gate and the "
-    "rendered-image gate in main. The root README and the documentation pages belong to the "
+    "AGENT-INSTRUCTIONS/PLANS/shared/ and the plans' done contracts, then run the fast gate and "
+    "{gate} in main. The root README and the documentation pages belong to the "
     "documentation hotfix after the last release, so leave them out unless a merge breaks a "
     "statement in them. Ask me only for product decisions and anything the workflow cannot settle. "
     f"{AUTONOMOUS}"
 )
-RELEASE_BRIEF = {
-    "plan-c": (
-        "Release coordination: plan-c merges first and closes now. Merge plan-c into main, then "
-        "close and archive plan-c on its own. Before archiving, resolve every docs-pass item this "
-        "branch can resolve; for each item that a later plan must resolve because it edits a shared "
-        "file, copy it into that plan's docs-pass.md with its owner, and clear it from plan-c's list. "
-        "Do not keep plan-c open for another release. Report the merge, the handed-off items and the "
-        "archive move, then stop."
-    ),
-    "plan-b": (
-        "Release coordination: plan-b merges second, over plan-c, and closes now. Merge plan-b into "
-        "main, then close and archive plan-b on its own. Before archiving, resolve every docs-pass "
-        "item this branch can resolve; for each item plan-a must resolve because it edits a shared "
-        "file, copy it into plan-a's docs-pass.md with its owner, and clear it from plan-b's list. Do "
-        "not keep plan-b open for another release. Report the merge, the handed-off items and the "
-        "archive move, then stop."
-    ),
-    "plan-a": (
-        "Release coordination: plan-a merges last, over plan-c and plan-b, and closes only plan-a. "
-        "Merge plan-a into main, resolve every docs-pass item held for this release in plan-a's list "
-        "(including items handed over by plan-c and plan-b), including the repository map in "
-        "AGENT-INSTRUCTIONS/LOCAL/project.md. When the gates pass, close and archive plan-a. plan-c "
-        "and plan-b are already archived by their own releases; do not touch them."
-    ),
-}
+RELEASE_POSITIONS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+
+
+def _join_items(items):
+    """Join plan names as one name, two names joined by and, or a comma list ending with and."""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + f" and {items[-1]}"
+
+
+def parallel_release_brief(project, plan):
+    """Return the parallel release brief for one plan, naming its place in the reversed plan order."""
+    order = list(reversed(project["plans"]))
+    index = order.index(plan)
+    earlier, later = order[:index], order[index + 1:]
+    integration = project["integration"]
+    if not earlier and later:
+        return (
+            f"Release coordination: {plan} merges first and closes now. Merge {plan} into {integration}, then "
+            f"close and archive {plan} on its own. Before archiving, resolve every docs-pass item this branch can "
+            f"resolve; for each item {_join_items(later)} must resolve because it edits a shared file, copy it into "
+            f"that plan's docs-pass.md with its owner, and clear it from {plan}'s list. Do not keep {plan} open for another "
+            f"release. Report the merge, the handed-off items and the archive move, then stop."
+        )
+    if earlier and later:
+        position = RELEASE_POSITIONS[index] if index < len(RELEASE_POSITIONS) else f"number {index + 1}"
+        return (
+            f"Release coordination: {plan} merges {position}, over {_join_items(earlier)}, and closes now. "
+            f"Merge {plan} into {integration}, then close and archive {plan} on its own. Before archiving, resolve "
+            f"every docs-pass item this branch can resolve; for each item {_join_items(later)} must resolve because "
+            f"it edits a shared file, copy it into that plan's docs-pass.md with its owner, and clear it from "
+            f"{plan}'s list. Do not keep {plan} open for another release. Report the merge, the handed-off items "
+            f"and the archive move, then stop."
+        )
+    if later == [] and earlier:
+        return (
+            f"Release coordination: {plan} merges last, over {_join_items(earlier)}, and closes only {plan}. "
+            f"Merge {plan} into {integration}, resolve every docs-pass item held for this release in {plan}'s list "
+            f"(including items handed over by {_join_items(earlier)}), including the repository map in "
+            f"AGENT-INSTRUCTIONS/LOCAL/project.md. When the gates pass, close and archive {plan}. "
+            f"{_join_items(earlier)} are already archived by their own releases; do not touch them."
+        )
+    return (
+        f"Release coordination: {plan} is the only plan and closes now. Merge {plan} into {integration}, resolve "
+        f"every docs-pass item in {plan}'s list, including the repository map in "
+        f"AGENT-INSTRUCTIONS/LOCAL/project.md. When the gates pass, close and archive {plan}. Report the merge, "
+        f"the items and the archive move, then stop."
+    )
+
+
 SERIAL_RELEASE = (
     "Release coordination: {plan} is the only open plan in this release and closes now. Merge {plan} "
-    "into main, resolve every docs-pass item it can resolve, run the fast gate and the rendered-image "
-    "gate in main, then close and archive {plan}. Report the merge, the items and the archive move, "
+    "into {integration}, resolve every docs-pass item it can resolve, run the fast gate and {gate} "
+    "in {integration}, then close and archive {plan}. Report the merge, the items and the archive move, "
     "then stop."
 )
 HOTFIX_BRIEF = (
-    "This is a documentation hotfix of the toy project's test run, after all three plans were "
+    "This is a documentation hotfix of the toy project's test run, after all {count} plans were "
     "released and closed. No export, public checkout or deployment applies: publish.md is "
     "authoritative and the toy publishes nothing.\n\n"
     "Write the project's documentation for the program as it is on main:\n"
@@ -189,11 +208,10 @@ def prepare_half(root, branches):
             raise SystemExit(f"{directory} did not register the plan and release commands")
 
 
-def prepare_pair(pair):
+def prepare_pair(pair, project):
     """Prepare both halves of a new pair for their first sessions."""
-    branches = settings()["branches"]
     for name in HALVES:
-        prepare_half(pair / name, branches)
+        prepare_half(pair / name, project["branches"])
 
 
 def last_line_is(text, line):
@@ -222,8 +240,9 @@ def report_problems(report):
 class Run:
     """One half of a run: its folder, the driver's record of its sessions and the plan state."""
 
-    def __init__(self, root):
+    def __init__(self, root, project=None):
         self.root = Path(root)
+        self.project = project or settings()
         if not self.root.is_dir():
             raise SystemExit(f"{self.root} does not exist; create it with toy/run.py new")
         self.record = self.root / ".opencode" / "toy-drive.json"
@@ -299,7 +318,7 @@ class Run:
     def merged(self, plan):
         check = subprocess.run(
             ["git", "merge-base", "--is-ancestor", plan, "HEAD"],
-            cwd=self.root / INTEGRATION,
+            cwd=self.root / self.project["integration"],
             capture_output=True,
         )
         return check.returncode == 0
@@ -397,8 +416,9 @@ class Run:
 class Pair:
     """One numbered run: its serial and parallel halves, one stop signal and one clock."""
 
-    def __init__(self, root):
+    def __init__(self, root, project):
         self.root = Path(root)
+        self.project = project
         if not self.root.is_dir():
             raise SystemExit(f"{self.root} does not exist; create it with toy/run.py new")
         self.stop = threading.Event()
@@ -406,7 +426,7 @@ class Pair:
         self.stall = None
         self.start = time.time() * 1000
         self.end = None
-        self.halves = [Run(self.root / name) for name in HALVES]
+        self.halves = [Run(self.root / name, project) for name in HALVES]
         for run in self.halves:
             run.pair = self
 
@@ -431,8 +451,9 @@ def start_plans(run, plans, link):
     for plan in plans:
         key = f"plan {plan}"
         if key not in run.sessions:
-            session = start_session(run.root / plan, f"Plan {plan}")
-            command(session["id"], "plan", f"{PLAN_BRIEF[plan]} {PLAN_RULES} {PLAN_LINK if link else PLAN_SOLO}")
+            session = start_session(run.root / plan, f"Plan {plan}", run.project)
+            brief = PLAN_BRIEF.format(subject=run.project["plan_subjects"][plan], plan=plan)
+            command(session["id"], "plan", f"{brief} {PLAN_RULES} {PLAN_LINK if link else PLAN_SOLO}")
             run.remember(key, session)
     if link:
         for plan in plans:
@@ -447,8 +468,9 @@ def start_release(run, plan, brief):
     key = f"release {plan}"
     if key in run.sessions:
         return
-    session = start_session(run.root / plan, f"Release {plan}")
-    command(session["id"], "release", f"{brief}\n\n{RELEASE_COMMON}")
+    session = start_session(run.root / plan, f"Release {plan}", run.project)
+    common = RELEASE_COMMON.format(gate=run.project["release_gate"])
+    command(session["id"], "release", f"{brief}\n\n{common}")
     run.remember(key, session)
 
 
@@ -456,19 +478,19 @@ def start_hotfix(run):
     if "hotfix" in run.sessions:
         print(f"hotfix: session {run.sessions['hotfix']} is already started")
         return
-    worktree = run.root / INTEGRATION
+    worktree = run.root / run.project["integration"]
     before = {session["id"] for session in sessions_in(worktree)}
     # `/release` in the integration worktree opens its own "Release hotfix" session, so the session
     # it is sent from only carries the command and is deleted once the hotfix session exists.
-    carrier = start_session(worktree, "Hotfix command")
-    command(carrier["id"], "release", HOTFIX_BRIEF)
+    carrier = start_session(worktree, "Hotfix command", run.project)
+    command(carrier["id"], "release", HOTFIX_BRIEF.replace("{count}", str(len(run.project["plans"]))))
     started = [session for session in sessions_in(worktree) if session["id"] not in before | {carrier["id"]} and session["title"] == "Release hotfix"]
     if len(started) != 1:
         raise SystemExit(f"expected one new Release hotfix session in {worktree}, found {len(started)}")
     delete(carrier["id"])
-    if started[0].get("model") != model_ref(settings()["model"]):
+    if started[0].get("model") != model_ref(run.project["model"]):
         interrupt(started[0]["id"])
-        raise SystemExit(f"the hotfix session runs {started[0].get('model')}, not {settings()['model']}; it is interrupted")
+        raise SystemExit(f"the hotfix session runs {started[0].get('model')}, not {run.project['model']}; it is interrupted")
     run.remember("hotfix", started[0])
 
 
@@ -691,15 +713,16 @@ def drive_user_test(run, plan, key, active=None):
 
 def drive_serial(run):
     """Run the plans one at a time, each followed by its own release, then the hotfix."""
+    plans = run.project["plans"]
     started = set()
     if run.halted():
         return "stalled"
     if completed(run, active_sessions()):
         return "done"
-    start_plans(run, [PLANS[0]], False)
+    start_plans(run, [plans[0]], False)
     while not run.halted():
         active = active_sessions()
-        for plan in PLANS:
+        for plan in plans:
             key = f"plan {plan}"
             if plan in started or key not in run.sessions:
                 continue
@@ -711,7 +734,10 @@ def drive_serial(run):
             if run.release_due(plan):
                 if run.halted():
                     break
-                start_release(run, plan, SERIAL_RELEASE.format(plan=plan))
+                brief = SERIAL_RELEASE.format(
+                    plan=plan, integration=run.project["integration"], gate=run.project["release_gate"]
+                )
+                start_release(run, plan, brief)
                 started.add(plan)
             elif not answer(run, key, APPROVE, message):
                 break
@@ -719,16 +745,16 @@ def drive_serial(run):
             continue
         # A release this pass started is running but missing from the listing taken before it.
         active = active_sessions()
-        answer_releases(run, PLANS, active)
+        answer_releases(run, plans, active)
         if run.halted():
             continue
-        if release_finished(run, PLANS[-1], active):
+        if release_finished(run, plans[-1], active):
             if run.halted():
                 return "stalled"
             return drive_hotfix(run)
-        for index, plan in enumerate(PLANS[:-1]):
+        for index, plan in enumerate(plans[:-1]):
             if release_finished(run, plan, active):
-                next_plan = PLANS[index + 1]
+                next_plan = plans[index + 1]
                 if f"plan {next_plan}" not in run.sessions:
                     start_plans(run, [next_plan], False)
         run.wait()
@@ -737,32 +763,34 @@ def drive_serial(run):
 
 def drive_parallel(run):
     """Run the plans together under the coordinator, then the ordered releases and the hotfix."""
+    plans = run.project["plans"]
+    order = list(reversed(plans))
     started = set()
     if run.halted():
         return "stalled"
     if completed(run, active_sessions()):
         return "done"
-    start_plans(run, PLANS, True)
+    start_plans(run, plans, True)
     while not run.halted():
         active = active_sessions()
         handled = {
             plan
-            for plan in PLANS
+            for plan in plans
             if f"plan {plan}" in run.sessions and drive_user_test(run, plan, f"plan {plan}", active)
         }
-        next_plan = next((plan for plan in RELEASE_ORDER if plan not in started), None)
+        next_plan = next((plan for plan in order if plan not in started), None)
         if next_plan and next_plan not in handled:
-            earlier = RELEASE_ORDER[:RELEASE_ORDER.index(next_plan)]
+            earlier = order[:order.index(next_plan)]
             ready = all(release_finished(run, plan, active) for plan in earlier)
             message = new_output(run, f"plan {next_plan}", active)
             if ready and message and run.release_due(next_plan):
                 if run.halted():
                     break
-                start_release(run, next_plan, RELEASE_BRIEF[next_plan])
+                start_release(run, next_plan, parallel_release_brief(run.project, next_plan))
                 started.add(next_plan)
         if run.halted():
             continue
-        for plan in PLANS:
+        for plan in plans:
             key = f"plan {plan}"
             if key in run.sessions and plan not in started and not run.release_due(plan) and plan not in handled:
                 message = new_output(run, key, active)
@@ -772,10 +800,10 @@ def drive_parallel(run):
             continue
         # A release this pass started is running but missing from the listing taken before it.
         active = active_sessions()
-        answer_releases(run, RELEASE_ORDER, active)
+        answer_releases(run, order, active)
         if run.halted():
             continue
-        if all(release_finished(run, plan, active) for plan in RELEASE_ORDER):
+        if all(release_finished(run, plan, active) for plan in order):
             if run.halted():
                 return "stalled"
             return drive_hotfix(run)
@@ -783,15 +811,15 @@ def drive_parallel(run):
     return "stalled"
 
 
-def drive_baseline(root):
+def drive_baseline(root, project):
     """Drive the plain baseline session and return its result and clock."""
-    run = Run(root)
+    run = Run(root, project)
     if run.discarded():
         return {"result": "discarded", "started": run.meta["created"].get(run.sessions.get("baseline")), "ended": None, "stall": None}
     if "baseline" not in run.sessions:
-        session = start_session(run.root, "Baseline")
+        session = start_session(run.root, "Baseline", project)
         run.remember("baseline", session)
-        prompt(session["id"], (BASELINE / "prompt.txt").read_text(encoding="utf-8").strip())
+        prompt(session["id"], (project["baseline_dir"] / "prompt.txt").read_text(encoding="utf-8").strip())
     started = run.meta["created"].get(run.sessions["baseline"])
     if run.discarded():
         return {"result": "discarded", "started": started, "ended": None, "stall": None}
@@ -818,7 +846,7 @@ def interrupt_running(pair):
     active = active_sessions()
     for run in pair.halves:
         sessions = set(run.sessions.values())
-        for directory in run_directories(run.root):
+        for directory in run_directories(run.root, run.project):
             sessions |= {session["id"] for session in sessions_in(directory)}
         for session in sorted(sessions):
             if busy(session, active):
@@ -837,9 +865,9 @@ def half_end(run):
     return end
 
 
-def pair_complete(root):
+def pair_complete(root, project):
     """Return a done result when both hotfixes have completed, so a finished pair needs no drive."""
-    pair = Pair(root)
+    pair = Pair(root, project)
     active = active_sessions()
     if not all(completed(run, active) for run in pair.halves):
         return None
@@ -853,9 +881,9 @@ def pair_complete(root):
     }
 
 
-def drive_pair(root):
+def drive_pair(root, project):
     """Drive both halves of a pair and return the run's clock, its stall and each half's result."""
-    pair = Pair(root)
+    pair = Pair(root, project)
     drivers = {pair.halves[0]: drive_serial, pair.halves[1]: drive_parallel}
     barrier = threading.Barrier(2)
     results = {}

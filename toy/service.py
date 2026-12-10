@@ -35,11 +35,11 @@ def api(method, route, data=None, params=None):
 
 
 def model_ref(model):
-    """Turn `provider/model#variant` from `toy/toy.json` into the service's model reference."""
+    """Turn `provider/model#variant` from `toy/projects.json` into the service's model reference."""
     name, _, variant = model.partition("#")
     provider, _, model_id = name.partition("/")
     if not provider or not model_id or not variant:
-        raise SystemExit(f"model {model!r} in toy/toy.json is not provider/model#variant")
+        raise SystemExit(f"model {model!r} in toy/projects.json is not provider/model#variant")
     return {"providerID": provider, "id": model_id, "variant": variant}
 
 
@@ -53,13 +53,14 @@ def session_directory(session):
     return session.get("directory") or (session.get("location") or {}).get("directory")
 
 
-def start_session(directory, title):
+def start_session(directory, title, project=None):
+    """Start one session in a directory on a project's model, or on the default project's model."""
     # A session the workflow plugin opens from this one, such as the hotfix, runs on the model the
     # run's `LOCAL/models.json` names for its role, which the seed sets to the same toy model.
     created = api("post", "/api/session", {
         "title": title,
         "location": {"directory": str(directory)},
-        "model": model_ref(settings()["model"]),
+        "model": model_ref((project or settings())["model"]),
     })
     session = (created or {}).get("data", created) or {}
     if not session.get("id"):

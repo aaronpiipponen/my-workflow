@@ -6,10 +6,11 @@ top-level sessions' transcripts on the branch of the directory each ran in. The 
 write the seed: they fetch a recorded half's branches, keep the runs table on `main` current and
 rebuild `main` from a finished run.
 
-`run-data.json` holds the run's start and end, one entry per session (its id, parent, role, title,
-start, end, tokens and cost) and the coordinator events the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and the
-coordinator's `PAIR RESOLVED`), each with its time and pair. `toy/report.py` reads it for the
-run timelines and the cost by top-level session. Times are milliseconds since the epoch.
+`run-data.json` holds the run's start and end, its toy, condition, model and completion, one entry
+per session (its id, parent, role, title, start, end, tokens and cost) and the coordinator events
+the plans received (`HOLD ARMED`, `CHANNEL OPEN`, `RESOLVED` and the coordinator's `PAIR RESOLVED`),
+each with its time and pair. `toy/report.py` reads it for the run timelines and the cost by
+top-level session. Times are milliseconds since the epoch.
 """
 
 import json
@@ -21,10 +22,9 @@ from datetime import datetime
 from pathlib import Path
 
 from service import export_session, session_created, sessions_in
-from settings import PLANS, category_cost, cost_rates, rates_off_peak, settings, token_categories
+from settings import HALVES, category_cost, cost_rates, projects, rates_off_peak, settings, token_categories
 
 WORKFLOW = Path(__file__).resolve().parents[1]
-PUBLIC_README = WORKFLOW / "toy" / "public-readme.md"
 
 
 def model_name(model=None):
@@ -34,45 +34,50 @@ def model_name(model=None):
     return core.split("/", 1)[1] if "/" in core else core
 
 
-def pair_name(number, model=None):
-    """Return the pair run name for a number and model."""
-    return f"rt-{model_name(model)}-{number:03d}"
+def pair_name(number, project, model=None):
+    """Return the pair run name for a number, a project and a model."""
+    return f"{project['prefix']}-{model_name(model or project['model'])}-{number:03d}"
 
 
-def baseline_name(number=1, model=None):
-    """Return the baseline run name for a number and model."""
-    return f"rt-baseline-{model_name(model)}-{number:03d}"
+def baseline_name(number, project, model=None):
+    """Return the baseline run name for a number, a project and a model."""
+    return f"{project['prefix']}-baseline-{model_name(model or project['model'])}-{number:03d}"
 
 
-def parse_run_name(name):
-    """Return the kind, model and number of a run name, or None for another name."""
-    baseline = re.match(r"^rt-baseline-(.+)-(\d+)$", name)
-    if baseline:
-        return ("baseline", baseline.group(1), int(baseline.group(2)))
-    pair = re.match(r"^rt-(.+)-(\d+)$", name)
-    if pair:
-        return ("pair", pair.group(1), int(pair.group(2)))
+def parse_run_name(name, registry):
+    """Return the kind, model leaf, number and toy id of a run name, or None for another name.
+
+    `registry` maps each toy id to its resolved project entry.
+    """
+    for toy_id, project in registry.items():
+        prefix = re.escape(project["prefix"])
+        baseline = re.match(rf"^{prefix}-baseline-(.+)-(\d+)$", name)
+        if baseline:
+            return ("baseline", baseline.group(1), int(baseline.group(2)), toy_id)
+        pair = re.match(rf"^{prefix}-(.+)-(\d+)$", name)
+        if pair:
+            return ("pair", pair.group(1), int(pair.group(2)), toy_id)
     return None
 
 
-def parse_run_branch(branch):
-    """Return the run name, kind, model, number and half of one recorded run product branch.
+def parse_run_branch(branch, registry):
+    """Return the run name, kind, model leaf, number, half and toy id of one recorded run product branch.
 
-    The half is `serial` or `parallel`, or None for a single run's `main` branch. Return None for
-    another branch name.
+    The half is `serial`, `parallel` or None for a single run's `main` branch. Return None for
+    another branch name. `registry` maps each toy id to its resolved project entry.
     """
     parts = branch.split("/")
     if len(parts) == 2 and parts[1] == "main":
         half = None
-    elif len(parts) == 3 and parts[1] in ("serial", "parallel") and parts[2] == "main":
+    elif len(parts) == 3 and parts[1] in HALVES and parts[2] == "main":
         half = parts[1]
     else:
         return None
-    parsed = parse_run_name(parts[0])
+    parsed = parse_run_name(parts[0], registry)
     if parsed is None:
         return None
-    kind, model, number = parsed
-    return (parts[0], kind, model, number, half)
+    kind, model, number, toy_id = parsed
+    return (parts[0], kind, model, number, half, toy_id)
 
 
 # The coordinator messages a plan or the coordinator receives, by the line that opens them.
@@ -86,14 +91,14 @@ def git(*args, cwd=None):
 # Sessions
 
 
-def run_directories(root):
+def run_directories(root, project):
     """Every directory of a half that holds sessions: its root, its plan worktrees and its
     integration worktree. A baseline holds only its root."""
     directories = [root]
     workspace = root / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json"
     if workspace.is_file():
         integration = json.loads(workspace.read_text(encoding="utf-8"))["integration"]
-        directories += [root / plan for plan in PLANS if (root / plan).is_dir()]
+        directories += [root / plan for plan in project["plans"] if (root / plan).is_dir()]
         directories.append(root / integration)
     return directories
 
@@ -152,7 +157,7 @@ def summary_model(infos):
         detail = "; ".join(f"{name} in {', '.join(sorted(set(owners[name])))}" for name in sorted(models))
         raise SystemExit(
             f"the summary needs one model for all its sessions; it found {detail or 'no model'}. "
-            "Start every session of the run on the model configured in toy/toy.json."
+            "Start every session of the run on the model configured for its project in toy/projects.json."
         )
     return next(iter(models.values()))
 
@@ -260,11 +265,25 @@ def message_text(message):
     )
 
 
-def run_data(exports, started, ended):
-    """Build `run-data.json` from a half's exports: the clock, one entry per session and the
-    coordinator events."""
+def run_data(exports, started, ended, project, condition, stall=None, completion=None):
+    """Build `run-data.json` from a half's exports: the clock, the toy, condition, model and
+    completion, one entry per session and the coordinator events.
+
+    `condition` is `serial`, `parallel` or `baseline`. The completion is complete by default, the
+    stall record when one is given, and an explicit `completion` value in place of both.
+    """
     infos = [entry["data"]["info"] for entry in exports]
-    rates = cost_rates(summary_model(infos))
+    summary = summary_model(infos)
+    rates = cost_rates(summary)
+    model_label = f"{summary['providerID']}/{summary['id']}"
+    if summary.get("variant"):
+        model_label += f"#{summary['variant']}"
+    if completion is not None:
+        recorded_completion = completion
+    elif stall is not None:
+        recorded_completion = {"status": "stalled", "half": stall["half"], "key": stall["key"], "reason": stall["reason"]}
+    else:
+        recorded_completion = {"status": "complete"}
     sessions, events = [], []
     for entry in exports:
         info = entry["data"]["info"]
@@ -293,12 +312,16 @@ def run_data(exports, started, ended):
     return {
         "started": started,
         "ended": ended,
+        "toy": project["id"],
+        "condition": condition,
+        "model": model_label,
+        "completion": recorded_completion,
         "sessions": sorted(sessions, key=lambda item: item["created"]),
         "events": sorted(events, key=lambda item: item["at"]),
     }
 
 
-def write_summary(root, recorded, started=None, ended=None, stall=None, exports=None, name=None):
+def write_summary(root, recorded, started=None, ended=None, stall=None, exports=None, name=None, project=None, condition=None):
     """Write a half's `run-summary.md` and `run-data.json` and return its session exports.
 
     `recorded` maps the driver's keys to its sessions. `started` and `ended` are the run's clock in
@@ -306,14 +329,21 @@ def write_summary(root, recorded, started=None, ended=None, stall=None, exports=
     the endpoint-derived end. Without an `ended` value, the summary derives its end from the
     endpoint session. `stall` names the stalled half, its session and its last message. `exports`
     optionally supplies the session exports to summarize in place of an export of the half. `name`
-    optionally labels the run in the summary in place of the root folder name.
+    optionally labels the run in the summary in place of the root folder name. `project` and
+    `condition` name the toy and the condition the run data records; a missing project reads the
+    default project, and a missing condition reads as baseline for a baseline root and as the root
+    folder name for a half.
     """
+    if project is None:
+        project = settings()
     if exports is None:
-        exports = export_half(root, run_directories(root), recorded, since=started)
+        exports = export_half(root, run_directories(root, project), recorded, since=started)
     infos = [(entry["key"], entry["data"]["info"]) for entry in exports]
     if not infos:
         raise SystemExit(f"{root} has no tracked session to summarize")
     baseline = not (root / "AGENT-INSTRUCTIONS").is_dir()
+    if condition is None:
+        condition = "baseline" if baseline else root.name
     if started is None:
         started = min(info["time"]["created"] for _, info in infos)
     if stall is not None:
@@ -343,7 +373,7 @@ def write_summary(root, recorded, started=None, ended=None, stall=None, exports=
     target = root / "AGENT-INSTRUCTIONS" if (root / "AGENT-INSTRUCTIONS").is_dir() else root
     target.mkdir(parents=True, exist_ok=True)
     (target / "run-summary.md").write_text(text, encoding="utf-8")
-    data = run_data(exports, started, ended)
+    data = run_data(exports, started, ended, project, condition, stall=stall)
     (target / "run-data.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
     print(f"Wrote {target / 'run-summary.md'} and {target / 'run-data.json'}")
     return exports
@@ -399,15 +429,28 @@ def commit_transcripts(root, exports, branches):
 # The seed
 
 
-def recorded_runs(seed, model=None):
-    """Return the pair run numbers recorded for one model."""
-    wanted = model_name(model)
+def recorded_runs(seed, project, model=None):
+    """Return the pair run numbers recorded for one project and model."""
+    wanted = model_name(model or project["model"])
+    registry = {project["id"]: project}
     numbers = set()
     for name in git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split():
-        parsed = parse_run_name(name.split("/")[0])
+        parsed = parse_run_name(name.split("/")[0], registry)
         if parsed and parsed[0] == "pair" and parsed[1] == wanted:
             numbers.add(parsed[2])
     return numbers
+
+
+def next_baseline_number(seed, project):
+    """Return one more than the highest recorded baseline number for a project's model, or 1 when none."""
+    wanted = model_name(project["model"])
+    registry = {project["id"]: project}
+    numbers = set()
+    for name in git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split():
+        parsed = parse_run_name(name.split("/")[0], registry)
+        if parsed and parsed[0] == "baseline" and parsed[1] == wanted:
+            numbers.add(parsed[2])
+    return max(numbers, default=0) + 1
 
 
 def seed_refs(seed):
@@ -420,18 +463,32 @@ def checked_out(seed, branch):
     return f"branch refs/heads/{branch}" in git("worktree", "list", "--porcelain", cwd=seed).splitlines()
 
 
-def runs_table(seed, repo):
-    """The markdown table of every recorded run, the baseline first, linked to its code and README."""
+def runs_table(seed, repo, project, registry):
+    """The markdown table of every recorded run of one project, baselines first, linked to code and README.
+
+    Baseline rows sort by model leaf and number, then pair rows sort the same way. A pair with its
+    published half recorded links both halves and that half's README. Another pair links its bare
+    `main` branch, as a single run records it.
+    """
     refs = seed_refs(seed)
+    baselines, pairs = {}, {}
+    for ref in refs:
+        parsed = parse_run_name(ref.split("/")[0], registry)
+        if parsed is None or parsed[3] != project["id"]:
+            continue
+        kind, model, number, _toy = parsed
+        if kind == "baseline" and f"{ref.split('/')[0]}/main" == ref:
+            baselines[ref.split("/")[0]] = (model, number)
+        elif kind == "pair":
+            pairs[ref.split("/")[0]] = (model, number)
     rows = ["| Run | Code | The run's README |", "|---|---|---|"]
-    baseline = baseline_name()
-    if f"{baseline}/main" in refs:
-        rows.append(f"| {baseline} | [{baseline}/main]({repo}/tree/{baseline}/main) | [README]({repo}/blob/{baseline}/main/README.md) |")
-    for number in sorted(recorded_runs(seed)):
-        name = pair_name(number)
-        if f"{name}/parallel/main" in refs:
+    for name in sorted(baselines, key=lambda item: baselines[item]):
+        rows.append(f"| {name} | [{name}/main]({repo}/tree/{name}/main) | [README]({repo}/blob/{name}/main/README.md) |")
+    for name in sorted(pairs, key=lambda item: pairs[item]):
+        published = f"{name}/{project['published_half']}/main"
+        if published in refs:
             code = f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)"
-            readme = f"{name}/parallel/main"
+            readme = published
         else:
             code = f"[{name}/main]({repo}/tree/{name}/main)"
             readme = f"{name}/main"
@@ -439,10 +496,10 @@ def runs_table(seed, repo):
     return "\n".join(rows)
 
 
-def commit_main(seed, source, change, message):
-    """Apply `change` in a worktree of `source` and point the seed's `main` at the committed result."""
-    if checked_out(seed, "main"):
-        raise SystemExit("the seed has `main` checked out; check out `seed/main` before recording a run")
+def commit_main(seed, source, change, message, target="main"):
+    """Apply `change` in a worktree of `source` and point the seed's `target` branch at the result."""
+    if checked_out(seed, target):
+        raise SystemExit(f"the seed has `{target}` checked out; check out `seed/{target}` before recording a run")
     worktree = Path(tempfile.mkdtemp(prefix="toy-main-"))
     added = False
     try:
@@ -459,19 +516,23 @@ def commit_main(seed, source, change, message):
         if added:
             subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=seed, capture_output=True, text=True)
         shutil.rmtree(worktree, ignore_errors=True)
-    git("update-ref", "refs/heads/main", published, cwd=seed)
+    git("update-ref", f"refs/heads/{target}", published, cwd=seed)
 
 
-def public_readme(seed):
-    """The published README with the current runs table in place of its placeholder."""
-    if not PUBLIC_README.is_file():
-        raise SystemExit(f"{PUBLIC_README} is missing")
-    return PUBLIC_README.read_text(encoding="utf-8").replace("<!-- runs -->", runs_table(seed, settings()["public_repo"]))
+def public_readme(seed, project):
+    """The project's published README with its runs table in place of the placeholder."""
+    path = project["public_readme"]
+    if not path or not Path(path).is_file():
+        raise SystemExit(f"{path} is missing")
+    registry = projects()["projects"]
+    return Path(path).read_text(encoding="utf-8").replace(
+        "<!-- runs -->", runs_table(seed, project["public_repo"], project, registry)
+    )
 
 
-def publish_main(seed, run_branch):
-    """Rebuild the seed's `main` from a finished run: its code, the public README and README-RUN.md."""
-    readme = public_readme(seed)
+def publish_main(seed, run_branch, project):
+    """Rebuild the seed's integration branch from a finished run: its code, the public README and README-RUN.md."""
+    readme = public_readme(seed, project)
 
     def change(worktree):
         current = worktree / "README.md"
@@ -481,18 +542,18 @@ def publish_main(seed, run_branch):
         (worktree / "README.md").write_text(readme, encoding="utf-8")
         git("add", "-A", cwd=worktree)
 
-    commit_main(seed, run_branch, change, "Present the repository and the latest run")
+    commit_main(seed, run_branch, change, "Present the repository and the latest run", target=project["integration"])
 
 
-def refresh_main_readme(seed):
-    """List every recorded run in the seed's published README on `main`, without touching its code."""
-    readme = public_readme(seed)
+def refresh_main_readme(seed, project):
+    """List every recorded run in the seed's published README on its integration branch, without touching code."""
+    readme = public_readme(seed, project)
 
     def change(worktree):
         (worktree / "README.md").write_text(readme, encoding="utf-8")
         git("add", "README.md", cwd=worktree)
 
-    commit_main(seed, "main", change, "List the recorded runs")
+    commit_main(seed, project["integration"], change, "List the recorded runs", target=project["integration"])
 
 
 def record_half(half, prefix, exports, config):
@@ -514,15 +575,21 @@ def record_half(half, prefix, exports, config):
     git("fetch", "-q", "--no-tags", str(half), f"refs/heads/{root_branch}:refs/heads/{prefix}/workflow", cwd=config["seed"])
 
 
-def record_baseline(baseline, exports, config):
-    """Commit the baseline's transcripts, summary and run data, record it under the baseline
-    run name's `main` branch, and list it in the seed's published README."""
-    seed = config["seed"]
+def record_baseline(baseline, exports, project, number):
+    """Commit the baseline's transcripts, summary and run data and record it under its numbered
+    baseline run name's `main` branch.
+
+    A readme-rename project also lists the baseline in the seed's published README. A
+    branches-only project records the branch alone.
+    """
+    seed = project["seed"]
     commit_transcripts(baseline, exports, [])
     # The checkout ignores the summary, the run data and the runtime state; the record keeps them.
     git("add", "-f", "transcripts", "run-summary.md", "run-data.json", cwd=baseline)
     if git("status", "--porcelain", cwd=baseline).strip():
         git("commit", "-q", "-m", "Record the end of the baseline", cwd=baseline)
     root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
-    git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/{baseline_name()}/main", cwd=seed)
-    refresh_main_readme(seed)
+    name = baseline_name(number, project)
+    git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/{name}/main", cwd=seed)
+    if project["publish_mode"] == "readme-rename":
+        refresh_main_readme(seed, project)

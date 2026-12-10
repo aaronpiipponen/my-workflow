@@ -1,10 +1,10 @@
 """Archive one toy run from the session database and rebuild its deleted worktrees on request.
 
 Usage:
-    python toy/salvage.py <n> [--reconstruct]
+    python toy/salvage.py [--project <id>] <n> [--reconstruct]
 
-The command reads the seed, the runs folder and the model from `toy/toy.json` through
-`toy/settings.py`. The OpenCode session database comes from `XDG_DATA_HOME`, or from
+The command reads the seed, the runs folder and the model from the selected project in
+`toy/projects.json` through `toy/settings.py`. The OpenCode session database comes from `XDG_DATA_HOME`, or from
 `.local/share/opencode` under the home folder when `XDG_DATA_HOME` has no value. The database
 supplies the sessions, and the snapshot store beside the database supplies exact file bytes.
 A run pair folder appears under the pair name and under the `run<n>` folder name, so session
@@ -12,7 +12,7 @@ loading checks both folders.
 
 The command runs one flow in stages. It loads the run sessions read-only from the database,
 grouped by half and worktree from their directories. It exports each session through the OpenCode
-command line and archives the exports and run data under `toy/raw/` through `archive_pair` in
+command line and archives the exports and run data under `toy/raw/` through `archive_run` in
 `toy/run.py`, with an entry per session in the sessions index. A half with a `project.git` folder
 gets its summary and run data in the half and its seed branches through `record_half` in
 `toy/record.py`, and a half without one gets its sessions archived without seed branches at this
@@ -55,12 +55,9 @@ import urllib.parse
 from pathlib import Path
 
 from record import git, pair_name, record_half, run_data, session_end, write_summary, write_transcripts
-from run import RAW, archive_pair
+from run import RAW, archive_run
 from service import export_session
-from settings import PLANS, settings
-
-# The halves of a pair run, in archive order.
-HALVES = ("serial", "parallel")
+from settings import HALVES, settings
 WORKFLOW_ROOT = Path(__file__).resolve().parents[1]
 SETUP_TEMPLATES = WORKFLOW_ROOT / "setup" / "local.example"
 # Setup slots that differ between halves, so a finishing copy leaves them to their own half.
@@ -83,9 +80,9 @@ def database_path():
     return base / "opencode" / "opencode.db"
 
 
-def pair_folders(number, model=None):
+def pair_folders(number, project):
     """Return the folder names a run pair uses under the runs folder, pair name first."""
-    return [pair_name(number, model), f"run{number:03d}"]
+    return [pair_name(number, project), f"run{number:03d}"]
 
 
 def load_sessions(database, pair_roots):
@@ -324,6 +321,10 @@ def read_candidates(text):
     return [body.encode(errors="surrogateescape"), body.rstrip("\n").encode(errors="surrogateescape")]
 
 
+# Shell actions the replay cannot apply, for either toy gate.
+UNPARSED_ACTIONS = ("git", "checkout", "switch", "reset", "merge", "rebase", "apply", "cargo", "node", "python", "python3")
+
+
 def apply_shell(resolve_for, command, base, unparsed, session_id=None):
     """Apply the simple shell move, copy and delete commands in one shell command string.
 
@@ -400,12 +401,12 @@ def apply_shell(resolve_for, command, base, unparsed, session_id=None):
                 unparsed.append({"session": session_id, "command": piece})
         elif action in ("sed", "perl") and "-i" in words:
             unparsed.append({"session": session_id, "command": piece})
-        elif action in ("git", "checkout", "switch", "reset", "merge", "rebase", "apply", "cargo", "python", "python3"):
+        elif action in UNPARSED_ACTIONS:
             unparsed.append({"session": session_id, "command": piece})
     return changed
 
 
-def replay_run(exports_by_half, bases, folders):
+def replay_run(exports_by_half, bases, folders, integration):
     """Replay every completed tool call of a run onto seed base trees in timestamp order.
 
     Return the trees by half and worktree, the edit failures, the unparsed shell pieces and the
@@ -436,7 +437,7 @@ def replay_run(exports_by_half, bases, folders):
     def tree_for(half, worktree):
         key = (half, worktree)
         if key not in trees:
-            trees[key] = Tree(bases["workflow"] if worktree == "root" else bases["main"])
+            trees[key] = Tree(bases["workflow"] if worktree == "root" else bases[integration])
         return trees[key]
 
     def resolve_for(base, path):
@@ -638,7 +639,7 @@ def move_tree(source, target):
     return count
 
 
-def finish_root(root_dir, other_root):
+def finish_root(root_dir, other_root, config):
     """Apply the root finishing steps to one reconstructed half root on disk.
 
     The steps move plan folders and plan user stories into their archive folders, copy untouched
@@ -646,7 +647,7 @@ def finish_root(root_dir, other_root):
     `TOOLS` symlink to the instructions folder of the workflow checkout running the command.
     """
     instructions = root_dir / "AGENT-INSTRUCTIONS"
-    for plan in PLANS:
+    for plan in config["plans"]:
         old = instructions / "PLANS" / plan
         archive = instructions / "PLANS" / "archive" / plan
         archive.mkdir(parents=True, exist_ok=True)
@@ -746,7 +747,8 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
     message naming the run, the half, the recovery stage and the paths.
     """
     seed = config["seed"]
-    branches = config.get("branches") or ["main", *PLANS]
+    branches = config["branches"]
+    integration = config["integration"]
     if snapshot_root is None:
         snapshot_root = database_path().parent / "snapshot"
     all_infos = [
@@ -757,9 +759,12 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
         raise SystemExit(f"{name} reconstruction failed at the replay stage: the run has no exported sessions")
     earliest = min(info["time"]["created"] for info in all_infos)
     workflow_commit = seed_base_commit(seed, "seed/workflow", earliest)
-    main_commit = seed_base_commit(seed, "seed/main", earliest)
-    bases = {"workflow": seed_files(seed, workflow_commit), "main": seed_files(seed, main_commit)}
-    trees, failures, unparsed, last_op = replay_run(exports_by_half, bases, folders)
+    integration_commit = seed_base_commit(seed, f"seed/{integration}", earliest)
+    bases = {
+        "workflow": seed_files(seed, workflow_commit),
+        integration: seed_files(seed, integration_commit),
+    }
+    trees, failures, unparsed, last_op = replay_run(exports_by_half, bases, folders, integration)
     out_root.mkdir(parents=True, exist_ok=True)
     for (half, worktree), tree in sorted(trees.items()):
         target = out_root / half / worktree
@@ -787,7 +792,7 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
                         f"for worktree {worktree}: {error.stderr.strip()}"
                     )
                 repos.add(repo)
-        refs = [f"seed/{branch}" for branch in branches] + [workflow_commit, main_commit]
+        refs = [f"seed/{branch}" for branch in branches] + [workflow_commit, integration_commit]
         store = content_store(exports_by_half, seed, refs, sorted(repos, key=str), staging)
         indexed_shas = {sha for index in indexes.values() for _mode, sha in index.values()}
         missing_shas = indexed_shas - set(store)
@@ -815,11 +820,11 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
                 if not missing_shas:
                     break
         recovery = recover_exact(out_root, indexes, store)
-        other_half = {"serial": "parallel", "parallel": "serial"}
+        other_half = {HALVES[0]: HALVES[1], HALVES[1]: HALVES[0]}
         for half in HALVES:
             root_dir = out_root / half / "root"
             if root_dir.is_dir() and (half, "root") not in indexes:
-                finish_root(root_dir, out_root / other_half[half] / "root")
+                finish_root(root_dir, out_root / other_half[half] / "root", config)
         if clocks:
             for half in HALVES:
                 root_dir = out_root / half / "root"
@@ -829,6 +834,7 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
                     write_summary(
                         root_dir, {}, started=started, ended=ended,
                         exports=exports_by_half[half], name=half,
+                        project=config, condition=half,
                     )
         verification = verify_trees(out_root, indexes, last_op)
     half_of_session = {}
@@ -875,11 +881,11 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
     return report
 
 
-def add_transcripts(target, half, branch, exports):
+def add_transcripts(target, half, branch, exports, integration="main"):
     """Add the top-level transcripts a branch worktree owns to a prepared tree dir."""
     selected = [
         entry for entry in exports
-        if entry["worktree"] == branch or (branch == "main" and entry["worktree"] == "root")
+        if entry["worktree"] == branch or (branch == integration and entry["worktree"] == "root")
     ]
     write_transcripts(target, selected)
 
@@ -942,12 +948,12 @@ def record_branches(name, exports_by_half, out_root, config):
     """Record reconstructed project and workflow branches in the seed from the written trees.
 
     Each project branch tree gains the transcripts of the top-level sessions that ran in its
-    worktree, with half root sessions on the `main` branch. Each workflow branch takes the
+    worktree, with half root sessions on the integration branch. Each workflow branch takes the
     tracked paths of the reconstructed half root. A branch with no reconstructed worktree
     records no branch, and the record stage checks both half roots before the first fetch.
     """
     seed = config["seed"]
-    branches = config.get("branches") or ["main", *PLANS]
+    branches = config["branches"]
     present = {}
     for half in HALVES:
         if not (out_root / half / "root").is_dir():
@@ -969,26 +975,27 @@ def record_branches(name, exports_by_half, out_root, config):
                 source = out_root / half / branch
                 prepared = staging / f"{half}-{branch}"
                 shutil.copytree(source, prepared, symlinks=True)
-                add_transcripts(prepared, half, branch, exports)
+                add_transcripts(prepared, half, branch, exports, config["integration"])
                 commit_tree(prepared, seed, f"{name}/{half}/{branch}", f"Record {name}/{half}/{branch}", staging)
 
 
-def salvage_run(number, database=None, raw=None, config=None, reconstruct=False, snapshot_root=None):
+def salvage_run(number, database=None, raw=None, config=None, reconstruct=False, snapshot_root=None, project_id=None):
     """Archive run `number`, and reconstruct its worktrees from the same exports when asked.
 
     `database` optionally names the session database in place of `database_path()`. `raw`
     optionally names the archive root in place of `toy/raw/`. `config` optionally supplies the
-    settings object in place of the settings from `toy/toy.json`. `snapshot_root` optionally names
+    merged settings object in place of the settings for `project_id`. `snapshot_root` optionally names
     the snapshot store in place of the folder beside the database. Without `reconstruct`, a half
     with a `project.git` folder records its seed branches from the surviving worktrees. With
     `reconstruct`, the archive stage runs first, the reconstruction stages run on the same
-    exports, and the seed branches record from the reconstructed trees.
+    exports, and the seed branches record from the reconstructed trees. A salvaged run carries
+    completion status unknown, because nobody recorded its ending.
     """
-    config = settings() if config is None else config
+    config = settings(project_id) if config is None else config
     database = database_path() if database is None else database
     raw_root = RAW if raw is None else raw
-    name = pair_name(number, config["model"])
-    folders = pair_folders(number, config["model"])
+    name = pair_name(number, config)
+    folders = pair_folders(number, config)
     pair = config["runs"] / name
     pair_roots = [config["runs"] / folder for folder in folders]
     found = load_sessions(database, pair_roots)
@@ -1009,15 +1016,20 @@ def salvage_run(number, database=None, raw=None, config=None, reconstruct=False,
         started = min(info["time"]["created"] for info in infos)
         ended = max(session_end(info) for info in infos)
         exports_by_half[half] = exports
-        run_data_by_half[half] = run_data(exports, started, ended)
+        run_data_by_half[half] = run_data(
+            exports, started, ended, config, half, completion={"status": "unknown"}
+        )
         clocks[half] = (started, ended)
         recordable[half] = (pair / half / "project.git").is_dir()
     if not reconstruct:
         for half in HALVES:
             if recordable[half]:
                 started, ended = clocks[half]
-                write_summary(pair / half, {}, started=started, ended=ended, exports=exports_by_half[half])
-    archive_pair(pair, exports_by_half, run_data=run_data_by_half, raw=raw_root)
+                write_summary(
+                    pair / half, {}, started=started, ended=ended, exports=exports_by_half[half],
+                    project=config, condition=half,
+                )
+    archive_run(name, exports_by_half, run_data_by_half, raw=raw_root)
     if reconstruct:
         out_root = raw_root / name / "reconstructed"
         root_for_snapshots = snapshot_root if snapshot_root is not None else Path(database).parent / "snapshot"
@@ -1044,10 +1056,16 @@ def salvage_run(number, database=None, raw=None, config=None, reconstruct=False,
 
 def main(argv):
     """Run the salvage command and return its exit status."""
+    project_id = None
+    if argv[:1] == ["--project"]:
+        if len(argv) < 2:
+            print(__doc__.split("\n\n")[1], file=sys.stderr)
+            return 2
+        project_id, argv = argv[1], argv[2:]
     reconstruct = "--reconstruct" in argv
     rest = [arg for arg in argv if arg != "--reconstruct"]
     if len(rest) == 1 and rest[0].isdigit():
-        salvage_run(int(rest[0]), reconstruct=reconstruct)
+        salvage_run(int(rest[0]), reconstruct=reconstruct, project_id=project_id)
         return 0
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return 2
