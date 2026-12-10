@@ -40,6 +40,19 @@ Every driven session starts on `model`. The coordinator and the documentation ho
 
 `toy/costs.json` holds four rates for each `provider/model`, in dollars per million tokens: uncached read 0.15, cached read 0.003, uncached write 0.60 and cached write 0.60. DeepSeek prices both writes at the output price. These are the off-peak rates, and peak is twice them. A model with no entry stops the summary with a message naming the key. `off_peak: true` adds the off-peak note to each summary and labels the charts with off-peak rates. The provider's own cost field is ignored.
 
+## Check a seed workflow side
+
+`toy/refresh_seed.py` checks the workflow side of one seed repository against explicit arguments. The arguments name the seed repository, the expected model, the test kind and the expected plans. A browser test names a port and each lock in `--lock` arguments. A CLI test refuses `--port`. The script reads no settings file and no project configuration.
+
+```bash
+python toy/refresh_seed.py --seed <seed-repository> --model <provider>/<model>#<variant> \
+    --test-kind browser --port <port> --lock <lock> --plan <plan>
+```
+
+Check mode is the default mode and writes nothing to the seed repository. The script prints one `PASS` or `FAIL` line for each of nine items. A `FAIL` line names the defect that breaks a first run. The command exits 0 when every item passes, 1 when any item fails and 2 for a usage refusal or a missing prerequisite.
+
+With `--apply` and `--scratch`, the script clones branch `seed/workflow` into the scratch directory. The clone receives the instruction snapshot from this repository, a `selection.py` created from the publishing example when the seed lacks one, and the model entries, lock lists and browser address named by the arguments. The script prints the clone status and diff summary and then the check report for the scratch clone. The script commits nothing and pushes nothing. A person commits a refresh from the scratch clone in the seed repository after a review.
+
 ## The serial and parallel halves
 
 One run compares the two workflow shapes. The serial half has no coordinator and runs the plans in the order plan-a, plan-b, plan-c, each followed by its own release. The parallel half has the coordinator and runs all three plans together, then the releases in the order plan-c, plan-b, plan-a. Both halves end with the documentation hotfix, so one run records both shapes through the same end.
