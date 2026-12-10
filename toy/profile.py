@@ -17,6 +17,8 @@ import re
 import subprocess
 import sys
 
+from settings import read_settings, validate_profile
+
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profile.json")
 OUTPUT_ROOT = os.path.join(WORKTREE, "toy", "raw", "profile")
@@ -26,63 +28,11 @@ DIRECTIVE = (
 )
 
 
-def load_profile(path=PROFILE_FILE):
-    """Read and validate the profiler settings in one file and return typed paths and values.
-
-    Every key the profiler reads must be present with the right type. The first fault stops
-    the command with a message naming the settings file and the key.
-    """
-    try:
-        with open(path, encoding="utf-8") as handle:
-            raw = json.load(handle)
-    except FileNotFoundError:
-        raise SystemExit(
-            f"{path}: copy toy/profile.example.json to this file and fill every value"
-        )
-    except json.JSONDecodeError as error:
-        raise SystemExit(f"{path}: invalid JSON: {error}") from error
-    if not isinstance(raw, dict):
-        raise SystemExit(f"{path} must hold one JSON object")
-    for key in ("scratch", "local_bindings", "model"):
-        if not isinstance(raw.get(key), str) or not raw.get(key):
-            raise SystemExit(f"{path}: {key} must be a non-empty string")
-    raw_workspaces = raw.get("workspaces")
-    if not isinstance(raw_workspaces, dict) or not raw_workspaces:
-        raise SystemExit(f"{path}: workspaces must be a non-empty object")
-    workspaces = {}
-    for name, entry in raw_workspaces.items():
-        if not isinstance(entry, dict):
-            raise SystemExit(f"{path}: workspaces.{name} must be an object")
-        for key in ("root", "plan"):
-            if not isinstance(entry.get(key), str) or not entry.get(key):
-                raise SystemExit(f"{path}: workspaces.{name}.{key} must be a non-empty string")
-        agents_file = entry.get("agents_file")
-        if agents_file is not None and (not isinstance(agents_file, str) or not agents_file):
-            raise SystemExit(f"{path}: workspaces.{name}.agents_file must be a non-empty string")
-        if "verify_stamps" in entry and not isinstance(entry["verify_stamps"], bool):
-            raise SystemExit(f"{path}: workspaces.{name}.verify_stamps must be true or false")
-        root = os.path.expanduser(entry["root"])
-        workspace = {
-            "root": root,
-            "tree": os.path.join(WORKTREE, "instructions"),
-            "agents": os.path.join(root, ".opencode", "agents"),
-            "plan": entry["plan"],
-            "defaults": os.path.join(WORKTREE, "plugins", "workflow", "bindings.default.json"),
-        }
-        if agents_file is not None:
-            workspace["agents_file"] = os.path.expanduser(agents_file)
-        if "verify_stamps" in entry:
-            workspace["verify_stamps"] = entry["verify_stamps"]
-        workspaces[name] = workspace
-    return {
-        "workspaces": workspaces,
-        "scratch": os.path.expanduser(raw["scratch"]),
-        "local_bindings": os.path.expanduser(raw["local_bindings"]),
-        "model": raw["model"],
-    }
-
-
-_PROFILE = load_profile()
+_PROFILE = read_settings(
+    PROFILE_FILE,
+    validate_profile,
+    missing=f"{PROFILE_FILE}: copy toy/profile.example.json to this file and fill every value",
+)
 WORKSPACES = _PROFILE["workspaces"]
 SCRATCH = _PROFILE["scratch"]
 LOCAL_BINDINGS = _PROFILE["local_bindings"]
