@@ -81,10 +81,17 @@ def legend(entries, x, y):
     return body
 
 
+def label_column(entries):
+    """Return the plot edge x position after the widest label among (label, font size) entries, with a margin at each side."""
+    widest = max((len(label) * 0.6 * size for label, size in entries), default=0)
+    return 24 + widest + 16
+
+
 def bars(spec):
     series = spec["series"]
     axis = spec["axis"]
-    left, right, top = 200, 860, 32
+    left = label_column([(row["label"], 14) for row in spec["rows"]])
+    right, top = 860, 32
     row, gap = 24, 16
     if len(series) > 1:
         top += 32
@@ -134,6 +141,11 @@ def scatter(spec):
     for point in spec["points"]:
         x, y = at_x(point["x"]), at_y(point["y"])
         anchor = point.get("anchor", "start")
+        width = len(point["label"]) * 0.6 * 14
+        if anchor == "start" and x + 12 + width > right:
+            anchor = "end"
+        elif anchor == "end" and x - 12 - width < left:
+            anchor = "start"
         body.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="{ACCENT}" stroke="{TEXT}" stroke-width="1.5"/>')
         body.append(text(x + (12 if anchor == "start" else -12), y + 5, point["label"], fill=TEXT, anchor=anchor))
     return frame(spec, bottom + 76, body)
@@ -141,7 +153,11 @@ def scatter(spec):
 
 def timeline(spec):
     axis = spec["axis"]
-    left, right = 200, 920
+    left = label_column(
+        [(group["label"], 16) for group in spec["groups"]]
+        + [(lane["label"], 14) for group in spec["groups"] for lane in group["lanes"]]
+    )
+    right = 920
     lane, gap, caption = 24, 10, 36
     scale = (right - left) / axis["max"]
     body, y = [], 24

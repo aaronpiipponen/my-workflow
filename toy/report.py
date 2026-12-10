@@ -102,6 +102,17 @@ def cost(data):
     return sum(session["cost"] for session in data["sessions"])
 
 
+def axis_max(value, step):
+    """Return the smallest multiple of step at or above value, and at least step."""
+    return max(step, math.ceil(value / step) * step)
+
+
+def axis_min(value, step):
+    """Return the largest multiple of step at or below value, one step below value when value sits on a multiple."""
+    limit = math.floor(value / step) * step
+    return limit - step if limit == value else limit
+
+
 def minutes(data, stamp):
     return round((stamp - data["started"]) / 60000, 1)
 
@@ -151,11 +162,28 @@ def charts(folder, measured_path, judged_path):
         for label, parts in scored
     ]
     lost_step = 2
-    lost_max = max(lost_step, math.ceil(max((sum(row["values"]) for row in lost), default=0) / lost_step) * lost_step)
+    lost_max = axis_max(max((sum(row["values"]) for row in lost), default=0), lost_step)
     rate_label = "off-peak rates" if rates_off_peak() else "configured rates"
     pair = latest_pair(runs)
     costs = [round(cost(data[label]), 4) for label, _, _ in runs]
-    cost_max = math.ceil(max(costs, default=0) / 0.5) * 0.5
+    cost_max = axis_max(max(costs, default=0), 0.5)
+    points = [
+        {"label": label, "x": round(cost(data[label]), 4), "y": round(sum(parts.values()), 1)}
+        for label, parts in scored
+    ]
+    quality_step = 2
+    quality_min = axis_min(min((point["y"] for point in points), default=100), quality_step)
+    timeline_groups = [
+        {"label": "Serial half", "lanes": half_lanes(data[f"{pair} serial"])},
+        {"label": "Parallel half", "lanes": half_lanes(data[f"{pair} parallel"])},
+    ]
+    timeline_max = axis_max(
+        max(
+            (span["end"] for group in timeline_groups for lane in group["lanes"] for span in lane["spans"]),
+            default=0,
+        ),
+        30,
+    )
 
     specs = {
         "run-costs": {
@@ -171,12 +199,8 @@ def charts(folder, measured_path, judged_path):
             "title": "Cost against quality",
             "desc": "Each scored product's run cost against its quality score out of 100.",
             "x": {"label": f"Cost at {rate_label}", "min": 0, "max": cost_max, "step": 0.5, "prefix": "$", "decimals": 2},
-            "y": {"label": "Quality score out of 100", "min": 88, "max": 100, "step": 2},
-            "points": [
-                {"label": label, "x": round(cost(data[label]), 4), "y": round(sum(parts.values()), 1),
-                 **({"anchor": "end"} if cost(data[label]) > 3 else {})}
-                for label, parts in scored
-            ],
+            "y": {"label": "Quality score out of 100", "min": quality_min, "max": 100, "step": quality_step},
+            "points": points,
         },
         "points-lost": {
             "type": "bars",
@@ -190,12 +214,9 @@ def charts(folder, measured_path, judged_path):
             "type": "timeline",
             "title": f"{pair} over time",
             "desc": f"Each plan's work, coordinator holds and release, and the documentation hotfix, for {pair}'s serial and parallel halves, in minutes from the pair's start.",
-            "axis": {"label": "Minutes from the start of the pair", "max": 150, "step": 30},
+            "axis": {"label": "Minutes from the start of the pair", "max": timeline_max, "step": 30},
             "kinds": {"plan": "Plan work", "hold": "Held by the coordinator", "release": "Release", "hotfix": "Documentation hotfix"},
-            "groups": [
-                {"label": "Serial half", "lanes": half_lanes(data[f"{pair} serial"])},
-                {"label": "Parallel half", "lanes": half_lanes(data[f"{pair} parallel"])},
-            ],
+            "groups": timeline_groups,
         },
     }
     owners = ["Plans", "Coordinator", "Releases", "Hotfix"]
@@ -220,7 +241,7 @@ def charts(folder, measured_path, judged_path):
         "title": f"{pair} cost by owner",
         "desc": f"{pair}'s cost split by the top-level session each session works under: the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with its subagents.",
         "series": owners,
-        "axis": {"label": f"Cost at {rate_label}", "max": 2.5, "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
+        "axis": {"label": f"Cost at {rate_label}", "max": axis_max(max((sum(row["values"]) for row in rows), default=0), 0.5), "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
         "rows": rows,
     }
 
