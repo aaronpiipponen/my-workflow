@@ -190,7 +190,7 @@ def slots_item(root, json_slots):
             continue
         content = path.read_bytes()
         if not content.strip():
-            if relative in TOOL_SLOTS:
+            if relative in TOOL_SLOTS or relative == "workflow.toml":
                 breaches.append(f"{relative} is empty")
             elif relative.endswith(".md"):
                 notes.append(f"{relative} is empty (unused slot)")
