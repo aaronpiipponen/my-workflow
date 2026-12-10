@@ -128,8 +128,8 @@ def build_seed(parent):
     workspace["locked_commands"] = {
         "toy-physics-serve": {
             "shell": ["python3 serve.py"],
-            "comment_free": "The serve lock is free.",
-            "comment_held": "The serve lock is held.",
+            "comment_free": 'The toy-physics-serve lock is free. Take it with lock_take ["toy-physics-serve"] "<reason>", then run the command again.',
+            "comment_held": 'The toy-physics-serve lock is held by another session. Queue with lock_request ["toy-physics-serve"] "<reason>".',
         }
     }
     write_json(workspace_path, workspace)

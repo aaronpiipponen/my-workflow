@@ -2,6 +2,7 @@
 
 import binascii
 import contextlib
+import copy
 import hashlib
 import importlib.util
 import io
@@ -28,16 +29,48 @@ import run
 import salvage
 import score
 import service
+import settings as toy_settings
 from record import baseline_name, pair_name, parse_run_name
 
 SESSION = "ses_synthetic"
 MODEL_SETTINGS = {"model": "opencode-go/deepseek-v4.1-flash#low"}
+RAYTRACER_RUBRIC = score.load_rubric(Path(__file__).resolve().parent / "rubric-raytracer.json")
+PHYSICS_RUBRIC = score.load_rubric(Path(__file__).resolve().parent / "rubric-physics.json")
+RT_PROJECT = {
+    "id": "raytracer",
+    "prefix": "rt",
+    "model": "opencode-go/deepseek-v4.1-flash#low",
+    "integration": "main",
+    "plans": ["plan-a", "plan-b", "plan-c"],
+}
+PX_PROJECT = {
+    "id": "physics",
+    "prefix": "px",
+    "model": "meta/muse-ember-1.1#low",
+    "integration": "main",
+    "plans": ["plan-a", "plan-b", "plan-c", "plan-d", "plan-e"],
+    "port": 8911,
+    "locks": ["fleet", "toy-physics-serve"],
+}
+REGISTRY = {"raytracer": RT_PROJECT, "physics": PX_PROJECT}
+
+
+def project_settings(runs, seed):
+    """Return a merged settings dict for the raytracer project over synthetic folders."""
+    return {
+        **RT_PROJECT,
+        "runs": runs,
+        "seed": seed,
+        "branches": ["main", "plan-a", "plan-b", "plan-c"],
+    }
 
 
 def synthetic_measured(branch):
     """Return a measured entry with a passing gate and full mechanical scores."""
     return {
         "branch": branch,
+        "toy": "raytracer",
+        "gate_kind": "cargo",
         "gate": {"build": True, "test": True, "clippy": True, "fmt": True},
         "static": {
             "forbidden": {
@@ -71,12 +104,12 @@ def synthetic_measured(branch):
 def synthetic_pass(requirement_one, diffuse_scatter):
     """Return a judged pass with evidence for every judged item."""
     verdict = {
-        "requirements": {name: 0 for name in score.RUBRIC["requirements"]["judged"]},
-        "code": {name: 2 for name in score.RUBRIC["code"]["judged"]},
-        "tests": {name: False for name in score.RUBRIC["tests"]["behaviours"]},
-        "facts": {name: 0 for name in score.RUBRIC["docs"]["facts"]},
-        "topics": {name: 0 for name in score.RUBRIC["docs"]["topics"]},
-        "visuals": {name: 0 for name in score.RUBRIC["docs"]["visuals"]},
+        "requirements": {name: 0 for name in RAYTRACER_RUBRIC["requirements"]["judged"]},
+        "code": {name: 2 for name in RAYTRACER_RUBRIC["code"]["judged"]},
+        "tests": {name: False for name in RAYTRACER_RUBRIC["tests"]["behaviours"]},
+        "facts": {name: 0 for name in RAYTRACER_RUBRIC["docs"]["facts"]},
+        "topics": {name: 0 for name in RAYTRACER_RUBRIC["docs"]["topics"]},
+        "visuals": {name: 0 for name in RAYTRACER_RUBRIC["docs"]["visuals"]},
     }
     verdict["requirements"]["1"] = requirement_one
     verdict["tests"]["diffuse_scatter"] = diffuse_scatter
@@ -124,7 +157,7 @@ class HarnessTest(unittest.TestCase):
             pair = runs / "rt-deepseek-v4.1-flash-004"
             for half in ("serial", "parallel"):
                 (pair / half).mkdir(parents=True)
-            settings = {"runs": runs, "seed": root / "seed"}
+            settings = project_settings(runs, root / "seed")
             active = [{SESSION}, {SESSION}, set()]
             interrupted = []
             unregistered = []
@@ -140,9 +173,9 @@ class HarnessTest(unittest.TestCase):
                 unregistered.append((Path(path).name, marker.exists()))
 
             with (
-                patch.object(run, "settings", lambda: settings),
+                patch.object(run, "settings", lambda project_id=None: settings),
                 patch.object(record, "settings", lambda: MODEL_SETTINGS),
-                patch.object(run, "recorded_runs", lambda seed: set()),
+                patch.object(run, "recorded_runs", lambda seed, project=None: set()),
                 patch.object(run, "sessions_in", fake_sessions),
                 patch.object(run, "active_sessions", fake_active),
                 patch.object(run, "interrupt", interrupted.append),
@@ -162,12 +195,12 @@ class HarnessTest(unittest.TestCase):
             pair = runs / "rt-deepseek-v4.1-flash-004"
             for half in ("serial", "parallel"):
                 (pair / half).mkdir(parents=True)
-            settings = {"runs": runs, "seed": root / "seed"}
+            settings = project_settings(runs, root / "seed")
             interrupted = []
             with (
-                patch.object(run, "settings", lambda: settings),
+                patch.object(run, "settings", lambda project_id=None: settings),
                 patch.object(record, "settings", lambda: MODEL_SETTINGS),
-                patch.object(run, "recorded_runs", lambda seed: set()),
+                patch.object(run, "recorded_runs", lambda seed, project=None: set()),
                 patch.object(
                     run,
                     "sessions_in",
@@ -194,7 +227,7 @@ class HarnessTest(unittest.TestCase):
             pair = runs / "rt-deepseek-v4.1-flash-004"
             for half in ("serial", "parallel"):
                 (pair / half).mkdir(parents=True)
-            settings = {"runs": runs, "seed": root / "seed"}
+            settings = project_settings(runs, root / "seed")
             interrupted = []
             collections = {"count": 0}
 
@@ -207,9 +240,9 @@ class HarnessTest(unittest.TestCase):
                 return set() if SESSION in interrupted else {SESSION}
 
             with (
-                patch.object(run, "settings", lambda: settings),
+                patch.object(run, "settings", lambda project_id=None: settings),
                 patch.object(record, "settings", lambda: MODEL_SETTINGS),
-                patch.object(run, "recorded_runs", lambda seed: set()),
+                patch.object(run, "recorded_runs", lambda seed, project=None: set()),
                 patch.object(run, "sessions_in", fake_sessions),
                 patch.object(run, "active_sessions", fake_active),
                 patch.object(run, "interrupt", interrupted.append),
@@ -228,19 +261,19 @@ class HarnessTest(unittest.TestCase):
             (runs / "rt-deepseek-v4.1-flash-003").mkdir(parents=True)
             (runs / "rt-deepseek-v4.1-flash-004" / "serial").mkdir(parents=True)
             (runs / "rt-deepseek-v4.1-flash-004" / "parallel").mkdir(parents=True)
-            settings = {"runs": runs, "seed": root / "seed"}
+            settings = project_settings(runs, root / "seed")
             driven = []
             with (
-                patch.object(run, "settings", lambda: settings),
+                patch.object(run, "settings", lambda project_id=None: settings),
                 patch.object(record, "settings", lambda: MODEL_SETTINGS),
-                patch.object(run, "recorded_runs", lambda seed: set()),
-                patch.object(run, "drive_and_record", driven.append),
+                patch.object(run, "recorded_runs", lambda seed, project=None: set()),
+                patch.object(run, "drive_and_record", lambda pair, project=None: driven.append(pair)),
             ):
                 with self.assertRaises(SystemExit):
                     run.resume(4)
             self.assertEqual(driven, [])
 
-    def test_archive_pair_refuses_a_run_less_index_entry(self):
+    def test_archive_run_refuses_a_run_less_index_entry(self):
         """Assert a sessions-index entry with no run refuses before any write and names its position."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -258,7 +291,7 @@ class HarnessTest(unittest.TestCase):
                 patch.object(record, "settings", lambda: MODEL_SETTINGS),
             ):
                 with self.assertRaises(SystemExit) as raised:
-                    run.archive_pair(pair, {"serial": [], "parallel": []})
+                    run.archive_run(pair.name, {"serial": [], "parallel": []}, {"serial": {}, "parallel": {}})
             self.assertEqual(
                 str(raised.exception),
                 "archive refused: sessions-index.json entry 0 has no run field; nothing was written",
@@ -414,11 +447,21 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(stage_changes, [])
 
     def test_run_naming_round_trips(self):
-        """Assert pair and baseline names parse back and foreign names parse to None."""
-        self.assertEqual(parse_run_name(pair_name(9, "deepseek-v4.1-flash")), ("pair", "deepseek-v4.1-flash", 9))
-        self.assertEqual(parse_run_name(baseline_name(1, "deepseek-v4.1-flash")), ("baseline", "deepseek-v4.1-flash", 1))
-        self.assertIsNone(parse_run_name("run009"))
-        self.assertIsNone(parse_run_name("px-deepseek-v4.1-flash-001"))
+        """Assert pair and baseline names parse back for both toys and foreign names parse to None."""
+        self.assertEqual(
+            parse_run_name(pair_name(9, RT_PROJECT, "deepseek-v4.1-flash"), REGISTRY),
+            ("pair", "deepseek-v4.1-flash", 9, "raytracer"),
+        )
+        self.assertEqual(
+            parse_run_name(baseline_name(1, RT_PROJECT, "deepseek-v4.1-flash"), REGISTRY),
+            ("baseline", "deepseek-v4.1-flash", 1, "raytracer"),
+        )
+        self.assertEqual(
+            parse_run_name(pair_name(2, PX_PROJECT), REGISTRY),
+            ("pair", "muse-ember-1.1", 2, "physics"),
+        )
+        self.assertIsNone(parse_run_name("run009", REGISTRY))
+        self.assertIsNone(parse_run_name("zz-deepseek-v4.1-flash-001", REGISTRY))
 
     def test_release_due_handles_conditional_mr_row(self):
         """Assert release_due is true without an MR row, false with one active and true with one done."""
@@ -442,18 +485,18 @@ class HarnessTest(unittest.TestCase):
                 table.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
             write_table(None)
-            self.assertTrue(drive.Run(root).release_due("plan-x"))
+            self.assertTrue(drive.Run(root, RT_PROJECT).release_due("plan-x"))
             write_table("active")
-            self.assertFalse(drive.Run(root).release_due("plan-x"))
+            self.assertFalse(drive.Run(root, RT_PROJECT).release_due("plan-x"))
             write_table("done")
-            self.assertTrue(drive.Run(root).release_due("plan-x"))
+            self.assertTrue(drive.Run(root, RT_PROJECT).release_due("plan-x"))
 
     def test_salvage_archives_sessions_into_the_analysis_layout(self):
         """Assert salvage archives both halves' sessions and run data in the layout the analysis loader reads."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             model = "opencode-go/deepseek-v4.1-flash#low"
-            name = pair_name(4, model)
+            name = pair_name(4, RT_PROJECT)
             runs = root / "runs"
             pair = runs / name
             database = root / "opencode.db"
@@ -494,6 +537,7 @@ class HarnessTest(unittest.TestCase):
 
             raw = root / "raw"
             config = {
+                **RT_PROJECT,
                 "seed": root / "seed",
                 "runs": runs,
                 "public_repo": "https://example.org/repo",
@@ -530,10 +574,9 @@ class HarnessTest(unittest.TestCase):
             spec = importlib.util.spec_from_file_location("toy_salvage_analysis_source", analysis)
             source = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(source)
-            self.assertEqual(source.archived_runs(raw), {name: "exports"})
+            self.assertEqual(source.archived_runs(raw, REGISTRY), {name: "exports"})
             source.RAW = raw
-            source.RUNS = source.archived_runs(raw)
-            loaded = source.load_run(name)
+            loaded = source.load_run(name, REGISTRY)
             self.assertEqual(loaded["coverage"], "exports")
             self.assertEqual([entry["id"] for entry in loaded["halves"]["serial"]["sessions"]], ["ses_serial"])
             self.assertEqual([entry["id"] for entry in loaded["halves"]["parallel"]["sessions"]], ["ses_parallel"])
@@ -610,7 +653,11 @@ class HarnessTest(unittest.TestCase):
                 None,
                 [tool_call("write", {"path": "src/p.txt", "content": "parallel\n"}, 1800000000000)],
             )
-            config = {"seed": seed, "branches": ["main", "plan-a", "plan-b", "plan-c"]}
+            config = {
+                **RT_PROJECT,
+                "seed": seed,
+                "branches": ["main", "plan-a", "plan-b", "plan-c"],
+            }
             out = root / "out"
             report = salvage.reconstruct_run(
                 "rt-deepseek-v4.1-flash-004",
@@ -633,7 +680,7 @@ class HarnessTest(unittest.TestCase):
     def test_merged_passes_score_to_median_and_majority_values(self):
         """Assert three passes score through the median numeric value and the majority boolean value."""
         passes = [synthetic_pass(0, False), synthetic_pass(2, True), synthetic_pass(2, True)]
-        rows = score.scores([synthetic_measured("synthetic/main")], {"synthetic/main": passes})
+        rows = score.scores([synthetic_measured("synthetic/main")], {"synthetic/main": passes}, RAYTRACER_RUBRIC)
         self.assertEqual(
             rows,
             [("synthetic/main", "scored", {"requirements": 20.0, "code": 20.0, "tests": 1, "docs": 4.0, "hygiene": 10.0})],
@@ -645,7 +692,7 @@ class HarnessTest(unittest.TestCase):
         del incomplete["evidence"]["diffuse_scatter"]
         passes = [synthetic_pass(0, False), incomplete]
         with self.assertRaises(SystemExit) as raised:
-            score.scores([synthetic_measured("synthetic/main")], {"synthetic/main": passes})
+            score.scores([synthetic_measured("synthetic/main")], {"synthetic/main": passes}, RAYTRACER_RUBRIC)
         self.assertEqual(str(raised.exception), "synthetic/main pass verdict lacks evidence for diffuse_scatter")
 
     def test_read_png_decodes_a_one_pixel_png(self):
@@ -760,6 +807,105 @@ class HarnessTest(unittest.TestCase):
             recorded,
             {"input": 10, "cache_read": 4, "cache_write": 1, "output": 3, "reasoning": 0, "full_prompt": 15},
         )
+
+
+    def test_projects_config_resolves_both_toys(self):
+        """Assert the example projects file validates and resolves both toys, and names a mistyped key."""
+        toy_dir = Path(__file__).resolve().parent
+        raw_projects = json.loads((toy_dir / "projects.example.json").read_text(encoding="utf-8"))
+        raw_global = json.loads((toy_dir / "toy.example.json").read_text(encoding="utf-8"))
+        resolved = toy_settings.validate_projects(raw_projects, toy_dir / "projects.example.json")
+        self.assertEqual(resolved["default"], "raytracer")
+        raytracer = resolved["projects"]["raytracer"]
+        self.assertEqual(raytracer["prefix"], "rt")
+        self.assertEqual(raytracer["branches"], ["main", "plan-a", "plan-b", "plan-c"])
+        self.assertEqual(raytracer["gate"], "cargo")
+        physics = resolved["projects"]["physics"]
+        self.assertEqual(physics["prefix"], "px")
+        self.assertEqual(len(physics["plans"]), 5)
+        self.assertEqual(physics["gate"], "browser")
+        self.assertEqual(physics["port"], 8911)
+        self.assertEqual(physics["locks"], ["fleet", "toy-physics-serve"])
+        broken = copy.deepcopy(raw_projects)
+        broken["projects"]["physics"]["gate"] = "bogus"
+        with self.assertRaises(SystemExit) as raised:
+            toy_settings.validate_projects(broken, toy_dir / "projects.example.json")
+        self.assertIn("projects.physics.gate", str(raised.exception))
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "toy.json").write_text(json.dumps(raw_global), encoding="utf-8")
+            (root / "projects.json").write_text(json.dumps(raw_projects), encoding="utf-8")
+            with (
+                patch.object(toy_settings, "SETTINGS", root / "toy.json"),
+                patch.object(toy_settings, "PROJECTS", root / "projects.json"),
+            ):
+                default = toy_settings.settings()
+                self.assertEqual(default["prefix"], "rt")
+                self.assertEqual(default["branches"], ["main", "plan-a", "plan-b", "plan-c"])
+                merged_physics = toy_settings.settings("physics")
+                self.assertEqual(merged_physics["prefix"], "px")
+                self.assertEqual(merged_physics["gate"], "browser")
+                self.assertEqual(merged_physics["auto_replies"], raw_global["auto_replies"])
+
+    def test_physics_measurements_score_full_marks_with_anchor_delta(self):
+        """Assert a synthetic browser measurement scores full marks and total prints the anchor delta."""
+        def measured(branch):
+            return {
+                "branch": branch,
+                "toy": "physics",
+                "gate_kind": "browser",
+                "gate": {"serve": True, "trace": True, "page": True},
+                "static": {
+                    "forbidden": {
+                        "math_random": False,
+                        "external_assets": False,
+                        "absolute_asset_paths": False,
+                    },
+                    "module_headers": [1, 1],
+                    "stray_files": [],
+                    "requirements_diff": "",
+                    "plan_ids": [],
+                    "broken_links": [],
+                    "svg_text_fit": {},
+                    "pages": [],
+                },
+                "probes": {
+                    "trace": {"status": 0, "stdout": "ok"},
+                    "page_desktop": {"status": 0, "clean": True, "tick": 120, "bodies": 7, "console_lines": []},
+                    "page_phone": {"status": 0, "clean": True, "tick": 120, "bodies": 7, "console_lines": []},
+                    "default_image": None,
+                },
+            }
+
+        def full_pass():
+            verdict = {
+                "requirements": {name: 2 for name in PHYSICS_RUBRIC["requirements"]["judged"]},
+                "code": {name: 2 for name in PHYSICS_RUBRIC["code"]["judged"]},
+                "tests": {name: True for name in PHYSICS_RUBRIC["tests"]["behaviours"]},
+                "facts": {name: 1 for name in PHYSICS_RUBRIC["docs"]["facts"]},
+                "topics": {name: 1 for name in PHYSICS_RUBRIC["docs"]["topics"]},
+                "visuals": {name: 2 for name in PHYSICS_RUBRIC["docs"]["visuals"]},
+                "wording_tests": 0,
+            }
+            items = []
+            for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+                items.extend(verdict[section])
+            items.append("wording_tests")
+            verdict["evidence"] = {name: f"evidence for {name}" for name in items}
+            return verdict
+
+        anchor = "px-baseline-muse-ember-1.1-001/main"
+        pair = "px-muse-ember-1.1-001/parallel/main"
+        entries = [measured(anchor), measured(pair)]
+        judged = {anchor: full_pass(), pair: full_pass()}
+        full = {"requirements": 40.0, "code": 20.0, "tests": 10, "docs": 20.0, "hygiene": 10.0}
+        self.assertEqual(
+            score.scores(entries, judged, PHYSICS_RUBRIC),
+            [(anchor, "scored", full), (pair, "scored", full)],
+        )
+        text = score.total(entries, judged, PHYSICS_RUBRIC, anchor)
+        self.assertIn(f"Delta against anchor {anchor}", text)
+        self.assertIn("+0.0", text)
 
 
 if __name__ == "__main__":

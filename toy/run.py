@@ -472,7 +472,7 @@ def drive_and_record(pair, project):
     return 0
 
 
-def new(project_id):
+def new(project_id=None):
     project = settings(project_id)
     ensure_idle(None, project)
     active = active_run_sessions(project)
@@ -486,7 +486,7 @@ def new(project_id):
     return drive_and_record(create_pair(number, project), project)
 
 
-def resume(number, project_id):
+def resume(number, project_id=None):
     config = settings(project_id)
     pair = config["runs"] / pair_name(number, config)
     if not pair.is_dir():
@@ -497,7 +497,7 @@ def resume(number, project_id):
     return drive_and_record(pair, config)
 
 
-def baseline(project_id):
+def baseline(project_id=None):
     config = settings(project_id)
     seed = config["seed"]
     number = next_baseline_number(seed, config)
@@ -530,7 +530,7 @@ def baseline(project_id):
     return 0
 
 
-def discard(number, project_id):
+def discard(number, project_id=None):
     config = settings(project_id)
     seed = config["seed"]
     pair = config["runs"] / pair_name(number, config)
@@ -545,7 +545,7 @@ def discard(number, project_id):
     print(f"Discarded {pair}; nothing was recorded, so the next `new` is run {number}.")
 
 
-def discard_baseline(project_id):
+def discard_baseline(project_id=None):
     config = settings(project_id)
     runs = config["runs"]
     registry = {config["id"]: config}

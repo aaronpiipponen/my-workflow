@@ -1,11 +1,18 @@
 """Test the boundary, child-wait and validation rules on synthetic session records."""
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import source
 import build
 import normalize
 
+REGISTRY = {
+    "raytracer": {"id": "raytracer", "prefix": "rt", "model": "opencode-go/deepseek-v4.1-flash#low"},
+    "physics": {"id": "physics", "prefix": "px", "model": "meta/muse-ember-1.1#low"},
+}
 MODEL = {"providerID": "opencode-go", "id": "deepseek-v4.1-flash", "variant": "low"}
 ZERO_INFO_TOKENS = {"input": 0, "output": 0, "reasoning": 0, "cache": {"read": 0, "write": 0}}
 ZERO_TOKENS = {"uncached_read": 0, "cached_read": 0, "uncached_write": 0, "cached_write": 0}
@@ -90,6 +97,59 @@ class AnalysisTest(unittest.TestCase):
         }
         faults = build.validate_dataset(dataset, run_data)
         self.assertTrue(any(fault.startswith("token-totals") for fault in faults), faults)
+
+
+    def test_baseline_run_loads_as_its_own_dataset(self):
+        """Assert a baseline archive loads with one baseline half and names toy, condition and model in quality details."""
+        run_id = "px-baseline-muse-ember-1.1-001"
+        with tempfile.TemporaryDirectory() as temporary:
+            raw = Path(temporary) / "raw"
+            baseline_folder = raw / run_id / "baseline"
+            baseline_folder.mkdir(parents=True)
+            run_data = {
+                "started": 1000,
+                "ended": 5000,
+                "sessions": [{
+                    "id": "ses_base", "parent": None, "role": "baseline", "title": "Baseline",
+                    "created": 1000, "ended": 5000,
+                    "tokens": {"uncached_read": 100, "cached_read": 5, "uncached_write": 10, "cached_write": 2},
+                    "cost": 0.00821,
+                }],
+                "events": [],
+            }
+            (baseline_folder / "run-data.json").write_text(json.dumps(run_data), encoding="utf-8")
+            export = {
+                "info": {
+                    "id": "ses_base", "parentID": None, "agent": "baseline", "title": "Baseline",
+                    "model": {"providerID": "meta", "id": "muse-ember-1.1", "variant": "low"},
+                    "tokens": {"input": 100, "output": 8, "reasoning": 2, "cache": {"read": 5, "write": 2}},
+                    "time": {"created": 1000, "idle": 5000},
+                },
+                "messages": [{"type": "assistant", "time": {"created": 1000, "completed": 2000}, "content": []}],
+            }
+            export_path = raw / "sessions" / "baseline" / "ses_base.json"
+            export_path.parent.mkdir(parents=True)
+            export_path.write_text(json.dumps(export), encoding="utf-8")
+            (raw / "sessions-index.json").write_text(json.dumps([
+                {"run": run_id, "half": "baseline", "id": "ses_base", "export": "sessions/baseline/ses_base.json"}
+            ]), encoding="utf-8")
+            original_raw = source.RAW
+            source.RAW = raw
+            try:
+                loaded = source.load_run(run_id, REGISTRY)
+                self.assertEqual(list(loaded["halves"]), ["baseline"])
+                self.assertEqual(loaded["toy"], "physics")
+                parts = {"requirements": 40.0, "code": 20.0, "tests": 10.0, "docs": 20.0, "hygiene": 10.0}
+                branch = f"{run_id}/main"
+                dataset = build.build_dataset(run_id, [(branch, "scored", parts)], REGISTRY)
+            finally:
+                source.RAW = original_raw
+            self.assertEqual(dataset["toy"], "physics")
+            details = dataset["quality"]["details"][branch]
+            self.assertEqual(details["toy"], "physics")
+            self.assertEqual(details["condition"], "baseline")
+            self.assertEqual(details["model"], "muse-ember-1.1")
+            self.assertEqual(details["total"], 100.0)
 
 
 if __name__ == "__main__":
