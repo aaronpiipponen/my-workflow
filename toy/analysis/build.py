@@ -5,30 +5,16 @@ command recomputes the named checks over the written datasets and the archived r
 """
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
+import source
 import analyze
 import normalize
 import score
-import source
+from settings import CATEGORIES, read_json, write_json
 
-CATEGORIES = ("uncached_read", "cached_read", "uncached_write", "cached_write")
 OUTPUT = source.RAW / "analysis"
-
-
-def read_json(path):
-    """Return the JSON value a file holds."""
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def write_json(path, value):
-    """Write a JSON value with sorted keys, two-space indent and a trailing newline."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def quality_for(run_id, rows):
@@ -94,7 +80,7 @@ def build_dataset(run_id, rows):
     export_files = 0
     if loaded["coverage"] == "exports":
         sources += ["toy/raw/sessions-index.json", "toy/raw/sessions"]
-        export_files = len(read_json(source.RAW / "sessions-index.json"))
+        export_files = sum(1 for entry in read_json(source.RAW / "sessions-index.json") if entry.get("run") == run_id)
     return {
         "schema_version": 1,
         "run": run_id,
@@ -172,9 +158,12 @@ def validate_dataset(dataset, run_data):
         if dataset_cost is None or abs(dataset_cost - expected_cost) > 0.000001 * len(sessions):
             faults.append(f"cost-totals: {half_name} dataset holds {dataset_cost} and run-data sums to {expected_cost}")
         if dataset.get("coverage") == "exports":
-            past = [session["id"] for session in sessions if session["created"] > archived.get("ended")]
-            if past:
-                faults.append(f"boundary: {half_name} holds sessions created after its boundary: {', '.join(sorted(past))}")
+            if archived.get("ended") is None:
+                faults.append(f"boundary: {half_name} archived run data holds no ended boundary")
+            else:
+                past = [session["id"] for session in sessions if session["created"] > archived.get("ended")]
+                if past:
+                    faults.append(f"boundary: {half_name} holds sessions created after its boundary: {', '.join(sorted(past))}")
     return faults
 
 
@@ -211,10 +200,11 @@ def validate():
     if not paths:
         return ["index-agreement: no datasets under toy/raw/analysis/"]
     datasets = [read_json(path) for path in paths]
+    runs = source.archived_runs()
     faults = []
     for dataset in datasets:
         run_id = dataset.get("run")
-        if run_id not in source.RUNS:
+        if run_id not in runs:
             faults.append(f"index-agreement: unknown run {run_id!r}")
             continue
         faults += validate_dataset(dataset, source.load_run_data(run_id))
@@ -227,7 +217,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Build or validate canonical run analysis datasets.")
     commands = parser.add_subparsers(dest="command", required=True)
     build_command = commands.add_parser("build")
-    build_command.add_argument("--run", choices=sorted(source.RUNS))
+    build_command.add_argument("--run", choices=sorted(source.archived_runs()))
     build_command.add_argument("--scores")
     build_command.add_argument("--judged")
     commands.add_parser("validate")
@@ -245,11 +235,11 @@ def main(argv=None):
     rows = None
     if args.scores:
         rows = score.scores(read_json(Path(args.scores)), read_json(Path(args.judged)))
-    run_ids = [args.run] if args.run else sorted(source.RUNS)
+    run_ids = [args.run] if args.run else sorted(source.archived_runs())
     datasets = [build_dataset(run_id, rows) for run_id in run_ids]
     for dataset in datasets:
-        write_json(OUTPUT / f"{dataset['run']}.json", dataset)
-    write_json(OUTPUT / "index.json", build_index())
+        write_json(OUTPUT / f"{dataset['run']}.json", dataset, sort_keys=True)
+    write_json(OUTPUT / "index.json", build_index(), sort_keys=True)
     return 0
 
 

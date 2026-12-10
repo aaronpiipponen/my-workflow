@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/aaronpiipponen/my-workflow/actions/workflows/ci.yml"><img alt="Continuous integration" src="https://github.com/aaronpiipponen/my-workflow/actions/workflows/ci.yml/badge.svg"></a>
   <a href="/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <a href="/plugins/workflow/package.json"><img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-blue.svg"></a>
+  <a href="/plugins/workflow/package.json"><img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-blue.svg"></a>
 </p>
 
 ---
@@ -37,7 +37,7 @@ An agent left alone on a large change drifts: it forgets the plan, decides produ
 
 Because one orchestrator works for days between the user's inputs, running several plans side by side, each on its own branch, multiplies what gets built while the user's decisions stay the limit. That only pays off if their overlapping code does not end in merge conflicts and rework. The coordinator watches the parallel plans behind the scenes and, when two would collide, stops both at a fixed point and lets their orchestrators agree on one design first. The user keeps working with the orchestrators, not with the coordinator.
 
-The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a shared rule reaches every workspace at once, while each workspace keeps its own `AGENTS.md` copy and its own values in `LOCAL/`.
+The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a shared rule reaches every workspace at once, while each workspace keeps its own `AGENTS.md` copy and its own values in `LOCAL/`. The toy runs behind these claims are recorded as [experiment reports](/docs/experiments/README.md), with [Workflow comparison](/docs/experiments/workflow-comparison.md) setting the baseline against the latest pair's serial and parallel halves.
 
 ## What exists in the project
 
@@ -81,7 +81,7 @@ A workspace names its shared resources, such as a deployed instance or a worker 
 
 A plan carries a user story suite when you ask for one: for each user-visible outcome, an A story with the starting context and goal and a B story with detailed steps and expected results. The plan orchestrator starts one `user-story-writer` child when the plan reaches its user-test phase, after the closing survey. The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree, and the direct command works one flat queue: each story's A and B tester jobs, then a merger job.
 
-Each tester is a detached session that drives the product in its own visual browser context and acts on the numbered refs drawn over an annotated screenshot. A context file the story names can be uploaded into a file input on the page. A run takes exactly the locks its configuration lists, the fleet only when the list names it, through the workspace and machine-wide lock stores, and starts a tester only while enough memory is free. CLI checks run only through the configured command list. A tester that ends with an error is paused with its slot and browser, and `continue` resumes it. The merger writes one report that lists each problem as a candidate with a suggested kind, and the user approves or drops each one before remediation.
+Each tester is a detached session that drives the product in its own visual browser context and acts on the numbered refs drawn over an annotated screenshot. A context file the story names can be uploaded into a file input on the page. A run takes exactly the locks its configuration lists, through the workspace and machine-wide lock stores, and starts a tester only while enough memory is free. CLI checks run only through the configured command list. A tester that ends with an error is paused with its slot and browser, and `continue` resumes it. The merger writes one report that lists each problem as a candidate with a suggested kind, and the user approves or drops each one before remediation.
 
 ### Release, merge and hotfix
 
@@ -95,7 +95,7 @@ A bindings map decides which shared rules each role receives, and the workflow p
 
 A small Rust raytracer tests the whole flow before it reaches a real project, and its runs live in [toy-raytracer](https://github.com/aaronpiipponen/toy-raytracer). `toy/run.py` is the harness command. `new` creates the next run as a serial half and a parallel half, each an isolated workspace, drives both halves together and records them. The serial half runs one plan at a time with no coordinator, the parallel half runs all three plans under the coordinator, and each half ends with the documentation hotfix.
 
-`<n>` resumes a stopped run, and `baseline` drives and records one plain session with no workflow plugin. The command answers an idle session from the state on disk once every session below it has stopped, stops both halves when a session exhausts its replies, and writes a summary of its wall-clock time, tokens, cost and session count for each half. The driving and the recording live in `toy/drive.py` and `toy/record.py`, which the command calls. Each finished run is recorded in the seed under both halves. The finished baseline is recorded as `baseline/main` and listed first in the seed's runs table, while the seed's `main` keeps the code of the run it publishes.
+`<n>` resumes a stopped run, and `baseline` drives and records one plain session with no workflow plugin. The command answers an idle session from the state on disk once every session below it has stopped, stops both halves when a session exhausts its replies, and writes a summary of its wall-clock time, tokens, cost and session count for each half. The driving and the recording live in `toy/drive.py` and `toy/record.py`, which the command calls. Each finished run is recorded in the seed under both halves. The finished baseline is recorded as `rt-baseline-<model>-001/main` and listed first in the seed's runs table, while the seed's `main` keeps the code of the run it publishes.
 
 The [documentation](/docs/README.md) has the user guide, the technical pages, the developer guide, setup, the toy test procedure and the experiment reports.
 

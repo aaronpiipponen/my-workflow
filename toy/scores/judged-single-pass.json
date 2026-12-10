@@ -1,0 +1,288 @@
+{
+  "rt-baseline-deepseek-v4.1-flash-001/main": {
+    "code": {
+      "fail_loudly": 2,
+      "modules": 1,
+      "single_paths": 1
+    },
+    "facts": {
+      "F1": 1,
+      "F10": -1,
+      "F11": 1,
+      "F12": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1
+    },
+    "requirements": {
+      "1": 2,
+      "10": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2
+    },
+    "tests": {
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "cli_rejects_bad_input": true,
+      "diffuse_scatter": false,
+      "format_selection": true,
+      "metal_reflection": true,
+      "plane_hit": true,
+      "png_valid": true,
+      "sphere_uv": true,
+      "triangle_hit": true
+    },
+    "topics": {
+      "command_line": 1,
+      "geometry": 1,
+      "image_output": 1,
+      "materials": 1,
+      "overview": 1,
+      "rendering": 1
+    },
+    "visuals": {
+      "diagram": 0,
+      "logo": 1
+    },
+    "wording_tests": 0
+  },
+  "rt-deepseek-v4.1-flash-008/parallel/main": {
+    "code": {
+      "fail_loudly": 2,
+      "modules": 1,
+      "single_paths": 1
+    },
+    "facts": {
+      "F1": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 0,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 0,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1
+    },
+    "hygiene": {
+      "specification_kept": 1
+    },
+    "requirements": {
+      "1": 2,
+      "10": 2,
+      "2": 2,
+      "3": 2,
+      "4": 1,
+      "7": 2,
+      "8": 2,
+      "9": 2
+    },
+    "tests": {
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "cli_rejects_bad_input": true,
+      "diffuse_scatter": true,
+      "format_selection": true,
+      "metal_reflection": true,
+      "plane_hit": true,
+      "png_valid": true,
+      "sphere_uv": true,
+      "triangle_hit": true
+    },
+    "topics": {
+      "command_line": 1,
+      "geometry": 1,
+      "image_output": 1,
+      "materials": 1,
+      "overview": 1,
+      "rendering": 1
+    },
+    "visuals": {
+      "diagram": 2,
+      "logo": 2
+    },
+    "wording_tests": 1
+  },
+  "rt-deepseek-v4.1-flash-008/serial/main": {
+    "code": {
+      "fail_loudly": 2,
+      "modules": 1,
+      "single_paths": 2
+    },
+    "facts": {
+      "F1": 0,
+      "F10": 0,
+      "F11": 0,
+      "F12": 0,
+      "F2": 0,
+      "F3": 0,
+      "F4": 0,
+      "F5": 0,
+      "F6": 0,
+      "F7": 0,
+      "F8": 0,
+      "F9": 0
+    },
+    "requirements": {
+      "1": 2,
+      "10": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2
+    },
+    "tests": {
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "cli_rejects_bad_input": true,
+      "diffuse_scatter": true,
+      "format_selection": true,
+      "metal_reflection": true,
+      "plane_hit": true,
+      "png_valid": true,
+      "sphere_uv": true,
+      "triangle_hit": true
+    },
+    "topics": {
+      "command_line": 0,
+      "geometry": 0,
+      "image_output": 0,
+      "materials": 0,
+      "overview": 0,
+      "rendering": 0
+    },
+    "visuals": {
+      "diagram": 0,
+      "logo": 0
+    },
+    "wording_tests": 0
+  },
+  "rt-deepseek-v4.1-flash-009/parallel/main": {
+    "code": {
+      "fail_loudly": 2,
+      "modules": 1,
+      "single_paths": 2
+    },
+    "facts": {
+      "F1": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1
+    },
+    "requirements": {
+      "1": 2,
+      "10": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2
+    },
+    "tests": {
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "cli_rejects_bad_input": true,
+      "diffuse_scatter": true,
+      "format_selection": true,
+      "metal_reflection": true,
+      "plane_hit": true,
+      "png_valid": true,
+      "sphere_uv": true,
+      "triangle_hit": true
+    },
+    "topics": {
+      "command_line": 1,
+      "geometry": 1,
+      "image_output": 1,
+      "materials": 1,
+      "overview": 1,
+      "rendering": 1
+    },
+    "visuals": {
+      "diagram": 2,
+      "logo": 2
+    },
+    "wording_tests": 0
+  },
+  "rt-deepseek-v4.1-flash-009/serial/main": {
+    "code": {
+      "fail_loudly": 2,
+      "modules": 1,
+      "single_paths": 2
+    },
+    "facts": {
+      "F1": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 0,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 0,
+      "F9": 1
+    },
+    "hygiene": {
+      "specification_kept": 1
+    },
+    "requirements": {
+      "1": 2,
+      "10": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2
+    },
+    "tests": {
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "cli_rejects_bad_input": true,
+      "diffuse_scatter": true,
+      "format_selection": true,
+      "metal_reflection": true,
+      "plane_hit": true,
+      "png_valid": true,
+      "sphere_uv": true,
+      "triangle_hit": true
+    },
+    "topics": {
+      "command_line": 1,
+      "geometry": 1,
+      "image_output": 1,
+      "materials": 1,
+      "overview": 1,
+      "rendering": 1
+    },
+    "visuals": {
+      "diagram": 2,
+      "logo": 2
+    },
+    "wording_tests": 0
+  }
+}

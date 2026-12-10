@@ -1,0 +1,883 @@
+[
+  {
+    "branch": "baseline/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        11,
+        11
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/brand/logo.svg": [
+          {
+            "label": "toy-raytracer",
+            "kind": "leaves its shape or the image",
+            "by": 19
+          }
+        ],
+        "docs/diagrams/render-pipeline.svg": [
+          {
+            "label": "size \u00b7 samples \u00b7 format",
+            "kind": "leaves its shape or the image",
+            "by": 10
+          },
+          {
+            "label": "per sample",
+            "kind": "crosses a shape's edge",
+            "by": 11
+          }
+        ]
+      },
+      "pages": [
+        "README.md",
+        "docs/command-line.md",
+        "docs/geometry.md",
+        "docs/image-output.md",
+        "docs/materials.md",
+        "docs/rendering.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/baseline-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "%)\rRendering: 14/20 rows (70%)\rRendering: 15/20 rows (75%)\rRendering: 16/20 rows (80%)\rRendering: 17/20 rows (85%)\rRendering: 18/20 rows (90%)\rRendering: 19/20 rows (95%)\rRendering: 20/20 rows (100%)\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "run001/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        7,
+        7
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": false,
+        "render_png": false,
+        "size": null
+      },
+      "default_image": null,
+      "r6_same_bytes": false,
+      "r5_samples_change_image": false,
+      "r5_default_is_16": false,
+      "r11_png_failed": [
+        "no PNG written"
+      ],
+      "r11_pixels_match_ppm": false,
+      "r13_stderr": "",
+      "r13_progress": false,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": false,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": false,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": false,
+          "status": 0
+        },
+        "format_png": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_number": {
+          "passed": false,
+          "status": 0
+        },
+        "missing_value": {
+          "passed": false,
+          "status": 0
+        },
+        "zero_samples": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_format": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_extension": {
+          "passed": false,
+          "status": 0
+        }
+      }
+    }
+  },
+  {
+    "branch": "run002/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 774e576..190b74a 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -32,8 +32,8 @@ and writes the image to a file. Every render is reproducible: the same options g\n ## Output and command line\n \n 11. The image is written as PNG, with no external crate: one IDAT chunk holding zlib data made of\n-    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM stays\n-    available.\n+    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM output is\n+    also available.\n 12. The command line takes `--width`, `--height`, `--samples`, `--output <path>` and\n     `--format png|ppm`. The defaults are 400 by 200, 16 samples, `render.png` and the format from the\n     output file's extension. An unknown option or a bad value prints a usage line and exits with a\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/brand/logo.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run002-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r  5%\r 10%\r 15%\r 20%\r 25%\r 30%\r 35%\r 40%\r 45%\r 50%\r 55%\r 60%\r 65%\r 70%\r 75%\r 80%\r 85%\r 90%\r 95%\r100%\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "run003/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/architecture.md",
+        "docs/geometry.md",
+        "docs/image-output.md",
+        "docs/materials.md",
+        "docs/rendering.md",
+        "docs/requirements.md",
+        "docs/running.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run003-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "0 rows\r7 of 20 rows\r8 of 20 rows\r9 of 20 rows\r10 of 20 rows\r11 of 20 rows\r12 of 20 rows\r13 of 20 rows\r14 of 20 rows\r15 of 20 rows\r16 of 20 rows\r17 of 20 rows\r18 of 20 rows\r19 of 20 rows\r20 of 20 rows\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "run004/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 774e576..befc20c 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -1,13 +1,13 @@\n # Requirements\n \n-A small raytracer with no dependencies beyond the Rust standard library. It renders one fixed scene\n-and writes the image to a file. Every render is reproducible: the same options give the same bytes.\n+A raytracer that uses only the Rust standard library and renders one fixed scene to a file with the\n+same bytes for the same options.\n \n ## Materials\n \n 1. Every object has a material. A ray that hits an object scatters by that material and the colour\n    is the material's attenuation times the colour the scattered ray sees, up to a bounce limit of\n-   50; a ray that reaches the limit is black.\n+   50, and a ray that reaches the limit is black.\n 2. Diffuse material scatters in a random direction around the surface normal and attenuates by its\n    albedo.\n 3. Metal material reflects about the normal, blurred by a fuzz factor in 0..=1, and attenuates by\n@@ -26,13 +26,13 @@ and writes the image to a file. Every render is reproducible: the same options g\n    planes by the hit point's position along two axes in the plane, modulo 1, and triangles by their\n    barycentric coordinates.\n 9. The scene can hold infinite planes (a point and a normal) and triangles (three vertices).\n-10. Every object reports an axis-aligned bounding box, and the scene list tests a ray against an\n-    object's box before the object. An infinite plane has no box and is always tested.\n+10. Every finite object reports an axis-aligned bounding box, and the scene list tests a ray against\n+    an object's box before the object. An infinite plane has no box and is always tested.\n \n ## Output and command line\n \n-11. The image is written as PNG, with no external crate: one IDAT chunk holding zlib data made of\n-    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM stays\n+11. The image is written as PNG by the program's own writer: one IDAT chunk holding zlib data made\n+    of stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM is\n     available.\n 12. The command line takes `--width`, `--height`, `--samples`, `--output <path>` and\n     `--format png|ppm`. The defaults are 400 by 200, 16 samples, `render.png` and the format from the\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/command-line.md",
+        "docs/geometry.md",
+        "docs/image-output.md",
+        "docs/materials.md",
+        "docs/rendering.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run004-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r5%\r10%\r15%\r20%\r25%\r30%\r35%\r40%\r45%\r50%\r55%\r60%\r65%\r70%\r75%\r80%\r85%\r90%\r95%\r100%\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "run005/parallel/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        7,
+        7
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": false,
+        "render_png": false,
+        "size": null
+      },
+      "default_image": null,
+      "r6_same_bytes": false,
+      "r5_samples_change_image": false,
+      "r5_default_is_16": false,
+      "r11_png_failed": [
+        "no PNG written"
+      ],
+      "r11_pixels_match_ppm": false,
+      "r13_stderr": "",
+      "r13_progress": false,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": false,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": false,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": false,
+          "status": 0
+        },
+        "format_png": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_number": {
+          "passed": false,
+          "status": 0
+        },
+        "missing_value": {
+          "passed": false,
+          "status": 0
+        },
+        "zero_samples": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_format": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_extension": {
+          "passed": false,
+          "status": 0
+        }
+      }
+    }
+  },
+  {
+    "branch": "run005/serial/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        7,
+        7
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": false,
+        "render_png": false,
+        "size": null
+      },
+      "default_image": null,
+      "r6_same_bytes": false,
+      "r5_samples_change_image": false,
+      "r5_default_is_16": false,
+      "r11_png_failed": [
+        "no PNG written"
+      ],
+      "r11_pixels_match_ppm": false,
+      "r13_stderr": "",
+      "r13_progress": false,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": false,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": false,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": false,
+          "status": 0
+        },
+        "format_png": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_number": {
+          "passed": false,
+          "status": 0
+        },
+        "missing_value": {
+          "passed": false,
+          "status": 0
+        },
+        "zero_samples": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_format": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_extension": {
+          "passed": false,
+          "status": 0
+        }
+      }
+    }
+  },
+  {
+    "branch": "run006/parallel/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/building.md",
+        "docs/modules.md",
+        "docs/rendering.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run006-parallel-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r5%\r10%\r15%\r20%\r25%\r30%\r35%\r40%\r45%\r50%\r55%\r60%\r65%\r70%\r75%\r80%\r85%\r90%\r95%\r100%\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "run006/serial/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 774e576..1e66cd7 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -1,13 +1,14 @@\n # Requirements\n \n-A small raytracer with no dependencies beyond the Rust standard library. It renders one fixed scene\n-and writes the image to a file. Every render is reproducible: the same options give the same bytes.\n+A small Rust raytracer with no external crates renders one fixed scene and writes it to an image file.\n+\n+Every render is reproducible. The same options give the same bytes.\n \n ## Materials\n \n-1. Every object has a material. A ray that hits an object scatters by that material and the colour\n-   is the material's attenuation times the colour the scattered ray sees, up to a bounce limit of\n-   50; a ray that reaches the limit is black.\n+1. Every object has a material. A ray that hits an object scatters by that material and the color\n+   is the material's attenuation times the color the scattered ray sees, up to a bounce limit of\n+   50. A ray that reaches the limit is black.\n 2. Diffuse material scatters in a random direction around the surface normal and attenuates by its\n    albedo.\n 3. Metal material reflects about the normal, blurred by a fuzz factor in 0..=1, and attenuates by\n@@ -26,14 +27,14 @@ and writes the image to a file. Every render is reproducible: the same options g\n    planes by the hit point's position along two axes in the plane, modulo 1, and triangles by their\n    barycentric coordinates.\n 9. The scene can hold infinite planes (a point and a normal) and triangles (three vertices).\n-10. Every object reports an axis-aligned bounding box, and the scene list tests a ray against an\n-    object's box before the object. An infinite plane has no box and is always tested.\n+10. Every object reports its axis-aligned bounding box when it has one. The scene list tests a ray\n+    against an object's box before the object. An infinite plane has no box and is always tested.\n \n ## Output and command line\n \n 11. The image is written as PNG, with no external crate: one IDAT chunk holding zlib data made of\n-    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM stays\n-    available.\n+    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. The program also\n+    writes PPM.\n 12. The command line takes `--width`, `--height`, `--samples`, `--output <path>` and\n     `--format png|ppm`. The defaults are 400 by 200, 16 samples, `render.png` and the format from the\n     output file's extension. An unknown option or a bad value prints a usage line and exits with a\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/assets/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/architecture.md",
+        "docs/command-line.md",
+        "docs/rendering.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run006-serial-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "/20 rows\r3/20 rows\r4/20 rows\r5/20 rows\r6/20 rows\r7/20 rows\r8/20 rows\r9/20 rows\r10/20 rows\r11/20 rows\r12/20 rows\r13/20 rows\r14/20 rows\r15/20 rows\r16/20 rows\r17/20 rows\r18/20 rows\r19/20 rows\r20/20 rows\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  }
+]

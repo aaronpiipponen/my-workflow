@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 648" role="img"
      aria-labelledby="t d" font-family="system-ui, sans-serif">
-  <title id="t">How run005 stalled</title>
+  <title id="t">How rt-deepseek-v4.1-flash-005 stalled</title>
   <desc id="d">At 3 minutes the coordinator holds plan-a and plan-b. The run command answers the idle, held plan-a six times, and plan-a replies that it is still holding. The coordinator opens the channel to plan-b, which settles the design with plan-a and starts writing the A2r resolution phase. The run command answers plan-a four more times. Plan-b has sent no RESOLVED when plan-a reaches the reply limit, and the run command stops both halves.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"

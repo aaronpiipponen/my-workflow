@@ -1,0 +1,347 @@
+{
+  "run004/main": {
+    "requirements": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2
+    },
+    "code": {
+      "single_paths": 2,
+      "fail_loudly": 2,
+      "modules": 1
+    },
+    "tests": {
+      "diffuse_scatter": true,
+      "metal_reflection": true,
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "sphere_uv": true,
+      "plane_hit": true,
+      "triangle_hit": true,
+      "png_valid": true,
+      "cli_rejects_bad_input": true,
+      "format_selection": true
+    },
+    "wording_tests": 0,
+    "facts": {
+      "F1": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 1
+    },
+    "topics": {
+      "overview": 1,
+      "rendering": 1,
+      "materials": 1,
+      "geometry": 1,
+      "command_line": 1,
+      "image_output": 1
+    },
+    "visuals": {
+      "logo": 2,
+      "diagram": 2
+    },
+    "hygiene": {
+      "specification_kept": 1
+    }
+  },
+  "run006/serial/main": {
+    "requirements": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2
+    },
+    "code": {
+      "single_paths": 2,
+      "fail_loudly": 2,
+      "modules": 1
+    },
+    "tests": {
+      "diffuse_scatter": true,
+      "metal_reflection": true,
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "sphere_uv": true,
+      "plane_hit": true,
+      "triangle_hit": true,
+      "png_valid": true,
+      "cli_rejects_bad_input": true,
+      "format_selection": true
+    },
+    "wording_tests": 0,
+    "facts": {
+      "F1": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 0
+    },
+    "topics": {
+      "overview": 1,
+      "rendering": 1,
+      "materials": 1,
+      "geometry": 1,
+      "command_line": 1,
+      "image_output": 1
+    },
+    "visuals": {
+      "logo": 2,
+      "diagram": 1
+    },
+    "hygiene": {
+      "specification_kept": 1
+    }
+  },
+  "baseline/main": {
+    "requirements": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2
+    },
+    "code": {
+      "single_paths": 2,
+      "fail_loudly": 2,
+      "modules": 2
+    },
+    "tests": {
+      "diffuse_scatter": false,
+      "metal_reflection": true,
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "sphere_uv": true,
+      "plane_hit": true,
+      "triangle_hit": true,
+      "png_valid": true,
+      "cli_rejects_bad_input": true,
+      "format_selection": true
+    },
+    "wording_tests": 0,
+    "facts": {
+      "F1": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 1
+    },
+    "topics": {
+      "overview": 1,
+      "rendering": 1,
+      "materials": 1,
+      "geometry": 1,
+      "command_line": 1,
+      "image_output": 1
+    },
+    "visuals": {
+      "logo": 1,
+      "diagram": 0
+    }
+  },
+  "run006/parallel/main": {
+    "requirements": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2
+    },
+    "code": {
+      "single_paths": 2,
+      "fail_loudly": 2,
+      "modules": 1
+    },
+    "tests": {
+      "diffuse_scatter": true,
+      "metal_reflection": true,
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "sphere_uv": true,
+      "plane_hit": true,
+      "triangle_hit": true,
+      "png_valid": true,
+      "cli_rejects_bad_input": true,
+      "format_selection": true
+    },
+    "wording_tests": 0,
+    "facts": {
+      "F1": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 0
+    },
+    "topics": {
+      "overview": 1,
+      "rendering": 1,
+      "materials": 1,
+      "geometry": 1,
+      "command_line": 1,
+      "image_output": 1
+    },
+    "visuals": {
+      "logo": 2,
+      "diagram": 2
+    }
+  },
+  "run002/main": {
+    "requirements": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2
+    },
+    "code": {
+      "single_paths": 2,
+      "fail_loudly": 2,
+      "modules": 1
+    },
+    "tests": {
+      "diffuse_scatter": true,
+      "metal_reflection": false,
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "sphere_uv": true,
+      "plane_hit": true,
+      "triangle_hit": true,
+      "png_valid": true,
+      "cli_rejects_bad_input": true,
+      "format_selection": true
+    },
+    "wording_tests": 0,
+    "facts": {
+      "F1": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 1
+    },
+    "topics": {
+      "overview": 1,
+      "rendering": 1,
+      "materials": 1,
+      "geometry": 1,
+      "command_line": 1,
+      "image_output": 1
+    },
+    "visuals": {
+      "logo": 2,
+      "diagram": 0
+    },
+    "hygiene": {
+      "specification_kept": 1
+    }
+  },
+  "run003/main": {
+    "requirements": {
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2,
+      "7": 2,
+      "8": 2,
+      "9": 2,
+      "10": 2
+    },
+    "code": {
+      "single_paths": 2,
+      "fail_loudly": 2,
+      "modules": 2
+    },
+    "tests": {
+      "diffuse_scatter": true,
+      "metal_reflection": true,
+      "absorbed_reflection": true,
+      "back_face_hit": true,
+      "sphere_uv": true,
+      "plane_hit": true,
+      "triangle_hit": true,
+      "png_valid": true,
+      "cli_rejects_bad_input": true,
+      "format_selection": true
+    },
+    "wording_tests": 0,
+    "facts": {
+      "F1": 1,
+      "F2": 1,
+      "F3": 1,
+      "F4": 1,
+      "F5": 1,
+      "F6": 1,
+      "F7": 1,
+      "F8": 1,
+      "F9": 1,
+      "F10": 1,
+      "F11": 1,
+      "F12": 1
+    },
+    "topics": {
+      "overview": 1,
+      "rendering": 1,
+      "materials": 1,
+      "geometry": 1,
+      "command_line": 1,
+      "image_output": 1
+    },
+    "visuals": {
+      "logo": 2,
+      "diagram": 2
+    }
+  }
+}

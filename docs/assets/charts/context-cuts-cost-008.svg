@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 188" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Cost of rt-deepseek-v4.1-flash-008 by half</title>
+  <desc id="d">Cost at off-peak rates for rt-deepseek-v4.1-flash-008: serial half 1.713577 dollars and parallel half 2.318548 dollars.</desc>
+  <rect width="960" height="188" rx="12" fill="#232434"/>
+  <line x1="149.2" y1="24" x2="149.2" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="149.2" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$0.00</text>
+  <line x1="291.4" y1="24" x2="291.4" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="291.4" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$0.50</text>
+  <line x1="433.5" y1="24" x2="433.5" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="433.5" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$1.00</text>
+  <line x1="575.7" y1="24" x2="575.7" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="575.7" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$1.50</text>
+  <line x1="717.8" y1="24" x2="717.8" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="717.8" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$2.00</text>
+  <line x1="860.0" y1="24" x2="860.0" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="860.0" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$2.50</text>
+  <text x="504.6" y="162.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Cost at off-peak rates</text>
+  <text x="133.2" y="49.0" font-size="14" fill="#ececf2" text-anchor="end">Serial half</text>
+  <rect x="149.2" y="32" width="487.2" height="24" fill="#a98ae0"/>
+  <text x="646.4" y="49.0" font-size="14" fill="#ececf2" text-anchor="start">$1.713577</text>
+  <text x="133.2" y="89.0" font-size="14" fill="#ececf2" text-anchor="end">Parallel half</text>
+  <rect x="149.2" y="72" width="659.2" height="24" fill="#a98ae0"/>
+  <text x="818.4" y="89.0" font-size="14" fill="#ececf2" text-anchor="start">$2.318548</text>
+</svg>

@@ -1,6 +1,6 @@
 # User tests
 
-A plan's user-test phase runs its user story suite after the closing survey, through the user-test queue, which starts tester sessions in isolated browser contexts or runs configured CLI commands and merges their reports.
+A plan's user-test phase runs its user stories after the closing survey through the user-test queue, which starts testers in browser contexts or on CLI commands and merges their reports.
 
 ## The story suite
 
@@ -22,7 +22,9 @@ The user approves or drops each reported problem and confirms its kind. Every ap
 
 ## Starting a run
 
-The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast. A run starts only from the user's `/user-test` command, and no agent starts a tester or a merger.
+The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast.
+
+A run starts only from the user's `/user-test` command, and no agent starts a tester or a merger.
 
 | Argument | Effect |
 |---|---|
@@ -53,7 +55,7 @@ The command reads `AGENT-INSTRUCTIONS/LOCAL/user-test.json`:
 | `cli` | The exact commands a tester may run with `tester_cli`, default `[]` |
 | `cli_timeout_ms` | How long one CLI command may run, in milliseconds above 0, default 120000 |
 
-The run takes exactly the names `locks` lists and adds nothing, and a browser run lists `fleet` itself. Every name must be in `resources` in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` or in the coordinator's machine-wide lock config. [Shared resources](/docs/technical/coordination.md#shared-resources) describes the lock model.
+The run takes exactly the names `locks` lists and adds nothing. Each name must appear in `resources` in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` or in the coordinator's machine-wide lock config. [Shared resources](/docs/technical/coordination.md#shared-resources) describes the lock model.
 
 A run with no `base_url` starts no Chromium.
 
@@ -88,7 +90,9 @@ A run's first browser call starts one headless Chromium, and each tester session
 
 ![A user test run that uses the browser starts one Chromium. Each tester session opens its own isolated context in it, and the context returns element refs and an annotated screenshot to its tester. The coordinator closes a done tester's context and the run's Chromium, while a paused run holds its browsers, and the memory floor refuses a tester start below the configured floor.](/docs/assets/diagrams/browser-fleet.svg)
 
-A context opens empty, with no stored page state, and loads `base_url`. Navigation is confined to that origin. Another origin is refused, and a cross-origin document request is blocked. The coordinator closes every context and the Chromium. No tester closes its own. When the run has no `base_url`, the browser tools refuse and the tester uses `tester_cli`.
+A context opens empty, with no stored page state, and loads `base_url`. Navigation is confined to that origin. Another origin is refused, and a cross-origin document request is blocked.
+
+The coordinator closes every context and the Chromium, and no tester closes its own. When the run has no `base_url`, the browser tools refuse and the tester uses `tester_cli`.
 
 A tester works with these tools:
 
@@ -119,7 +123,9 @@ The tester sees the page only through these tool results. [The browser plugin](/
 
 ### CLI checks
 
-`tester_cli` runs one exact command from `cli` in the plan's worktree. A command outside the list is refused and names the configuration. The result carries the exit code, standard output and standard error. A non-zero exit is the command's result, not a tool failure. A command that runs past `cli_timeout_ms` returns the timeout message, and each output is cut at 10,000 characters with a truncation note. The tool starts no browser.
+`tester_cli` runs one exact command from `cli` in the plan's worktree. A command outside the list is refused and names the configuration. The tool starts no browser.
+
+The result carries the exit code, standard output and standard error. A non-zero exit is the command's result, not a tool failure. A command that runs past `cli_timeout_ms` returns the timeout message, and each output is cut at 10,000 characters with a truncation note.
 
 ## Rounds and recovery
 
@@ -151,4 +157,6 @@ The browser plugin subscribes to no round event. The coordinator owns every clos
 
 The merged report holds a coverage table over every story and its A and B versions, and a list of the problems. Each problem names its story and version, the steps, the expected result, the actual result, and a kind of `ui-interactive` or `non-interactive`. The merger marks every problem `candidate` and suggests the kind, and decides nothing.
 
-The user marks each problem as real or drops it and confirms its kind. The orchestrator adds a remediation phase for a real non-interactive problem, and the user works a real UI-interactive problem in a shadow session. The orchestrator starts no shadow. The user-test phase is marked done when the report is approved and its remediation phases are done.
+The user marks each problem as real or drops it and confirms its kind. The orchestrator adds a remediation phase for a real non-interactive problem. The user works a real UI-interactive problem in a shadow session, and the orchestrator starts no shadow.
+
+The user-test phase is marked done when the report is approved and its remediation phases are done.

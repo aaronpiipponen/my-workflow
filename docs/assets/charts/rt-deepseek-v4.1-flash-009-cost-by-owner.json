@@ -1,0 +1,39 @@
+{
+ "type": "bars",
+ "title": "rt-deepseek-v4.1-flash-009 cost by owner",
+ "desc": "rt-deepseek-v4.1-flash-009's cost split by the top-level session each session works under: the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with its subagents.",
+ "series": [
+  "Plans",
+  "Coordinator",
+  "Releases",
+  "Hotfix"
+ ],
+ "axis": {
+  "label": "Cost at off-peak rates",
+  "max": 1.5,
+  "step": 0.5,
+  "prefix": "$",
+  "decimals": 2,
+  "tick_decimals": 2
+ },
+ "rows": [
+  {
+   "label": "rt-deepseek-v4.1-flash-009 serial",
+   "values": [
+    0.9189,
+    0.0,
+    0.0773,
+    0.2641
+   ]
+  },
+  {
+   "label": "rt-deepseek-v4.1-flash-009 parallel",
+   "values": [
+    0.9226,
+    0.0712,
+    0.0777,
+    0.2012
+   ]
+  }
+ ]
+}

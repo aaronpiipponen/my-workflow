@@ -1,106 +1,152 @@
 # Workflow comparison
 
-The baseline finished fastest and cheapest, and run006's parallel half finished 42 minutes 59 seconds sooner than its serial half, cost $0.6312 more and scored higher.
+One plain session and the two halves of rt-deepseek-v4.1-flash-009 built the same toy product, with the parallel half finishing in half the serial time at nearly the same cost.
 
-**Evidence status:** Comparative, one baseline and one run pair. All three ran DeepSeek V4.1 Flash on the `low` variant on 6 December 2026, off-peak.
+**Evidence status:** Observational, one baseline and one run pair with no controlled repetition. All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the pair rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
 
-**The short version:**
+Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. The baseline comparison crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
 
-- One plain session built the whole toy product in 23 minutes for $0.10.
-- The workflow took 1.7 to 2.4 hours and $1.38 to $2.01 for a product of about the same quality.
-- Running the three plans at once under the coordinator saved 43 minutes against running them one after another. It cost 63 cents more, nearly all of it in the plans' own work, which included four extra resolution phases.
-- The toy is far too small to show what the workflow is for, so these numbers say that the workflow works, not that it pays off.
-
-The baseline is one plain session with no workflow plugin. The two workflow halves are run006's serial and parallel halves, built from the same seed. Each run's figures are in [Toy runs](/docs/experiments/toy-runs.md#all-runs), the method and the run narrative in [Workflow end to end](/docs/experiments/workflow-end-to-end.md), and the quality rubric in [Product quality](/docs/experiments/product-quality.md).
+[Toy runs](/docs/experiments/toy-runs.md) lists every recorded run, and [Workflow end to end](/docs/experiments/workflow-end-to-end.md) narrates the pair.
 
 ## Results
 
-| Measure | Baseline | run006 serial | run006 parallel |
+| Measure | Baseline rt-baseline-deepseek-v4.1-flash-001 | rt-deepseek-v4.1-flash-009 serial | rt-deepseek-v4.1-flash-009 parallel |
 |:---|:---|:---|:---|
-| Sessions | 1 | 66 | 83 |
-| Wall clock | 0h 23m 28s | 2h 24m 11s | 1h 41m 12s |
-| Uncached read | 164605 | 3839198 | 5606412 |
-| Cached read | 7902464 | 58119296 | 89071360 |
-| Uncached write | 79387 | 1049001 | 1504312 |
+| Sessions | 1 | 57 | 61 |
+| Wall clock | 0h 23m 28s | 2h 34m 37s | 1h 16m 38s |
+| Uncached read | 164605 | 3527475 | 3399362 |
+| Cached read | 7902464 | 51712640 | 57353344 |
+| Uncached write | 79387 | 959976 | 984634 |
 | Cached write | 0 | 0 | 0 |
-| Cost | $0.0960 | $1.3796 | $2.0108 |
-| Quality /100 | 92.0 | 92.7 | 95.3 |
-| Tests on `main` | 27 | 23 | 21 |
-| Phases closed as `done` | None, no plan status table | 11 | 15 |
-| Documentation | Root README and documentation pages | Root README and documentation pages | Root README and documentation pages |
+| Cost | $0.0960 | $1.2602 | $1.2727 |
+| Quality /100 | 91.0 | 94.3 | 96.0 |
+| Tests on `main` | 27 | 23 | 24 |
+| Phases closed as done | None, no plan status table | 14 | 14 |
 
-These figures are the reference for a follow-up with the same seed and model.
+Three differences stand out:
+
+- The parallel half finished 78 minutes sooner than the serial half and cost $0.0125 more, about 1% more at off-peak rates.
+- The workflow halves cost about 13 times the baseline cost.
+- Their wall clocks were 6.6 times and 3.3 times the baseline wall clock in the serial and parallel halves.
+
+No coordinator hold was armed in the parallel half. The timeline section states the investigation outcome and the merge reconciliation that replaced holds.
 
 ## Where the time goes
 
-The timeline shows both halves of run006 on one clock. In the serial half each plan waits for the one before it and its release. In the parallel half all three plans start at once, and the coordinator holds plan-a twice while it settles an overlap with plan-b and then with plan-c.
+The timeline shows both halves of rt-deepseek-v4.1-flash-009 on one clock in minutes from the start of the pair. Serial plans run one after another and each release follows its plan. Parallel plans start together. No hold span appears in either half because no hold was armed in either half.
 
-![Two groups of lanes, serial above and parallel below, on a clock from 0 to 150 minutes. In the serial half the plans run one after another, each followed by a short release, and the hotfix ends at about 144 minutes. In the parallel half the three plans start together, dashed outlines mark plan-a's two holds and the partner holds of plan-b and plan-c, the releases follow in the order plan-c, plan-b, plan-a, and the hotfix ends at about 101 minutes.](/docs/assets/charts/run006-timeline.svg)
+![Two groups of lanes, serial above and parallel below, in minutes from the start of the pair. Serial plan work runs from 0.0 to 122.9 minutes with a release after each plan and a documentation hotfix ending at 154.6 minutes. Parallel plan work overlaps from 0.0 minutes, with plan-c work ending at 29.2 minutes, plan-b work at 43.1 minutes and plan-a work at 48.2 minutes, releases following each plan and a documentation hotfix ending at 76.6 minutes. No hold span appears in either half.](/docs/assets/charts/rt-deepseek-v4.1-flash-009-timeline.svg)
 
 | Lane | Serial half, minutes | Parallel half, minutes |
 |---|---|---|
-| plan-a work | 0.0 to 39.8 | 0.0 to 73.9 |
-| plan-a held | None | 3.5 to 26.8 and 28.0 to 55.9 |
-| plan-a release | 40.2 to 41.9 | 84.1 to 89.5 |
-| plan-b work | 42.2 to 82.9 | 0.0 to 80.2 |
-| plan-b held | None | 3.5 to 26.8 |
-| plan-b release | 83.4 to 89.6 | 80.4 to 83.9 |
-| plan-c work | 90.0 to 122.7 | 0.0 to 60.3 |
-| plan-c held | None | 28.0 to 55.9 |
-| plan-c release | 123.1 to 126.0 | 60.6 to 63.3 |
-| Documentation hotfix | 126.2 to 144.2 | 89.7 to 101.2 |
+| plan-a work | 0.0 to 55.8 | 0.0 to 48.2 |
+| plan-a release | 55.9 to 58.6 | 48.7 to 54.2 |
+| plan-b work | 59.0 to 91.3 | 0.0 to 43.1 |
+| plan-b release | 91.3 to 96.6 | 43.3 to 46.1 |
+| plan-c work | 96.9 to 122.9 | 0.0 to 29.2 |
+| plan-c release | 123.1 to 125.4 | 29.4 to 31.9 |
+| Documentation hotfix | 125.7 to 154.6 | 54.5 to 76.6 |
 
-Three things stand out:
+Overlap accounts for the saving. Parallel plan work ends at 48.2 minutes against 122.9 minutes in the serial half. The half ends 78.0 minutes sooner, at 76.6 minutes against 154.6 minutes.
 
-- **The parallel plans take longer each, but they overlap.** Plan-a's work spans 74 minutes in the parallel half against 40 in the serial half, and plan-b's 80 against 41. Running side by side still ends the plan work at 80 minutes instead of 123.
-- **A hold stops only the held phase.** Plan-a sat under a hold for about 51 of its 74 minutes, and its subagents still returned work during both holds.
-- **The release order costs waiting time.** The parallel releases run in the order plan-c, plan-b, plan-a, so plan-a finished its work at 73.9 minutes and waited until 84.1 for its release to start.
+No hold was armed in the parallel half. The coordinator ran three conflict investigations, two at the start of the pair and a settlement investigation for the glass phase during the pair. Each investigation returned no hold because the overlapping phases had already started implementation.
 
-Each release takes 2 to 6 minutes in either half. The hotfix takes 18 minutes in the serial half and 11.5 in the parallel half.
+Plan-a detailed its samples phase before its glass phase and implemented glass last in the parallel half. Shared record and render changes were reconciled when the releases merged the plan branches. The holding window closed before the investigations returned, so this pair measures overlapped plans with release-time reconciliation and with coordinator stopping power unexercised.
+
+Parallel releases run in the order plan-c, plan-b and plan-a. Each release starts at most 0.5 minutes after its plan work ends, so no release queue forms. The documentation hotfix takes 28.9 minutes in the serial half and 22.1 minutes in the parallel half.
+
+## Where session time goes
+
+Session records divide wall time into four parts:
+
+- Model time covers generation intervals.
+- Tool time covers tool intervals.
+- Child-wait time covers waiting for direct child sessions.
+- Other time is the remainder of session wall time.
+
+Normalized time places write tokens at the run reference speed of 5168.28 tokens per minute and covers generation time only.
+
+A pause is a gap of at least 60 seconds between generation intervals with no overlapping tool interval. Pause totals are compatible with provider rate limits and are not proof of rate limits. [Methodology](/docs/experiments/methodology.md) states the full definitions.
+
+| Time measure | rt-deepseek-v4.1-flash-009 serial | rt-deepseek-v4.1-flash-009 parallel |
+|:---|:---|:---|
+| Half wall clock | 2h 34m 37s | 1h 16m 38s |
+| Model time | 2h 54m 3s | 3h 22m 12s |
+| Tool time | 27m 5s | 41m 30s |
+| Child-wait time | 1h 56m 56s | 1h 51m 26s |
+| Other time | 16m 21s | 55m 31s |
+| Normalized time | 3h 5m 45s | 3h 10m 31s |
+| Pauses | 26 pauses totaling 1h 50m 47s | 40 pauses totaling 2h 11m 17s |
+
+Normalized time differs by 4m 46s between the halves while wall clock differs by 78 minutes. Parallel sessions reached 12 concurrent sessions against 5 concurrent sessions in the serial half. Parallel model time and tool time were larger at the recorded generation rate, and normalization at one reference speed removes that rate difference from the comparison.
+
+Other time in the parallel half includes 39m 41s recorded in the coordinator session. Pause totals sum across sessions and sessions overlap in the parallel half, so pause totals compare as recorded session totals and exceed elapsed wall clock.
 
 ## Where the money goes
 
-Each session works under one top-level session: a plan orchestrator, the coordinator, a plan release or the documentation hotfix. Adding each session's cost to its top-level session shows where each half spent its money.
+Each session works under one top-level session. The groups are the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with subagents.
 
-![Two stacked bars. The serial half spends $1.08 under the plan orchestrators, nothing under a coordinator, $0.10 under the releases and $0.20 under the hotfix, for $1.38. The parallel half spends $1.63 under the plan orchestrators, $0.08 under the coordinator, $0.09 under the releases and $0.21 under the hotfix, for $2.01.](/docs/assets/charts/run006-cost-by-owner.svg)
+![Two stacked bars priced at off-peak rates. The serial half spends $0.9189 under the plan orchestrators, $0.0000 under the coordinator, $0.0773 under the plan releases and $0.2641 under the documentation hotfix. The parallel half spends $0.9226 under the plan orchestrators, $0.0712 under the coordinator, $0.0777 under the plan releases and $0.2012 under the documentation hotfix.](/docs/assets/charts/rt-deepseek-v4.1-flash-009-cost-by-owner.svg)
 
-| Top-level session | run006 serial | run006 parallel |
+| Top-level session | rt-deepseek-v4.1-flash-009 serial | rt-deepseek-v4.1-flash-009 parallel |
 |---|---|---|
-| Plan orchestrators and their subagents | $1.0846 | $1.6320 |
-| Coordinator and its conflict investigators | None | $0.0784 |
-| Plan releases and their subagents | $0.0997 | $0.0935 |
-| Documentation hotfix and its subagents | $0.1953 | $0.2069 |
-| Total | $1.3796 | $2.0108 |
+| Plan orchestrators and their subagents | $0.9189 | $0.9226 |
+| Coordinator and its conflict investigators | $0.0000 | $0.0712 |
+| Plan releases and their subagents | $0.0773 | $0.0777 |
+| Documentation hotfix and its subagents | $0.2641 | $0.2012 |
+| Total | $1.2602 | $1.2727 |
 
-The plans' own work explains $0.55 of the $0.63 gap. The parallel half closed 15 phases against the serial half's 11, and four of its closed phases are the resolution phases A2r, B2r, A3r and Z1r that the holds produced.
+Owner values round independently at four decimals, so the rounded serial values differ from the serial total by $0.0001.
 
-The coordinator and its two conflict investigators cost 8 cents.
+Plans cost nearly the same in both halves because both halves closed the same 14 phases and neither half added resolution phases.
+
+In the parallel half, the coordinator adds $0.0712, plans add $0.0037 more and releases add $0.0005 more, while the hotfix spends $0.0629 less. The net difference is $0.0125.
+
+The coordinator cost covers the coordinator session and three conflict investigator sessions. No hold and no channel resulted from those investigations.
+
+The hotfix cost includes extra writer work in both halves. A documentation writer was blocked from running a required documentation check by a permission setting in the toy workspace and asked a question that was answered manually. The writer round ran again after the permission setting was fixed in each half. One blocked writer round plus the rerun therefore sits inside the hotfix totals of $0.2641 and $0.2012 and exceeds the intended writer flow.
 
 ## Product quality
 
-All three products meet every requirement and end with a passing test suite, a root README and documentation pages. The scores differ in the code, the tests and the documentation:
+All three products pass the build, test, clippy and format gate and end with a root README and documentation pages. Scores come from the scoring round used here.
 
-- **The baseline scores 92.0.** Its logo clips the last letter of the project name, its diagram has text outside a box and a label across a border, and one test misses a check. It is the only one of the three that puts a plane in the scene.
-- **The serial half scores 92.7.** It builds a plane the scene never uses, its diagram leaves out the bounce loop and the sky branch, its pages never say that standard output stays empty, and it rewords `docs/requirements.md`.
-- **The parallel half scores 95.3.** It builds a plane the scene never uses, and its pages never say that standard output stays empty.
+| Rubric part | rt-baseline-deepseek-v4.1-flash-001 | rt-deepseek-v4.1-flash-009 serial | rt-deepseek-v4.1-flash-009 parallel |
+|:---|:---|:---|:---|
+| Requirements /40 | 40.0 | 40.0 | 40.0 |
+| Code /20 | 16.0 | 16.0 | 16.0 |
+| Tests /10 | 10.0 | 10.0 | 10.0 |
+| Documentation /20 | 15.0 | 20.0 | 20.0 |
+| Hygiene /10 | 10.0 | 8.3 | 10.0 |
+| Total /100 | 91.0 | 94.3 | 96.0 |
 
-[Product quality](/docs/experiments/product-quality.md#what-separates-the-products) shows the logos and diagrams side by side.
+Where each product loses points:
 
-## Reading the comparison
+- The baseline loses documentation points. The diagram visual scores 0 and the logo visual scores 1, and measured text fit defects appear in the logo and the diagram. Code scores 16.0 of 20 and tests score 10.0 of 10.
+- The serial half loses hygiene points because the requirements wording changed and kept its meaning at a judged score of 1 of 2.
+- The parallel half loses code points only and keeps the requirements wording unchanged.
 
-The baseline is not a workflow result. One plain session with no coordinator, no plan status table, no releases and no hotfix built the whole product. Its 23 minutes and $0.0960 are a reference for the product, not a measure of workflow overhead.
+rt-deepseek-v4.1-flash-009 scores 3.3 points above the baseline in the serial half and 5.0 points above the baseline in the parallel half. Documentation accounts for the full 5.0 point gap in each half, and hygiene sits 1.7 points lower in the serial half. The halves differ by 1.7 points, in hygiene only.
 
-The two halves are one run pair from the same seed. The serial half runs the plans one at a time. The parallel half runs all three under the coordinator, which holds overlapping work and has the plans agree on shared designs. The parallel half finished sooner, cost more and scored 2.6 points higher. One pair cannot show whether that quality difference repeats.
+Each tree receives three judge passes, the median pass value per item forms the verdict, each pass gives evidence for every judged item, and the delta against the baseline anchor judged in the same round is the comparable figure. Per-pass totals vary by at most 2.0 points within a tree, and the identical baseline tree scored 89, 91 and 91 across its three passes.
+
+[Product quality](/docs/experiments/product-quality.md) states the rubric and shows the products.
 
 ## Limits
 
-- **The toy is too small for the workflow.** About 1,000 lines of Rust in three plans fit easily in one session's context. That hides what the workflow exists to handle on a real project: plans that outgrow one session, the context rot of a single long session that loses track of earlier decisions, and reviews that catch what one session misses. The comparison shows the workflow's overhead and none of those benefits.
-- **A bigger toy per run is too expensive.** A toy large enough to show those effects would cost many times more per run. The workflow is in active use on real projects, where its quality is reviewed continuously. The toy runs are extra evidence that the workflow does what it claims, end to end, with real agents.
-- One baseline and one run pair, with one model, one seed and one day. A second pair or a different model may move the times, the costs and the scores.
-- The costs are off-peak DeepSeek prices. A peak-hour run costs twice these rates.
-- The quality scores come from one judging pass, and a second pass disagreed on a few items. Score differences of one to three points are within that disagreement.
+Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. A comparison with the baseline crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
+
+One baseline and one run pair ran with one model, one variant and one seed, with no controlled repetition. A single pair bounds any generalization from the times, costs and scores.
+
+The toy product fits easily in one plain session. The comparison therefore measures workflow shape and overlap overhead on a small job. Effects that need larger work spread over many sessions, including context growth in long sessions and review over a long plan, fall outside this measurement.
+
+No hold was armed in the parallel half, so this pair gives no evidence about hold waiting, settlement channels or resolution phases.
+
+Costs use off-peak DeepSeek rates. Peak rates are twice the off-peak rates.
+
+Measured text fit depends on the fonts in the rendering environment. A label near a shape edge can fit in one environment and overflow in another.
 
 ## Open questions
 
-- A second baseline and run pair, to show whether the 43-minute gain, the 63-cent extra cost and the quality difference repeat.
-- A pair on a different orchestrator model, to separate the workflow's cost from DeepSeek V4.1 Flash's.
+- A second baseline and run pair, to show whether the 78-minute saving at nearly equal cost repeats.
+- A pair in which holds arm before implementers start, to measure hold waiting and resolution work.
+- A pair on a different model or variant, to separate workflow shape from the generation and pause pattern of DeepSeek V4.1 Flash on the `low` variant.

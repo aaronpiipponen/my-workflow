@@ -1,0 +1,30 @@
+{
+ "type": "bars",
+ "title": "Cost of rt-deepseek-v4.1-flash-009 by half",
+ "desc": "Cost at off-peak rates for rt-deepseek-v4.1-flash-009: serial half 1.260245 dollars and parallel half 1.272749 dollars.",
+ "series": [
+  "Cost"
+ ],
+ "axis": {
+  "label": "Cost at off-peak rates",
+  "max": 2.5,
+  "step": 0.5,
+  "prefix": "$",
+  "decimals": 6,
+  "tick_decimals": 2
+ },
+ "rows": [
+  {
+   "label": "Serial half",
+   "values": [
+    1.260245
+   ]
+  },
+  {
+   "label": "Parallel half",
+   "values": [
+    1.272749
+   ]
+  }
+ ]
+}

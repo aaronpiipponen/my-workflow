@@ -258,6 +258,17 @@ check(
     lastNotice().startsWith("/plan failed:"),
 )
 check("shadow-plan refuses an unknown kind", !(await spaced.captured.rpc.planNew({ directory: space, name: "z", kind: "other" })).message.startsWith("Created"))
+writeFileSync(modelsFile, JSON.stringify({ agents: {}, sessions: { default: { model: "prov/default-model", variant: "low" } } }))
+spaced.captured.directories.set("p10", space)
+const createdBeforeDefault = spaced.captured.created
+const defaulted = await runCommand(planCommand, "p10", "plan-x")
+check(
+  "a role with no named entry runs on the default entry",
+  defaulted === null &&
+    spaced.captured.created === createdBeforeDefault + 1 &&
+    JSON.stringify(spaced.captured.models.get(`new-${spaced.captured.created}`)) ===
+      JSON.stringify({ providerID: "prov", id: "default-model", variant: "low" }),
+)
 
 const workflowRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..", "..", "..")
 const realBindings = JSON.parse(readFileSync(path.join(workflowRoot, "plugins/workflow/bindings.default.json"), "utf8"))

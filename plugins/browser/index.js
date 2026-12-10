@@ -5,7 +5,7 @@
 // with a stable ref and the screenshot draws those refs over the page, so the tester acts on what it
 // sees instead of guessing CSS selectors. Navigation stays on the origin of base_url in
 // LOCAL/user-test.json. The coordinator closes a tester's context when its round becomes done, and
-// closes the run's Chromium when the run finishes, is cancelled or fails; a paused tester keeps its
+// closes the run's Chromium when the run finishes, is cancelled or fails. A paused tester keeps its
 // browser. The CLI tool runs one command the workspace lists in its `user-test.json`, in the plan's
 // worktree, and starts no browser.
 

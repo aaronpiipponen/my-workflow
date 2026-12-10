@@ -21,7 +21,7 @@ user-stories/
 - The writer writes only inside the plan's `user-stories/`.
 - At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/` before archiving the plan. A writer for another plan reads the archive and copies what applies.
 
-A plan that includes user tests carries the user-test phase as row `UT` after the closing survey, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer.
+A plan that includes user tests carries the user-test phase as row `UT` after the closing survey and its remediation when needed, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer.
 
 ## Writing the suite
 
@@ -29,7 +29,7 @@ When the plan reaches its user-test phase, the plan orchestrator starts one `use
 
 ## Running a run
 
-The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey. The command runs no model, and its start, result and errors are toasts. Each story's A and B versions are two independent detached tester jobs. N only sets how many jobs are in flight. A run that uses the browser has its own Chromium, and each tester drives the product in its own visual browser context: a snapshot lists the interactive elements with refs, the annotated screenshot draws them over the page, and `tester_browser_click` and `tester_browser_type` act on a ref or a point. The testers write `report-A.md` or `report-B.md` beside the story. A tester records the steps it did, pass or fail for each, every bug with its shortest reproduction, improvement ideas, and what works well.
+The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey and its remediation when needed. The command runs no model, and its start, result and errors are toasts. Each story's A and B versions are two independent detached tester jobs. N only sets how many jobs are in flight. A run that uses the browser has its own Chromium, and each tester drives the product in its own visual browser context: a snapshot lists the interactive elements with refs, the annotated screenshot draws them over the page, and `tester_browser_click` and `tester_browser_type` act on a ref or a point. The testers write `report-A.md` or `report-B.md` beside the story. A tester records the steps it did, pass or fail for each, every bug with its shortest reproduction, improvement ideas, and what works well.
 
 The run takes exactly the resources `locks` names and adds none. A run that uses the browser lists `fleet` itself. A run with no `base_url` runs CLI checks only and starts no Chromium.
 

@@ -643,8 +643,8 @@ export default {
     const startPhase = async ({ phase }, context) => {
       const { root, plan, session } = await workspaceOf(context.sessionID)
       if (plan !== locationPlan) throw new Error(`${PHASE_TOOL} runs only in a plan's worktree`)
-      if (session?.metadata?.workflowRole !== "plan") {
-        throw new Error(`${PHASE_TOOL} is for a plan orchestrator; start one with /plan`)
+      if (session?.metadata?.workflowRole !== "plan" && session?.metadata?.workflowRole !== "release") {
+        throw new Error(`${PHASE_TOOL} is for a plan or release orchestrator; start one with /plan or /release`)
       }
       const pairs = readHolds(root)
       const held = holdFor(pairs, plan, phase)

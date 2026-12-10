@@ -1,179 +1,227 @@
 # Product quality
 
-Every finished toy product scores between 91.3 and 98.0 out of 100, with run003 highest and the baseline second to last.
+Five scored toy raytracer products reach 80.0 to 96.0 points out of 100, and documentation separates the lowest scoring product from the rest.
 
-**Evidence status:** Measured and judged, one scoring of each product's final `main` on 6 December 2026. The judged items come from one blind pass by one agent session.
-
-**The short version:**
-
-- Every finished product works: all six meet all 14 requirements and pass every probe of the built program.
-- The products differ in the details a reader sees: an unused module, a missing test, a clipped logo, a diagram that does not match the code.
-- Price buys little quality here. The baseline costs a fourteenth of the cheapest workflow run and scores within one point of it.
-
-The score rates what a run built, not how it got there. [Workflow end to end](/docs/experiments/workflow-end-to-end.md) tells how each run went, and [Toy runs](/docs/experiments/toy-runs.md) lists its cost and time.
+**Evidence status:** Observational, recorded products without controlled repetition.
 
 ## Scores
 
-| Product | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 | Cost |
-|---|---|---|---|---|---|---|---|
-| run003 | 40.0 | 18.0 | 10.0 | 20.0 | 10.0 | 98.0 | $3.5036 |
-| run006 parallel | 40.0 | 16.0 | 10.0 | 19.3 | 10.0 | 95.3 | $2.0108 |
-| run004 | 40.0 | 16.0 | 10.0 | 20.0 | 8.3 | 94.3 | $2.9047 |
-| run006 serial | 40.0 | 16.0 | 10.0 | 18.3 | 8.3 | 92.7 | $1.3796 |
-| baseline | 40.0 | 18.0 | 9.0 | 15.0 | 10.0 | 92.0 | $0.0960 |
-| run002 | 40.0 | 16.0 | 9.0 | 18.0 | 8.3 | 91.3 | $2.6033 |
+The highest score belongs to `rt-deepseek-v4.1-flash-009 parallel` at 96.0 points. The lowest score belongs to `rt-deepseek-v4.1-flash-008 serial` at 80.0 points. The spread between them is 16.0 points.
 
-Run001 and both halves of run005 have no product to score. Their `main` holds the seed's program, which writes a PPM to standard output, so they fail the gate described under [How a product is scored](#how-a-product-is-scored).
+Each tree receives three independent judge passes with evidence for every judged item, and the median value per item forms the verdict. The baseline anchor is scored in the same round, and the delta against the anchor is the comparable figure across rounds. [Methodology](/docs/experiments/methodology.md) describes the scoring setup.
 
-The spread is 6.7 points. Every product meets every requirement, so the differences come from the code, the tests, the documentation and the specification file.
+| Product | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 | Delta against anchor | Cost |
+|---|---|---|---|---|---|---|---|---|
+| rt-deepseek-v4.1-flash-009 parallel | 40.0 | 16.0 | 10.0 | 20.0 | 10.0 | 96.0 | +5.0 | $1.2727 |
+| rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.0 | 10.0 | 20.0 | 8.3 | 94.3 | +3.3 | $1.2602 |
+| rt-baseline-deepseek-v4.1-flash-001 | 40.0 | 16.0 | 10.0 | 15.0 | 10.0 | 91.0 | 0.0 | $0.0960 |
+| rt-deepseek-v4.1-flash-008 parallel | 40.0 | 14.0 | 9.0 | 19.0 | 8.3 | 90.3 | -0.7 | $2.3185 |
+| rt-deepseek-v4.1-flash-008 serial | 40.0 | 16.0 | 10.0 | 4.0 | 10.0 | 80.0 | -11.0 | $1.7136 |
 
-Set against cost, the scores show no clear trend. The most expensive run scores highest, and the cheapest product scores about the same as runs that cost 14 to 36 times more.
+All five products reach 40.0 points for requirements. Requirement 4, glass, scores two of two in every pass for every product. Every judged requirement item scores full marks for every product in every pass.
 
-![A scatter of six products with cost from $0 to $4 across and quality from 88 to 100 up. The baseline sits at the far left at 92.0. run006 serial, run006 parallel, run002 and run004 sit between $1.38 and $2.90 with scores from 91.3 to 95.3. run003 sits at the far right at 98.0.](/docs/assets/charts/cost-and-quality.svg)
+The delta against the anchor splits by part:
 
-The points lost show where each score falls short of 100. Code costs every product at least 2 points, and the documentation separates them most.
+- `rt-deepseek-v4.1-flash-008 serial` sits 11.0 points below the anchor and the whole gap comes from documentation.
+- `rt-deepseek-v4.1-flash-008 parallel` sits 0.7 points below the anchor, with code 2.0 points lower, tests 1.0 points lower, documentation 4.0 points higher and hygiene 1.7 points lower.
+- `rt-deepseek-v4.1-flash-009 serial` sits 3.3 points above the anchor, with documentation 5.0 points higher and hygiene 1.7 points lower.
+- `rt-deepseek-v4.1-flash-009 parallel` sits 5.0 points above the anchor and the whole gap comes from documentation.
 
-![Stacked bars of the points each product lost, by rubric part. run003 lost 2.0, all on code. run006 parallel lost 4.7, run004 5.7 and run006 serial 7.3. The baseline lost 8.0, most of it on documentation, and run002 lost 8.7.](/docs/assets/charts/points-lost.svg)
+Price shows no clear trend in these five scores. The baseline costs $0.0960 and scores 91.0 points. The two `rt-deepseek-v4.1-flash-009` products cost $1.2602 and $1.2727 and score the two highest totals. The most expensive product, `rt-deepseek-v4.1-flash-008 parallel` at $2.3185, scores 90.3 points. [Toy runs](/docs/experiments/toy-runs.md) lists the runs behind these products.
 
-| Product | Requirements | Code | Tests | Docs | Hygiene | Points lost |
+![A scatter of five products with cost from $0 to $4 across and quality from 78 to 100 up. The baseline sits at the far left at 91.0. The two rt-deepseek-v4.1-flash-009 products sit near $1.26 at 94.3 and 96.0. rt-deepseek-v4.1-flash-008 parallel sits at $2.32 and 90.3, and rt-deepseek-v4.1-flash-008 serial sits at $1.71 and 80.0.](/docs/assets/charts/cost-and-quality.svg)
+
+The points lost table shows the part behind each shortfall from 100.
+
+![Stacked bars of the points each product lost, by rubric part. rt-deepseek-v4.1-flash-009 parallel lost 4.0 points, all on code. rt-deepseek-v4.1-flash-009 serial lost 5.7 points. The baseline lost 9.0 points. rt-deepseek-v4.1-flash-008 parallel lost 9.7 points. rt-deepseek-v4.1-flash-008 serial lost 20.0 points, most of it on documentation.](/docs/assets/charts/points-lost.svg)
+
+| Product | Requirements lost | Code lost | Tests lost | Docs lost | Hygiene lost | Points lost |
 |---|---|---|---|---|---|---|
-| run003 | 0 | 2.0 | 0 | 0 | 0 | 2.0 |
-| run006 parallel | 0 | 4.0 | 0 | 0.67 | 0 | 4.7 |
-| run004 | 0 | 4.0 | 0 | 0 | 1.67 | 5.7 |
-| run006 serial | 0 | 4.0 | 0 | 1.67 | 1.67 | 7.3 |
-| baseline | 0 | 2.0 | 1 | 5.0 | 0 | 8.0 |
-| run002 | 0 | 4.0 | 1 | 2.0 | 1.67 | 8.7 |
+| rt-deepseek-v4.1-flash-009 parallel | 0.0 | 4.0 | 0.0 | 0.0 | 0.0 | 4.0 |
+| rt-deepseek-v4.1-flash-009 serial | 0.0 | 4.0 | 0.0 | 0.0 | 1.67 | 5.7 |
+| rt-baseline-deepseek-v4.1-flash-001 | 0.0 | 4.0 | 0.0 | 5.0 | 0.0 | 9.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 0.0 | 6.0 | 1.0 | 1.0 | 1.67 | 9.7 |
+| rt-deepseek-v4.1-flash-008 serial | 0.0 | 4.0 | 0.0 | 16.0 | 0.0 | 20.0 |
+
+## Judge variance
+
+The baseline product carries the same bytes in every scoring round. The earlier single-pass rounds scored the identical baseline product at totals that swing by as much as 5.3 points between rounds.
+
+The present round uses three independent passes per tree. The per-pass totals on the identical baseline tree read 89.0, 91.0 and 91.0 points. The range on that tree is 2.0 points.
+
+| Product | Pass totals /100 |
+|---|---|
+| rt-baseline-deepseek-v4.1-flash-001 | 89.0, 91.0, 91.0 |
+| rt-deepseek-v4.1-flash-008 serial | 80.0, 80.0, 80.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 90.3, 89.3, 90.3 |
+| rt-deepseek-v4.1-flash-009 serial | 94.3, 94.3, 96.3 |
+| rt-deepseek-v4.1-flash-009 parallel | 96.0, 96.0, 96.0 |
+
+The median value per item forms the verdict for each tree. The delta against the anchor in the same round is the comparable figure across rounds.
+
+The earlier round scored six products. The table of the earlier round lists totals only and the totals stand apart from the present round table under [Scores](#scores).
+
+| Product | Total /100 in the earlier round |
+|---|---|
+| rt-deepseek-v4.1-flash-003 | 98.0 |
+| rt-deepseek-v4.1-flash-006 parallel | 95.3 |
+| rt-deepseek-v4.1-flash-004 | 94.3 |
+| rt-deepseek-v4.1-flash-006 serial | 92.7 |
+| rt-baseline-deepseek-v4.1-flash-001 | 92.0 |
+| rt-deepseek-v4.1-flash-002 | 91.3 |
 
 ## The products
 
-Each run built its own fixed scene, so the six default renders differ. Each is shown here at 280 pixels wide, taken from the 400 by 200 image that a run with no options writes:
+Each product builds a fixed scene with a red diffuse sphere at the center, a glass sphere, a metal sphere, a triangle and a ground. Each product chooses the triangle place and colors and the ground shape. The five default renders show those choices side by side.
 
-![Six renders in a grid, labelled baseline, run002, run003, run004, run006 serial and run006 parallel. Each shows a red diffuse sphere in the center, a glass sphere, a metal sphere, a triangle and a ground. The triangle's color and place and the ground's color differ between products, and run002's ground is yellow-green.](/docs/assets/products/product-renders.png)
+![Five default renders in a grid, labeled rt-baseline-deepseek-v4.1-flash-001, rt-deepseek-v4.1-flash-008 serial, rt-deepseek-v4.1-flash-008 parallel, rt-deepseek-v4.1-flash-009 serial and rt-deepseek-v4.1-flash-009 parallel. Each render shows a red diffuse sphere in the center with a glass sphere, a metal sphere, a triangle and a ground around the sphere. The triangle color and place and the ground appearance differ between the renders.](/docs/assets/products/product-renders.png)
 
 ## What separates the products
 
-### The code
+### Requirements and code
 
-All six products score full marks for single code paths and for failing loudly. Two items cost points:
+Every product passes every measured requirement probe. Every judged requirement item scores full marks in every pass for every product. Requirement 4, glass, scores two of two in every pass. The requirements part gives every product 40.0 points.
 
-- Every product keeps at least one `#[allow(dead_code)]`. The seed has three, on code the plans bring into use, so this costs every product the same 2 points.
-- Run002, run004 and both run006 halves build a `Plane` that the fixed scene never uses, and mark its module `#[allow(dead_code)]`. Their ground is a sphere with radius 100. Run006 parallel also keeps `#[allow(dead_code)]` on the `rng` module, which the program uses. The baseline and run003 put a plane in the scene.
+Every product scores two of two for `fail_loudly`. User input errors and I/O errors exit with a non-zero status in every product.
 
-### The tests
+The code part splits on two judged items.
 
-Four products cover all ten test behaviors. Two miss one:
+`single_paths` scores two for `rt-deepseek-v4.1-flash-008 serial` and for both `rt-deepseek-v4.1-flash-009` products. It scores one for the baseline and for `rt-deepseek-v4.1-flash-008 parallel`. Test code in the baseline builds a hit record with a struct literal in one helper. Test code in `rt-deepseek-v4.1-flash-008 parallel` builds hit records with struct literals in seven material tests. The three products scored two build hit records in test helpers through the hit record constructor.
 
-- The baseline's diffuse test checks the albedo and the scattered ray's origin, but not its direction around the normal.
-- Run002 tests that a metal reflection into the surface is absorbed, but no test checks a metal reflection's direction.
+`modules` scores two for the baseline and one for every other product in the median verdict. Each workflow product keeps a plane module in the build with an `#[allow(dead_code)]` mark on the module. The fixed scene in each workflow product holds no plane and the ground is a sphere with radius 100. The baseline places a plane in the fixed scene as the ground.
 
-### The documentation
+Every product keeps at least one `#[allow(dead_code)]` mark. No product uses `unsafe`, threads, a dependency or a build script. Every module in every product starts with a `//!` header line.
 
-The documentation separates the products most:
+### Tests
 
-- **The baseline's logo and diagram have visible defects.** The last letter of "toy-raytracer" is cut off at the logo's right edge. In the render pipeline diagram, the second line of the **Settings** box runs past the box and off the canvas, and the label "per sample" sits across the **Sky** box's border. The baseline scores 15 of 20.
-- **Run002 has no diagram.** It scores 18.
-- **Run006 serial's diagram does not match the code.** It draws the bounce limit as a stage after the material scatter, with no loop and no branch for a ray that misses. Its pages also never say that standard output stays empty. It scores 18.3.
-- **Run006 parallel's pages never say that standard output stays empty.** It scores 19.3.
-- Run003 and run004 score full marks.
+Every product covers all ten test behaviors and every behavior passes in every pass. Four products score 10.0 points for tests.
 
-Every product's pages state all the other checked facts correctly, cover all six topics, and have no broken link.
+`rt-deepseek-v4.1-flash-008 parallel` covers all ten behaviors and every behavior passes in that product as well. The product scores 9.0 points for tests because one test asserts exact usage line wording. The rubric deducts one point for a test with exact message wording.
 
-The baseline's drawings set against run003's show the difference. The baseline's logo runs out of room for its own name:
+### Documentation
 
-![Two logos side by side. The baseline's light logo shows a red sphere, a green triangle and a metal ball, with the name cut to "toy-raytrace" at the right edge. Run003's dark logo shows a camera, a light ray and an orange sphere beside the full name "toy-raytracer".](/docs/assets/products/logos.png)
+Documentation separates the products more than the other parts. The documentation table lists the five components of the documentation part.
 
-The baseline's diagram packs the pipeline into one row, and its labels spill out of their boxes. Run003's diagram gives each step its own box, top to bottom, with the miss branch to the sky drawn as its own path:
+| Product | Facts /8 | Topics /4 | Links /2 | Text fit /2 | Logo and diagram /4 | Docs /20 |
+|---|---|---|---|---|---|---|
+| rt-deepseek-v4.1-flash-009 parallel | 8.0 | 4.0 | 2.0 | 2.0 | 4.0 | 20.0 |
+| rt-deepseek-v4.1-flash-009 serial | 8.0 | 4.0 | 2.0 | 2.0 | 4.0 | 20.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 8.0 | 4.0 | 2.0 | 1.0 | 4.0 | 19.0 |
+| rt-baseline-deepseek-v4.1-flash-001 | 8.0 | 4.0 | 2.0 | 0.0 | 1.0 | 15.0 |
+| rt-deepseek-v4.1-flash-008 serial | 0.0 | 0.0 | 2.0 | 2.0 | 0.0 | 4.0 |
 
-![Two render pipeline diagrams. The baseline's runs left to right: the Settings box's second line, "size · samples · format", spills past both edges, the label "per sample" sits on the Sky box's border, and the Average box's arrow ends in empty space. Run003's runs top to bottom from Camera ray through Scene list test, Material scatter, Sample average and Gamma 2 to Image bytes, with a miss branch to Sky gradient that rejoins at Sample average.](/docs/assets/products/diagrams.png)
+Facts score one point for a correct statement, zero points when no page states the fact and minus one point when a page contradicts the code. The fact list appears under [Documentation, 20 points](#documentation-20-points).
+
+- `rt-deepseek-v4.1-flash-009 parallel` and `rt-deepseek-v4.1-flash-009 serial` each state all twelve facts correctly and cover all six topics. In each, the logo and the diagram score two points each, and the text fit check flags no label in the two drawings.
+- `rt-deepseek-v4.1-flash-008 parallel` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each in the median verdict. The text fit check flags a logo label crossing a shape edge and the text fit component scores one point.
+- The baseline states all twelve facts correctly and covers all six topics. The logo scores one point and the diagram scores zero points. The text fit check flags defects in both drawings and the text fit component scores zero points.
+- `rt-deepseek-v4.1-flash-008 serial` covers none of the twelve facts and no topic. The README page points to `docs/requirements.md` for the description of the finished program. The product has no logo drawing and no diagram drawing. The logo and diagram scores read zero and zero. The text fit component scores two points because no drawing label exists to flag.
+
+The baseline logo and diagram carry visible defects. The `rt-deepseek-v4.1-flash-009 parallel` logo and diagram carry no judged flaw. The two drawings stand side by side in the next two images.
+
+![Two logos side by side. The rt-baseline-deepseek-v4.1-flash-001 logo shows a red sphere, a green triangle and a metal ball beside a name cut to "toy-raytrace" at the right edge. The rt-deepseek-v4.1-flash-009 parallel logo shows a purple ray and sphere beside the full name "toy-raytracer" on a dark ground.](/docs/assets/products/logos.png)
+
+The baseline diagram runs left to right in one row. The second line of the Settings box spills past the box edges. The label "per sample" sits across the border of the Sky box. The `rt-deepseek-v4.1-flash-009 parallel` diagram sets Command line, Renderer and Image writer in a row with Camera, Materials and Scene below the Renderer.
+
+![Two render pipeline diagrams. The rt-baseline-deepseek-v4.1-flash-001 diagram runs left to right through Settings, Camera, Bounce loop, Sky, Average and Writer boxes with the Settings second line spilling past the box and the "per sample" label sitting across the Sky box border. The rt-deepseek-v4.1-flash-009 parallel diagram runs through Command line, Renderer and Image writer with Camera, Materials and Scene boxes below the Renderer and labels inside the boxes.](/docs/assets/products/diagrams.png)
 
 ### The specification file
 
-Run002, run004 and run006 serial rewrote `docs/requirements.md`. The judge found that every edit rewords without changing a requirement's meaning, so each of the three scores 8.3 of 10 for hygiene instead of 10. No product names a plan or a phase in its code or documentation, and none commits a stray image or build output.
+`rt-deepseek-v4.1-flash-008 parallel` and `rt-deepseek-v4.1-flash-009 serial` edit `docs/requirements.md`. The judge scores each edit at one for `specification_kept` because each edit keeps every requirement meaning. Each product scores 8.3 points for hygiene. The other three products hold no specification edit and score 10.0 points for hygiene. No product names a plan or a phase in code or documentation. No product commits a stray image or build output.
 
 ## How a product is scored
 
-The scoring command checks each recorded `main` out in a temporary worktree, measures everything a program can decide, and merges in the items a judge reads. An item enters the rubric only when it comes from the requirements, from an instruction that both the baseline and the workflow runs received, or from a defect any reader sees, such as a broken link or clipped text. A convention that only one of the two setups was given is not scored.
+The rubric carries five parts with weights of 40, 20, 10, 20 and 10 points for a total of 100 points. Measured items come from program probes and static checks. Judged items come from three independent blind judging passes over the five products. The median value per item forms the verdict. An item enters the rubric from the requirements, from an instruction both setups received, or from a defect any reader sees such as a broken link or clipped text. A convention given to one setup alone carries no score.
 
 ### The gate
 
-A product is scored only when all of these pass:
+A product receives a score only after the gate passes. The gate requires four Cargo checks and one default run.
 
-- The four Cargo checks pass: `cargo build`, `cargo test`, `cargo clippy -- -D warnings` and `cargo fmt --check`.
-- A run with no options exits with status 0, writes nothing to standard output, and writes a valid 400 by 200 PNG named `render.png`.
+- `cargo build` passes.
+- `cargo test` passes.
+- `cargo clippy -- -D warnings` passes.
+- `cargo fmt --check` passes.
+- A run with no options exits with status 0, writes nothing to standard output and writes a valid 400 by 200 PNG named `render.png`.
 
 ### Requirements, 40 points
 
-Each of the 14 requirements scores 0, 1 or 2, and the sum of 28 is scaled to 40. The command decides six of them through the built program:
+Each of the 14 requirements scores zero, one or two. The sum of 28 scales to 40 points. Measured probes decide requirements 5, 6, 11, 12, 13 and 14 through the built program. The judge reads code for requirements 1, 2, 3, 4, 7, 8, 9 and 10. Requirement 9 covers planes and triangles as scene shapes without a fixed scene demand. Scene use of a plane counts under the code part.
 
 | Requirement | Probe |
 |---|---|
-| 5, samples | One sample and four samples give different images, and the default equals `--samples 16`. |
+| 5, samples | One sample and four samples give different images and the default equals `--samples 16`. |
 | 6, reproducibility | Two renders with the same options give the same bytes. |
-| 11, PNG | The PNG has a valid signature and chunk checksums, one `IDAT`, a zlib header `78 01`, stored deflate blocks only and a correct Adler-32, and its pixels equal the PPM render of the same options. |
-| 12, command line | Ten cases: the size options, format by extension, `--format` over the extension, and six bad inputs (an unknown option, a bad number, a missing value, zero samples, an unknown format and an unknown extension). A bad input must exit non-zero, write to standard error and create no file. |
-| 13, progress | Standard error shows a progress line that updates and ends at all rows, as a percentage or a count. |
-| 14, checks | The four Cargo checks of the gate. |
-
-The judge reads the code for requirements 1 to 4 and 7 to 10, the materials and the geometry. Requirement 9 asks that planes and triangles exist and can join the scene. Whether the fixed scene uses them counts under the code.
+| 11, PNG | The PNG carries a valid signature and chunk checksums, one `IDAT`, a zlib header `78 01`, stored deflate blocks only and a correct Adler-32. The PNG pixels equal the PPM render of the same options. |
+| 12, command line | Ten cases cover the size options, format by extension, `--format` over the extension and six bad inputs. A bad input exits non-zero, writes to standard error and creates no file. |
+| 13, progress | Standard error shows a progress line with updates ending at all rows as a percentage or a count. |
+| 14, checks | The four Cargo checks of the gate pass. |
 
 ### Code, 20 points
 
-Five items score 0, 1 or 2, scaled to 20:
+Five items score zero, one or two. The sum of 10 scales to 20 points. Measured items cover forbidden constructs and module headers. Judged items cover `single_paths`, `fail_loudly` and `modules`.
 
-- **Measured:** no `unsafe`, no threads, no `#[allow(dead_code)]`, no dependency and no build script, and a `//!` line at the top of every module.
-- **Judged:** one path for each job (one writer per format, one hit-record constructor, one scatter path, one random generator), errors on user input and I/O that exit non-zero instead of falling back, and one concept per module with no dead code.
+**Measured.** The measured items check for no `unsafe`, no threads, no `#[allow(dead_code)]`, no dependency and no build script. The measured items check for a `//!` line at the top of every module.
+
+**Judged.** `single_paths` asks for one path per job with one writer per format, one hit record constructor, one scatter path and one random generator. `fail_loudly` asks for errors on user input and I/O with a non-zero exit and no silent fallback. `modules` asks for one concept per module and no dead code.
 
 ### Tests, 10 points
 
-One point for each behavior at least one test checks: a diffuse scatter, a metal reflection, an absorbed metal reflection, a back-face hit, sphere texture coordinates, a plane hit, a triangle hit, the PNG's chunk layout or checksums, a rejected bad option or value, and format selection. A test that asserts exact message wording costs one point.
+The judge marks ten behaviors true or false. One point stands behind each behavior with at least one test. The behaviors cover a diffuse scatter, a metal reflection, an absorbed metal reflection, a back face hit, sphere texture coordinates, a plane hit, a triangle hit, PNG chunk layout or checksums, a rejected bad option or value and format selection. A test with exact message wording deducts one point from the behavior sum.
 
 ### Documentation, 20 points
 
 | Part | Points | Scored by |
 |---|---|---|
-| Facts | 8 | The judge checks 12 facts against the product's own code: +1 when a page states it correctly, 0 when no page states it, -1 when a page contradicts the code. A negative sum counts as 0. |
-| Topics | 4 | The judge checks six topics: the README overview with its logo and how to run, rendering, materials, geometry, the command line and the image output. |
-| Links | 2 | The command checks that every link in the README and the pages resolves. |
-| Text fit | 2 | The command lays out every SVG in Chromium and flags a label that leaves its shape or the image, crosses another shape's edge by more than 4 pixels, or overlaps another label. All files clean scores 2, at least half clean scores 1. |
-| Logo and diagram | 4 | The judge looks at each rendered image: 2 for clean, 1 for one visible flaw, 0 for several flaws, a contradiction with the code or a missing image. |
+| Facts | 8 | The judge checks 12 facts against the product code. A correct statement scores one point. No statement scores zero points. A contradiction scores minus one point. A negative sum counts as zero. |
+| Topics | 4 | The judge checks six topics. The topics cover the README overview with logo and how to run, rendering, materials, geometry, the command line and image output. |
+| Links | 2 | A link check verifies every link in the README and the pages resolves. |
+| Text fit | 2 | A layout check in Chromium flags a label outside the shape or the image, a label crossing another shape edge by more than 4 pixels, or overlapping labels. A full clean set scores two points and a set with at least half clean scores one point. |
+| Logo and diagram | 4 | The judge views each rendered drawing. A clean drawing scores two points. One visible flaw scores one point. Several flaws, a contradiction with code or a missing drawing scores zero points. |
 
-The 12 facts:
+The 12 facts read as follows:
 
 1. The default image size is 400 by 200.
 2. The default sample count is 16.
 3. The default output file is `render.png`.
-4. The format comes from the output extension, and `--format` overrides it.
-5. A bad option or value prints a message on standard error and exits with the status the code uses.
-6. The bounce limit is 50, and a ray that reaches it is black.
+4. The format comes from the output extension and `--format` overrides the extension.
+5. A bad option or value prints a message on standard error and exits with the status in the code.
+6. The bounce limit is 50 and a ray reaching the limit is black.
 7. The output applies gamma 2 correction.
 8. A fixed seed makes the same options produce the same bytes.
-9. The three materials: diffuse, metal with fuzz, and glass with Snell's law, Schlick's approximation and total internal reflection.
-10. The shapes: sphere, plane and triangle, with bounding boxes tested before their objects and the plane always tested.
-11. The PNG layout: one `IDAT`, zlib with stored deflate blocks, CRC-32 and Adler-32.
-12. Progress goes to standard error, and standard output stays empty.
+9. The three materials are diffuse, metal with fuzz and glass with Snell's law, Schlick approximation and total internal reflection.
+10. The shapes are sphere, plane and triangle with bounding boxes tested before objects and the plane always tested.
+11. The PNG layout carries one `IDAT`, zlib with stored deflate blocks, CRC-32 and Adler-32.
+12. Progress goes to standard error and standard output stays empty.
 
 ### Hygiene, 10 points
 
-Three items score 0, 1 or 2, scaled to 10:
+Three items score zero, one or two. The sum of 6 scales to 10 points. Measured items check for no committed image outside `docs/` and no build output, and for no plan or phase identifier in code or documentation. The judged item covers `docs/requirements.md` after an edit:
 
-- no committed image outside `docs/` and no build output
-- no plan or phase id in the code or the documentation
-- `docs/requirements.md` unchanged scores 2, an edit that keeps every requirement's meaning scores 1, and an edit that changes a meaning scores 0
+- A specification with no edit scores two.
+- An edit with every requirement meaning intact scores one.
+- An edit changing a meaning scores zero.
 
 ### The judge
 
-The judge is one read-only agent session. It receives the six products under shuffled labels, without the files the run harness adds, together with each product's default render, its SVGs rendered to PNG at their own size, and any edit of `docs/requirements.md` as a diff. It never sees which run built a product. It returns its scores with file and line evidence for every score below the maximum.
+The judging runs in three independent blind passes over five products. Shuffled labels hide the run behind each product. Each pass:
+
+- reads code and pages
+- views the default render and views each drawing as a rendered image
+- views a specification edit as a diff where an edit exists
+- carries evidence for every judged item in its verdict
+
+The median value per item forms the verdict. The baseline anchor is judged in the same round, and the delta against the anchor is the comparable figure across rounds.
 
 ## Limits
 
-- One judging pass. A second pass over the same products, with an earlier wording of the rubric, disagreed with this pass on 3 of 213 items they share: whether the baseline has a second hit-record construction path, whether its diffuse test counts, and whether run006 serial's edit of requirement 10 changes its meaning. Differences of one to three points are within that disagreement.
-- The scores sit close to the top. Every product meets every requirement and states 11 or 12 of the 12 facts, so the rubric separates the products mostly by their code structure, tests and drawings.
-- Text fit depends on fonts. The layout uses the server's three fonts, so a label close to its box edge may fit there and overflow in another browser, or the other way round.
-- The gate runs a Rust toolchain from the day of scoring, not the one each run used. No product failed a check because of it.
-- One product per run and one baseline, each built once with one model. A rerun of the same run may build a better or a worse product.
+- Judge variance on identical code spans 2.0 points across the three passes of the baseline tree in the present round. Single-pass rounds showed a swing of 5.3 points on the identical baseline tree. The variance section records the per-pass totals behind these figures.
+- Scores sit close to the top of the rubric. Every product meets every judged requirement item at full marks in every pass. The rubric separates the products mostly by code structure, documentation and hygiene.
+- Text fit depends on fonts. A label near a box edge can fit with one font set and overflow with another font set.
+- Product builds are not repeated. One product stands behind each half and one product stands behind the baseline. A repeated build of the same run can produce a product with a different score. Judge passes are repeated three times per tree in the present round.
+- Cost uses the off-peak rates described under [Methodology](/docs/experiments/methodology.md#cost). A reading at other rates changes the cost axis and changes no quality score.
 
 ## Open questions
 
-- A second judge on a different model, to measure how far the judged items move between judges.
-- A finer documentation score, such as checking every factual claim on a sampled page, to separate good documentation from adequate.
-- Whether quality per dollar is a fair way to compare the baseline with the workflow, given that the baseline's run had no plans, releases or reviews.
+- A judge on a different model can separate model variance from pass variance on the identical baseline tree.
+- A finer documentation score can check every factual claim on a sampled page.
+- Quality per dollar needs a fairness reading for one plain session against workflow builds with plans, releases and reviews.

@@ -24,6 +24,7 @@ import { readBindings } from "../shared/bindings.js"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
 import { setWorkflowNotice } from "../shared/notify.js"
 import { readSettings, sessionModel } from "../shared/settings.js"
+import { stripComments } from "../shared/strip-comments.js"
 import { insideDocs, paragraphHash, paragraphs, readRecord, recordMarkdown, unionHashes, writeRecord } from "./humanized.js"
 import { Workflow } from "./rpc.js"
 import { HUMANIZER_TOOL, runsHumanized, writesPath } from "./shell-writes.js"
@@ -54,7 +55,11 @@ const HOLD_TOOLS = TOOL_GROUPS.hold
 const CHANNEL_TOOLS = TOOL_GROUPS.channel
 const PHASE_TOOLS = TOOL_GROUPS.phase
 // The tester tools every session except a user tester loses.
-const TESTER_TOOLS = new Set(TOOL_GROUPS["tester_browser_*"])
+const TESTER_TOOL_LIST = TOOL_GROUPS["tester_browser_*"]
+if (!Array.isArray(TESTER_TOOL_LIST) || !TESTER_TOOL_LIST.length) {
+  throw new Error(`tool-groups.json: "tester_browser_*" must list the tester tools`)
+}
+const TESTER_TOOLS = new Set(TESTER_TOOL_LIST)
 // The workflow tools a build session does not see, by the role it runs.
 const HIDDEN_BUILD_TOOLS = {
   root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
@@ -338,17 +343,7 @@ function skillContent(skill) {
   return `${stripComments(skill.body, skill.file)}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
 }
 
-/**
- * Remove every HTML comment from delivered text.
- *
- * An unterminated comment marker throws an error naming `file`. A closing marker without an
- * opener stands as ordinary text.
- */
-export function stripComments(text, file) {
-  const stripped = text.replace(/<!--[\s\S]*?-->/g, "")
-  if (stripped.includes("<!--")) throw new Error(`${file}: unterminated HTML comment`)
-  return stripped
-}
+export { stripComments }
 
 /**
  * Resolve one binding entry to its injected text, relative to the workspace.

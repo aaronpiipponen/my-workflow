@@ -21,7 +21,8 @@ restating what the code does, no suggestions outside the rules below.
 - The caller's named file list, read in full.
 - The repository rules are injected above. §0 no-hack rules, §2 hard invariants and §3
   docs-stay-accurate are the standard you review against.
-- The documentation style guide's rules, injected above, when the diff changes governed prose (a
+- The documentation style guide's Content rules and Writing rules, injected above, when the
+  diff changes governed prose (a
   page, README prose, a file header, a doc comment, a configuration, ignore-file or script comment,
   or test text), so the style checks rest on the guide.
 - The `docs/` developer pages the caller names. Source
@@ -29,7 +30,8 @@ restating what the code does, no suggestions outside the rules below.
 
 ## What to flag
 
-For code in the experiment directory (REPO-RULES §0a), flag only the §0a binding rules and any
+For code in the experiment directory (REPO-RULES §0a. Load the `experiments` skill when the
+phase is an experiment.), flag only the §0a binding rules and any
 product code importing it; skip items 1–4 below for that code.
 
 1. **No-hack (REPO-RULES §0):** hardcoded model/provider/key/URL/value/id/threshold/version;

@@ -5,7 +5,8 @@ children wall time outside those unions. Cost comes from token rates for records
 """
 
 import source
-from settings import cost_rates, token_cost
+from record import top_session
+from settings import CATEGORIES, cost_rates, token_cost
 
 PAUSE_MS = source.METHODOLOGY["pause_ms"]
 
@@ -121,7 +122,7 @@ def session_measures(session, by_id):
     rates = cost_rates(_model_of(session, by_id))
     cache_cost = {
         category: round(tokens[category] * rates[category] / 1_000_000, 6)
-        for category in ("uncached_read", "cached_read", "uncached_write", "cached_write")
+        for category in CATEGORIES
     }
     return {
         "wall_ms": wall_ms,
@@ -163,12 +164,7 @@ def owner_id(session, by_id):
 
     A parent id with no record in the map ends the walk at the highest reachable record.
     """
-    seen = set()
-    current = session
-    while current.get("parent") in by_id and current["id"] not in seen:
-        seen.add(current["id"])
-        current = by_id[current["parent"]]
-    return current["id"]
+    return top_session(session, by_id)["id"]
 
 
 def pauses(session):

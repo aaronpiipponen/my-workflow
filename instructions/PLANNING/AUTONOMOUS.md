@@ -30,5 +30,6 @@ phase. Do not split a phase whose blocked share is most of it. When the blocked 
 it into a later not-yet-started phase that already covers the same area instead of adding a phase.
 A split shares the original phase's test cap. Stop when an unresolved decision genuinely prevents further work, a named
 user gate requires me, or the authorized work is ready for my acceptance. Never waive
-irreversible-data, security, public-exposure, spending or release boundaries, or approvals I
-explicitly reserved. Autonomous mode does not authorize plan closure or model changes.
+irreversible-data, security, public-exposure, spending or release boundaries (the final-merge
+approval and the user-authorized closure), or approvals I explicitly reserved. Autonomous mode
+does not authorize plan closure, starting a release, or model changes.

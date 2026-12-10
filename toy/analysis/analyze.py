@@ -6,8 +6,8 @@ over both halves and one reference speed.
 """
 
 import normalize
+from settings import CATEGORIES
 
-CATEGORIES = ("uncached_read", "cached_read", "uncached_write", "cached_write")
 GROUPS = {
     "review": {"phase-implementation-reviewer", "phase-spec-auditor", "invariant-reviewer"},
     "user_test": {"user-tester", "user-story-writer", "user-report-merger"},
