@@ -299,7 +299,7 @@ export function stripComments(text, file) {
 
 
 def _generated_stale():
-    """Return the generated JavaScript twin when it differs from its template, else None."""
+    """Return `(path, reason)` for the generated JavaScript twin when it differs from its template, else None."""
     if not os.path.exists(STRIP_COMMENTS_FILE):
         return STRIP_COMMENTS_FILE, "missing"
     with open(STRIP_COMMENTS_FILE, encoding="utf-8") as target:
