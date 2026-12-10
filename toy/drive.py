@@ -472,6 +472,35 @@ def start_hotfix(run):
     run.remember("hotfix", started[0])
 
 
+def send_counted_reply(run, key, session, stall_message, send, message_id=None):
+    """Count and send one automatic reply, stalling the pair when the session's limit is spent.
+
+    Return "sent" when `send` succeeds, "failed" when it fails below the limit and "stopped"
+    when the pair stalls on the reply limit or on a failure at the limit. A sent reply with a
+    `message_id` records that message as the session's last answered message.
+    """
+    state = run.replies(session)
+    limit = settings()["auto_replies"]
+    if state["count"] >= limit:
+        run.stall(key, stall_message, "reply limit")
+        return "stopped"
+    state["count"] += 1
+    run.save()
+    try:
+        send()
+    except SystemExit as error:
+        print(f"{key}: the reply failed: {error}")
+        if state["count"] >= limit:
+            run.stall(key, stall_message, "failed replies")
+            return "stopped"
+        return "failed"
+    if message_id is not None:
+        state["last"] = message_id
+        run.save()
+    print(f"{key}: replied {state['count']}/{limit}")
+    return "sent"
+
+
 def new_output(run, key, active=None):
     """Return the session's newest message when it is idle with output the driver has not answered.
 
@@ -495,21 +524,9 @@ def new_output(run, key, active=None):
             if value is None:
                 run.stall(key, form_message, "pending form needs an external or unknown field answer")
                 return None
-            state = run.replies(session)
-            limit = settings()["auto_replies"]
-            if state["count"] >= limit:
-                run.stall(key, form_message, "reply limit")
-                return None
-            state["count"] += 1
-            run.save()
-            try:
-                reply_form(session, form.get("id"), value)
-            except SystemExit as error:
-                print(f"{key}: the reply failed: {error}")
-                if state["count"] >= limit:
-                    run.stall(key, form_message, "failed replies")
-                return None
-            print(f"{key}: replied {state['count']}/{limit}")
+            send_counted_reply(
+                run, key, session, form_message, lambda: reply_form(session, form.get("id"), value)
+            )
             return None
     if not idle(session, active):
         return None
@@ -524,25 +541,12 @@ def answer(run, key, text, message):
     if run.halted():
         return False
     session = run.sessions[key]
-    state = run.replies(session)
-    limit = settings()["auto_replies"]
-    if state["count"] >= limit:
-        run.stall(key, message["text"], "reply limit")
+    outcome = send_counted_reply(
+        run, key, session, message["text"], lambda: prompt(session, text), message["id"]
+    )
+    if outcome == "stopped":
         return False
-    state["count"] += 1
-    run.save()
-    try:
-        prompt(session, text)
-    except SystemExit as error:
-        print(f"{key}: the reply failed: {error}")
-        if state["count"] >= limit:
-            run.stall(key, message["text"], "failed replies")
-            return False
-        # A failed reply spends one automatic reply and the next poll retries the same message.
-        return True
-    state["last"] = message["id"]
-    run.save()
-    print(f"{key}: replied {state['count']}/{limit}")
+    # A failed reply spends one automatic reply and the next poll retries the same message.
     return True
 
 
@@ -573,13 +577,30 @@ def drive_hotfix(run):
     return "stalled"
 
 
-def half_complete(run, active=None):
-    """Report whether the half's recorded hotfix session is idle with the completion line last."""
-    session = run.sessions.get("hotfix")
+def release_finished(run, plan, active):
+    """Report whether the plan's release session exists, merged and archived, and is idle."""
+    key = f"release {plan}"
+    return (
+        key in run.sessions
+        and run.merged(plan)
+        and run.archived(plan)
+        and idle(run.sessions[key], active)
+    )
+
+
+def completed(run, active=None, baseline=False):
+    """Report whether the run's closing session is idle with its completion line last.
+
+    A half reports on its hotfix session and the hotfix completion line. The baseline reports on
+    its baseline session and the all-plans completion line.
+    """
+    key = "baseline" if baseline else "hotfix"
+    line = COMPLETE if baseline else HOTFIX_COMPLETE
+    session = run.sessions.get(key)
     if not session or not idle(session, active):
         return False
     message = last_assistant(session)
-    return message is not None and last_line_is(message["text"], HOTFIX_COMPLETE)
+    return message is not None and last_line_is(message["text"], line)
 
 
 def drive_user_test(run, plan, key, active=None):
@@ -673,7 +694,7 @@ def drive_serial(run):
     started = set()
     if run.halted():
         return "stalled"
-    if half_complete(run, active_sessions()):
+    if completed(run, active_sessions()):
         return "done"
     start_plans(run, [PLANS[0]], False)
     while not run.halted():
@@ -701,24 +722,12 @@ def drive_serial(run):
         answer_releases(run, PLANS, active)
         if run.halted():
             continue
-        last = f"release {PLANS[-1]}"
-        if (
-            last in run.sessions
-            and run.merged(PLANS[-1])
-            and run.archived(PLANS[-1])
-            and idle(run.sessions[last], active)
-        ):
+        if release_finished(run, PLANS[-1], active):
             if run.halted():
                 return "stalled"
             return drive_hotfix(run)
         for index, plan in enumerate(PLANS[:-1]):
-            release = f"release {plan}"
-            if (
-                release in run.sessions
-                and run.merged(plan)
-                and run.archived(plan)
-                and idle(run.sessions[release], active)
-            ):
+            if release_finished(run, plan, active):
                 next_plan = PLANS[index + 1]
                 if f"plan {next_plan}" not in run.sessions:
                     start_plans(run, [next_plan], False)
@@ -731,7 +740,7 @@ def drive_parallel(run):
     started = set()
     if run.halted():
         return "stalled"
-    if half_complete(run, active_sessions()):
+    if completed(run, active_sessions()):
         return "done"
     start_plans(run, PLANS, True)
     while not run.halted():
@@ -744,13 +753,7 @@ def drive_parallel(run):
         next_plan = next((plan for plan in RELEASE_ORDER if plan not in started), None)
         if next_plan and next_plan not in handled:
             earlier = RELEASE_ORDER[:RELEASE_ORDER.index(next_plan)]
-            ready = all(
-                f"release {plan}" in run.sessions
-                and run.merged(plan)
-                and run.archived(plan)
-                and idle(run.sessions[f"release {plan}"], active)
-                for plan in earlier
-            )
+            ready = all(release_finished(run, plan, active) for plan in earlier)
             message = new_output(run, f"plan {next_plan}", active)
             if ready and message and run.release_due(next_plan):
                 if run.halted():
@@ -772,24 +775,12 @@ def drive_parallel(run):
         answer_releases(run, RELEASE_ORDER, active)
         if run.halted():
             continue
-        if all(
-            run.merged(plan) and run.archived(plan) and idle(run.sessions[f"release {plan}"], active)
-            for plan in RELEASE_ORDER
-        ):
+        if all(release_finished(run, plan, active) for plan in RELEASE_ORDER):
             if run.halted():
                 return "stalled"
             return drive_hotfix(run)
         run.wait()
     return "stalled"
-
-
-def baseline_complete(run, active=None):
-    """Report whether the recorded baseline session is idle with the completion line last."""
-    session = run.sessions.get("baseline")
-    if not session or not idle(session, active):
-        return False
-    message = last_assistant(session)
-    return message is not None and last_line_is(message["text"], COMPLETE)
 
 
 def drive_baseline(root):
@@ -809,7 +800,7 @@ def drive_baseline(root):
         return {"result": "stalled", "started": started, "ended": stall.get("at"), "stall": stall}
     while not run.halted():
         active = active_sessions()
-        if baseline_complete(run, active):
+        if completed(run, active, baseline=True):
             return {"result": "done", "started": started, "ended": None, "stall": None}
         message = new_output(run, "baseline", active)
         if message:
@@ -850,7 +841,7 @@ def pair_complete(root):
     """Return a done result when both hotfixes have completed, so a finished pair needs no drive."""
     pair = Pair(root)
     active = active_sessions()
-    if not all(half_complete(run, active) for run in pair.halves):
+    if not all(completed(run, active) for run in pair.halves):
         return None
     ends = {run.root.name: half_end(run) for run in pair.halves}
     return {

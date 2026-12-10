@@ -23,7 +23,6 @@ out and captured in the Chromium headless shell `toy/score.py` uses.
 
 import json
 import math
-import re
 import subprocess
 import sys
 import tempfile
@@ -31,11 +30,9 @@ from pathlib import Path
 
 import chart
 import score
-from record import baseline_name, parse_run_name
+from record import baseline_name, parse_run_branch, parse_run_name, top_session
 from settings import PLANS, rates_off_peak, settings
 
-# A recorded run's product branch: a single run or one half of a pair.
-RUN_BRANCH = re.compile(r"^(rt-(?:baseline-)?[\w.+-]+-\d+)/(?:(serial|parallel)/)?main$")
 PARTS = ["requirements", "code", "tests", "docs", "hygiene"]
 MAXIMUM = {"requirements": 40, "code": 20, "tests": 10, "docs": 20, "hygiene": 10}
 
@@ -59,14 +56,15 @@ def seed_runs(seed):
     baseline = baseline_name()
     if f"{baseline}/main" in refs:
         runs.append((baseline, f"{baseline}/main", f"{baseline}/main:run-data.json"))
-    names = sorted(
-        {
-            match.group(1)
-            for name in refs
-            if (match := RUN_BRANCH.match(name)) and not match.group(1).startswith("rt-baseline-")
-        },
-        key=lambda name: (name.rsplit("-", 1)[0], int(name.rsplit("-", 1)[1])),
-    )
+    pair_names = {}
+    for name in refs:
+        parsed = parse_run_branch(name)
+        if parsed is None:
+            continue
+        run_name, kind, model, number, _half = parsed
+        if kind == "pair":
+            pair_names[run_name] = (model, number)
+    names = sorted(pair_names, key=lambda name: pair_names[name])
     for name in names:
         halves = [half for half in ("serial", "parallel") if f"{name}/{half}/main" in refs]
         if halves:
@@ -128,11 +126,7 @@ def minutes(data, stamp):
 def owner(data, session):
     """The title of the top-level session a session works under."""
     by_id = {item["id"]: item for item in data["sessions"]}
-    seen = set()
-    while session["parent"] in by_id and session["id"] not in seen:
-        seen.add(session["id"])
-        session = by_id[session["parent"]]
-    return session["title"]
+    return top_session(session, by_id)["title"]
 
 
 def half_lanes(data):

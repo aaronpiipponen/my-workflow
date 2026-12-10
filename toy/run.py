@@ -88,28 +88,38 @@ DISCARD_WAIT_S = 120
 RAW = Path(__file__).resolve().parent / "raw"
 
 
+def repo_plugin_paths():
+    """Return the resolved paths of this repository's plugins the global configuration loads.
+
+    An entry for the workflow plugin must carry the bindings option naming this repository's
+    bindings file, because a run registers itself there.
+    """
+    if not GLOBAL_CONFIG.exists():
+        return []
+    root = (WORKFLOW / "plugins").resolve()
+    paths = []
+    for item in json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8")).get("plugins", []):
+        package = item.get("package") if isinstance(item, dict) else item
+        if not isinstance(package, str) or not package.startswith(("/", "~")):
+            continue
+        path = Path(package).expanduser().resolve()
+        if path.parent != root:
+            continue
+        if path.name == "workflow":
+            bindings = (item.get("options") or {}).get("bindings") if isinstance(item, dict) else None
+            if not bindings or Path(bindings).expanduser().resolve() != BINDINGS.resolve():
+                raise SystemExit(f"{GLOBAL_CONFIG} loads the workflow plugin without the bindings option {BINDINGS}")
+        paths.append(path)
+    return paths
+
+
 def globally_loaded():
     """The run's plugins that the global OpenCode configuration already loads from this repository.
 
     Every entry must name this repository's own bindings file for the workflow plugin, because the
     run registers itself there.
     """
-    if not GLOBAL_CONFIG.exists():
-        return set()
-    loaded = set()
-    for item in json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8")).get("plugins", []):
-        package = item.get("package") if isinstance(item, dict) else item
-        if not isinstance(package, str) or not package.startswith(("/", "~")):
-            continue
-        path = Path(package).expanduser().resolve()
-        name = next((name for name in RUN_PLUGINS if path == (WORKFLOW / "plugins" / name).resolve()), None)
-        if not name:
-            continue
-        bindings = (item.get("options") or {}).get("bindings") if isinstance(item, dict) else None
-        if name == "workflow" and (not bindings or Path(bindings).expanduser().resolve() != BINDINGS.resolve()):
-            raise SystemExit(f"{GLOBAL_CONFIG} loads the workflow plugin without the bindings option {BINDINGS}")
-        loaded.add(name)
-    return loaded
+    return {path.name for path in repo_plugin_paths() if path.name in RUN_PLUGINS}
 
 
 def run_config(run, denied, scratch):
@@ -269,18 +279,7 @@ def create_pair(number):
 
 def workflow_plugin_paths():
     """The plugin packages under this repository's `plugins/` that the global configuration loads."""
-    if not GLOBAL_CONFIG.exists():
-        return []
-    root = (WORKFLOW / "plugins").resolve()
-    paths = []
-    for item in json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8")).get("plugins", []):
-        package = item.get("package") if isinstance(item, dict) else item
-        if not isinstance(package, str) or not package.startswith(("/", "~")):
-            continue
-        path = Path(package).expanduser().resolve()
-        if path.parent == root:
-            paths.append(str(path))
-    return paths
+    return [str(path) for path in repo_plugin_paths()]
 
 
 def baseline_run():

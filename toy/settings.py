@@ -136,11 +136,25 @@ def cost_rates(model):
     return models[key]
 
 
+def token_categories(tokens):
+    """Return one session's provider token counts by cost category.
+
+    The categories are uncached read, cached read, uncached write and cached write. Uncached
+    write counts output and reasoning tokens together.
+    """
+    return {
+        "uncached_read": tokens["input"],
+        "cached_read": tokens["cache"]["read"],
+        "uncached_write": tokens["output"] + tokens.get("reasoning", 0),
+        "cached_write": tokens["cache"]["write"],
+    }
+
+
+def category_cost(categories, rates):
+    """Return the configured cost of token counts by category, in dollars."""
+    return sum(categories[name] * rates[name] for name in categories) / 1_000_000
+
+
 def token_cost(tokens, rates):
     """The configured cost of one session's tokens, in dollars."""
-    return (
-        tokens["input"] * rates["uncached_read"]
-        + tokens["cache"]["read"] * rates["cached_read"]
-        + (tokens["output"] + tokens.get("reasoning", 0)) * rates["uncached_write"]
-        + tokens["cache"]["write"] * rates["cached_write"]
-    ) / 1_000_000
+    return category_cost(token_categories(tokens), rates)

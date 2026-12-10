@@ -61,7 +61,7 @@ import tomllib
 import zlib
 from pathlib import Path
 
-from record import baseline_name
+from record import baseline_name, parse_run_branch
 from settings import settings
 
 # Files a run's harness adds beside the project; they are not the run's product.
@@ -71,7 +71,6 @@ CARGO_LIMIT = 900
 RENDER_LIMIT = 300
 # The probe image: small enough to render fast, large enough to show the scene.
 PROBE = ["--width", "40", "--height", "20", "--samples", "2"]
-RUN_BRANCH = re.compile(r"^rt-(?!baseline-)[\w.+-]+-\d+/(?:(?:serial|parallel)/)?main$")
 # Plan and phase names that must not leak into the product's permanent files.
 PLAN_IDS = re.compile(r"\bplan-[abc]\b|\b[ABCZ]\d+r\d*\b|\bphase [A-Z]?\d|\bresolution phase\b", re.IGNORECASE)
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img[^>]*\bsrc=\"([^\"]+)\"")
@@ -155,7 +154,9 @@ def git(*args, cwd):
 def recorded_branches(seed):
     """Return the seed's recorded product branches in display order."""
     names = git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split()
-    runs = sorted(name for name in names if RUN_BRANCH.match(name))
+    runs = sorted(
+        name for name in names if (parsed := parse_run_branch(name)) and parsed[1] == "pair"
+    )
     baseline = f"{baseline_name()}/main"
     return ([baseline] if baseline in names else []) + runs
 

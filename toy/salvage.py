@@ -54,7 +54,7 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
-from record import git, pair_name, record_half, render_summary, run_data, session_end, write_summary
+from record import git, pair_name, record_half, run_data, session_end, write_summary, write_transcripts
 from run import RAW, archive_pair
 from service import export_session
 from settings import PLANS, settings
@@ -824,19 +824,12 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
             for half in HALVES:
                 root_dir = out_root / half / "root"
                 if root_dir.is_dir():
+                    (root_dir / "AGENT-INSTRUCTIONS").mkdir(parents=True, exist_ok=True)
                     started, ended = clocks[half]
-                    exports = exports_by_half[half]
-                    infos = [entry["data"]["info"] for entry in exports]
-                    target = root_dir / "AGENT-INSTRUCTIONS"
-                    target.mkdir(parents=True, exist_ok=True)
-                    summary_text = render_summary(
-                        half, infos, started, ended, "Hotfix complete", "Wall clock to the hotfix"
+                    write_summary(
+                        root_dir, {}, started=started, ended=ended,
+                        exports=exports_by_half[half], name=half,
                     )
-                    (target / "run-summary.md").write_text(summary_text, encoding="utf-8")
-                    (target / "run-data.json").write_text(
-                        json.dumps(run_data(exports, started, ended), indent=1) + "\n", encoding="utf-8"
-                    )
-                    print(f"Wrote {target / 'run-summary.md'} and {target / 'run-data.json'}")
         verification = verify_trees(out_root, indexes, last_op)
     half_of_session = {}
     for half in HALVES:
@@ -882,22 +875,13 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
     return report
 
 
-def transcript_slug(title):
-    """Return the transcript file slug for one session title."""
-    return re.sub(r"[^a-z0-9]+", "-", (title or "session").lower()).strip("-") or "session"
-
-
 def add_transcripts(target, half, branch, exports):
     """Add the top-level transcripts a branch worktree owns to a prepared tree dir."""
-    folder = target / "transcripts"
-    for entry in exports:
-        info = entry["data"].get("info") or {}
-        if info.get("parentID"):
-            continue
-        if entry["worktree"] == branch or (branch == "main" and entry["worktree"] == "root"):
-            folder.mkdir(parents=True, exist_ok=True)
-            filename = f"{transcript_slug(info.get('title'))}-{info.get('id')}.json"
-            (folder / filename).write_text(entry["text"], encoding="utf-8")
+    selected = [
+        entry for entry in exports
+        if entry["worktree"] == branch or (branch == "main" and entry["worktree"] == "root")
+    ]
+    write_transcripts(target, selected)
 
 
 def filtered_root(source, staging, name):
