@@ -407,6 +407,9 @@ class HarnessTest(unittest.TestCase):
                 lookups.append(plan)
                 return None
 
+            def user_test_in_flight(self, plan):
+                return False
+
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
@@ -438,6 +441,9 @@ class HarnessTest(unittest.TestCase):
             def user_test_writer(self, plan):
                 return {"id": "ses_writer"}
 
+            def user_test_in_flight(self, plan):
+                return False
+
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
@@ -445,6 +451,104 @@ class HarnessTest(unittest.TestCase):
             self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
         self.assertEqual(stalls, [])
         self.assertEqual(stage_changes, [])
+
+    def test_user_test_start_waits_while_another_plan_test_is_in_merge(self):
+        """Assert the writing stage waits with no writer lookup, prompt, start or stall while another plan is in merge."""
+        stalls = []
+        lookups = []
+        prompts = []
+        starts = []
+        stage_changes = []
+        stages = {
+            "plan-a": {"stage": "writing", "since": time.time() - drive.USER_TEST_START_WAIT - 1, "seen": False},
+            "plan-b": {"stage": "merge", "since": time.time(), "seen": False},
+        }
+
+        class StubRun:
+            sessions = {"plan plan-a": "ses_plan"}
+            root = Path("/tmp/toy-test-root")
+
+            def user_test_due(self, plan):
+                return True
+
+            def user_test_stage(self, plan):
+                return stages.get(plan)
+
+            def set_user_test_stage(self, plan, stage, since=None, seen=None):
+                stage_changes.append((plan, stage))
+
+            def user_test_writer(self, plan):
+                lookups.append(plan)
+                return {"id": "ses_writer"}
+
+            def user_test_in_flight(self, plan):
+                return any(
+                    other != plan and entry and entry.get("stage") == "merge"
+                    for other, entry in stages.items()
+                )
+
+            def stall(self, key, message, reason):
+                stalls.append((key, message, reason))
+
+        with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
+            drive, "start_command", lambda session, name: starts.append((session, name))
+        ), patch.object(drive, "idle", lambda session, active=None: True):
+            self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
+        self.assertEqual(lookups, [])
+        self.assertEqual(prompts, [])
+        self.assertEqual(starts, [])
+        self.assertEqual(stage_changes, [])
+        self.assertEqual(stalls, [])
+
+    def test_user_test_start_proceeds_when_another_plan_test_is_reported(self):
+        """Assert the writing stage prompts and starts the test and records merge when another plan is reported."""
+        stalls = []
+        prompts = []
+        starts = []
+        stage_changes = []
+        stages = {
+            "plan-a": {"stage": "writing", "since": time.time(), "seen": False},
+            "plan-b": {"stage": "reported", "since": time.time(), "seen": False},
+        }
+
+        class StubRun:
+            sessions = {"plan plan-a": "ses_plan"}
+            root = Path("/tmp/toy-test-root")
+
+            def user_test_due(self, plan):
+                return True
+
+            def user_test_stage(self, plan):
+                return stages.get(plan)
+
+            def set_user_test_stage(self, plan, stage, since=None, seen=None):
+                stage_changes.append((plan, stage, since, seen))
+
+            def user_test_writer(self, plan):
+                return {"id": "ses_writer"}
+
+            def user_test_in_flight(self, plan):
+                return any(
+                    other != plan and entry and entry.get("stage") == "merge"
+                    for other, entry in stages.items()
+                )
+
+            def stall(self, key, message, reason):
+                stalls.append((key, message, reason))
+
+        with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
+            drive, "start_command", lambda session, name: starts.append((session, name))
+        ), patch.object(drive, "idle", lambda session, active=None: True), patch.object(
+            drive, "last_assistant", lambda session: None
+        ):
+            self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
+        self.assertEqual(len(prompts), 1)
+        self.assertEqual(prompts[0][0], "ses_plan")
+        self.assertEqual(starts, [("ses_plan", "user-test")])
+        self.assertEqual(len(stage_changes), 1)
+        self.assertEqual(stage_changes[0][0], "plan-a")
+        self.assertEqual(stage_changes[0][1], "merge")
+        self.assertEqual(stalls, [])
 
     def test_run_naming_round_trips(self):
         """Assert pair and baseline names parse back for both toys and foreign names parse to None."""

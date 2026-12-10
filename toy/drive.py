@@ -15,7 +15,8 @@ hotfix, answers it with the same approval line and waits for the completion line
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
 finish the suite writer, tells it that the test started, runs `/user-test` in its session, reads the
 merged report and sends any problems it lists back for one remediation phase. The driver starts no
-shadow session.
+shadow session. One user test is in flight in a half at a time. A plan whose writer finished waits until
+the earlier user test reaches the reported stage before the driver prompts it and runs `/user-test`.
 
 The pair shares one stop signal and one clock. A session counts its automatic replies against the
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
@@ -365,6 +366,15 @@ class Run:
         """Return the driver's recorded user-test stage for the plan, or None before it starts."""
         return self.meta["user_tests"].get(plan)
 
+    def user_test_in_flight(self, plan):
+        """Report whether another plan of this run holds user-test stage `merge`."""
+        return any(
+            other != plan
+            and (entry := self.user_test_stage(other))
+            and entry.get("stage") == "merge"
+            for other in self.meta["user_tests"]
+        )
+
     def set_user_test_stage(self, plan, stage, since=None, seen=None):
         """Record the plan's user-test stage, keeping the start time and the seen mark unless given."""
         current = self.meta["user_tests"].get(plan) or {}
@@ -637,6 +647,8 @@ def drive_user_test(run, plan, key, active=None):
         run.set_user_test_stage(plan, "writing", since=time.time())
         return True
     if stage == "writing":
+        if run.user_test_in_flight(plan):
+            return True
         since = entry.get("since")
         if since is None:
             run.set_user_test_stage(plan, "writing", since=time.time())
