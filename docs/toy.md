@@ -128,15 +128,24 @@ The command deletes both halves without recording them, so the next `new` reuses
 
 ### Salvage a run that was not recorded
 
-A run that stopped before recording has its sessions in the OpenCode session database. The salvage command archives those sessions under `toy/raw/` in the layout the analysis reads, with each half's export files, `run-data.json` and an entry in the sessions index for each session.
+A run that stopped before recording has its sessions in the OpenCode session database. The salvage command archives those sessions under `toy/raw/` in the layout the analysis reads, with each half's export files, `run-data.json` and an entry in the sessions index for each session. A run whose pair folder is gone gets its worktrees rebuilt from the database with the `--reconstruct` option.
 
 ```bash
 python toy/salvage.py 4
+python toy/salvage.py 4 --reconstruct
 ```
 
-The command reads the seed, the runs folder and the model from `toy/toy.json`. It groups the sessions of the run by half from their directories under the pair folder, `serial` and `parallel`, and exports each session through the OpenCode command line. The command fails with a message naming the run when the database holds no session for the run or for a half.
+The command reads the seed, the runs folder and the model from `toy/toy.json`, and the session database in read-only mode. It groups the sessions of the run by half and worktree from their directories under the pair folder, `serial` and `parallel`, checks the pair name folder and the `run<n>` folder, and exports each session through the OpenCode command line. The command fails with a message naming the run when the database holds no session for the run or for a half.
 
-When a half's `project.git` folder exists on disk, the command writes the half's `run-summary.md` and `run-data.json` in the half, archives the run and records the half's seed branches. Git operations use the identity in the user Git configuration. A half without a `project.git` folder gets its sessions archived, without seed branches, and the command prints that outcome for the half. The command builds no worktree from the archived sessions. The command leaves the pair folder in place. Delete the pair folder by hand after a salvage that records both halves.
+When a half's `project.git` folder exists on disk, the command writes the half's `run-summary.md` and `run-data.json` in the half, archives the run and records the half's seed branches. Git operations use the identity in the user Git configuration. A half without a `project.git` folder gets its sessions archived, without seed branches at the archive stage, and the command prints that outcome for the half. The command leaves the pair folder in place. Delete the pair folder by hand after a salvage that records both halves from surviving worktrees.
+
+With `--reconstruct`, the command continues from the archived exports. It derives the seed base trees at the run start, the `seed/workflow` commit for a half root and the `seed/main` commit for a project worktree. It replays completed `write`, `edit` and `read` calls and simple shell move, copy and delete commands in timestamp order onto the base trees. It writes the replayed trees under `toy/raw/<run>/reconstructed/<half>/<worktree>/` and recovers exact bytes for snapshot indexed paths.
+
+Exact bytes come from a content store with snapshot objects, seed base blobs, setup template files and recorded writes and reads, matched by git blob hash from the snapshot index. The snapshot repository for a worktree comes from the session project id and the session directory in the database. A half root with no snapshot gets its plan archive moves, `LOCAL` setup slots from the other half and `TOOLS` symlink from the finishing stage. Both roots get a run summary and run data written from the exports.
+
+The command prints a verification report per half with exact, replayed-only, missing and mismatched counts, and names each missing or mismatched path. A file counts exact when a snapshot index names it and its bytes carry the indexed hash. A file without snapshot coverage counts replayed-only and carries replayed contents. Shell commands beyond the replayed move, copy and delete forms do not change replayed contents. An indexed file with no matching bytes in the store stops the command with a message naming the run, the half and the path, after the trees and the report are written.
+
+The command then records `<run>/<half>/<branch>` branches in the seed from the reconstructed trees, each project branch with the transcripts of its top-level sessions, and `<run>/<half>/workflow` from the tracked root paths. It leaves the seed `main` branch in place.
 
 ## Run the baseline
 

@@ -1,7 +1,10 @@
 """Test discard stops and the resume refusal on synthetic run folders."""
 
+import hashlib
 import importlib.util
 import json
+import os
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -438,6 +441,97 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(loaded["coverage"], "exports")
             self.assertEqual([entry["id"] for entry in loaded["halves"]["serial"]["sessions"]], ["ses_serial"])
             self.assertEqual([entry["id"] for entry in loaded["halves"]["parallel"]["sessions"]], ["ses_parallel"])
+
+    def test_reconstruction_replays_calls_and_recovers_snapshot_bytes(self):
+        """Assert reconstruction replays writes, edits and moves and recovers snapshot bytes by hash."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            git = salvage.git
+            seed = root / "seed"
+            seed.mkdir()
+            git("init", "-q", cwd=seed)
+            git("config", "user.name", "Toy Test", cwd=seed)
+            git("config", "user.email", "test@example.org", cwd=seed)
+            (seed / "src").mkdir()
+            (seed / "src" / "main.rs").write_text("seed line\n", encoding="utf-8")
+            git("add", "-A", cwd=seed)
+            with patch.dict(os.environ, {"GIT_AUTHOR_DATE": "@1700000000 +0000", "GIT_COMMITTER_DATE": "@1700000000 +0000"}):
+                git("commit", "-q", "-m", "Seed", cwd=seed)
+            git("branch", "seed/main", cwd=seed)
+            git("branch", "seed/workflow", cwd=seed)
+            session_dir = root / "runs" / "rt-deepseek-v4.1-flash-004" / "serial" / "main"
+            snapshot_repo = root / "snapshot" / "project1" / hashlib.sha1(str(session_dir).encode()).hexdigest()
+            snap_work = root / "snapwork"
+            snap_work.mkdir()
+            git("init", "-q", cwd=snap_work)
+            git("config", "user.name", "Toy Test", cwd=snap_work)
+            git("config", "user.email", "test@example.org", cwd=snap_work)
+            (snap_work / "src").mkdir()
+            (snap_work / "src" / "main.rs").write_text("snapshot final\n", encoding="utf-8")
+            (snap_work / "src" / "moved.txt").write_text("moved content\n", encoding="utf-8")
+            (snap_work / "src" / "snapshot-only.txt").write_text("from snapshot\n", encoding="utf-8")
+            git("add", "-A", cwd=snap_work)
+            git("commit", "-q", "-m", "Snapshot", cwd=snap_work)
+            snapshot_repo.parent.mkdir(parents=True)
+            shutil.move(str(snap_work / ".git"), str(snapshot_repo))
+
+            def tool_call(name, inputs, created):
+                return {
+                    "type": "assistant",
+                    "time": {"created": created},
+                    "content": [{"type": "tool", "name": name, "state": {"status": "completed", "input": inputs}}],
+                }
+
+            def entry(session_id, directory, project_id, messages):
+                data = {"info": {"id": session_id, "time": {"created": 1800000000000}}, "messages": messages}
+                return {
+                    "key": f"session {session_id}",
+                    "directory": directory,
+                    "project_id": project_id,
+                    "worktree": "main",
+                    "text": json.dumps(data),
+                    "data": data,
+                }
+
+            serial = entry(
+                "ses_serial",
+                session_dir,
+                "project1",
+                [
+                    tool_call("write", {"path": "src/new.txt", "content": "moved content\n"}, 1800000000000),
+                    tool_call(
+                        "edit",
+                        {"path": "src/main.rs", "oldString": "seed line\n", "newString": "replayed edit\n"},
+                        1800000000001,
+                    ),
+                    tool_call("shell", {"command": "cd src && mv new.txt moved.txt"}, 1800000000002),
+                ],
+            )
+            parallel_dir = root / "runs" / "rt-deepseek-v4.1-flash-004" / "parallel" / "main"
+            parallel = entry(
+                "ses_parallel",
+                parallel_dir,
+                None,
+                [tool_call("write", {"path": "src/p.txt", "content": "parallel\n"}, 1800000000000)],
+            )
+            config = {"seed": seed, "branches": ["main", "plan-a", "plan-b", "plan-c"]}
+            out = root / "out"
+            report = salvage.reconstruct_run(
+                "rt-deepseek-v4.1-flash-004",
+                {"serial": [serial], "parallel": [parallel]},
+                ["rt-deepseek-v4.1-flash-004", "run004"],
+                config,
+                out,
+                snapshot_root=root / "snapshot",
+            )
+            reconstructed = out / "serial" / "main"
+            self.assertEqual((reconstructed / "src" / "main.rs").read_text(encoding="utf-8"), "snapshot final\n")
+            self.assertEqual((reconstructed / "src" / "moved.txt").read_text(encoding="utf-8"), "moved content\n")
+            self.assertEqual((reconstructed / "src" / "snapshot-only.txt").read_text(encoding="utf-8"), "from snapshot\n")
+            self.assertFalse((reconstructed / "src" / "new.txt").exists())
+            self.assertEqual(report["serial"]["exact"], 3)
+            self.assertEqual(report["serial"]["missing"], [])
+            self.assertEqual((out / "parallel" / "main" / "src" / "p.txt").read_text(encoding="utf-8"), "parallel\n")
 
 
 if __name__ == "__main__":
