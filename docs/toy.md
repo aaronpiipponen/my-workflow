@@ -69,7 +69,7 @@ form. Held-plan and user-test stage suppression stands before form handling, so 
 session receives no form answer and no stall.
 
 The seed plans carry `SV` and `REL` only, and no standing `MR` row, so the run
-starts no user test; the driver starts one only for a plan that carries a `UT` row, as the next
+starts no user test. The driver starts one only for a plan that carries a `UT` row, as the next
 section describes. A release that decides a merge-resolution pass inserts an `MR` row directly
 before `REL` at its sync step. With no `MR` row, releases start as they do with every other row
 finished. With an unfinished `MR` row standing before a release starts, `release_due` returns
