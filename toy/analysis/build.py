@@ -41,7 +41,11 @@ def quality_for(run_id, rows, registry, anchor_branch=None):
         raise SystemExit(f"no supplied scores branch belongs to {run_id}")
     anchor_total = None
     if anchor_branch is not None:
-        anchor_parts = branches.get(anchor_branch)
+        # The anchor is a baseline branch of another run scored in the same rows, so its total
+        # comes from the full rows and not from this run's filtered branches.
+        anchor_parts = next(
+            (parts for branch, _outcome, parts in rows if branch == anchor_branch), None
+        )
         if not isinstance(anchor_parts, dict) or "requirements" not in anchor_parts:
             raise SystemExit(f"anchor {anchor_branch} is absent or unscored for {run_id}")
         anchor_total = round(sum(anchor_parts.values()), 1)

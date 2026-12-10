@@ -150,6 +150,17 @@ class AnalysisTest(unittest.TestCase):
             self.assertEqual(details["condition"], "baseline")
             self.assertEqual(details["model"], "muse-ember-1.1")
             self.assertEqual(details["total"], 100.0)
+            pair_branch = "px-muse-ember-1.1-001/parallel/main"
+            pair_parts = {"requirements": 30.0, "code": 20.0, "tests": 10.0, "docs": 20.0, "hygiene": 10.0}
+            quality = build.quality_for(
+                "px-muse-ember-1.1-001",
+                [(pair_branch, "scored", pair_parts), (branch, "scored", parts)],
+                REGISTRY,
+                anchor_branch=branch,
+            )
+            pair_details = quality["details"][pair_branch]
+            self.assertEqual(pair_details["anchor"], branch)
+            self.assertEqual(pair_details["delta_total"], -10.0)
 
 
 if __name__ == "__main__":

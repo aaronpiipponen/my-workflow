@@ -65,7 +65,7 @@ A global configuration that loads only some of the workflow, subagent-foreground
 
 Every driven session starts on the selected project's `model`. The coordinator and the documentation hotfix, which the plugins open, run on the `sessions` table of the half's `AGENT-INSTRUCTIONS/LOCAL/models.json`, and the seed sets those entries to the same model. A recording stops unless its sessions report one model, with a message naming each model it finds and the sessions that report it, so `model` and the seed's session entries must name one model.
 
-The seed `workflow` branch's `AGENT-INSTRUCTIONS/LOCAL/workflow.toml` grants `shell.docs` and `shell.reports` the pattern `AGENT-INSTRUCTIONS/TOOLS/humanized *`. The seed refresh drops report patterns whose target file the seed does not hold.
+The seed `workflow` branch's `AGENT-INSTRUCTIONS/LOCAL/workflow.toml` grants `shell.docs` and `shell.reports` the pattern `AGENT-INSTRUCTIONS/TOOLS/humanized *`. Neither seed grants a report pattern for a chart or checker file outside the seed, because neither seed holds those files.
 
 ### Costs
 
