@@ -24,6 +24,7 @@ import { readBindings } from "../shared/bindings.js"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
 import { setWorkflowNotice } from "../shared/notify.js"
 import { readSettings, sessionModel } from "../shared/settings.js"
+import { stripComments } from "../shared/strip-comments.js"
 import { insideDocs, paragraphHash, paragraphs, readRecord, recordMarkdown, unionHashes, writeRecord } from "./humanized.js"
 import { Workflow } from "./rpc.js"
 import { HUMANIZER_TOOL, runsHumanized, writesPath } from "./shell-writes.js"
@@ -342,79 +343,7 @@ function skillContent(skill) {
   return `${stripComments(skill.body, skill.file)}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
 }
 
-/**
- * Remove every HTML comment from delivered text outside fenced blocks and inline code spans.
- *
- * An unterminated comment marker in prose throws an error naming `file`. A closing marker without
- * an opener stands as ordinary text.
- */
-export function stripComments(text, file) {
-  const lines = []
-  let inFence = false
-  let inComment = false
-  for (const line of text.split("\n")) {
-    if (!inComment && line.trimStart().startsWith("```")) {
-      inFence = !inFence
-      lines.push(line)
-      continue
-    }
-    if (inFence) {
-      lines.push(line)
-      continue
-    }
-    let stripped = ""
-    let index = 0
-    while (index < line.length) {
-      if (inComment) {
-        const end = line.indexOf("-->", index)
-        if (end === -1) index = line.length
-        else {
-          inComment = false
-          index = end + 3
-        }
-        continue
-      }
-      if (line.startsWith("<!--", index)) {
-        inComment = true
-        index += 4
-        continue
-      }
-      if (line[index] === "`") {
-        let runEnd = index
-        while (runEnd < line.length && line[runEnd] === "`") runEnd++
-        const run = runEnd - index
-        let scan = runEnd
-        let closing = -1
-        while (scan < line.length) {
-          if (line[scan] !== "`") {
-            scan++
-            continue
-          }
-          let closeEnd = scan
-          while (closeEnd < line.length && line[closeEnd] === "`") closeEnd++
-          if (closeEnd - scan === run) {
-            closing = scan
-            break
-          }
-          scan = closeEnd
-        }
-        if (closing === -1) {
-          stripped += line.slice(index, runEnd)
-          index = runEnd
-        } else {
-          stripped += line.slice(index, closing + run)
-          index = closing + run
-        }
-        continue
-      }
-      stripped += line[index]
-      index++
-    }
-    lines.push(stripped)
-  }
-  if (inComment) throw new Error(`${file}: unterminated HTML comment`)
-  return lines.join("\n")
-}
+export { stripComments }
 
 /**
  * Resolve one binding entry to its injected text, relative to the workspace.
