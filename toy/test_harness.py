@@ -530,7 +530,8 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual((reconstructed / "src" / "snapshot-only.txt").read_text(encoding="utf-8"), "from snapshot\n")
             self.assertFalse((reconstructed / "src" / "new.txt").exists())
             self.assertEqual(report["serial"]["exact"], 3)
-            self.assertEqual(report["serial"]["missing"], [])
+            self.assertEqual(report["serial"]["missing"], 0)
+            self.assertEqual(report["serial"]["problems"], [])
             self.assertEqual((out / "parallel" / "main" / "src" / "p.txt").read_text(encoding="utf-8"), "parallel\n")
 
 

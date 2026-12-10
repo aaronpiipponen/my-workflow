@@ -53,7 +53,7 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
-from record import git, pair_name, record_half, run_data, session_end, write_summary
+from record import git, pair_name, record_half, render_summary, run_data, session_end, write_summary
 from run import RAW, archive_pair
 from service import export_session
 from settings import PLANS, settings
@@ -224,7 +224,9 @@ def seed_files(seed, commit):
         ["git", "-C", str(seed), "ls-tree", "-r", "-z", "--full-tree", commit], capture_output=True,
     )
     if result.returncode != 0:
-        return {}
+        raise SystemExit(
+            f"the seed commit {commit} in {seed} failed at the seed base stage: {result.stderr.decode().strip()}"
+        )
     files = {}
     for record in result.stdout.split(b"\0"):
         if not record:
@@ -232,8 +234,12 @@ def seed_files(seed, commit):
         meta, path = record.split(b"\t", 1)
         _mode, _kind, sha = meta.decode().split()
         data = subprocess.run(["git", "-C", str(seed), "cat-file", "blob", sha], capture_output=True)
-        if data.returncode == 0:
-            files[path.decode()] = data.stdout
+        if data.returncode != 0:
+            raise SystemExit(
+                f"the seed commit {commit} in {seed} failed at the seed base stage: "
+                f"blob {sha} unreadable: {data.stderr.decode().strip()}"
+            )
+        files[path.decode()] = data.stdout
     return files
 
 
@@ -572,7 +578,10 @@ def recover_exact(out_root, indexes, store):
         target = out_root / half / worktree
         for path, (mode, sha) in sorted(expected.items()):
             destination = target / path
-            if mode == "120000" and sha in store:
+            if mode == "120000":
+                if sha not in store:
+                    report["unrecovered"].append({"worktree": f"{half}/{worktree}", "path": path, "hash": sha})
+                    continue
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 if destination.is_symlink() or destination.is_file():
                     destination.unlink()
@@ -697,7 +706,8 @@ def verify_trees(out_root, indexes, last_op):
                 if path.is_symlink():
                     present[path.relative_to(target).as_posix()] = ("120000", blob_hash(os.readlink(path).encode(errors="surrogateescape")))
                 elif path.is_file():
-                    present[path.relative_to(target).as_posix()] = ("100644", blob_hash(path.read_bytes()))
+                    mode = "100755" if path.stat().st_mode & 0o111 else "100644"
+                    present[path.relative_to(target).as_posix()] = (mode, blob_hash(path.read_bytes()))
             index = indexes.get((half, worktree))
             if index is None:
                 replayed += len(present)
@@ -707,7 +717,7 @@ def verify_trees(out_root, indexes, last_op):
                 if actual is None:
                     missing += 1
                     problems.append(f"missing {worktree}/{path}")
-                elif actual[1] == sha:
+                elif actual[0] == mode and actual[1] == sha:
                     exact += 1
                 else:
                     mismatched += 1
@@ -810,7 +820,18 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
                 root_dir = out_root / half / "root"
                 if root_dir.is_dir():
                     started, ended = clocks[half]
-                    write_summary(root_dir, {}, started=started, ended=ended, exports=exports_by_half[half])
+                    exports = exports_by_half[half]
+                    infos = [entry["data"]["info"] for entry in exports]
+                    target = root_dir / "AGENT-INSTRUCTIONS"
+                    target.mkdir(parents=True, exist_ok=True)
+                    summary_text = render_summary(
+                        name, infos, started, ended, "Hotfix complete", "Wall clock to the hotfix"
+                    )
+                    (target / "run-summary.md").write_text(summary_text, encoding="utf-8")
+                    (target / "run-data.json").write_text(
+                        json.dumps(run_data(exports, started, ended), indent=1) + "\n", encoding="utf-8"
+                    )
+                    print(f"Wrote {target / 'run-summary.md'} and {target / 'run-data.json'}")
         verification = verify_trees(out_root, indexes, last_op)
     half_of_session = {}
     for half in HALVES:
@@ -831,7 +852,9 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
         report[half] = {
             "exact": counts["exact"],
             "replayed_only": counts["replayed_only"],
-            "missing": counts["problems"],
+            "missing": counts["missing"],
+            "mismatched": counts["mismatched"],
+            "problems": counts["problems"],
             "edit_failures": failures_by_half[half],
             "unparsed_shell": unparsed_by_half[half],
             "extras_removed": recovery["extra_removed_by_half"][half],
@@ -899,7 +922,7 @@ def filtered_root(source, staging, name):
         if not src.is_dir():
             continue
         for path in src.rglob("*"):
-            if not path.is_file() or path.is_symlink():
+            if not path.is_file():
                 continue
             relative = path.relative_to(source)
             if relative.as_posix() in ("AGENT-INSTRUCTIONS/PLANS/README.md", "AGENT-INSTRUCTIONS/PUBLISHING/export.py"):
@@ -931,26 +954,30 @@ def record_branches(name, exports_by_half, out_root, config):
 
     Each project branch tree gains the transcripts of the top-level sessions that ran in its
     worktree, with half root sessions on the `main` branch. Each workflow branch takes the
-    tracked paths of the reconstructed half root.
+    tracked paths of the reconstructed half root. A branch with no reconstructed worktree
+    records no branch, and the record stage checks both half roots before the first fetch.
     """
     seed = config["seed"]
     branches = config.get("branches") or ["main", *PLANS]
+    present = {}
+    for half in HALVES:
+        if not (out_root / half / "root").is_dir():
+            raise SystemExit(
+                f"recording {name}/{half} failed at the seed record stage: the reconstructed root is absent"
+            )
+        present[half] = [branch for branch in branches if (out_root / half / branch).is_dir()]
+        for branch in branches:
+            if branch not in present[half]:
+                print(f"{name}/{half}/{branch} has no reconstructed worktree. No branch is recorded for it.")
     with tempfile.TemporaryDirectory(prefix="toy-salvage-record-") as staging_text:
         staging = Path(staging_text)
         for half in HALVES:
             exports = exports_by_half.get(half) or []
             root_source = out_root / half / "root"
-            if not root_source.is_dir():
-                raise SystemExit(f"recording {name}/{half} failed at the seed record stage: the reconstructed root is absent")
             prepared = filtered_root(root_source, staging, f"{half}-workflow")
             commit_tree(prepared, seed, f"{name}/{half}/workflow", f"Record {name}/{half} workflow root", staging)
-            for branch in branches:
+            for branch in present[half]:
                 source = out_root / half / branch
-                if not source.is_dir():
-                    raise SystemExit(
-                        f"recording {name}/{half}/{branch} failed at the seed record stage: "
-                        "the reconstructed worktree is absent"
-                    )
                 prepared = staging / f"{half}-{branch}"
                 shutil.copytree(source, prepared, symlinks=True)
                 add_transcripts(prepared, half, branch, exports)
@@ -1005,9 +1032,11 @@ def salvage_run(number, database=None, raw=None, config=None, reconstruct=False,
     if reconstruct:
         out_root = raw_root / name / "reconstructed"
         root_for_snapshots = snapshot_root if snapshot_root is not None else Path(database).parent / "snapshot"
+        pair_started = min(clocks[half][0] for half in HALVES)
+        summary_clocks = {half: (pair_started, clocks[half][1]) for half in HALVES}
         reconstruct_run(
             name, exports_by_half, folders, config, out_root,
-            snapshot_root=root_for_snapshots, clocks=clocks,
+            snapshot_root=root_for_snapshots, clocks=summary_clocks,
         )
         record_branches(name, exports_by_half, out_root, config)
         print(f"Reconstructed run {number} ({name}) under {out_root} and recorded its branches in the seed.")
