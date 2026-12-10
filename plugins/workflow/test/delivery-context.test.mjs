@@ -410,6 +410,20 @@ const skillStripped =
   !strippedSkill?.content.includes("skill note") &&
   strippedSkill?.content.includes("<!-- skill-source: instructions/BUILDING/DEBUGGING.md -->")
 const commandStripped = renderCommand("Act <!-- command note --> $ARGUMENTS", "go", "commands/plan.md") === "Act  go"
-check("delivered entry, skill and command text carry no HTML comment", entryStripped && skillStripped && commandStripped)
+const literalRendered = renderCommand(
+  "Act `<!-- partial: id -->` and `<!-- open` <!-- command note -->\n```\n<!-- partial: id -->\n```\n$ARGUMENTS",
+  "go",
+  "commands/plan.md",
+)
+const literalKept =
+  literalRendered.includes("`<!-- partial: id -->`") &&
+  literalRendered.includes("`<!-- open`") &&
+  literalRendered.includes("```\n<!-- partial: id -->\n```") &&
+  !literalRendered.includes("command note") &&
+  literalRendered.endsWith("go")
+check(
+  "delivered entry, skill and command text strip prose HTML comments and keep literal examples",
+  entryStripped && skillStripped && commandStripped && literalKept,
+)
 
 report()

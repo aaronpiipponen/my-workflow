@@ -67,6 +67,9 @@ export function readSettings(root) {
   } catch (error) {
     throw new Error(`${file}: ${error.message}`)
   }
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new Error(`${file}: must hold one JSON object`)
+  }
   if (typeof settings.integration !== "string" || !settings.integration.trim()) {
     throw new Error(`${file}: "integration" must name the integration branch`)
   }
@@ -135,11 +138,16 @@ export function readLockConfig(file) {
 function readModels(root) {
   const file = path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "models.json")
   if (!existsSync(file)) throw new Error(`${file} is missing; copy it from setup/local.example/models.json`)
+  let models
   try {
-    return { file, models: JSON.parse(readFileSync(file, "utf8")) }
+    models = JSON.parse(readFileSync(file, "utf8"))
   } catch (error) {
     throw new Error(`${file}: ${error.message}`)
   }
+  if (!models || typeof models !== "object" || Array.isArray(models)) {
+    throw new Error(`${file}: must hold one JSON object`)
+  }
+  return { file, models }
 }
 
 /** Turn one `{ model, variant }` assignment into the service's model reference. */
@@ -186,6 +194,9 @@ export function readUserTestConfig(root) {
   } catch (error) {
     throw new Error(`${file}: ${error.message}`)
   }
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new Error(`${file}: must hold one JSON object`)
+  }
   // The browser address is optional: a CLI-only suite leaves it out and its browser tools refuse.
   if (settings.base_url !== undefined && (typeof settings.base_url !== "string" || !settings.base_url.trim())) {
     throw new Error(`${file}: "base_url" must name the address under test when it is present`)
@@ -210,6 +221,9 @@ export function readUserTestConfig(root) {
   if (settings.settle_ms === undefined) settings.settle_ms = 1000
   if (!Number.isInteger(settings.settle_ms) || settings.settle_ms < 0 || settings.settle_ms > 10_000) {
     throw new Error(`${file}: "settle_ms" must be a whole number of milliseconds from 0 to 10000`)
+  }
+  if (!settings.base_url && !settings.cli.length) {
+    throw new Error(`${file}: a user test needs "base_url" or a non-empty "cli" list`)
   }
   return settings
 }

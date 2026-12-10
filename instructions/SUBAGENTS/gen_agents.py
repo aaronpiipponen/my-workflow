@@ -145,14 +145,67 @@ def _apply_partials(name, body):
 
 
 def _strip_comments(text, name):
-    """Remove every HTML comment from delivered agent text.
+    """Remove every HTML comment from delivered agent text outside fenced blocks and inline spans.
 
-    An unterminated comment marker raises an error naming the agent source.
+    An unterminated comment marker in prose raises an error naming the agent source.
     """
-    stripped = re.sub(r"<!--[\s\S]*?-->", "", text)
-    if "<!--" in stripped:
+    lines = []
+    in_fence = False
+    in_comment = False
+    for line in text.split("\n"):
+        if not in_comment and line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            lines.append(line)
+            continue
+        if in_fence:
+            lines.append(line)
+            continue
+        stripped = ""
+        index = 0
+        while index < len(line):
+            if in_comment:
+                end = line.find("-->", index)
+                if end == -1:
+                    index = len(line)
+                else:
+                    in_comment = False
+                    index = end + 3
+                continue
+            if line.startswith("<!--", index):
+                in_comment = True
+                index += 4
+                continue
+            if line[index] == "`":
+                run_end = index
+                while run_end < len(line) and line[run_end] == "`":
+                    run_end += 1
+                run = run_end - index
+                scan = run_end
+                closing = -1
+                while scan < len(line):
+                    if line[scan] != "`":
+                        scan += 1
+                        continue
+                    close_end = scan
+                    while close_end < len(line) and line[close_end] == "`":
+                        close_end += 1
+                    if close_end - scan == run:
+                        closing = scan
+                        break
+                    scan = close_end
+                if closing == -1:
+                    stripped += line[index:run_end]
+                    index = run_end
+                else:
+                    stripped += line[index : closing + run]
+                    index = closing + run
+                continue
+            stripped += line[index]
+            index += 1
+        lines.append(stripped)
+    if in_comment:
         raise ValueError(f"{name}.md: unterminated HTML comment")
-    return stripped
+    return "\n".join(lines)
 
 
 def _load_workflow():
@@ -279,7 +332,10 @@ def _shell_rules(name, metadata, workflow, readonly):
 
 def render_opencode(name, metadata, body, assignment, workflow):
     readonly = metadata.get("access") == "read-only"
-    body = _strip_comments(_apply_partials(name, body), name)
+    body = _apply_partials(name, body)
+    if "<!-- partial:" in body:
+        raise SystemExit(f"{name}.md: unresolved partial marker in agent '{name}'")
+    body = _strip_comments(body, name)
     model = assignment["model"]
     if assignment.get("variant"):
         model = f"{assignment['model']}#{assignment['variant']}"
@@ -339,7 +395,11 @@ def _load_models():
 
 
 def _assignment_for(models, tool, name):
+    if not isinstance(models, dict):
+        raise SystemExit(f"models.json: must hold object tables for agent '{name}'")
     table = models.get(tool, {})
+    if not isinstance(table, dict):
+        raise SystemExit(f"models.json: the '{tool}' table for agent '{name}' must be an object")
     if name not in table and "default" not in table:
         raise ValueError(f"models: no {tool} assignment for agent '{name}'")
     assignment = table[name] if name in table else table["default"]

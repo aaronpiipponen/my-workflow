@@ -54,7 +54,11 @@ const HOLD_TOOLS = TOOL_GROUPS.hold
 const CHANNEL_TOOLS = TOOL_GROUPS.channel
 const PHASE_TOOLS = TOOL_GROUPS.phase
 // The tester tools every session except a user tester loses.
-const TESTER_TOOLS = new Set(TOOL_GROUPS["tester_browser_*"])
+const TESTER_TOOL_LIST = TOOL_GROUPS["tester_browser_*"]
+if (!Array.isArray(TESTER_TOOL_LIST) || !TESTER_TOOL_LIST.length) {
+  throw new Error(`tool-groups.json: "tester_browser_*" must list the tester tools`)
+}
+const TESTER_TOOLS = new Set(TESTER_TOOL_LIST)
 // The workflow tools a build session does not see, by the role it runs.
 const HIDDEN_BUILD_TOOLS = {
   root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
@@ -339,15 +343,77 @@ function skillContent(skill) {
 }
 
 /**
- * Remove every HTML comment from delivered text.
+ * Remove every HTML comment from delivered text outside fenced blocks and inline code spans.
  *
- * An unterminated comment marker throws an error naming `file`. A closing marker without an
- * opener stands as ordinary text.
+ * An unterminated comment marker in prose throws an error naming `file`. A closing marker without
+ * an opener stands as ordinary text.
  */
 export function stripComments(text, file) {
-  const stripped = text.replace(/<!--[\s\S]*?-->/g, "")
-  if (stripped.includes("<!--")) throw new Error(`${file}: unterminated HTML comment`)
-  return stripped
+  const lines = []
+  let inFence = false
+  let inComment = false
+  for (const line of text.split("\n")) {
+    if (!inComment && line.trimStart().startsWith("```")) {
+      inFence = !inFence
+      lines.push(line)
+      continue
+    }
+    if (inFence) {
+      lines.push(line)
+      continue
+    }
+    let stripped = ""
+    let index = 0
+    while (index < line.length) {
+      if (inComment) {
+        const end = line.indexOf("-->", index)
+        if (end === -1) index = line.length
+        else {
+          inComment = false
+          index = end + 3
+        }
+        continue
+      }
+      if (line.startsWith("<!--", index)) {
+        inComment = true
+        index += 4
+        continue
+      }
+      if (line[index] === "`") {
+        let runEnd = index
+        while (runEnd < line.length && line[runEnd] === "`") runEnd++
+        const run = runEnd - index
+        let scan = runEnd
+        let closing = -1
+        while (scan < line.length) {
+          if (line[scan] !== "`") {
+            scan++
+            continue
+          }
+          let closeEnd = scan
+          while (closeEnd < line.length && line[closeEnd] === "`") closeEnd++
+          if (closeEnd - scan === run) {
+            closing = scan
+            break
+          }
+          scan = closeEnd
+        }
+        if (closing === -1) {
+          stripped += line.slice(index, runEnd)
+          index = runEnd
+        } else {
+          stripped += line.slice(index, closing + run)
+          index = closing + run
+        }
+        continue
+      }
+      stripped += line[index]
+      index++
+    }
+    lines.push(stripped)
+  }
+  if (inComment) throw new Error(`${file}: unterminated HTML comment`)
+  return lines.join("\n")
 }
 
 /**

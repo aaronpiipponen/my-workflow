@@ -30,9 +30,9 @@ import { assertSubagentAllowed, assistantText, errorText, lastRound, resolveAgen
 const TOOL_NAME = "subagent_foreground"
 
 const run = (ctx) => async (input, context) => {
-  const agent = input.agent.trim()
-  const prompt = input.prompt.trim()
+  const agent = typeof input.agent === "string" ? input.agent.trim() : ""
   if (!agent) throw new Error("subagent_foreground needs an agent name")
+  const prompt = input.prompt.trim()
   if (!prompt) throw new Error("subagent_foreground needs a prompt")
 
   let sessionID = typeof input.sessionID === "string" ? input.sessionID.trim() : ""

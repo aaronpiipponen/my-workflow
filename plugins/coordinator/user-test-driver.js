@@ -121,7 +121,7 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
         ...(config.cli.length
           ? ["", `You may run these CLI commands with tester_cli:\n${config.cli.map((command) => `- ${command}`).join("\n")}`]
           : []),
-        ...(story.context.length
+        ...(config.base_url && story.context.length
           ? [
               "",
               `Files you can upload with tester_browser_upload:\n${story.context.map((file) => `- ${path.basename(file)}`).join("\n")}`,
