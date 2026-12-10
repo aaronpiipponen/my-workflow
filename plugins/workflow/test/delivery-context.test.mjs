@@ -245,6 +245,41 @@ check("/workflow-reload reloads the skill registry once", snap.captured.skillRel
 check("/workflow-reload updates the existing session", (await snapRun("snap-a")).includes("new method"))
 check("/workflow-reload leaves every other session's snapshot alone", (await snapRun("snap-other")).includes("method zero"))
 
+// Check that a rebuilt core assembly does not reach a session holding a context snapshot.
+const coreRun = async (sessionID, coreText, tools) => {
+  const event = { sessionID, agent: "build", system: [{ type: "text", text: coreText }], messages: [], tools: { ...tools }, options: {} }
+  await snap.captured.hook(event)
+  return event
+}
+const coreTextOf = (event) => event.system.map((part) => part.text).join("\n")
+const snapHeld = await coreRun("snap-core", "core zero", { alpha: { description: "alpha zero", input: {} } })
+check(
+  "a session snapshots the assembled system text and tool definitions",
+  coreTextOf(snapHeld).includes("core zero") && snapHeld.tools.alpha?.description === "alpha zero",
+)
+const rebuilt = await coreRun("snap-core", "core one", {
+  alpha: { description: "alpha one", input: {} },
+  beta: { description: "beta", input: {} },
+})
+check(
+  "a rebuilt core assembly does not reach a snapshotted session",
+  coreTextOf(rebuilt).includes("core zero") &&
+    !coreTextOf(rebuilt).includes("core one") &&
+    rebuilt.tools.alpha?.description === "alpha zero" &&
+    !rebuilt.tools.beta,
+)
+const fresh = await coreRun("snap-fresh", "core one", { alpha: { description: "alpha one", input: {} } })
+check(
+  "a session without a snapshot reads the rebuilt assembly",
+  coreTextOf(fresh).includes("core one") && fresh.tools.alpha?.description === "alpha one",
+)
+await reloadCommand.execute({ sessionID: "snap-core" })
+const reloaded = await coreRun("snap-core", "core two", { alpha: { description: "alpha two", input: {} } })
+check(
+  "/workflow-reload rebaselines the assembled text and tool definitions",
+  coreTextOf(reloaded).includes("core two") && reloaded.tools.alpha?.description === "alpha two",
+)
+
 let missingThrew = false
 const missing = harness(roots.main, {
   agents: { "phase-implementer": [{ file: "AGENT-INSTRUCTIONS/BUILDING/NOPE.md" }] },
