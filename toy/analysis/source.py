@@ -128,7 +128,8 @@ def load_run(run_id):
     """Load one archived run as unified session records with the boundary applied per half.
 
     The returned halves carry the run data, the start, the boundary, the kept records in creation
-    order and the dropped counts. A count mismatch stops the load with the counts named.
+    order and the dropped counts. A count mismatch stops the load with the counts named, and a
+    session id mismatch between run data and the sessions index stops the load with the ids named.
     """
     if run_id not in RUNS:
         raise SystemExit(f"unknown run {run_id}: the archive holds {', '.join(sorted(RUNS))}")
@@ -153,6 +154,12 @@ def load_run(run_id):
                 raise SystemExit(
                     f"{run_id} {half}: run-data holds {len(data['sessions'])} sessions "
                     f"and the sessions index holds {len(entries)} entries"
+                )
+            index_ids = {entry.get("id") for entry in entries}
+            if index_ids != set(ids):
+                differing = ", ".join(sorted(str(session_id) for session_id in set(ids) ^ index_ids))
+                raise SystemExit(
+                    f"{run_id} {half}: run-data and the sessions index hold different session ids: {differing}"
                 )
             for entry in entries:
                 path = RAW / entry["export"]

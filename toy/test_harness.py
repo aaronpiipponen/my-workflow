@@ -16,12 +16,14 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import drive
+import record
 import run
 import salvage
 import service
 from record import baseline_name, pair_name, parse_run_name
 
 SESSION = "ses_synthetic"
+MODEL_SETTINGS = {"model": "opencode-go/deepseek-v4.1-flash#low"}
 
 
 class HarnessTest(unittest.TestCase):
@@ -52,6 +54,7 @@ class HarnessTest(unittest.TestCase):
 
             with (
                 patch.object(run, "settings", lambda: settings),
+                patch.object(record, "settings", lambda: MODEL_SETTINGS),
                 patch.object(run, "recorded_runs", lambda seed: set()),
                 patch.object(run, "sessions_in", fake_sessions),
                 patch.object(run, "active_sessions", fake_active),
@@ -76,6 +79,7 @@ class HarnessTest(unittest.TestCase):
             interrupted = []
             with (
                 patch.object(run, "settings", lambda: settings),
+                patch.object(record, "settings", lambda: MODEL_SETTINGS),
                 patch.object(run, "recorded_runs", lambda seed: set()),
                 patch.object(
                     run,
@@ -117,6 +121,7 @@ class HarnessTest(unittest.TestCase):
 
             with (
                 patch.object(run, "settings", lambda: settings),
+                patch.object(record, "settings", lambda: MODEL_SETTINGS),
                 patch.object(run, "recorded_runs", lambda seed: set()),
                 patch.object(run, "sessions_in", fake_sessions),
                 patch.object(run, "active_sessions", fake_active),
@@ -140,6 +145,7 @@ class HarnessTest(unittest.TestCase):
             driven = []
             with (
                 patch.object(run, "settings", lambda: settings),
+                patch.object(record, "settings", lambda: MODEL_SETTINGS),
                 patch.object(run, "recorded_runs", lambda seed: set()),
                 patch.object(run, "drive_and_record", driven.append),
             ):
@@ -160,7 +166,10 @@ class HarnessTest(unittest.TestCase):
                 source = pair / half / "AGENT-INSTRUCTIONS" / "run-data.json"
                 source.parent.mkdir(parents=True)
                 source.write_text("{}\n", encoding="utf-8")
-            with patch.object(run, "RAW", raw):
+            with (
+                patch.object(run, "RAW", raw),
+                patch.object(record, "settings", lambda: MODEL_SETTINGS),
+            ):
                 with self.assertRaises(SystemExit) as raised:
                     run.archive_pair(pair, {"serial": [], "parallel": []})
             self.assertEqual(

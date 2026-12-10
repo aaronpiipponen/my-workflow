@@ -74,6 +74,9 @@ def split_sections(text):
             numbered = NUMBERED_HEADING.match(match.group(1))
             title = (numbered.group(2) if numbered else match.group(1)).strip().lower()
             keys = [title, numbered.group(1)] if numbered else [title]
+            for key in keys:
+                if key in sections:
+                    raise ProfileError(f'duplicate section heading "{match.group(1).strip()}"')
             current = keys
             block = [line]
             for key in keys:
@@ -153,30 +156,47 @@ def load_entry(workspace, entry, plan):
 def generator_for(workspace):
     """Load the profile tree's agent generator so its note and partial expansion are reused."""
     path = os.path.join(workspace["tree"], "SUBAGENTS", "gen_agents.py")
+    if not os.path.isfile(path):
+        raise ProfileError(f"{path}: missing")
     name = f"profile_gen_agents_{os.path.basename(workspace['tree'])}"
     spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ProfileError(f"{path}: missing")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    try:
+        spec.loader.exec_module(module)
+    except (OSError, AttributeError, ImportError) as error:
+        raise ProfileError(f"{path}: could not be loaded: {error}") from error
     return module
 
 
 def agent_body(workspace, agent, generator):
     """Return the delivered agent body: generator note, blank line, expanded body, newline."""
     canonical = os.path.join(workspace["tree"], "SUBAGENTS", f"{agent}.md")
-    with open(canonical, encoding="utf-8") as handle:
-        text = handle.read()
+    try:
+        with open(canonical, encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError as error:
+        raise ProfileError(f"{canonical}: missing") from error
     if not text.startswith("---"):
         raise ProfileError(f"{canonical}: missing front matter")
     _, _front, body = text.split("---", 2)
-    body = generator._strip_comments(generator._apply_partials(agent, body.strip()), agent)
-    return f"{generator._gen_note(agent)}\n\n{body}\n"
+    try:
+        body = generator._strip_comments(generator._apply_partials(agent, body.strip()), agent)
+        note = generator._gen_note(agent)
+    except AttributeError as error:
+        raise ProfileError(f"{canonical}: the agent generator lacks a required helper: {error}") from error
+    return f"{note}\n\n{body}\n"
 
 
 def verify_agent_body(workspace, agent, exact):
     """Compare the built body with the stamped agent file text after its front matter."""
     stamped = os.path.join(workspace["agents"], f"{agent}.md")
-    with open(stamped, encoding="utf-8") as handle:
-        text = handle.read()
+    try:
+        with open(stamped, encoding="utf-8") as handle:
+            text = handle.read()
+    except OSError as error:
+        raise ProfileError(f"{stamped}: missing") from error
     match = FRONTMATTER.match(text)
     if not match or text[match.end():] != exact:
         raise ProfileError(f"{stamped}: built agent body differs from the stamped file")
@@ -184,7 +204,10 @@ def verify_agent_body(workspace, agent, exact):
 
 def load_settings(workspace, local):
     """Merge the local agent and role keys over the default matrix, replacing each whole entry."""
-    defaults = read_json(workspace["defaults"])
+    try:
+        defaults = read_json(workspace["defaults"])
+    except (OSError, ValueError) as error:
+        raise ProfileError(f"{workspace['defaults']}: missing or invalid: {error}") from error
     agents = dict(defaults.get("agents", {}))
     agents.update(local.get("agents", {}))
     roles = dict(defaults.get("roles", {}))
@@ -194,6 +217,8 @@ def load_settings(workspace, local):
 
 def unit_names(workspace):
     """Return the workspace's units and stamped agents in delivery order."""
+    if not os.path.isdir(workspace["agents"]):
+        raise ProfileError(f"{workspace['agents']}: missing")
     agents = sorted(
         name[:-3] for name in os.listdir(workspace["agents"]) if name.endswith(".md")
     )
@@ -220,8 +245,12 @@ def assemble(workspace, settings, generator, agent, role):
         )
 
     agents_file = workspace.get("agents_file") or os.path.join(workspace["root"], "AGENTS.md")
-    with open(agents_file, encoding="utf-8") as handle:
-        add("root", "AGENTS.md", None, handle.read())
+    try:
+        with open(agents_file, encoding="utf-8") as handle:
+            agents_text = handle.read()
+    except OSError as error:
+        raise ProfileError(f"{agents_file}: missing") from error
+    add("root", "AGENTS.md", None, agents_text)
 
     if agent != "build":
         exact = agent_body(workspace, agent, generator)
@@ -348,9 +377,13 @@ def probe_once(injected):
     command.append(DIRECTIVE)
     last = ""
     for _attempt in range(3):
-        result = subprocess.run(
-            command, cwd=SCRATCH, capture_output=True, text=True, timeout=900
-        )
+        try:
+            result = subprocess.run(
+                command, cwd=SCRATCH, capture_output=True, text=True, timeout=900
+            )
+        except subprocess.TimeoutExpired as error:
+            last = f"timed out after {error.timeout} seconds"
+            continue
         if result.returncode != 0:
             last = f"exit {result.returncode}: {result.stderr.strip()[:500]}"
             continue
@@ -369,13 +402,16 @@ def probe_once(injected):
 def record(session, tokens):
     """Delete a finished probe session and return its recorded token counts."""
     delete_session(session)
+    cache = tokens.get("cache") or {}
+    cache_read = cache.get("read", 0)
+    cache_write = cache.get("write", 0)
     return {
         "input": tokens["input"],
-        "cache_read": tokens["cache"]["read"],
-        "cache_write": tokens["cache"]["write"],
+        "cache_read": cache_read,
+        "cache_write": cache_write,
         "output": tokens["output"],
-        "reasoning": tokens["reasoning"],
-        "full_prompt": tokens["input"] + tokens["cache"]["read"] + tokens["cache"]["write"],
+        "reasoning": tokens.get("reasoning", 0),
+        "full_prompt": tokens["input"] + cache_read + cache_write,
     }
 
 

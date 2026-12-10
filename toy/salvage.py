@@ -43,6 +43,7 @@ command fails when the database holds no session for the run or for a half.
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -341,13 +342,11 @@ def apply_shell(resolve_for, command, base, unparsed, session_id=None):
             continue
         if words[0] == "cd" and len(words) >= 2:
             target = words[1]
-            marker = "AGENT-INSTRUCTIONS/"
-            if marker in target:
-                prefix = target[target.index(marker):].rstrip("/") + "/"
-            elif target.rstrip("/").endswith("AGENT-INSTRUCTIONS"):
-                prefix = "AGENT-INSTRUCTIONS/"
-            elif not target.startswith("/"):
+            if target.startswith("/"):
                 prefix = target.rstrip("/") + "/"
+            else:
+                joined = posixpath.normpath(posixpath.join(prefix, target)) if prefix else posixpath.normpath(target)
+                prefix = "" if joined == "." else joined.rstrip("/") + "/"
             continue
         if words[0] == "git" and len(words) >= 2:
             words = words[1:]
@@ -389,11 +388,16 @@ def apply_shell(resolve_for, command, base, unparsed, session_id=None):
             else:
                 unparsed.append({"session": session_id, "command": piece})
         elif action == "rm":
+            failed = False
             for path in [with_prefix(word) for word in words[1:] if not word.startswith("-")]:
                 tree, key = resolve_for(base, path)
                 if tree is not None:
                     tree.delete(key)
                     changed += 1
+                else:
+                    failed = True
+            if failed:
+                unparsed.append({"session": session_id, "command": piece})
         elif action in ("sed", "perl") and "-i" in words:
             unparsed.append({"session": session_id, "command": piece})
         elif action in ("git", "checkout", "switch", "reset", "merge", "rebase", "apply", "cargo", "python", "python3"):
@@ -425,7 +429,7 @@ def replay_run(exports_by_half, bases, folders):
                         created, info.get("id") or entry["key"], position,
                         part.get("name"), state.get("input") or {}, state.get("content"),
                     ))
-    calls.sort()
+    calls.sort(key=lambda call: call[:3])
     trees = {}
     failures, unparsed, last_op = [], [], {}
 
@@ -571,7 +575,8 @@ def recover_exact(out_root, indexes, store):
             yield "AGENT-INSTRUCTIONS/PLANS/" + plan
         if "/USER-STORIES/archive/" in path:
             _before, plan = path.split("/USER-STORIES/archive/", 1)
-            yield "AGENT-INSTRUCTIONS/PLANS/" + plan.split("/", 1)[0] + "/user-stories/" + plan.split("/", 1)[1]
+            plan_name, _sep, rest = plan.partition("/")
+            yield "AGENT-INSTRUCTIONS/PLANS/" + plan_name + "/user-stories" + ("/" + rest if rest else "")
 
     report = {"recovered": 0, "unrecovered": [], "extra_removed": 0, "extra_removed_by_half": {half: 0 for half in HALVES}}
     for (half, worktree), expected in sorted(indexes.items()):

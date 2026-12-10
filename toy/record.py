@@ -92,7 +92,7 @@ def export_half(root, directories, recorded, since=None):
     for directory in directories:
         for session in sessions_in(directory):
             stamp = session_created(session)
-            if session["id"] in found or (since is not None and stamp is not None and stamp < since):
+            if session["id"] in found or (since is not None and (stamp is None or stamp < since)):
                 continue
             found[session["id"]] = directory
     exports = []
@@ -269,9 +269,9 @@ def write_summary(root, recorded, started=None, ended=None, stall=None, exports=
     """Write a half's `run-summary.md` and `run-data.json` and return its session exports.
 
     `recorded` maps the driver's keys to its sessions. `started` and `ended` are the run's clock in
-    milliseconds. The half computes its own when the caller gives none. A caller that gives `ended`
-    gives the clock in full, and the summary derives its end from the endpoint session in the
-    absence of an `ended` value. `stall` names the stalled half, its session and its last message. `exports`
+    milliseconds. The half computes its own when the caller gives none. An `ended` value overrides
+    the endpoint-derived end. Without an `ended` value, the summary derives its end from the
+    endpoint session. `stall` names the stalled half, its session and its last message. `exports`
     optionally supplies the session exports to summarize in place of an export of the half.
     """
     if exports is None:
@@ -328,7 +328,10 @@ def commit_transcripts(root, exports, branches):
         info = entry["data"]["info"]
         if info.get("parentID"):
             continue
-        directory = Path(entry["directory"] or (info.get("location") or {}).get("directory"))
+        raw_directory = entry["directory"] or (info.get("location") or {}).get("directory")
+        if not raw_directory:
+            raise SystemExit(f"session {info.get('id')} has no directory to record its transcript in")
+        directory = Path(raw_directory)
         target = root / integration if integration and directory.resolve() == root.resolve() else directory
         slug = re.sub(r"[^a-z0-9]+", "-", info["title"].lower()).strip("-") or "session"
         (target / "transcripts").mkdir(exist_ok=True)

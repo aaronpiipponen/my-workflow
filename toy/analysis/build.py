@@ -172,9 +172,12 @@ def validate_dataset(dataset, run_data):
         if dataset_cost is None or abs(dataset_cost - expected_cost) > 0.000001 * len(sessions):
             faults.append(f"cost-totals: {half_name} dataset holds {dataset_cost} and run-data sums to {expected_cost}")
         if dataset.get("coverage") == "exports":
-            past = [session["id"] for session in sessions if session["created"] > archived.get("ended")]
-            if past:
-                faults.append(f"boundary: {half_name} holds sessions created after its boundary: {', '.join(sorted(past))}")
+            if archived.get("ended") is None:
+                faults.append(f"boundary: {half_name} archived run data holds no ended boundary")
+            else:
+                past = [session["id"] for session in sessions if session["created"] > archived.get("ended")]
+                if past:
+                    faults.append(f"boundary: {half_name} holds sessions created after its boundary: {', '.join(sorted(past))}")
     return faults
 
 
