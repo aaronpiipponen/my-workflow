@@ -825,7 +825,7 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
                     target = root_dir / "AGENT-INSTRUCTIONS"
                     target.mkdir(parents=True, exist_ok=True)
                     summary_text = render_summary(
-                        name, infos, started, ended, "Hotfix complete", "Wall clock to the hotfix"
+                        half, infos, started, ended, "Hotfix complete", "Wall clock to the hotfix"
                     )
                     (target / "run-summary.md").write_text(summary_text, encoding="utf-8")
                     (target / "run-data.json").write_text(
