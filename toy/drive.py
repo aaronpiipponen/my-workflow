@@ -19,7 +19,10 @@ shadow session. One user test is in flight in a half at a time. A plan whose wri
 the earlier user test reaches the reported stage, and waits while a lock named in the project
 configuration is held by another session or run in the half's coordinator lock store. When the only
 held project locks belong to the waiting plan session and that session is idle, the driver starts
-`/user-test force` for it.
+`/user-test force` for it. The writer wait runs from when the waiting plan is unheld with an idle
+session chain. An idle plan-session lock holder in the same half is prompted once per episode to
+release and stalls the pair by name if it still holds after its turn. A paused merge stalls only
+after the run stays paused past `USER_TEST_PAUSE_WAIT`.
 
 The pair shares one stop signal and one clock. A session counts its automatic replies against the
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
@@ -78,6 +81,8 @@ USER_TEST = "UT"
 RELEASE = "REL"
 # Seconds an accepted /user-test may take to write its run state file.
 USER_TEST_START_WAIT = 120
+# Seconds a merge-stage run may stay paused before the pair stalls.
+USER_TEST_PAUSE_WAIT = 600
 APPROVE = "Approved, use your recommendation and continue."
 CONTINUE = "Continue until every plan is complete."
 COMPLETE = "ALL PLANS COMPLETE"
@@ -378,13 +383,15 @@ class Run:
             for other in self.meta["user_tests"]
         )
 
-    def set_user_test_stage(self, plan, stage, since=None, seen=None):
-        """Record the plan's user-test stage, keeping the start time and the seen mark unless given."""
+    def set_user_test_stage(self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None):
+        """Record the plan's user-test stage, keeping undriven fields unless a value is given."""
         current = self.meta["user_tests"].get(plan) or {}
         self.meta["user_tests"][plan] = {
             "stage": stage,
             "since": current.get("since") if since is None else since,
             "seen": current.get("seen", False) if seen is None else seen,
+            "lock_prompt": (current.get("lock_prompt") or {}) if lock_prompt is None else lock_prompt,
+            "paused_since": current.get("paused_since", 0) if paused_since is None else paused_since,
         }
         self.save()
 
@@ -661,10 +668,50 @@ def drive_user_test(run, plan, key, active=None):
         run.set_user_test_stage(plan, "writing", since=time.time())
         return True
     if stage == "writing":
+        if run.held(plan) or not idle(run.sessions[key], active):
+            run.set_user_test_stage(plan, "writing", since=time.time())
+            return True
         if run.user_test_in_flight(plan):
             return True
         entries = run.project_lock_entries()
-        if any(entry.get("holder") != run.sessions[key] for entry in entries):
+        others = [lock_entry for lock_entry in entries if lock_entry.get("holder") != run.sessions[key]]
+        if others:
+            holder_plans = {
+                run.sessions[f"plan {other_plan}"]: other_plan
+                for other_plan in run.project["plans"]
+                if other_plan != plan and f"plan {other_plan}" in run.sessions
+            }
+            if all(lock_entry.get("holder") in holder_plans and not lock_entry.get("userTest") for lock_entry in others):
+                lock_prompt = dict(entry.get("lock_prompt") or {})
+                for lock_entry in others:
+                    holder = lock_entry.get("holder")
+                    if lock_prompt.get(holder) in ("seen-busy", "prompted-idle") and idle(holder, active):
+                        run.stall(
+                            key,
+                            "",
+                            f"plan {holder_plans[holder]} session {holder} still holds lock {lock_entry['resource']} after the release prompt",
+                        )
+                        return True
+                changed = False
+                for holder in dict.fromkeys(lock_entry.get("holder") for lock_entry in others):
+                    state = lock_prompt.get(holder)
+                    if state is None:
+                        if idle(holder, active):
+                            prompt(
+                                holder,
+                                "Release the project locks your session holds. The server process keeps running after release; your user test starts after earlier user tests finish and takes its own locks then.",
+                            )
+                            lock_prompt[holder] = "prompted"
+                            changed = True
+                    elif not idle(holder, active):
+                        if state != "seen-busy":
+                            lock_prompt[holder] = "seen-busy"
+                            changed = True
+                    elif state == "prompted":
+                        lock_prompt[holder] = "prompted-idle"
+                        changed = True
+                if changed:
+                    run.set_user_test_stage(plan, "writing", lock_prompt=lock_prompt)
             return True
         force = bool(entries)
         since = entry.get("since")
@@ -695,7 +742,7 @@ def drive_user_test(run, plan, key, active=None):
         except SystemExit as error:
             run.stall(key, str(error), "the user test did not start")
             return True
-        run.set_user_test_stage(plan, "merge", since=since, seen=False)
+        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0)
         return True
     if stage != "merge":
         run.stall(key, "", f"unknown user test stage {stage!r}")
@@ -703,10 +750,15 @@ def drive_user_test(run, plan, key, active=None):
     state_file = run.root / ".opencode" / "coordinator" / "user-test" / f"{plan}.json"
     report = user_test_report(run.root, plan)
     if state_file.exists():
-        run.set_user_test_stage(plan, "merge", seen=True)
         if run.user_test_paused(plan):
-            message = last_assistant(run.sessions[key])
-            run.stall(key, message["text"] if message else "", "the user test paused")
+            paused_since = entry.get("paused_since") or 0
+            if not paused_since:
+                run.set_user_test_stage(plan, "merge", seen=True, paused_since=time.time())
+            elif time.time() - paused_since >= USER_TEST_PAUSE_WAIT:
+                message = last_assistant(run.sessions[key])
+                run.stall(key, message["text"] if message else "", "the user test paused")
+            return True
+        run.set_user_test_stage(plan, "merge", seen=True, paused_since=0)
         return True
     since = entry.get("since") or 0
     if not report.exists():
@@ -720,7 +772,7 @@ def drive_user_test(run, plan, key, active=None):
     if report.stat().st_mtime < since:
         return True
     problems = report_problems(report)
-    run.set_user_test_stage(plan, "reported")
+    run.set_user_test_stage(plan, "reported", lock_prompt={}, paused_since=0)
     if problems:
         text = (
             f"The user test finished. Report: {report}. Problems: {', '.join(problems)}. "

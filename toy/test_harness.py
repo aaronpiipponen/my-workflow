@@ -383,25 +383,37 @@ class HarnessTest(unittest.TestCase):
         )
 
     def test_user_test_writing_stalls_past_the_start_wait(self):
-        """Assert the writing stage stalls once its start wait passes with no writer."""
+        """Assert the writing stage stalls past its wait with no writer, and the wait does not run while held or busy."""
         stalls = []
         lookups = []
+        writes = []
+        flags = {"held": False, "plan_idle": True}
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
+            project = {"locks": ["fleet", "toy-physics-serve"], "plans": ["plan-a"]}
 
-            def user_test_due(self, plan):
-                return True
-
-            def user_test_stage(self, plan):
-                return {
+            def __init__(self):
+                self.stage = {
                     "stage": "writing",
                     "since": time.time() - drive.USER_TEST_START_WAIT - 1,
                     "seen": False,
                 }
 
-            def set_user_test_stage(self, plan, stage, since=None, seen=None):
-                return None
+            def user_test_due(self, plan):
+                return True
+
+            def user_test_stage(self, plan):
+                return self.stage
+
+            def set_user_test_stage(self, plan, stage, since=None, seen=None, **extra):
+                writes.append((plan, stage, since, seen, extra))
+                self.stage["stage"] = stage
+                if since is not None:
+                    self.stage["since"] = since
+                if seen is not None:
+                    self.stage["seen"] = seen
+                self.stage.update(extra)
 
             def user_test_writer(self, plan):
                 lookups.append(plan)
@@ -410,15 +422,44 @@ class HarnessTest(unittest.TestCase):
             def user_test_in_flight(self, plan):
                 return False
 
+            def held(self, plan):
+                return flags["held"]
+
             def project_lock_entries(self):
                 return []
 
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
-        self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
-        self.assertEqual(lookups, ["plan-a"])
-        self.assertEqual(stalls, [("plan plan-a", "", "the user test suite writer did not finish")])
+        stub = StubRun()
+        with patch.object(drive, "idle", lambda session, active=None: flags["plan_idle"]):
+            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+            self.assertEqual(lookups, ["plan-a"])
+            self.assertEqual(stalls, [("plan plan-a", "", "the user test suite writer did not finish")])
+            stalls.clear()
+            lookups.clear()
+            stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
+            flags["held"] = True
+            called_at = time.time()
+            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+            self.assertEqual(lookups, [])
+            self.assertEqual(stalls, [])
+            self.assertEqual(writes[-1][0], "plan-a")
+            self.assertEqual(writes[-1][1], "writing")
+            self.assertGreaterEqual(writes[-1][2], called_at)
+            flags["held"] = False
+            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+            self.assertEqual(stalls, [])
+            stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
+            flags["plan_idle"] = False
+            writes_before = len(writes)
+            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+            self.assertEqual(stalls, [])
+            self.assertEqual(len(writes), writes_before + 1)
+            self.assertEqual(writes[-1][1], "writing")
+            flags["plan_idle"] = True
+            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+            self.assertEqual(stalls, [])
 
     def test_user_test_writing_with_busy_writer_does_not_stall_past_the_start_wait(self):
         """Assert a busy writer past the start wait keeps the writing stage handled with no stall, prompt or start, with the waiting session own lock held."""
@@ -448,6 +489,9 @@ class HarnessTest(unittest.TestCase):
                 return {"id": "ses_writer"}
 
             def user_test_in_flight(self, plan):
+                return False
+
+            def held(self, plan):
                 return False
 
             def project_lock_entries(self):
@@ -498,9 +542,11 @@ class HarnessTest(unittest.TestCase):
             "plan-b": {"stage": "reported", "since": time.time(), "seen": False},
         }
 
+        idle_flags = {}
+
         class StubRun:
-            sessions = {"plan plan-a": "ses_plan"}
-            project = {"locks": ["fleet", "toy-physics-serve"]}
+            sessions = {"plan plan-a": "ses_plan", "plan plan-b": "ses_planb"}
+            project = {"locks": ["fleet", "toy-physics-serve"], "plans": ["plan-a", "plan-b"]}
 
             def user_test_due(self, plan):
                 return True
@@ -508,8 +554,15 @@ class HarnessTest(unittest.TestCase):
             def user_test_stage(self, plan):
                 return stages.get(plan)
 
-            def set_user_test_stage(self, plan, stage, since=None, seen=None):
+            def set_user_test_stage(self, plan, stage, since=None, seen=None, **extra):
                 stage_changes.append((plan, stage))
+                entry = stages.setdefault(plan, {})
+                entry["stage"] = stage
+                if since is not None:
+                    entry["since"] = since
+                if seen is not None:
+                    entry["seen"] = seen
+                entry.update(extra)
 
             def user_test_writer(self, plan):
                 lookups.append(plan)
@@ -520,6 +573,9 @@ class HarnessTest(unittest.TestCase):
                     other != plan and entry and entry.get("stage") == "merge"
                     for other, entry in stages.items()
                 )
+
+            def held(self, plan):
+                return False
 
             def project_lock_entries(self):
                 return drive.Run.project_lock_entries(self)
@@ -550,7 +606,7 @@ class HarnessTest(unittest.TestCase):
             )
             with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
                 drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
-            ), patch.object(drive, "idle", lambda session, active=None: True):
+            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(lookups, [])
                 self.assertEqual(prompts, [])
@@ -580,6 +636,57 @@ class HarnessTest(unittest.TestCase):
                 self.assertEqual(starts, [])
                 self.assertEqual(stage_changes, [])
                 self.assertEqual(stalls, [])
+                locks_file.write_text(
+                    json.dumps(
+                        {
+                            "locks": [
+                                {
+                                    "resource": "toy-physics-serve",
+                                    "holder": "ses_planb",
+                                    "plan": "plan-b",
+                                    "reason": "serve the instance",
+                                }
+                            ],
+                            "yields": [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(
+                    prompts,
+                    [
+                        (
+                            "ses_planb",
+                            "Release the project locks your session holds. The server process keeps running after release; your user test starts after earlier user tests finish and takes its own locks then.",
+                        )
+                    ],
+                )
+                self.assertEqual(lookups, [])
+                self.assertEqual(starts, [])
+                self.assertEqual(stage_changes, [("plan-a", "writing")])
+                self.assertEqual(stalls, [])
+                idle_flags["ses_planb"] = False
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(len(prompts), 1)
+                self.assertEqual(stalls, [])
+                idle_flags["ses_planb"] = True
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(
+                    stalls,
+                    [
+                        (
+                            "plan plan-a",
+                            "",
+                            "plan plan-b session ses_planb still holds lock toy-physics-serve after the release prompt",
+                        )
+                    ],
+                )
+                self.assertEqual(len(prompts), 1)
+                prompts.clear()
+                starts.clear()
+                stage_changes.clear()
+                stalls.clear()
                 locks_file.unlink()
                 stages["plan-b"]["stage"] = "merge"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
@@ -600,6 +707,8 @@ class HarnessTest(unittest.TestCase):
             "plan-b": {"stage": "reported", "since": time.time(), "seen": False},
         }
 
+        paused_flags = {"paused": False}
+
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
             project = {"locks": ["fleet", "toy-physics-serve"]}
@@ -610,8 +719,15 @@ class HarnessTest(unittest.TestCase):
             def user_test_stage(self, plan):
                 return stages.get(plan)
 
-            def set_user_test_stage(self, plan, stage, since=None, seen=None):
-                stage_changes.append((plan, stage, since, seen))
+            def set_user_test_stage(self, plan, stage, since=None, seen=None, **extra):
+                stage_changes.append((plan, stage, since, seen, extra))
+                entry = stages.setdefault(plan, {})
+                entry["stage"] = stage
+                if since is not None:
+                    entry["since"] = since
+                if seen is not None:
+                    entry["seen"] = seen
+                entry.update(extra)
 
             def user_test_writer(self, plan):
                 return {"id": "ses_writer"}
@@ -621,6 +737,12 @@ class HarnessTest(unittest.TestCase):
                     other != plan and entry and entry.get("stage") == "merge"
                     for other, entry in stages.items()
                 )
+
+            def held(self, plan):
+                return False
+
+            def user_test_paused(self, plan):
+                return paused_flags["paused"]
 
             def project_lock_entries(self):
                 return drive.Run.project_lock_entries(self)
@@ -668,6 +790,35 @@ class HarnessTest(unittest.TestCase):
                 stages["plan-a"] = {"stage": "writing", "since": time.time(), "seen": False}
                 locks_file.unlink()
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                phase_two_change = stage_changes[-1]
+                stages["plan-a"] = {
+                    "stage": "merge",
+                    "since": time.time(),
+                    "seen": False,
+                    "lock_prompt": {},
+                    "paused_since": 0,
+                }
+                state_file = stub.root / ".opencode" / "coordinator" / "user-test" / "plan-a.json"
+                state_file.parent.mkdir(parents=True)
+                state_file.write_text("{}", encoding="utf-8")
+                stage_changes.clear()
+                stalls.clear()
+                paused_flags["paused"] = True
+                called_at = time.time()
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
+                self.assertGreaterEqual(stage_changes[-1][4]["paused_since"], called_at)
+                paused_flags["paused"] = False
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
+                self.assertEqual(stage_changes[-1][4]["paused_since"], 0)
+                paused_flags["paused"] = True
+                stages["plan-a"]["paused_since"] = time.time() - drive.USER_TEST_PAUSE_WAIT - 1
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [("plan plan-a", "", "the user test paused")])
+                stalls.clear()
+                stage_changes.clear()
+                stage_changes.append(phase_two_change)
         self.assertEqual(len(prompts), 1)
         self.assertEqual(prompts[0][0], "ses_plan")
         self.assertEqual(starts, [("ses_plan", "user-test", "")])
