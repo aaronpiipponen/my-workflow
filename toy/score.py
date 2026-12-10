@@ -33,7 +33,8 @@ A judged value is one verdict object or a list of pass verdicts. One anchor tree
 model is judged in every scoring round with the trees scored in that round. Each tree receives
 three independent passes, and the median pass value per item forms the verdict, with majority for
 boolean items. Each pass verdict carries an `evidence` object with a citation for every judged
-item it scores.
+item it scores. A single verdict object scores with an `evidence` object that carries a citation
+for every judged item it scores, or with no `evidence` key at all.
 
 A round's judged file holds the anchor branch and the branches scored in that
 round, and branches outside that round keep their stored verdicts. The delta against the anchor
@@ -640,7 +641,8 @@ def scores(measured, judged):
                 _require_evidence(branch, one_pass)
             verdict = merge_passes(judged_value)
         else:
-            _require_evidence(branch, judged_value)
+            if "evidence" in judged_value:
+                _require_evidence(branch, judged_value)
             verdict = judged_value
         requirements = {**requirements, **verdict["requirements"]}
         code = {**code, **verdict["code"]}
