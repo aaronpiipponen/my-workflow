@@ -432,5 +432,40 @@ check(
   JSON.stringify({ cliOk, refused: cliRefused.error?.message, browser: noBaseURL.error?.message }),
 )
 
+writeFileSync(
+  path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json"),
+  JSON.stringify({
+    max_pairs: 2,
+    min_free_gib: 1,
+    settle_ms: 700,
+    locks: [],
+    cli: ["printf to-stdout; printf to-stderr >&2; exit 3", "head -c 1048577 /dev/zero"],
+    cli_timeout_ms: 5000,
+  }),
+)
+const cliFailed = await call(tools, "tester_cli", { command: "printf to-stdout; printf to-stderr >&2; exit 3" }, "ses_a")
+check(
+  "returns a listed command that exits non-zero as its exit code and output",
+  String(cliFailed).startsWith("Exit code: 3") && String(cliFailed).includes("to-stdout") && String(cliFailed).includes("to-stderr") && !cliFailed.error,
+  JSON.stringify(cliFailed),
+)
+const cliOversized = await call(tools, "tester_cli", { command: "head -c 1048577 /dev/zero" }, "ses_a")
+check(
+  "reports output over the 1 MiB buffer as the oversized-output result",
+  String(cliOversized).startsWith("The command output exceeded the 1 MiB buffer:") && !cliOversized.error,
+  String(cliOversized).slice(0, 200),
+)
+
+writeFileSync(
+  path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json"),
+  JSON.stringify({ max_pairs: 2, min_free_gib: 1, settle_ms: 700, locks: [], cli: ["sleep 2"], cli_timeout_ms: 100 }),
+)
+const cliTimedOut = await call(tools, "tester_cli", { command: "sleep 2" }, "ses_a")
+check(
+  "reports a command past the configured timeout as the timeout result",
+  String(cliTimedOut).startsWith("The command timed out after 100 milliseconds.") && !cliTimedOut.error,
+  String(cliTimedOut),
+)
+
 rmSync(root, { recursive: true, force: true })
 report()
