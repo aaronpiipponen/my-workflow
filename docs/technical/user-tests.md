@@ -1,6 +1,6 @@
 # User tests
 
-A plan's user-test phase runs its user story suite after the closing survey, through the user-test queue, which starts tester sessions in isolated browser contexts or runs configured CLI commands and merges their reports.
+A plan's user-test phase runs its user stories after the closing survey through the user-test queue, which starts testers in browser contexts or on CLI commands and merges their reports.
 
 ## The story suite
 
