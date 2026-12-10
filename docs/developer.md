@@ -158,7 +158,11 @@ A section is selected by its number, such as `"3a"`, or by its heading title, su
 
 `sessionModel` in `plugins/shared/settings.js` resolves `sessions[role]`, then `sessions.default`. `_assignment_for` in `instructions/SUBAGENTS/gen_agents.py` resolves the named agent entry, then the table's `default`. A missing named entry with no `default` entry fails naming the role or agent.
 
-`_strip_comments` in `instructions/SUBAGENTS/gen_agents.py` runs in `render_opencode` after `_apply_partials`. Partial markers expand first, comments in an expanded partial strip with the rest, and the `_gen_note` comment joins the stamped file after the strip. The generator also writes the JavaScript copy at `plugins/shared/strip-comments.js` from the same implementation, and `gen_agents.py --check` fails when the committed copy is stale. The workflow plugin imports that generated copy. `agent_body` in `toy/profile.py` mirrors the order after partial expansion, so `verify_agent_body` compares the built body with the stamped file. `toy/profile.py` reads its workspace roots and plans, scratch directory, local bindings file and probe model from `toy/profile.json`. The tracked `toy/profile.example.json` holds those values with placeholders.
+`_strip_comments` in `instructions/SUBAGENTS/gen_agents.py` runs in `render_opencode`, after `_apply_partials`. Partial markers expand first, so comments inside an expanded partial are stripped along with the rest. The `_gen_note` comment joins the stamped file after the strip.
+
+The generator also writes a JavaScript copy of the same implementation to `plugins/shared/strip-comments.js`, and the workflow plugin imports that generated copy. `gen_agents.py --check` fails when the committed copy is stale.
+
+`agent_body` in `toy/profile.py` mirrors this order after partial expansion, so `verify_agent_body` can compare the built body with the stamped file. `toy/profile.py` reads its workspace roots and plans, scratch directory, local bindings file and probe model from `toy/profile.json`. The tracked `toy/profile.example.json` holds those values with placeholders.
 
 `roles.plan` carries the plan orchestrator's procedure from `instructions/PLANNING/PLAN-ORCHESTRATOR.md`, and `commands/plan.md` holds the trigger that starts the session. `roles.shadow-orchestrator` carries `instructions/PLANNING/SHADOW.md`.
 
