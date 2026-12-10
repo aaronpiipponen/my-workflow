@@ -16,7 +16,7 @@ A run folder `rt-<model>-<n>` holds two complete workspaces, `serial` and `paral
 
 ## Settings
 
-`toy/toy.example.json` holds the settings file with placeholder values. Copy it to `toy/toy.json` and fill every value. A missing or mistyped key stops the command with a message naming the key. Git ignores the file.
+`toy/toy.example.json` holds the settings file with placeholder values. Copy it to `toy/toy.json` and fill every value. A missing or mistyped key stops the command with a message naming the key. Git ignores the file. `toy/profile.example.json` holds the context profiler settings with placeholder values. Copy it to `toy/profile.json` and fill every value. Git ignores that file too.
 
 | Key | Holds |
 |---|---|

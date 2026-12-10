@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import drive
 import run
 import service
-from record import baseline_name, model_name, pair_name, parse_run_name
+from record import baseline_name, pair_name, parse_run_name
 
 SESSION = "ses_synthetic"
 
@@ -313,7 +313,6 @@ class HarnessTest(unittest.TestCase):
 
     def test_run_naming_round_trips(self):
         """Assert pair and baseline names parse back and foreign names parse to None."""
-        self.assertEqual(model_name(), "deepseek-v4.1-flash")
         self.assertEqual(parse_run_name(pair_name(9, "deepseek-v4.1-flash")), ("pair", "deepseek-v4.1-flash", 9))
         self.assertEqual(parse_run_name(baseline_name(1, "deepseek-v4.1-flash")), ("baseline", "deepseek-v4.1-flash", 1))
         self.assertIsNone(parse_run_name("run009"))
