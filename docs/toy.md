@@ -184,9 +184,11 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
 
    A branch that failed the gate shows `gate failed`. A branch without judged scores shows `not judged`. The command stops with an error when a branch edited `docs/requirements.md` and its judged scores carry no `hygiene.specification_kept`.
 
+Judged scores from different judging rounds are not comparable. Judged parts vary by about 5 points on identical code. The baseline tree scored 92.0 in one round and 86.7 in another.
+
 ## Build the report charts and images
 
-`toy/report.py` draws the charts and the product images the [toy run reports](/docs/experiments/toy-runs.md) show, from the run data the seed records and the scores of the previous section.
+`toy/report.py` draws the charts the [toy run reports](/docs/experiments/toy-runs.md) show from the seed's recorded `run-data.json` files and the measured and judged score files of the previous section. It composes the product images from the judge export and its label key.
 
 1. Build the charts.
 
@@ -194,9 +196,13 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
    python toy/report.py charts docs/assets/charts scores/measured.json scores/judged.json
    ```
 
-   The command writes each chart's data as JSON into the directory and draws its SVG beside it: the cost of every run, each product's cost against its score, the points each product lost by rubric part, the latest recorded pair's timeline, and that pair's cost by the top-level session each session works under. The `run-costs` and `cost-and-quality` axes end at the highest run cost rounded up to the next half dollar, so the charts on the reports end at $4 because the most expensive run costs $3.50, which rounds up to $4.
+   The command reads each recorded run's `run-data.json` from the seed named in `toy/toy.json`, and the product scores from the measured and judged files named as arguments. It writes each chart's data as JSON into the directory and draws its SVG beside it. `run-costs` holds the cost of every recorded run and half. `cost-and-quality` holds each scored product's cost against its quality score. `points-lost` holds the points each scored product lost by rubric part. `<run>-timeline` holds one pair's two halves over time, with each plan's work, holds and release, and the hotfix. `<run>-cost-by-owner` holds that pair's cost by the top-level session each session works under.
 
-   The `<pair>-timeline` and `<pair>-cost-by-owner` files are named after the latest run that records both halves. Recording another pair leaves the earlier pair's two chart files in place, so only the files named for the latest pair match the seed's data.
+   The `<run>` prefix in the timeline and cost-by-owner names is the run name of the last pair in sorted order that records both halves, returned by `latest_pair` in `toy/report.py`. A name such as `rt-deepseek-v4.1-flash-009-timeline` follows that form. The command writes the two files for that pair and leaves files for other pair runs in place, so only the files with that prefix match the seed's data. The `run-costs`, `cost-and-quality` and `points-lost` row and point labels are the run names from the seed runs. A pair half label adds the half name after the run name, as in `<run> serial`.
+
+   `toy/report.py` derives each axis range from the plotted data. `axis_max` returns the smallest multiple of the step at or above the value, and at least one step. `axis_min` returns the largest multiple of the step at or below the value, and one step below the value when the value is on a multiple. For cost, `axis_max` takes the highest recorded run cost with a step of $0.50 for `run-costs` and for the cost axis of `cost-and-quality`. The cost-by-owner axis takes the larger half total for that pair with the same step. The `points-lost` axis takes the largest total lost by one scored product with a step of 2 points. The timeline axis takes the largest span end in both halves with a step of 30 minutes.
+
+   The quality axis of `cost-and-quality` ends at 100 and steps by 2 points. Its minimum is `axis_min` of the lowest plotted quality score, so the axis starts below the lowest score. `toy/chart.py` sizes the label column of bar and timeline charts from the longest label, with `label_column`. Bar charts use row labels at font size 14. The timeline chart uses group labels at font size 16 and lane labels at font size 14. The left plot edge is 24 units plus the widest label width plus 16 units.
 
 2. Compose the product images from the judge's export.
 
@@ -204,7 +210,7 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
    python toy/report.py images docs/assets/products scores/trees
    ```
 
-   The command writes `product-renders.png` with every product's default render at 280 pixels wide, `logos.png` with the baseline's logo beside the highest-numbered pair's parallel product logo, and `diagrams.png` with the baseline's render pipeline diagram above that parallel product's diagram.
+   The command reads the export folder passed as an argument and the label key beside it, named `<export>-key.json` after the export folder. It writes `product-renders.png` with the default render of each exported product that the seed runs name, at 280 pixels wide. `logos.png` shows the baseline product's logo beside the parallel product's logo for the pair named in the timeline charts. `diagrams.png` shows the baseline product's render pipeline diagram above that parallel product's diagram.
 
 `toy/chart.py` draws one chart from a hand-written data file the same way.
 
