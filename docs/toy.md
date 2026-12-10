@@ -56,6 +56,7 @@ Each entry of `toy/projects.json` holds these keys:
 | `test_kind` | The user test kind, `cli` or `browser` |
 | `port` | The local serve port for a browser test, and null for a cli test |
 | `locks` | The named locks a browser user test holds |
+| `machine_locks` | The names from `locks` that live in the coordinator machine-wide lock config instead of the half workspace store |
 
 `projects.json` also holds `default`, the project id a command selects with no flag. Every run command takes one optional leading `--project <id>` before its verb. The raytracer entry is the default in the tracked example, so no flag resolves to the raytracer with prefix `rt`, branches `main`, `plan-a`, `plan-b` and `plan-c`, and the cargo gate. The physics entry carries prefix `px`, five plans, the browser gate, port 8911 and locks `fleet` and `toy-physics-serve`. A third toy is a config entry in this file, with no code change.
 
@@ -95,7 +96,7 @@ python toy/run.py new
 python toy/run.py --project physics new
 ```
 
-`new` refuses while the selected project's runs folder holds a pair run folder or a baseline run folder, and names the folder to finish or discard. It then runs the seed refresh preflight for the selected project. A seed whose workflow side fails the check creates no folder.
+`new` refuses while the selected project's runs folder holds a pair run folder or a baseline run folder, and names the folder to finish or discard. It then runs the seed refresh preflight for the selected project. A seed whose workflow side fails the check creates no folder. Pair creation and resume verify the browser plugin's Playwright module and Chromium resolve from this repository and install its declared dependencies when they do not, before any session starts. A project's `machine_locks` entries live in the coordinator's machine-wide lock config instead of the half's workspace store, creation registers them there, and a browser `new` refuses while its port already answers. Each half's configuration hard-denies edit, write and patch to the shared instruction tree while `PLANS/` and `LOCAL/` stay writable.
 
 Before it starts a session, the command clears the service's cached locations of each half and waits until the `plan` and `release` commands are registered. A run path reused after a discard then boots with the workspace registered.
 

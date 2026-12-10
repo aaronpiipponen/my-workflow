@@ -1,5 +1,5 @@
 {
-  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, publishing mode, test kind, port and locks. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
+  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, publishing mode, test kind, port, locks and machine locks. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
   "default": "raytracer",
   "projects": {
     "raytracer": {
@@ -26,7 +26,8 @@
       "public_readme": "toy/public-readme.md",
       "test_kind": "cli",
       "port": null,
-      "locks": []
+      "locks": [],
+      "machine_locks": []
     },
     "physics": {
       "prefix": "px",
@@ -54,7 +55,8 @@
       "public_readme": null,
       "test_kind": "browser",
       "port": 8911,
-      "locks": ["fleet", "toy-physics-serve"]
+      "locks": ["fleet", "toy-physics-serve"],
+      "machine_locks": ["toy-physics-serve"]
     }
   }
 }

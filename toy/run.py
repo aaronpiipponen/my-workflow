@@ -22,7 +22,10 @@ workspace with its own root, `project.git`, one worktree per project branch and 
 The root of each half is a clone of only `seed/workflow`, named `workflow`, and `project.git`
 receives only the project branches from `seed/`, so no earlier run is reachable from inside a half.
 Both lose their link to the seed. Each half's `opencode.json` denies file access outside that half
-except the shared instruction text and the scratch directory. When the global OpenCode
+except the shared instruction text and the scratch directory, and its policies hard-deny edits to the
+shared instruction tree after agent rules. Pair creation and resume verify the browser plugin's
+Playwright module and Chromium resolve from this worktree and install its declared dependencies
+when they do not, before any session starts. When the global OpenCode
 configuration already loads this repository's plugins, a half uses them as loaded. Otherwise its
 `opencode.json` loads them and denies the globally loaded copies named in `denied_plugins`.
 
@@ -58,6 +61,7 @@ either, so the next `new` reuses a discarded run number.
 
 import json
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -79,7 +83,7 @@ from record import (
     write_summary,
 )
 from service import active_sessions, api, interrupt, session_directory, sessions_in
-from settings import HALVES, settings
+from settings import HALVES, coordinator_global_config, settings
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 SETUP = WORKFLOW / "setup" / "setup-workspace.py"
@@ -87,6 +91,8 @@ BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.json"
 GLOBAL_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
 # The plugins a run needs from this repository.
 RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator", "browser")
+# The browser plugin whose Playwright module and Chromium a pair run needs.
+BROWSER_PLUGIN = WORKFLOW / "plugins" / "browser"
 # The seed's start state sits on branches under this prefix, so no run writes it.
 SEED_PREFIX = "seed/"
 # Seconds a discard polls interrupted sessions before it refuses.
@@ -138,6 +144,15 @@ def run_config(run, denied, scratch):
         missing = ", ".join(sorted(set(RUN_PLUGINS) - loaded))
         raise SystemExit(f"{GLOBAL_CONFIG} loads only some of this repository's plugins; it lacks {missing}")
     plugins = WORKFLOW / "plugins"
+    fence = [
+        {"action": "tool.use", "resource": f"edit:{WORKFLOW}/instructions/*", "effect": "deny"},
+        {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/BUILDING/*", "effect": "deny"},
+        {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/PLANNING/*", "effect": "deny"},
+        {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/SUBAGENTS/*", "effect": "deny"},
+        {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/TOOLS/*", "effect": "deny"},
+        {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/PUBLISHING/*", "effect": "deny"},
+        {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/README.md", "effect": "deny"},
+    ]
     return {
         "$schema": "https://opencode.ai/config.json",
         "plugins": []
@@ -148,9 +163,10 @@ def run_config(run, denied, scratch):
             {"package": str(plugins / "coordinator")},
             {"package": str(plugins / "browser")},
         ],
-        "policies": [] if loaded else [{"action": "plugin.use", "resource": path, "effect": "deny"} for path in denied],
+        "policies": ([{"action": "plugin.use", "resource": path, "effect": "deny"} for path in denied] if not loaded else []) + fence,
         # The last matching rule wins: deny everything outside the run, then allow the run itself,
-        # the shared instruction text its links resolve to, and the shared scratch directory.
+        # the shared instruction text its links resolve to, and the shared scratch directory. The
+        # policies hard-deny edits to the shared instruction tree after agent rules.
         "permissions": [
             {"action": "external_directory", "resource": "*", "effect": "deny"},
             {"action": "external_directory", "resource": f"{run}/*", "effect": "allow"},
@@ -300,6 +316,8 @@ def seed_preflight(project):
         arguments += ["--port", str(project["port"])]
     for lock in project["locks"]:
         arguments += ["--lock", lock]
+    for lock in project.get("machine_locks") or []:
+        arguments += ["--machine-lock", lock]
     for plan in project["plans"]:
         arguments += ["--plan", plan]
     result = subprocess.run(arguments, capture_output=True, text=True)
@@ -310,6 +328,118 @@ def seed_preflight(project):
             f"the seed at {project['seed']} failed the refresh check; its workflow side is stale, "
             "so no run folder is created"
         )
+
+
+def ensure_browser_dependencies():
+    """Verify the browser plugin Playwright module and Chromium resolve, installing when they do not.
+
+    The probe imports `playwright` from the browser plugin folder and requires the printed Chromium
+    path to exist. A failed probe installs the plugin declared dependencies with
+    `npm install --no-package-lock`, then Chromium with `npx playwright install chromium`, and
+    probes again. A ready probe touches nothing.
+    """
+    probe = [
+        "node",
+        "--input-type=module",
+        "-e",
+        "import { chromium } from 'playwright'; process.stdout.write(chromium.executablePath())",
+    ]
+
+    def ready():
+        result = subprocess.run(probe, cwd=BROWSER_PLUGIN, capture_output=True, text=True)
+        printed = (result.stdout or "").strip()
+        return result.returncode == 0 and bool(printed) and Path(printed).exists(), result
+
+    ready_now, result = ready()
+    if ready_now:
+        return
+    for step in (["npm", "install", "--no-package-lock"], ["npx", "playwright", "install", "chromium"]):
+        result = subprocess.run(step, cwd=BROWSER_PLUGIN, capture_output=True, text=True)
+        if result.returncode != 0:
+            tail = ((result.stdout or "") + (result.stderr or "")).strip()[-1000:]
+            raise SystemExit(f"browser dependency step `{' '.join(step)}` failed: {tail}")
+    ready_now, result = ready()
+    if not ready_now:
+        tail = ((result.stdout or "") + (result.stderr or "")).strip()[-1000:]
+        raise SystemExit(f"browser dependency probe still fails after install: {tail}")
+    print("Installed the browser plugin dependencies (Playwright module and Chromium).")
+
+
+def _seed_locked_entry(project, name):
+    """Return one seed workspace `locked_commands` entry from `seed/workflow`, or None."""
+    result = subprocess.run(
+        ["git", "-C", str(project["seed"]), "show", "seed/workflow:AGENT-INSTRUCTIONS/LOCAL/workspace.json"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    try:
+        workspace = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return None
+    entry = (workspace.get("locked_commands") or {}).get(name)
+    return entry if isinstance(entry, dict) else None
+
+
+def ensure_machine_locks(project, seed_locked_commands=None):
+    """Register the project's machine locks in the coordinator machine-wide lock config.
+
+    Absent config keys take the shape the coordinator validator requires. Each machine lock joins
+    `resources`, and a lock with no `locked_commands` entry yet copies the entry named by
+    `seed_locked_commands` when given, else the seed workspace entry. The file is written only
+    when something changed, with one printed line per added resource.
+    """
+    names = project.get("machine_locks") or []
+    if not names:
+        return
+    config_path = coordinator_global_config()
+    if config_path.exists():
+        try:
+            data = json.loads(config_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            raise SystemExit(f"{config_path}: invalid JSON: {error}") from error
+        if not isinstance(data, dict):
+            raise SystemExit(f"{config_path} must hold one JSON object")
+    else:
+        data = {}
+    changed = False
+    for key, value in (
+        ("resources", []),
+        ("locked_commands", {}),
+        ("lock_reminder_minutes", 60),
+        ("lock_reminder_short_minutes", 15),
+    ):
+        if key not in data:
+            data[key] = value
+            changed = True
+    resources = data["resources"]
+    if not isinstance(resources, list):
+        raise SystemExit(f"{config_path}: resources must be a list of strings")
+    locked = data["locked_commands"]
+    if not isinstance(locked, dict):
+        raise SystemExit(f"{config_path}: locked_commands must be an object")
+    for name in names:
+        if name not in resources:
+            resources.append(name)
+            changed = True
+            print(f"Added machine lock {name} to {config_path}.")
+    for name in names:
+        if name in locked:
+            continue
+        entry = None
+        if seed_locked_commands:
+            candidate = seed_locked_commands.get(name)
+            if isinstance(candidate, dict):
+                entry = candidate
+        if entry is None:
+            entry = _seed_locked_entry(project, name)
+        if entry is not None:
+            locked[name] = entry
+            changed = True
+    if changed:
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        config_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def workflow_plugin_paths():
@@ -482,6 +612,28 @@ def new(project_id=None):
             "stop them before a new run"
         )
     seed_preflight(project)
+    ensure_browser_dependencies()
+    ensure_machine_locks(project)
+    if project["test_kind"] == "browser":
+        port = project["port"]
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=2):
+                pass
+        except OSError:
+            pass
+        else:
+            holder_note = ""
+            locks_path = coordinator_global_config().with_name("locks.json")
+            if locks_path.exists():
+                try:
+                    held = json.loads(locks_path.read_text(encoding="utf-8")).get("locks") or []
+                except (json.JSONDecodeError, AttributeError):
+                    held = []
+                for entry in held:
+                    if entry.get("resource") in (project.get("machine_locks") or []):
+                        holder_note = f" The machine-wide lock {entry['resource']} is held by {entry.get('holder')}."
+                        break
+            raise SystemExit(f"port {port} already answers on 127.0.0.1; stop the server answering there before a new run.{holder_note}")
     number = next_number(project)
     return drive_and_record(create_pair(number, project), project)
 
@@ -494,6 +646,8 @@ def resume(number, project_id=None):
     if number in recorded_runs(config["seed"], config):
         raise SystemExit(f"the seed already records run {number}")
     ensure_idle(pair_name(number, config), config)
+    ensure_browser_dependencies()
+    ensure_machine_locks(config)
     return drive_and_record(pair, config)
 
 

@@ -523,7 +523,9 @@ class HarnessTest(unittest.TestCase):
             )
             with patch.object(drive, "idle", lambda session, active=None: session != "ses_writer"), patch.object(
                 drive, "prompt", lambda session, text: prompts.append((session, text))
-            ), patch.object(drive, "start_command", lambda session, name, text="": starts.append((session, name, text))):
+            ), patch.object(drive, "start_command", lambda session, name, text="": starts.append((session, name, text))), patch.object(
+                drive, "global_locks_file", lambda: Path(temporary) / "absent-global-locks.json"
+            ):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
         self.assertEqual(stalls, [])
         self.assertEqual(stage_changes, [])
@@ -604,9 +606,12 @@ class HarnessTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            global_file = Path(temporary) / "global-locks.json"
             with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
                 drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
-            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)):
+            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)), patch.object(
+                drive, "global_locks_file", lambda: global_file
+            ):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(lookups, [])
                 self.assertEqual(prompts, [])
@@ -688,6 +693,29 @@ class HarnessTest(unittest.TestCase):
                 stage_changes.clear()
                 stalls.clear()
                 locks_file.unlink()
+                global_file.write_text(
+                    json.dumps(
+                        {
+                            "locks": [
+                                {
+                                    "resource": "toy-physics-serve",
+                                    "holder": "ses_other_half",
+                                    "plan": "plan-c",
+                                    "reason": "serve the instance",
+                                }
+                            ],
+                            "yields": [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(lookups, [])
+                self.assertEqual(prompts, [])
+                self.assertEqual(starts, [])
+                self.assertEqual(stage_changes, [])
+                self.assertEqual(stalls, [])
+                global_file.unlink()
                 stages["plan-b"]["stage"] = "merge"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
             self.assertEqual(lookups, [])
@@ -775,7 +803,7 @@ class HarnessTest(unittest.TestCase):
                 drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
             ), patch.object(drive, "idle", lambda session, active=None: True), patch.object(
                 drive, "last_assistant", lambda session: None
-            ):
+            ), patch.object(drive, "global_locks_file", lambda: Path(temporary) / "absent-global-locks.json"):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(len(prompts), 1)
                 self.assertEqual(prompts[0][0], "ses_plan")
@@ -826,6 +854,116 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(stage_changes[0][0], "plan-a")
         self.assertEqual(stage_changes[0][1], "merge")
         self.assertEqual(stalls, [])
+
+    def test_created_half_denies_shared_text_edits_and_creation_ensures_browser_and_machine_locks(self):
+        """Assert a created half denies shared-text edits only, and creation ensures browser and machine locks."""
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            half = base / "half"
+            scratch = base / "scratch"
+            denied = ["/elsewhere/plugins/coordinator"]
+            with patch.object(run, "globally_loaded", lambda: set()):
+                config = run.run_config(half, denied, scratch)
+            fence = [
+                {"action": "tool.use", "resource": f"edit:{run.WORKFLOW}/instructions/*", "effect": "deny"},
+                {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/BUILDING/*", "effect": "deny"},
+                {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/PLANNING/*", "effect": "deny"},
+                {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/SUBAGENTS/*", "effect": "deny"},
+                {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/TOOLS/*", "effect": "deny"},
+                {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/PUBLISHING/*", "effect": "deny"},
+                {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/README.md", "effect": "deny"},
+            ]
+            self.assertEqual(
+                config["policies"],
+                [{"action": "plugin.use", "resource": path, "effect": "deny"} for path in denied] + fence,
+            )
+            for statement in fence:
+                self.assertEqual(statement["action"], "tool.use")
+                self.assertTrue(statement["resource"].startswith("edit:"))
+                self.assertNotIn("AGENT-INSTRUCTIONS/PLANS/", statement["resource"])
+                self.assertNotIn("AGENT-INSTRUCTIONS/LOCAL", statement["resource"])
+                self.assertNotIn("USER-STORIES", statement["resource"])
+            self.assertEqual(
+                config["permissions"],
+                [
+                    {"action": "external_directory", "resource": "*", "effect": "deny"},
+                    {"action": "external_directory", "resource": f"{half}/*", "effect": "allow"},
+                    {"action": "external_directory", "resource": f"{run.WORKFLOW / 'instructions'}/*", "effect": "allow"},
+                    {"action": "external_directory", "resource": f"{scratch}/*", "effect": "allow"},
+                ],
+            )
+
+            browser_dir = base / "browser"
+            browser_dir.mkdir()
+            chromium = base / "chromium"
+            chromium.write_text("stub\n", encoding="utf-8")
+
+            class FakeResult:
+                def __init__(self, returncode, stdout="", stderr=""):
+                    self.returncode = returncode
+                    self.stdout = stdout
+                    self.stderr = stderr
+
+            calls = []
+            probe_results = []
+
+            def fake_run(arguments, cwd=None, capture_output=None, text=None):
+                calls.append((list(arguments), cwd))
+                if arguments[0] == "node":
+                    return probe_results.pop(0)
+                if arguments[0] == "npm":
+                    return FakeResult(0)
+                return FakeResult(0)
+
+            with patch.object(run, "BROWSER_PLUGIN", browser_dir), patch.object(run.subprocess, "run", fake_run):
+                probe_results.append(FakeResult(0, str(chromium) + "\n"))
+                run.ensure_browser_dependencies()
+                self.assertEqual([call[0][0] for call in calls], ["node"])
+                calls.clear()
+                probe_results.extend([FakeResult(1, "", "module missing"), FakeResult(0, str(chromium) + "\n")])
+                run.ensure_browser_dependencies()
+                installs = [call for call in calls if call[0][0] in ("npm", "npx")]
+                self.assertEqual(
+                    [call[0] for call in installs],
+                    [["npm", "install", "--no-package-lock"], ["npx", "playwright", "install", "chromium"]],
+                )
+                self.assertEqual([call[1] for call in installs], [browser_dir, browser_dir])
+                calls.clear()
+                probe_results.append(FakeResult(1, "", "module missing"))
+
+                def failing_run(arguments, cwd=None, capture_output=None, text=None):
+                    calls.append((list(arguments), cwd))
+                    if arguments[0] == "node":
+                        return FakeResult(1, "", "module missing")
+                    return FakeResult(1, "", "install boom tail")
+
+                with patch.object(run.subprocess, "run", failing_run):
+                    with self.assertRaises(SystemExit) as raised:
+                        run.ensure_browser_dependencies()
+                self.assertIn("npm install --no-package-lock", str(raised.exception))
+                self.assertIn("install boom tail", str(raised.exception))
+
+            global_config = base / "global" / "config.json"
+            serve_entry = {
+                "shell": ["python3 serve.py"],
+                "comment_free": "The serve lock is free.",
+                "comment_held": "The serve lock is held.",
+            }
+            project = {"machine_locks": ["toy-physics-serve"], "seed": base / "seed"}
+            with patch.object(run, "coordinator_global_config", lambda: global_config):
+                run.ensure_machine_locks(project, {"toy-physics-serve": serve_entry})
+                written = json.loads(global_config.read_text(encoding="utf-8"))
+                self.assertIn("toy-physics-serve", written["resources"])
+                self.assertEqual(written["locked_commands"]["toy-physics-serve"], serve_entry)
+                self.assertEqual(written["lock_reminder_minutes"], 60)
+                self.assertEqual(written["lock_reminder_short_minutes"], 15)
+                before = global_config.read_bytes()
+                run.ensure_machine_locks(project, {"toy-physics-serve": serve_entry})
+                self.assertEqual(global_config.read_bytes(), before)
+                untouched = base / "absent" / "config.json"
+                with patch.object(run, "coordinator_global_config", lambda: untouched):
+                    run.ensure_machine_locks({"machine_locks": []})
+                self.assertFalse(untouched.exists())
 
     def test_run_naming_round_trips(self):
         """Assert pair and baseline names parse back for both toys and foreign names parse to None."""
@@ -1207,11 +1345,18 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(physics["gate"], "browser")
         self.assertEqual(physics["port"], 8911)
         self.assertEqual(physics["locks"], ["fleet", "toy-physics-serve"])
+        self.assertEqual(physics["machine_locks"], ["toy-physics-serve"])
+        self.assertEqual(raytracer["machine_locks"], [])
         broken = copy.deepcopy(raw_projects)
         broken["projects"]["physics"]["gate"] = "bogus"
         with self.assertRaises(SystemExit) as raised:
             toy_settings.validate_projects(broken, toy_dir / "projects.example.json")
         self.assertIn("projects.physics.gate", str(raised.exception))
+        broken_machine = copy.deepcopy(raw_projects)
+        broken_machine["projects"]["physics"]["machine_locks"] = ["outside-locks"]
+        with self.assertRaises(SystemExit) as raised:
+            toy_settings.validate_projects(broken_machine, toy_dir / "projects.example.json")
+        self.assertIn("projects.physics.machine_locks", str(raised.exception))
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "toy.json").write_text(json.dumps(raw_global), encoding="utf-8")

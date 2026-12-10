@@ -166,6 +166,13 @@ def validate_projects(raw, path=PROJECTS):
         locks = entry.get("locks")
         if not isinstance(locks, list) or any(not isinstance(name, str) for name in locks):
             raise SystemExit(f"projects.{project_id}.locks must be a list of strings")
+        machine_locks = entry.get("machine_locks", [])
+        if (
+            not isinstance(machine_locks, list)
+            or any(not isinstance(name, str) for name in machine_locks)
+            or not set(machine_locks) <= set(locks)
+        ):
+            raise SystemExit(f"projects.{project_id}.machine_locks must be a list of names from projects.{project_id}.locks")
 
         def worktree_path(value):
             path = Path(value)
@@ -194,6 +201,7 @@ def validate_projects(raw, path=PROJECTS):
             "test_kind": test_kind,
             "port": port,
             "locks": list(locks),
+            "machine_locks": list(machine_locks),
         }
     return {"default": default, "projects": resolved}
 
@@ -243,6 +251,45 @@ def validate_profile(raw, path):
         "local_bindings": os.path.expanduser(raw["local_bindings"]),
         "model": raw["model"],
     }
+
+
+# The global OpenCode configuration that loads this repository's plugins.
+GLOBAL_OPENCODE = Path.home() / ".config" / "opencode" / "opencode.json"
+
+
+def coordinator_global_config():
+    """Return the coordinator plugin machine-wide lock config path the global configuration sets.
+
+    The plugin entry whose package resolves to this repository's coordinator plugin supplies the
+    path through its string `options.config` value. Without that entry or value, the path is the
+    plugin's own `config.json` beside the plugin.
+    """
+    fallback = Path(WORKTREE) / "plugins" / "coordinator" / "config.json"
+    if not GLOBAL_OPENCODE.exists():
+        return fallback
+    try:
+        raw = json.loads(GLOBAL_OPENCODE.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"{GLOBAL_OPENCODE}: invalid JSON: {error}") from error
+    if not isinstance(raw, dict):
+        return fallback
+    coordinator = (Path(WORKTREE) / "plugins" / "coordinator").resolve()
+    for item in raw.get("plugins", []):
+        package = item.get("package") if isinstance(item, dict) else item
+        if not isinstance(package, str) or not package.startswith(("/", "~")):
+            continue
+        if Path(package).expanduser().resolve() != coordinator:
+            continue
+        config = (item.get("options") or {}).get("config") if isinstance(item, dict) else None
+        if isinstance(config, str) and config:
+            return Path(config).expanduser()
+        return fallback
+    return fallback
+
+
+def global_locks_file():
+    """Return the machine-wide lock registry beside the coordinator global config."""
+    return coordinator_global_config().with_name("locks.json")
 
 
 def projects():

@@ -69,7 +69,7 @@ from service import (
     start_command,
     start_session,
 )
-from settings import HALVES, settings
+from settings import HALVES, global_locks_file, settings
 
 # Seconds between two reads of a run's state while the driver waits.
 POLL = 30
@@ -433,15 +433,17 @@ class Run:
         return any(side["plan"] == plan for record in pairs for side in record["sides"])
 
     def project_lock_entries(self):
-        """Return this half lock store entries for the locks the project configuration names."""
+        """Return the lock entries for the project configuration names across both lock stores."""
         names = set(self.project["locks"])
         if not names:
             return []
-        file = self.root / ".opencode" / "coordinator" / "locks.json"
-        if not file.exists():
-            return []
-        locks = json.loads(file.read_text(encoding="utf-8")).get("locks") or []
-        return [entry for entry in locks if entry.get("resource") in names]
+        entries = []
+        for file in (self.root / ".opencode" / "coordinator" / "locks.json", global_locks_file()):
+            if not file.exists():
+                continue
+            locks = json.loads(file.read_text(encoding="utf-8")).get("locks") or []
+            entries.extend(entry for entry in locks if entry.get("resource") in names)
+        return entries
 
 
 class Pair:

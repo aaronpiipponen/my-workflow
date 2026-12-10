@@ -24,6 +24,8 @@ EXPECTED_ARGUMENTS = [
     "fleet",
     "--lock",
     "toy-physics-serve",
+    "--machine-lock",
+    "toy-physics-serve",
     "--plan",
     "plan-a",
     "--plan",
@@ -223,11 +225,6 @@ class RefreshSeedTest(unittest.TestCase):
             user_test["base_url"] = "http://127.0.0.1:9999/"
             write_json(user_test_path, user_test)
 
-            workspace_path = local / "workspace.json"
-            workspace = read_json(workspace_path)
-            workspace["resources"] = ["fleet"]
-            write_json(workspace_path, workspace)
-
             fixture_tip = commit_all(repository, "Seed fixable refresh defects")
             scratch = parent / "scratch"
             result = run_refresh(repository, "--apply", "--scratch", str(scratch))
@@ -245,6 +242,9 @@ class RefreshSeedTest(unittest.TestCase):
             scratch_user_test = read_json(scratch / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json")
             self.assertEqual(scratch_user_test["base_url"], "http://127.0.0.1:8911/")
             self.assertEqual(scratch_user_test["locks"], ["fleet", "toy-physics-serve"])
+            scratch_workspace = read_json(scratch / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json")
+            self.assertEqual(scratch_workspace["resources"], ["fleet"])
+            self.assertNotIn("toy-physics-serve", scratch_workspace.get("locked_commands") or {})
             self.assertEqual(git(scratch, "rev-parse", "HEAD").stdout.strip(), fixture_tip)
 
             fixture_models = subprocess.run(
