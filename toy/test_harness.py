@@ -1,6 +1,8 @@
 """Test discard stops and the resume refusal on synthetic run folders."""
 
 import importlib.util
+import json
+import sqlite3
 import sys
 import tempfile
 import time
@@ -12,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import drive
 import run
+import salvage
 import service
 from record import baseline_name, pair_name, parse_run_name
 
@@ -345,6 +348,96 @@ class HarnessTest(unittest.TestCase):
             self.assertFalse(drive.Run(root).release_due("plan-x"))
             write_table("done")
             self.assertTrue(drive.Run(root).release_due("plan-x"))
+
+    def test_salvage_archives_sessions_into_the_analysis_layout(self):
+        """Assert salvage archives both halves' sessions and run data in the layout the analysis loader reads."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            model = "opencode-go/deepseek-v4.1-flash#low"
+            name = pair_name(4, model)
+            runs = root / "runs"
+            pair = runs / name
+            database = root / "opencode.db"
+            connection = sqlite3.connect(database)
+            connection.execute("create table session_v2 (id text, directory text, time_created integer)")
+            connection.executemany(
+                "insert into session_v2 values (?, ?, ?)",
+                [
+                    ("ses_serial", str(pair / "serial"), 1000),
+                    ("ses_parallel", str(pair / "parallel" / "plan-c"), 2000),
+                    ("ses_other", str(root / "elsewhere"), 3000),
+                ],
+            )
+            connection.commit()
+            connection.close()
+            tokens = {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 2, "write": 1}}
+
+            def export_data(session_id, created, ended):
+                return {
+                    "info": {
+                        "id": session_id,
+                        "title": session_id,
+                        "agent": "plan",
+                        "model": {"providerID": "opencode-go", "id": "deepseek-v4.1-flash", "variant": "low"},
+                        "tokens": dict(tokens, cache=dict(tokens["cache"])),
+                        "time": {"created": created, "idle": ended},
+                    },
+                    "messages": [{"type": "user", "time": {"created": created}, "text": "Start."}],
+                }
+
+            texts = {
+                "ses_serial": json.dumps(export_data("ses_serial", 1000, 5000)),
+                "ses_parallel": json.dumps(export_data("ses_parallel", 2000, 6000)),
+            }
+
+            def forbidden_record(*args):
+                raise AssertionError("a half without a project repository records no seed branches")
+
+            raw = root / "raw"
+            config = {
+                "seed": root / "seed",
+                "runs": runs,
+                "public_repo": "https://example.org/repo",
+                "denied": [],
+                "branches": ["main", "plan-a", "plan-b", "plan-c"],
+                "scratch": root / "scratch",
+                "model": model,
+                "auto_replies": 1,
+            }
+            with (
+                patch.object(salvage, "export_session", lambda session_id: texts[session_id]),
+                patch.object(salvage, "record_half", forbidden_record),
+            ):
+                salvage.salvage_run(4, database=database, raw=raw, config=config)
+            self.assertEqual((raw / "sessions" / "serial" / "ses_serial.json").read_text(encoding="utf-8"), texts["ses_serial"])
+            self.assertEqual(
+                (raw / "sessions" / "parallel" / "ses_parallel.json").read_text(encoding="utf-8"), texts["ses_parallel"]
+            )
+            serial_data = json.loads((raw / name / "serial" / "run-data.json").read_text(encoding="utf-8"))
+            parallel_data = json.loads((raw / name / "parallel" / "run-data.json").read_text(encoding="utf-8"))
+            self.assertEqual([entry["id"] for entry in serial_data["sessions"]], ["ses_serial"])
+            self.assertEqual((serial_data["started"], serial_data["ended"]), (1000, 5000))
+            self.assertEqual([entry["id"] for entry in parallel_data["sessions"]], ["ses_parallel"])
+            self.assertEqual((parallel_data["started"], parallel_data["ended"]), (2000, 6000))
+            index = json.loads((raw / "sessions-index.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                {(entry["run"], entry["half"], entry["id"], entry["export"]) for entry in index},
+                {
+                    (name, "serial", "ses_serial", "sessions/serial/ses_serial.json"),
+                    (name, "parallel", "ses_parallel", "sessions/parallel/ses_parallel.json"),
+                },
+            )
+            analysis = Path(__file__).resolve().parent / "analysis" / "source.py"
+            spec = importlib.util.spec_from_file_location("toy_salvage_analysis_source", analysis)
+            source = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(source)
+            self.assertEqual(source.archived_runs(raw), {name: "exports"})
+            source.RAW = raw
+            source.RUNS = source.archived_runs(raw)
+            loaded = source.load_run(name)
+            self.assertEqual(loaded["coverage"], "exports")
+            self.assertEqual([entry["id"] for entry in loaded["halves"]["serial"]["sessions"]], ["ses_serial"])
+            self.assertEqual([entry["id"] for entry in loaded["halves"]["parallel"]["sessions"]], ["ses_parallel"])
 
 
 if __name__ == "__main__":

@@ -343,12 +343,16 @@ def unregister(run):
     BINDINGS.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
-def archive_pair(pair, exports):
+def archive_pair(pair, exports, run_data=None, raw=None):
     """Write one half's session exports and run data under `toy/raw/` and rewrite the sessions index.
 
     A second call for the same pair replaces its index entries and overwrites the same files.
+    `run_data` optionally maps a half to the run data object to write for that half, in place of a
+    copy of its `AGENT-INSTRUCTIONS/run-data.json`. `raw` optionally names the archive root in
+    place of `toy/raw/`.
     """
-    index_path = RAW / "sessions-index.json"
+    archive_root = RAW if raw is None else raw
+    index_path = archive_root / "sessions-index.json"
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else []
     for position, item in enumerate(index):
         if "run" not in item:
@@ -359,14 +363,17 @@ def archive_pair(pair, exports):
     for half in ("serial", "parallel"):
         for entry in exports[half]:
             info_id = entry["data"]["info"]["id"]
-            target = RAW / "sessions" / half / f"{info_id}.json"
+            target = archive_root / "sessions" / half / f"{info_id}.json"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(entry["text"], encoding="utf-8")
             entries.append({"run": pair.name, "half": half, "id": info_id, "export": f"sessions/{half}/{info_id}.json"})
-        source = pair / half / "AGENT-INSTRUCTIONS" / "run-data.json"
-        copied = RAW / pair.name / half / "run-data.json"
+        copied = archive_root / pair.name / half / "run-data.json"
         copied.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, copied)
+        if run_data is not None and half in run_data:
+            copied.write_text(json.dumps(run_data[half], indent=1) + "\n", encoding="utf-8")
+        else:
+            source = pair / half / "AGENT-INSTRUCTIONS" / "run-data.json"
+            shutil.copyfile(source, copied)
     written = {(item["run"], item["half"], item["id"]) for item in entries}
     index = [item for item in index if (item["run"], item.get("half"), item.get("id")) not in written]
     index.extend(entries)

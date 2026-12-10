@@ -7,16 +7,44 @@ nothing outside that archive and the methodology record beside this module.
 import json
 from pathlib import Path
 
-from record import pair_name, session_end, session_role
+from record import parse_run_name, session_end, session_role
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
-RUNS = {pair_name(7): "run-data", pair_name(8): "exports", pair_name(9): "exports"}
 METHODOLOGY = json.loads((Path(__file__).resolve().parent / "methodology.json").read_text(encoding="utf-8"))
 
 
 def read_json(path):
     """Return the JSON value a file holds."""
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def archived_runs(raw=None):
+    """Return the archived pair runs under one raw archive root, by coverage.
+
+    A pair run folder holds both halves' `run-data.json` files. A run with entries in the sessions
+    index has exports coverage, and a run without index entries has run-data coverage.
+    """
+    root = RAW if raw is None else raw
+    if not root.is_dir():
+        return {}
+    indexed = set()
+    index_path = root / "sessions-index.json"
+    if index_path.is_file():
+        for entry in read_json(index_path):
+            if isinstance(entry, dict) and entry.get("run"):
+                indexed.add(entry["run"])
+    runs = {}
+    for path in sorted(root.iterdir()):
+        parsed = parse_run_name(path.name) if path.is_dir() else None
+        if parsed is None or parsed[0] != "pair":
+            continue
+        if not all((path / half / "run-data.json").is_file() for half in ("serial", "parallel")):
+            continue
+        runs[path.name] = "exports" if path.name in indexed else "run-data"
+    return runs
+
+
+RUNS = archived_runs()
 
 
 def load_run_data(run_id):

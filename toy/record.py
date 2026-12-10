@@ -265,14 +265,17 @@ def run_data(exports, started, ended):
     }
 
 
-def write_summary(root, recorded, started=None, ended=None, stall=None):
+def write_summary(root, recorded, started=None, ended=None, stall=None, exports=None):
     """Write a half's `run-summary.md` and `run-data.json` and return its session exports.
 
     `recorded` maps the driver's keys to its sessions. `started` and `ended` are the run's clock in
-    milliseconds. The half computes its own when the caller gives none. `stall` names the stalled
-    half, its session and its last message.
+    milliseconds. The half computes its own when the caller gives none. A caller that gives `ended`
+    gives the clock in full, and the summary derives its end from the endpoint session in the
+    absence of an `ended` value. `stall` names the stalled half, its session and its last message. `exports`
+    optionally supplies the session exports to summarize in place of an export of the half.
     """
-    exports = export_half(root, run_directories(root), recorded, since=started)
+    if exports is None:
+        exports = export_half(root, run_directories(root), recorded, since=started)
     infos = [(entry["key"], entry["data"]["info"]) for entry in exports]
     if not infos:
         raise SystemExit(f"{root} has no tracked session to summarize")
@@ -287,9 +290,9 @@ def write_summary(root, recorded, started=None, ended=None, stall=None):
     else:
         endpoint = "baseline" if baseline else "hotfix"
         matching = [info for key, info in infos if key == endpoint]
-        if not matching:
-            raise SystemExit(f"{root} has no {endpoint} session to end the summary")
         if ended is None:
+            if not matching:
+                raise SystemExit(f"{root} has no {endpoint} session to end the summary")
             ended = max(session_end(info) for info in matching)
         end_label = "Completed" if baseline else "Hotfix complete"
         clock_label = "Wall clock to completion" if baseline else "Wall clock to the hotfix"

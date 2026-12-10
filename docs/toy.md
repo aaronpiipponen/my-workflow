@@ -126,6 +126,18 @@ python toy/run.py discard 4
 
 The command deletes both halves without recording them, so the next `new` reuses the number.
 
+### Salvage a run that was not recorded
+
+A run that stopped before recording has its sessions in the OpenCode session database. The salvage command archives those sessions under `toy/raw/` in the layout the analysis reads, with each half's export files, `run-data.json` and an entry in the sessions index for each session.
+
+```bash
+python toy/salvage.py 4
+```
+
+The command reads the seed, the runs folder and the model from `toy/toy.json`. It groups the sessions of the run by half from their directories under the pair folder, `serial` and `parallel`, and exports each session through the OpenCode command line. The command fails with a message naming the run when the database holds no session for the run or for a half.
+
+When a half's `project.git` folder exists on disk, the command writes the half's `run-summary.md` and `run-data.json` in the half, archives the run and records the half's seed branches. Git operations use the identity in the user Git configuration. A half without a `project.git` folder gets its sessions archived, without seed branches, and the command prints that outcome for the half. The command builds no worktree from the archived sessions. The command leaves the pair folder in place. Delete the pair folder by hand after a salvage that records both halves.
+
 ## Run the baseline
 
 The baseline is one plain session in a checkout of the project with no workflow. It reads `toy/baseline/AGENTS.md` and `toy/baseline/plans.md`, a single plan for the whole job: the three areas of the raytracer, their tests, and the documentation and README release at the end.
