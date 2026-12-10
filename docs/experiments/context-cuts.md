@@ -9,7 +9,7 @@ Summed derived tokens across 21 workflow units fell from 205,360 to 150,547 afte
 - Shared cuts lowered summed derived tokens across 21 workflow units by 54,813 tokens, from 205,360 to 150,547.
 - The envelope measured 17,796 tokens in every profile, before the cuts and after the cuts.
 - rt-deepseek-v4.1-flash-008 cost $4.032125 across both halves. rt-deepseek-v4.1-flash-009 cost $2.532994 across both halves, $1.499131 less.
-- Quality in one scoring round put rt-baseline-deepseek-v4.1-flash-001 at 86.7, rt-deepseek-v4.1-flash-008 at 80.0 in the serial half and 87.6 in the parallel half, and rt-deepseek-v4.1-flash-009 at 93.0 in the serial half and 96.0 in the parallel half.
+- Quality in the anchor scoring round put rt-baseline-deepseek-v4.1-flash-001 at 91.0, rt-deepseek-v4.1-flash-008 at 80.0 in the serial half and 90.3 in the parallel half, and rt-deepseek-v4.1-flash-009 at 94.3 in the serial half and 96.0 in the parallel half.
 
 ## How the context was measured
 
@@ -77,8 +77,8 @@ rt-deepseek-v4.1-flash-008 ran before the cuts. rt-deepseek-v4.1-flash-009 ran a
 | Run | Half | Sessions | Wall time | Normalized time | Pauses | Cost | Quality |
 |---|---|---:|---|---|---|---:|---:|
 | rt-deepseek-v4.1-flash-008 | serial | 99 | 3h 12m 16s | 3h 39m 23s | 34 pauses, 2h 07m 37s | $1.713577 | 80.0 |
-| rt-deepseek-v4.1-flash-008 | parallel | 110 | 1h 55m 49s | 4h 55m 21s | 79 pauses, 4h 44m 17s | $2.318548 | 87.6 |
-| rt-deepseek-v4.1-flash-009 | serial | 57 | 2h 34m 37s | 3h 05m 45s | 26 pauses, 1h 50m 47s | $1.260245 | 93.0 |
+| rt-deepseek-v4.1-flash-008 | parallel | 110 | 1h 55m 49s | 4h 55m 21s | 79 pauses, 4h 44m 17s | $2.318548 | 90.3 |
+| rt-deepseek-v4.1-flash-009 | serial | 57 | 2h 34m 37s | 3h 05m 45s | 26 pauses, 1h 50m 47s | $1.260245 | 94.3 |
 | rt-deepseek-v4.1-flash-009 | parallel | 61 | 1h 16m 38s | 3h 10m 31s | 40 pauses, 2h 11m 17s | $1.272749 | 96.0 |
 
 Tokens by category, with cached write at zero in every half:
@@ -102,22 +102,21 @@ Serial against parallel inside one run is the direct comparison. In rt-deepseek-
 
 Interpretation is bounded by the cross-run limits. One pair per run and no controlled repetition carry provider speed variation and pause composition into any cross-run reading. rt-deepseek-v4.1-flash-009 records no user test sessions in either half, and rt-deepseek-v4.1-flash-008 records 21 user test sessions in the serial half and 19 in the parallel half. The cross-run cost and session differences therefore bundle the context cuts with a different session mix, and the measurements do not attribute the full cost fall to the injected token cuts alone.
 
-## Product quality in one scoring round
+## Product quality in the anchor scoring round
 
-One scoring round scored the baseline and both halves of rt-deepseek-v4.1-flash-008 and rt-deepseek-v4.1-flash-009. The quality scores of that round are comparable among themselves only. Parts are rounded to one decimal.
+The anchor scoring round judged the baseline and both halves of rt-deepseek-v4.1-flash-008 and rt-deepseek-v4.1-flash-009 in one round, with the baseline tree as the anchor. Each tree received three judge passes, and the median pass value per item forms the verdict. Each pass carries evidence for every judged item, and boolean test items take the majority value. Parts are rounded to one decimal.
 
 | Product | Requirements | Code | Tests | Docs | Hygiene | Total |
 |---|---:|---:|---:|---:|---:|---:|
-| rt-baseline-deepseek-v4.1-flash-001, earlier round | 40.0 | 18.0 | 9.0 | 15.0 | 10.0 | 92.0 |
-| rt-baseline-deepseek-v4.1-flash-001, this round | 40.0 | 14.0 | 9.0 | 13.7 | 10.0 | 86.7 |
+| rt-baseline-deepseek-v4.1-flash-001 | 40.0 | 16.0 | 10.0 | 15.0 | 10.0 | 91.0 |
 | rt-deepseek-v4.1-flash-008 serial | 40.0 | 16.0 | 10.0 | 4.0 | 10.0 | 80.0 |
-| rt-deepseek-v4.1-flash-008 parallel | 38.6 | 14.0 | 9.0 | 17.7 | 8.3 | 87.6 |
-| rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.0 | 10.0 | 18.7 | 8.3 | 93.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 40.0 | 14.0 | 9.0 | 19.0 | 8.3 | 90.3 |
+| rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.0 | 10.0 | 20.0 | 8.3 | 94.3 |
 | rt-deepseek-v4.1-flash-009 parallel | 40.0 | 16.0 | 10.0 | 20.0 | 10.0 | 96.0 |
 
-The baseline product tree is byte-identical in two scoring rounds, and the baseline scores 92.0 in the earlier round and 86.7 in the round with rt-deepseek-v4.1-flash-008 and rt-deepseek-v4.1-flash-009. Every measured part is equal in the two rounds, with requirements at 40, tests at 9, and hygiene at 10. The whole gap of 5.3 points sits in judged parts on the same code. The code part fell from 18 to 14, with two judged code items each dropping one level. The docs part fell from 15 to 13.7, with one judged documentation fact about the shapes changing from correct to wrong.
+Single-pass rounds swung 5.3 points on the identical baseline tree, while the three-pass anchor round spreads at most 2.0 points per tree.
 
-Interpretation: the judged parts vary by about 5 points on an identical tree, and a quality difference smaller than 5.3 points between products is within judge variance. The rt-deepseek-v4.1-flash-009 halves score 13.0 points above the serial half of rt-deepseek-v4.1-flash-008 and 8.4 points above the parallel half of rt-deepseek-v4.1-flash-008 in the same round. One pair per run bounds any attribution of that quality difference to the cuts alone.
+In the same round, the rt-deepseek-v4.1-flash-009 serial half scores 14.3 points above the rt-deepseek-v4.1-flash-008 serial half, and the parallel half scores 5.7 points above the parallel half of rt-deepseek-v4.1-flash-008. Against the baseline anchor at 91.0 points, the gaps are 3.3 points in the serial half and 5.0 points in the parallel half. The docs part stands 5.0 points above the baseline in both halves, at 20.0 points against 15.0 points. One pair per run bounds any attribution of that quality difference to the cuts alone.
 
 ## Failed approaches and process deviations
 
@@ -137,7 +136,7 @@ The hotfix therefore used somewhat more tokens than the intended writer flow, wi
 
 Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with a baseline, uses normalized measures and carries the limits of one pair per run with no controlled repetition. A pause is compatible with a provider request rate limit and is not proof of a rate limit, and pause totals are an upper bound on rate limit time. Provider speed variation, pause composition, and the absence of repetition bound a cross-run reading.
 
-Profile sums add delivered text across roles, and shared text counts once per unit that receives the text. Quality scores from one scoring round are comparable among themselves only, with judge variation of 5.3 points observed on the identical baseline tree.
+Profile sums add delivered text across roles, and shared text counts once per unit that receives the text. Quality scores from the anchor scoring round are comparable among themselves only, with a per-pass spread of at most 2.0 points per tree in that round. The three anchor passes totaled 89, 91, and 91 points.
 
 ## Open questions
 

@@ -17,7 +17,7 @@ Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparis
 | Uncached write | 79387 | 959976 | 984634 |
 | Cached write | 0 | 0 | 0 |
 | Cost | $0.0960 | $1.2602 | $1.2727 |
-| Quality /100 | 86.7 | 93.0 | 96.0 |
+| Quality /100 | 91.0 | 94.3 | 96.0 |
 | Tests on `main` | 27 | 23 | 24 |
 | Phases closed as done | None, no plan status table | 14 | 14 |
 
@@ -100,17 +100,19 @@ All three products pass the build, test, clippy and format gate and end with a r
 | Rubric part | rt-baseline-deepseek-v4.1-flash-001 | rt-deepseek-v4.1-flash-009 serial | rt-deepseek-v4.1-flash-009 parallel |
 |:---|:---|:---|:---|
 | Requirements /40 | 40.0 | 40.0 | 40.0 |
-| Code /20 | 14.0 | 16.0 | 16.0 |
-| Tests /10 | 9.0 | 10.0 | 10.0 |
-| Documentation /20 | 13.7 | 18.7 | 20.0 |
+| Code /20 | 16.0 | 16.0 | 16.0 |
+| Tests /10 | 10.0 | 10.0 | 10.0 |
+| Documentation /20 | 15.0 | 20.0 | 20.0 |
 | Hygiene /10 | 10.0 | 8.3 | 10.0 |
-| Total /100 | 86.7 | 93.0 | 96.0 |
+| Total /100 | 91.0 | 94.3 | 96.0 |
 
-The baseline loses documentation points. One judged documentation fact is false, the diagram visual scores 0 and the logo visual scores 1, and measured text fit defects appear in the logo and the diagram. One judged test behavior is absent. Code scores 14.0 of 20.
+The baseline loses documentation points. The diagram visual scores 0 and the logo visual scores 1, and measured text fit defects appear in the logo and the diagram. Code scores 16.0 of 20 and tests score 10.0 of 10.
 
-The serial half loses documentation points on two judged facts scored at 0 and hygiene points because the requirements wording changed and kept its meaning at a judged score of 1 of 2. The parallel half loses code points only and keeps the requirements wording unchanged.
+The serial half loses hygiene points because the requirements wording changed and kept its meaning at a judged score of 1 of 2. The parallel half loses code points only and keeps the requirements wording unchanged.
 
-Judged parts vary by about 5 points on an identical tree. The baseline tree scored 92.0 in an earlier judging round and 86.7 in the scoring round used here, a gap of 5.3 points from three judged items. The serial score of 93.0 against the parallel score of 96.0 sits inside that variance, so the quality scores do not separate the two halves of this pair.
+rt-deepseek-v4.1-flash-009 scores 3.3 points above the baseline in the serial half and 5.0 points above the baseline in the parallel half. Documentation accounts for the full 5.0 point gap in each half, and hygiene sits 1.7 points lower in the serial half. The halves differ by 1.7 points, in hygiene only.
+
+Each tree receives three judge passes, the median pass value per item forms the verdict, each pass gives evidence for every judged item, and the delta against the baseline anchor judged in the same round is the comparable figure. Per-pass totals vary by at most 2.0 points within a tree, and the identical baseline tree scored 89, 91 and 91 across its three passes.
 
 [Product quality](/docs/experiments/product-quality.md) states the rubric and shows the products.
 

@@ -48,12 +48,12 @@
   <text x="24" y="232.0" font-size="14" fill="#a3a4b8" text-anchor="middle" transform="rotate(-90 24 232.0)">Quality score out of 100</text>
   <circle cx="351.8" cy="104.7" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
   <text x="363.8" y="109.7" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-009 parallel</text>
-  <circle cx="349.3" cy="159.3" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="361.3" y="164.3" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-009 serial</text>
-  <circle cx="562.0" cy="257.5" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="574.0" y="262.5" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-008 parallel</text>
-  <circle cx="115.3" cy="273.8" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="127.3" y="278.8" font-size="14" fill="#ececf2" text-anchor="start">rt-baseline-deepseek-v4.1-flash-001</text>
+  <circle cx="349.3" cy="135.6" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="361.3" y="140.6" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-009 serial</text>
+  <circle cx="115.3" cy="195.6" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="127.3" y="200.6" font-size="14" fill="#ececf2" text-anchor="start">rt-baseline-deepseek-v4.1-flash-001</text>
+  <circle cx="562.0" cy="208.4" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="574.0" y="213.4" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-008 parallel</text>
   <circle cx="440.4" cy="395.6" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
   <text x="452.4" y="400.6" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-008 serial</text>
 </svg>

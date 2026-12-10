@@ -25,17 +25,17 @@
   {
    "label": "rt-deepseek-v4.1-flash-009 serial",
    "x": 1.2602,
-   "y": 93.0
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-008 parallel",
-   "x": 2.3185,
-   "y": 87.6
+   "y": 94.3
   },
   {
    "label": "rt-baseline-deepseek-v4.1-flash-001",
    "x": 0.096,
-   "y": 86.7
+   "y": 91.0
+  },
+  {
+   "label": "rt-deepseek-v4.1-flash-008 parallel",
+   "x": 2.3185,
+   "y": 90.3
   },
   {
    "label": "rt-deepseek-v4.1-flash-008 serial",

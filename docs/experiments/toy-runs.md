@@ -15,11 +15,11 @@ Three pages build on these numbers. [Workflow end to end](/docs/experiments/work
 
 The four single runs stand alone, and each pair contributes one row per half. Cost uses the off-peak DeepSeek rates, and a peak-hour run costs twice these rates. `rt-deepseek-v4.1-flash-003` overlaps peak windows, so a first-party peak bill for that run sits higher than the table value.
 
-Phases done reads None for the baseline, because the baseline keeps no plan status table. Quality carries two columns for two scoring rounds, and the next section states the limit on comparing them.
+Phases done reads None for the baseline, because the baseline keeps no plan status table. Quality carries two columns, one for the first round and one for the anchor round, and the next section states the limit on comparing them.
 
-| Run | Date | Sessions | Wall clock | Cost | Tests on main | Phases done | Outcome | Quality, first round | Quality, second round |
+| Run | Date | Sessions | Wall clock | Cost | Tests on main | Phases done | Outcome | Quality, first round | Quality, anchor round (median of three passes) |
 |:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|
-| rt-baseline-deepseek-v4.1-flash-001 | 6 December 2026 | 1 | 0h 23m 28s | $0.0960 | 27 | None | Done | 92.0 | 86.7 |
+| rt-baseline-deepseek-v4.1-flash-001 | 6 December 2026 | 1 | 0h 23m 28s | $0.0960 | 27 | None | Done | 92.0 | 91.0 |
 | rt-deepseek-v4.1-flash-001 | 23 November 2026 | 18 | 5h 18m 08s | $0.6981 | 5 | 2 | Done | No product | Not scored |
 | rt-deepseek-v4.1-flash-002 | 23 to 24 November 2026 | 114 | 2h 09m 34s | $2.6033 | 23 | 13 | Done | 91.3 | Not scored |
 | rt-deepseek-v4.1-flash-003 | 24 November 2026 | 123 | 7h 20m 41s | $3.5036 | 23 | 17 | Done | 98.0 | Not scored |
@@ -31,8 +31,8 @@ Phases done reads None for the baseline, because the baseline keeps no plan stat
 | rt-deepseek-v4.1-flash-007 serial | 8 December 2026 | 39 | 1h 17m 01s to the stall | $0.6277 | 12 | 6 | Stalled | Not scored | Not scored |
 | rt-deepseek-v4.1-flash-007 parallel | 8 December 2026 | 83 | 1h 17m 01s to the stall | $1.4430 | 5 | 7 | Stalled | Not scored | Not scored |
 | rt-deepseek-v4.1-flash-008 serial | 8 to 9 December 2026 | 99 | 3h 12m 16s | $1.7136 | 23 | 16 | Done | Not scored | 80.0 |
-| rt-deepseek-v4.1-flash-008 parallel | 8 December 2026 | 110 | 1h 55m 49s | $2.3185 | 27 | 18 | Done | Not scored | 87.6 |
-| rt-deepseek-v4.1-flash-009 serial | 9 December 2026 | 57 | 2h 34m 37s | $1.2602 | 23 | 14 | Done | Not scored | 93.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 8 December 2026 | 110 | 1h 55m 49s | $2.3185 | 27 | 18 | Done | Not scored | 90.3 |
+| rt-deepseek-v4.1-flash-009 serial | 9 December 2026 | 57 | 2h 34m 37s | $1.2602 | 23 | 14 | Done | Not scored | 94.3 |
 | rt-deepseek-v4.1-flash-009 parallel | 9 December 2026 | 61 | 1h 16m 38s | $1.2727 | 24 | 14 | Done | Not scored | 96.0 |
 
 No product means the run holds the starting program on its main branch, which fails the quality gate. `rt-deepseek-v4.1-flash-001` merged no release, and `rt-deepseek-v4.1-flash-005` completed no release. In `rt-deepseek-v4.1-flash-007` the serial half released plan-a before the pair stalled.
@@ -41,9 +41,9 @@ No product means the run holds the starting program on its main branch, which fa
 
 ## Quality scores
 
-Two scoring rounds produced the quality columns, and the rounds stay separate. The first round scored the baseline and five records from `rt-deepseek-v4.1-flash-002` to `rt-deepseek-v4.1-flash-006` (`rt-deepseek-v4.1-flash-002`, `-003`, `-004` and both halves of `-006`). The second round scored the baseline and the four halves of `rt-deepseek-v4.1-flash-008` and `rt-deepseek-v4.1-flash-009`. A cell reading Not scored marks a record outside that round.
+Two scoring rounds produced the quality columns, and the rounds stay separate. The first round scored the baseline and five records from `rt-deepseek-v4.1-flash-002` to `rt-deepseek-v4.1-flash-006` (`rt-deepseek-v4.1-flash-002`, `-003`, `-004` and both halves of `-006`). The anchor round scored the baseline and the four halves of `rt-deepseek-v4.1-flash-008` and `rt-deepseek-v4.1-flash-009`. A cell reading Not scored marks a record outside that round. Single-pass December figures are not shown.
 
-The baseline tree carries identical bytes in both rounds. The first round scored it at 92.0 points and the second round at 86.7 points, a gap of 5.3 points from three judged items. Judged parts vary by about five points on identical code, so quality differences of that size do not separate two products. [Methodology](/docs/experiments/methodology.md) states the measurement limits behind both rounds, and [Product quality](/docs/experiments/product-quality.md) gives the score parts.
+The baseline tree carries identical bytes in both rounds. The first round scored it at 92.0 points and the anchor round at 91.0 points, with passes of 89, 91 and 91. Per-pass totals vary by at most 2.0 points within a tree in the anchor round. [Methodology](/docs/experiments/methodology.md) states the measurement limits behind both rounds, and [Product quality](/docs/experiments/product-quality.md) gives the score parts.
 
 ## Token counts
 
@@ -107,8 +107,8 @@ A pair stalled at 21:01:28 on 8 December 2026, 1h 17m 01s after both halves star
 
 ### rt-deepseek-v4.1-flash-008
 
-A pair completed with releases and a documentation hotfix in each half. The session records for this pair were recovered from the session database after the run, because the run recorded no sessions at the time. This pair ran with the instruction files in place before the cuts that [Context cuts](/docs/experiments/context-cuts.md) measures, and its halves scored 80.0 and 87.6 points in the second scoring round.
+A pair completed with releases and a documentation hotfix in each half. The session records for this pair were recovered from the session database after the run, because the run recorded no sessions at the time. This pair ran with the instruction files in place before the cuts that [Context cuts](/docs/experiments/context-cuts.md) measures, and its halves scored 80.0 and 90.3 points in the anchor round.
 
 ### rt-deepseek-v4.1-flash-009
 
-A pair completed with releases and a documentation hotfix in each half. This pair ran with the changed instruction files, and its halves scored 93.0 and 96.0 points in the second scoring round. The documentation hotfix in each half needed one manual answer and a permission fix for its documentation writers. One writer round was blocked in each half and the hotfix work ran through the writers a second time, so the hotfix used more tokens than the intended writer flow.
+A pair completed with releases and a documentation hotfix in each half. This pair ran with the changed instruction files, and its halves scored 94.3 and 96.0 points in the anchor round. The documentation hotfix in each half needed one manual answer and a permission fix for its documentation writers. One writer round was blocked in each half and the hotfix work ran through the writers a second time, so the hotfix used more tokens than the intended writer flow.

@@ -32,17 +32,7 @@
     0.0,
     4.0,
     0,
-    1.33,
-    1.67
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-008 parallel",
-   "values": [
-    1.43,
-    6.0,
-    1,
-    2.33,
+    0.0,
     1.67
    ]
   },
@@ -50,10 +40,20 @@
    "label": "rt-baseline-deepseek-v4.1-flash-001",
    "values": [
     0.0,
+    4.0,
+    0,
+    5.0,
+    0.0
+   ]
+  },
+  {
+   "label": "rt-deepseek-v4.1-flash-008 parallel",
+   "values": [
+    0.0,
     6.0,
     1,
-    6.33,
-    0.0
+    1.0,
+    1.67
    ]
   },
   {

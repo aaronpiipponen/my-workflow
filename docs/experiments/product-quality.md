@@ -8,45 +8,55 @@ Five scored toy raytracer products reach 80.0 to 96.0 points out of 100, and doc
 
 The highest score belongs to `rt-deepseek-v4.1-flash-009 parallel` at 96.0 points. The lowest score belongs to `rt-deepseek-v4.1-flash-008 serial` at 80.0 points. The spread between them is 16.0 points.
 
-| Product | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 | Cost |
-|---|---|---|---|---|---|---|---|
-| rt-deepseek-v4.1-flash-009 parallel | 40.0 | 16.0 | 10.0 | 20.0 | 10.0 | 96.0 | $1.2727 |
-| rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.0 | 10.0 | 18.7 | 8.3 | 93.0 | $1.2602 |
-| rt-deepseek-v4.1-flash-008 parallel | 38.6 | 14.0 | 9.0 | 17.7 | 8.3 | 87.6 | $2.3185 |
-| rt-baseline-deepseek-v4.1-flash-001 | 40.0 | 14.0 | 9.0 | 13.7 | 10.0 | 86.7 | $0.0960 |
-| rt-deepseek-v4.1-flash-008 serial | 40.0 | 16.0 | 10.0 | 4.0 | 10.0 | 80.0 | $1.7136 |
+Each tree receives three independent judge passes with evidence for every judged item and the median value per item forms the verdict. The baseline anchor is scored in the same round and the delta against the anchor is the comparable figure across rounds. [Methodology](/docs/experiments/methodology.md) describes the scoring setup.
 
-Four products reach the full 40.0 points for requirements. `rt-deepseek-v4.1-flash-008 parallel` reaches 38.6 points because requirement 4, glass, scores one of two in the judged items. Every judged requirement item scores full marks for the other four products.
+| Product | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 | Delta against anchor | Cost |
+|---|---|---|---|---|---|---|---|---|---|
+| rt-deepseek-v4.1-flash-009 parallel | 40.0 | 16.0 | 10.0 | 20.0 | 10.0 | 96.0 | +5.0 | $1.2727 |
+| rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.0 | 10.0 | 20.0 | 8.3 | 94.3 | +3.3 | $1.2602 |
+| rt-baseline-deepseek-v4.1-flash-001 | 40.0 | 16.0 | 10.0 | 15.0 | 10.0 | 91.0 | 0.0 | $0.0960 |
+| rt-deepseek-v4.1-flash-008 parallel | 40.0 | 14.0 | 9.0 | 19.0 | 8.3 | 90.3 | -0.7 | $2.3185 |
+| rt-deepseek-v4.1-flash-008 serial | 40.0 | 16.0 | 10.0 | 4.0 | 10.0 | 80.0 | -11.0 | $1.7136 |
 
-Price shows no clear trend in these five scores. The baseline costs $0.0960 and scores 86.7 points. The two `rt-deepseek-v4.1-flash-009` products cost $1.2602 and $1.2727 and score the two highest totals. The most expensive product, `rt-deepseek-v4.1-flash-008 parallel` at $2.3185, scores 87.6 points. [Toy runs](/docs/experiments/toy-runs.md) lists the runs behind these products.
+All five products reach 40.0 points for requirements. Requirement 4, glass, scores two of two in every pass for every product. Every judged requirement item scores full marks for every product in every pass.
 
-![A scatter of five products with cost from $0 to $4 across and quality from 78 to 100 up. The baseline sits at the far left at 86.7. The two rt-deepseek-v4.1-flash-009 products sit near $1.26 at 93.0 and 96.0. rt-deepseek-v4.1-flash-008 parallel sits at $2.32 and 87.6, and rt-deepseek-v4.1-flash-008 serial sits at $1.71 and 80.0.](/docs/assets/charts/cost-and-quality.svg)
+The delta against the anchor splits by part. `rt-deepseek-v4.1-flash-008 serial` sits 11.0 points below the anchor and the whole gap comes from documentation. `rt-deepseek-v4.1-flash-008 parallel` sits 0.7 points below the anchor, with code 2.0 points lower, tests 1.0 points lower, documentation 4.0 points higher and hygiene 1.7 points lower.
+
+`rt-deepseek-v4.1-flash-009 serial` sits 3.3 points above the anchor, with documentation 5.0 points higher and hygiene 1.7 points lower. `rt-deepseek-v4.1-flash-009 parallel` sits 5.0 points above the anchor and the whole gap comes from documentation.
+
+Price shows no clear trend in these five scores. The baseline costs $0.0960 and scores 91.0 points. The two `rt-deepseek-v4.1-flash-009` products cost $1.2602 and $1.2727 and score the two highest totals. The most expensive product, `rt-deepseek-v4.1-flash-008 parallel` at $2.3185, scores 90.3 points. [Toy runs](/docs/experiments/toy-runs.md) lists the runs behind these products.
+
+![A scatter of five products with cost from $0 to $4 across and quality from 78 to 100 up. The baseline sits at the far left at 91.0. The two rt-deepseek-v4.1-flash-009 products sit near $1.26 at 94.3 and 96.0. rt-deepseek-v4.1-flash-008 parallel sits at $2.32 and 90.3, and rt-deepseek-v4.1-flash-008 serial sits at $1.71 and 80.0.](/docs/assets/charts/cost-and-quality.svg)
 
 The points lost table shows the part behind each shortfall from 100.
 
-![Stacked bars of the points each product lost, by rubric part. rt-deepseek-v4.1-flash-009 parallel lost 4.0 points, all on code. rt-deepseek-v4.1-flash-009 serial lost 7.0 points. rt-deepseek-v4.1-flash-008 parallel lost 12.4 points and the baseline lost 13.3 points. rt-deepseek-v4.1-flash-008 serial lost 20.0 points, most of it on documentation.](/docs/assets/charts/points-lost.svg)
+![Stacked bars of the points each product lost, by rubric part. rt-deepseek-v4.1-flash-009 parallel lost 4.0 points, all on code. rt-deepseek-v4.1-flash-009 serial lost 5.7 points. The baseline lost 9.0 points. rt-deepseek-v4.1-flash-008 parallel lost 9.7 points. rt-deepseek-v4.1-flash-008 serial lost 20.0 points, most of it on documentation.](/docs/assets/charts/points-lost.svg)
 
 | Product | Requirements lost | Code lost | Tests lost | Docs lost | Hygiene lost | Points lost |
 |---|---|---|---|---|---|---|
 | rt-deepseek-v4.1-flash-009 parallel | 0.0 | 4.0 | 0.0 | 0.0 | 0.0 | 4.0 |
-| rt-deepseek-v4.1-flash-009 serial | 0.0 | 4.0 | 0.0 | 1.33 | 1.67 | 7.0 |
-| rt-deepseek-v4.1-flash-008 parallel | 1.43 | 6.0 | 1.0 | 2.33 | 1.67 | 12.4 |
-| rt-baseline-deepseek-v4.1-flash-001 | 0.0 | 6.0 | 1.0 | 6.33 | 0.0 | 13.3 |
+| rt-deepseek-v4.1-flash-009 serial | 0.0 | 4.0 | 0.0 | 0.0 | 1.67 | 5.7 |
+| rt-baseline-deepseek-v4.1-flash-001 | 0.0 | 4.0 | 0.0 | 5.0 | 0.0 | 9.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 0.0 | 6.0 | 1.0 | 1.0 | 1.67 | 9.7 |
 | rt-deepseek-v4.1-flash-008 serial | 0.0 | 4.0 | 0.0 | 16.0 | 0.0 | 20.0 |
 
 ## Judge variance
 
-The baseline product carries the same bytes in the earlier scoring round and in the later scoring round. The earlier round scored the baseline at 92.0 points and the later round scored the identical product at 86.7 points. The gap is 5.3 points.
+The baseline product carries the same bytes in every scoring round. The earlier single-pass rounds scored the identical baseline product at totals that swing by as much as 5.3 points between rounds.
 
-Every measured item has the same value in both rounds for the baseline. The requirements part reads 40.0 points in both rounds. The tests part reads 9.0 points in both rounds. The hygiene part reads 10.0 points in both rounds. The whole gap comes from three judged items.
+The present round uses three independent passes per tree. The per-pass totals on the identical baseline tree read 89.0, 91.0 and 91.0 points. The range on that tree is 2.0 points.
 
-- The code item `single_paths` falls from two to one. The code part loses 2.0 points from this item.
-- The code item `modules` falls from two to one. The code part loses 2.0 points from this item.
-- Documentation fact F10 changes from correct to wrong. The documentation part loses 1.33 points from this item.
+| Product | Pass totals /100 |
+|---|---|
+| rt-baseline-deepseek-v4.1-flash-001 | 89.0, 91.0, 91.0 |
+| rt-deepseek-v4.1-flash-008 serial | 80.0, 80.0, 80.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 90.3, 89.3, 90.3 |
+| rt-deepseek-v4.1-flash-009 serial | 94.3, 94.3, 96.3 |
+| rt-deepseek-v4.1-flash-009 parallel | 96.0, 96.0, 96.0 |
 
-Judged parts vary by about five points on identical code in this pair of rounds. Differences smaller than about five points sit within judge variance on this evidence.
+The median value per item forms the verdict for each tree. The delta against the anchor in the same round is the comparable figure across rounds.
 
-The earlier round scored six products. The table of the earlier round lists totals only and the totals stand apart from the later round table under [Scores](#scores).
+The earlier round scored six products. The table of the earlier round lists totals only and the totals stand apart from the present round table under [Scores](#scores).
 
 | Product | Total /100 in the earlier round |
 |---|---|
@@ -67,21 +77,21 @@ Each product builds a fixed scene with a red diffuse sphere at the center, a gla
 
 ### Requirements and code
 
-Every product passes every measured requirement probe. The judged requirement items score full marks except requirement 4 for `rt-deepseek-v4.1-flash-008 parallel`, where glass scores one of two. The requirements part separates that one product by 1.43 points and leaves the other four at 40.0 points.
+Every product passes every measured requirement probe. Every judged requirement item scores full marks in every pass for every product. Requirement 4, glass, scores two of two in every pass. The requirements part gives every product 40.0 points.
 
 Every product scores two of two for `fail_loudly`. User input errors and I/O errors exit with a non-zero status in every product.
 
 The code part splits on two judged items. `single_paths` scores two for `rt-deepseek-v4.1-flash-008 serial` and for both `rt-deepseek-v4.1-flash-009` products. `single_paths` scores one for the baseline and for `rt-deepseek-v4.1-flash-008 parallel`. Test code in the baseline builds a hit record with a struct literal in one helper. Test code in `rt-deepseek-v4.1-flash-008 parallel` builds hit records with struct literals in seven material tests. The three products scored two build hit records in test helpers through the hit record constructor.
 
-`modules` scores one for every product. Each workflow product keeps a plane module in the build with an `#[allow(dead_code)]` mark on the module. The fixed scene in each workflow product holds no plane and the ground is a sphere with radius 100. The baseline places a plane in the fixed scene as the ground.
+`modules` scores two for the baseline and one for every other product in the median verdict. Each workflow product keeps a plane module in the build with an `#[allow(dead_code)]` mark on the module. The fixed scene in each workflow product holds no plane and the ground is a sphere with radius 100. The baseline places a plane in the fixed scene as the ground.
 
 Every product keeps at least one `#[allow(dead_code)]` mark. No product uses `unsafe`, threads, a dependency or a build script. Every module in every product starts with a `//!` header line.
 
 ### Tests
 
-Four products cover all ten test behaviors. Three of them score 10.0 points for tests. The baseline covers nine behaviors and scores 9.0 points. The baseline diffuse test checks the albedo and the scattered ray origin. The baseline diffuse test checks no direction around the normal.
+Every product covers all ten test behaviors and every behavior passes in every pass. Four products score 10.0 points for tests.
 
-`rt-deepseek-v4.1-flash-008 parallel` covers all ten behaviors and scores 9.0 points. One test in that product asserts exact usage line wording. The rubric deducts one point for a test with exact message wording.
+`rt-deepseek-v4.1-flash-008 parallel` covers all ten behaviors and every behavior passes in that product as well. The product scores 9.0 points for tests because one test asserts exact usage line wording. The rubric deducts one point for a test with exact message wording.
 
 ### Documentation
 
@@ -90,17 +100,17 @@ Documentation separates the products more than the other parts. The documentatio
 | Product | Facts /8 | Topics /4 | Links /2 | Text fit /2 | Logo and diagram /4 | Docs /20 |
 |---|---|---|---|---|---|---|
 | rt-deepseek-v4.1-flash-009 parallel | 8.0 | 4.0 | 2.0 | 2.0 | 4.0 | 20.0 |
-| rt-deepseek-v4.1-flash-009 serial | 6.7 | 4.0 | 2.0 | 2.0 | 4.0 | 18.7 |
-| rt-deepseek-v4.1-flash-008 parallel | 6.7 | 4.0 | 2.0 | 1.0 | 4.0 | 17.7 |
-| rt-baseline-deepseek-v4.1-flash-001 | 6.7 | 4.0 | 2.0 | 0.0 | 1.0 | 13.7 |
+| rt-deepseek-v4.1-flash-009 serial | 8.0 | 4.0 | 2.0 | 2.0 | 4.0 | 20.0 |
+| rt-deepseek-v4.1-flash-008 parallel | 8.0 | 4.0 | 2.0 | 1.0 | 4.0 | 19.0 |
+| rt-baseline-deepseek-v4.1-flash-001 | 8.0 | 4.0 | 2.0 | 0.0 | 1.0 | 15.0 |
 | rt-deepseek-v4.1-flash-008 serial | 0.0 | 0.0 | 2.0 | 2.0 | 0.0 | 4.0 |
 
 Facts score one point for a correct statement, zero points when no page states the fact and minus one point when a page contradicts the code. The fact list appears under [Documentation, 20 points](#documentation-20-points).
 
 - `rt-deepseek-v4.1-flash-009 parallel` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each. The text fit check flags no label in the two drawings.
-- `rt-deepseek-v4.1-flash-009 serial` scores zero on fact F8 and zero on fact F12. The product covers all six topics and the logo and the diagram score two points each.
-- `rt-deepseek-v4.1-flash-008 parallel` scores zero on fact F5 and zero on fact F12. The product covers all six topics and the logo and the diagram score two points each. The text fit check flags a logo label crossing a shape edge and the text fit component scores one point.
-- The baseline scores minus one on fact F10. The geometry page states the scene list calls an object only after the object box is crossed. The plane reports no box and the scene list tests the plane object.
+- `rt-deepseek-v4.1-flash-009 serial` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each. The text fit check flags no label in the two drawings.
+- `rt-deepseek-v4.1-flash-008 parallel` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each in the median verdict. The text fit check flags a logo label crossing a shape edge and the text fit component scores one point.
+- The baseline states all twelve facts correctly and covers all six topics. The logo scores one point and the diagram scores zero points. The text fit check flags defects in both drawings and the text fit component scores zero points.
 - `rt-deepseek-v4.1-flash-008 serial` covers none of the twelve facts and no topic. The README page points to `docs/requirements.md` for the description of the finished program. The product has no logo drawing and no diagram drawing. The logo and diagram scores read zero and zero. The text fit component scores two points because no drawing label exists to flag.
 
 The baseline logo and diagram carry visible defects. The `rt-deepseek-v4.1-flash-009 parallel` logo and diagram carry no judged flaw. The two drawings stand side by side in the next two images.
@@ -117,7 +127,7 @@ The baseline diagram runs left to right in one row. The second line of the Setti
 
 ## How a product is scored
 
-The rubric carries five parts with weights of 40, 20, 10, 20 and 10 points for a total of 100 points. Measured items come from program probes and static checks. Judged items come from one blind judging pass over the five products of the later round. An item enters the rubric from the requirements, from an instruction both setups received, or from a defect any reader sees such as a broken link or clipped text. A convention given to one setup alone carries no score.
+The rubric carries five parts with weights of 40, 20, 10, 20 and 10 points for a total of 100 points. Measured items come from program probes and static checks. Judged items come from three independent blind judging passes over the five products. The median value per item forms the verdict. An item enters the rubric from the requirements, from an instruction both setups received, or from a defect any reader sees such as a broken link or clipped text. A convention given to one setup alone carries no score.
 
 ### The gate
 
@@ -185,18 +195,18 @@ Three items score zero, one or two. The sum of 6 scales to 10 points. Measured i
 
 ### The judge
 
-The judge works blind in one pass over five products. Shuffled labels hide the run behind each product. The judge reads code and pages, views the default render and views each drawing as a rendered image. The judge views a specification edit as a diff where an edit exists.
+The judging runs in three independent blind passes over five products. Shuffled labels hide the run behind each product. Each pass reads code and pages, views the default render and views each drawing as a rendered image. Each pass views a specification edit as a diff where an edit exists. Each pass verdict carries evidence for every judged item and the median value per item forms the verdict. The baseline anchor is judged in the same round and the delta against the anchor is the comparable figure across rounds.
 
 ## Limits
 
-- Judge variance reaches about five points on identical code. The variance section records the baseline pair behind the figure.
-- Scores sit close to the top of the rubric. Four products meet every judged requirement item at full marks and the fifth product misses one requirement item by one step. The rubric separates the products mostly by code structure, test coverage and documentation.
+- Judge variance on identical code spans 2.0 points across the three passes of the baseline tree in the present round. Single-pass rounds showed a swing of 5.3 points on the identical baseline tree. The variance section records the per-pass totals behind these figures.
+- Scores sit close to the top of the rubric. Every product meets every judged requirement item at full marks in every pass. The rubric separates the products mostly by code structure, documentation and hygiene.
 - Text fit depends on fonts. A label near a box edge can fit with one font set and overflow with another font set.
-- Repetition is absent. One product stands behind each half and one product stands behind the baseline. A repeated build of the same run can produce a product with a different score.
+- Product builds are not repeated. One product stands behind each half and one product stands behind the baseline. A repeated build of the same run can produce a product with a different score. Judge passes are repeated three times per tree in the present round.
 - Cost uses the off-peak rates described under [Methodology](/docs/experiments/methodology.md#cost). A reading at other rates changes the cost axis and changes no quality score.
 
 ## Open questions
 
-- A second judge on a different model can measure judge variance with a dedicated pair of passes.
+- A judge on a different model can separate model variance from pass variance on the identical baseline tree.
 - A finer documentation score can check every factual claim on a sampled page.
 - Quality per dollar needs a fairness reading for one plain session against workflow builds with plans, releases and reviews.
