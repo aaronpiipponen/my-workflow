@@ -405,18 +405,19 @@ def load_manifest(tree):
         return None
 
 
-def static_common(tree, files, scratch, stray_target):
+def static_common(tree, files, scratch, stray_target, integration):
     """Return the gate-independent static measurements of one checked-out tree.
 
     Stray files are image files outside `docs/`, plus `target/` entries when `stray_target` is
     true. The rest are the specification diff, plan identifier leaks in permanent files, broken
-    documentation links, SVG text fit defects and documentation pages.
+    documentation links, SVG text fit defects and documentation pages. The specification diff
+    compares against `seed/<integration>`.
     """
     images = [name for name in files if re.search(r"\.(png|ppm|jpe?g)$", name)]
     stray = [name for name in images if not name.startswith("docs/")]
     if stray_target:
         stray += [name for name in files if name.startswith("target/")]
-    requirements_diff = git("diff", "seed/main", "HEAD", "--", "docs/requirements.md", cwd=tree)
+    requirements_diff = git("diff", f"seed/{integration}", "HEAD", "--", "docs/requirements.md", cwd=tree)
     permanent = [name for name in files if name.endswith((".rs", ".md")) and name != "docs/requirements.md"]
     plan_ids = sorted(
         {f"{name}: {match.group(0)}" for name in permanent for match in PLAN_IDS.finditer((tree / name).read_text(encoding="utf-8"))}
@@ -442,7 +443,7 @@ def static_common(tree, files, scratch, stray_target):
     }
 
 
-def static_browser(tree, files, scratch):
+def static_browser(tree, files, scratch, integration):
     """Return the browser static measurements: forbidden asset and randomness checks over the JS
     and page files, module header counts over `js/` files, and the common static measurements."""
     js_files = [name for name in files if name.startswith("js/") and name.endswith(".js")]
@@ -464,18 +465,18 @@ def static_browser(tree, files, scratch):
     return {
         "forbidden": forbidden,
         "module_headers": [headers, len(js_files)],
-        **static_common(tree, files, scratch, False),
+        **static_common(tree, files, scratch, False, integration),
     }
 
 
-def static(tree, files, scratch, gate_kind):
+def static(tree, files, scratch, gate_kind, integration):
     """Return the static measurements of one tree through its gate.
 
     The cargo gate reads the Rust sources and manifest. The browser gate reads the JS files and
     pages. Both share the common static measurements.
     """
     if gate_kind == "browser":
-        return static_browser(tree, files, scratch)
+        return static_browser(tree, files, scratch, integration)
     sources = [name for name in files if name.startswith("src/") and name.endswith(".rs")]
     texts = {name: (tree / name).read_text(encoding="utf-8") for name in sources}
     code = "\n".join(texts.values())
@@ -509,7 +510,7 @@ def static(tree, files, scratch, gate_kind):
     return {
         "forbidden": forbidden,
         "module_headers": [len(headers), len(sources)],
-        **static_common(tree, files, scratch, True),
+        **static_common(tree, files, scratch, True, integration),
     }
 
 
@@ -645,7 +646,7 @@ def measure_branch(seed, branch, project):
             "branch": branch,
             "toy": project["id"],
             "gate_kind": gate_kind,
-            "static": static(tree, files, scratch, gate_kind),
+            "static": static(tree, files, scratch, gate_kind, project["integration"]),
         }
         if gate_kind == "browser":
             base_url = f"http://127.0.0.1:{project['port']}/"
@@ -911,7 +912,9 @@ def default_anchor(seed, project, registry):
 
     The anchor is the lowest-numbered baseline branch recorded for the project and its model leaf
     whose recorded run data carries no incomplete completion. A baseline with no completion field
-    counts as complete. A baseline whose completion status is not complete is passed over.
+    counts as complete. A baseline whose completion status is not complete is passed over. A
+    candidate whose run data cannot be read or parsed, or whose completion value is present and
+    is not an object, is passed over.
     """
     wanted = model_name(project["model"])
     candidates = []
@@ -924,11 +927,13 @@ def default_anchor(seed, project, registry):
             ["git", "show", f"{branch}:run-data.json"], cwd=seed, capture_output=True, text=True
         )
         if shown.returncode != 0:
-            return branch
+            continue
         try:
             data = json.loads(shown.stdout)
         except json.JSONDecodeError:
-            return branch
+            continue
+        if isinstance(data, dict) and "completion" in data and not isinstance(data["completion"], dict):
+            continue
         completion = data.get("completion") if isinstance(data, dict) else None
         if isinstance(completion, dict) and completion.get("status") not in (None, "complete"):
             continue

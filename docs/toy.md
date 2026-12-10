@@ -185,7 +185,7 @@ When a half's `project.git` folder exists on disk, the command writes the half's
 
 The command leaves the pair folder in place. Delete the pair folder by hand after a salvage that records both halves from surviving worktrees.
 
-With `--reconstruct`, the command continues from the archived exports. It derives the seed base trees at the run start, the `seed/workflow` commit for a half root and the `seed/main` commit for a project worktree. It replays completed `write`, `edit` and `read` calls and simple shell move, copy and delete commands in timestamp order onto the base trees. It writes the replayed trees under `toy/raw/<run>/reconstructed/<half>/<worktree>/` and recovers exact bytes for snapshot indexed paths.
+With `--reconstruct`, the command continues from the archived exports. It derives the seed base trees at the run start, the `seed/workflow` commit for a half root and the `seed/<integration>` commit for a project worktree. It replays completed `write`, `edit` and `read` calls and simple shell move, copy and delete commands in timestamp order onto the base trees. It writes the replayed trees under `toy/raw/<run>/reconstructed/<half>/<worktree>/` and recovers exact bytes for snapshot indexed paths.
 
 Exact bytes come from a content store with snapshot objects, seed base blobs, setup template files and recorded writes and reads, matched by git blob hash from the snapshot index. The snapshot repository for a worktree comes from the session project id and the session directory in the database.
 

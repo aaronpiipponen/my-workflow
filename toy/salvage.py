@@ -19,9 +19,9 @@ gets its summary and run data in the half and its seed branches through `record_
 stage, with the outcome printed for the half.
 
 With `--reconstruct`, the command continues the same flow from the same exports. It derives the
-seed base trees at the run start, the `seed/workflow` commit for half roots and the `seed/main`
-commit for project worktrees. It replays completed `write`, `edit` and `read` calls and simple
-shell move, copy and delete commands in timestamp order. It recovers exact bytes for snapshot
+seed base trees at the run start, the `seed/workflow` commit for half roots and the
+`seed/<integration>` commit for project worktrees. It replays completed `write`, `edit` and
+`read` calls and simple shell move, copy and delete commands in timestamp order. It recovers exact bytes for snapshot
 indexed paths from a content store built from snapshot objects, seed base blobs, setup template
 files and recorded writes and reads, and removes replay extras outside the snapshot index. It
 applies the finishing steps to a half root with no snapshot, writes the half summaries into both
@@ -881,7 +881,7 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
     return report
 
 
-def add_transcripts(target, half, branch, exports, integration="main"):
+def add_transcripts(target, half, branch, exports, integration):
     """Add the top-level transcripts a branch worktree owns to a prepared tree dir."""
     selected = [
         entry for entry in exports
