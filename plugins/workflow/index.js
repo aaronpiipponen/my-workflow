@@ -3,8 +3,10 @@
 // A workspace root holds `AGENT-INSTRUCTIONS/` and one Git worktree per plan; each worktree links
 // `AGENT-INSTRUCTIONS` and `AGENTS.md` to the root, so paths resolve the same from every worktree.
 // A worktree's branch names its plan, and a binding path containing `{plan}` resolves to that plan.
-// The context hook builds each agent's injected text once per session and reuses it byte-for-byte,
-// so a file edit reaches the session only on `/workflow-reload`. A session started with `/plan` or
+// The context hook snapshots the system text and tool definitions of each session on its first
+// request and reuses them byte-for-byte, so a file edit reaches the session only on
+// `/workflow-reload`. The snapshot covers core-assembled text and tool definitions, so a rebuilt
+// agent, skill or tool registry does not reach a session that holds one. A session started with `/plan` or
 // `/release` also receives that role's files, and so does a shadow implementer: the working session
 // beside a shadow orchestrator, whose edits and writes wait for the person's approval word. The
 // plugin registers commands and skills, holds edits and writes to workflow material until the
@@ -461,8 +463,9 @@ export async function commitRoot(root, message) {
  *
  * OpenCode reloads this plugin whenever its files change, and the state below outlives that
  * reload. A previous load may have stored a shape this code cannot read, so every field is
- * validated: a field with the wrong shape is replaced, and the injection snapshots are adopted
- * whenever they validate, because dropping them would rebuild every running session's prompt.
+ * validated: a field with the wrong shape is replaced, and the injection and context snapshots
+ * are adopted whenever they validate, because dropping them would rebuild every running
+ * session's prompt.
  */
 function processState() {
   const previous = globalThis[STATE_KEY]
@@ -474,6 +477,7 @@ function processState() {
     docsSkills: usable && previous.docsSkills instanceof Set ? previous.docsSkills : new Set(),
     humanizedRuns: usable && previous.humanizedRuns instanceof Set ? previous.humanizedRuns : new Set(),
     injections: previous?.injections instanceof Map ? previous.injections : new Map(),
+    snapshots: previous?.snapshots instanceof Map ? previous.snapshots : new Map(),
     commits: previous?.commits instanceof Map ? previous.commits : new Map(),
     rounds: previous?.rounds instanceof Map ? previous.rounds : new Map(),
   }
@@ -533,6 +537,10 @@ export default {
     const docsLoaded = state.docsSkills
     const humanizedRuns = state.humanizedRuns
     const injections = state.injections
+    const snapshots = state.snapshots
+    // Hook-visible system parts and tool inputs are JSON-shaped values, so a JSON round trip
+    // copies them without retaining references to objects other hooks mutate.
+    const cloneJson = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 
     // Read on every call: a session can move to another directory, and a cached directory would
     // keep applying the old workspace's rules and edit guard.
@@ -632,12 +640,31 @@ export default {
       return blocked ? `${GATE_MESSAGE}${words}. This command changes the work, so it waits too.` : null
     }
 
-    // The skill registry changes on `/workflow-reload` only: a source edit alone would change the
-    // system prompt and void the cache. A malformed skill fails that reload, not the plugin load.
+    // The context hook snapshots the assembled system text and tool definitions per session and
+    // restores them on every following request. A source edit or a rebuilt registry therefore
+    // leaves the session untouched until `/workflow-reload` drops its snapshot. A malformed
+    // skill fails that reload, not the plugin load.
     await ctx.session.hook("context", async (event) => {
       const directory = await workspaceOf(event.sessionID)
       if (!directory || !governs(directory)) return
       const role = await roleOf(event.sessionID)
+      const key = `${event.sessionID}|${directory}|${event.agent}|${role ?? ""}`
+      let snap = snapshots.get(key)
+      if (snap && !Array.isArray(snap.system)) {
+        snapshots.delete(key)
+        snap = undefined
+      }
+      if (snap) {
+        if (Array.isArray(event.system)) {
+          event.system.length = 0
+          event.system.push(...cloneJson(snap.system))
+        }
+        if (event.tools && snap.tools) {
+          for (const name of Object.keys(event.tools)) delete event.tools[name]
+          for (const [name, definition] of Object.entries(cloneJson(snap.tools))) event.tools[name] = definition
+        }
+        return
+      }
       // The tool list is built per request; hide the tools this agent and role do not use.
       if (event.tools) {
         const root = rootOf(directory)
@@ -647,7 +674,6 @@ export default {
           else if (hidden.has(name)) delete event.tools[name]
         }
       }
-      const key = `${event.sessionID}|${directory}|${event.agent}|${role ?? ""}`
       let parts = injections.get(key)
       if (!parts) {
         parts = []
@@ -660,6 +686,17 @@ export default {
         injections.set(key, parts)
       }
       if (parts.length) event.system.push(...parts)
+      snapshots.set(key, {
+        system: Array.isArray(event.system) ? cloneJson(event.system) : [],
+        tools: event.tools
+          ? Object.fromEntries(
+              Object.entries(event.tools).map(([name, definition]) => [
+                name,
+                { description: definition?.description, input: cloneJson(definition?.input) },
+              ]),
+            )
+          : null,
+      })
     })
 
     // Hold edits to workflow material until the session has loaded the `my-workflow` skill, and
@@ -1017,15 +1054,18 @@ export default {
           }),
         })
       }
-      // Apply a batch of edits once: both actions change the system prompt and void its cache.
+      // Apply a batch of edits once: dropping the snapshots rebaselines the invoking session
+      // and voids its cache.
       editor.add({
         name: "workflow-reload",
         description: "Apply workflow instruction edits from disk now, instead of on the next session.",
-        // Only the invoking session's injected snapshot is dropped. The skill reload applies to
-        // every session, because the skill registry is shared.
+        // Only the invoking session's snapshots are dropped. The skill reload applies to every
+        // session, because the skill registry is shared, and each other session holds its
+        // snapshot of the assembled system text and tool definitions.
         execute: commandFailure("workflow-reload", async ({ sessionID }) => {
-          for (const key of injections.keys()) if (key.startsWith(`${sessionID}|`)) injections.delete(key)
           await ctx.skill.reload()
+          for (const key of injections.keys()) if (key.startsWith(`${sessionID}|`)) injections.delete(key)
+          for (const key of snapshots.keys()) if (key.startsWith(`${sessionID}|`)) snapshots.delete(key)
           log(`injection reloaded for ${sessionID}; skills reloaded`)
           await notify(sessionID, "Workflow instructions and skills reloaded for this session.")
         }),
