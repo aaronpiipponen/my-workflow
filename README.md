@@ -37,7 +37,7 @@ An agent left alone on a large change drifts: it forgets the plan, decides produ
 
 Because one orchestrator works for days between the user's inputs, running several plans side by side, each on its own branch, multiplies what gets built while the user's decisions stay the limit. That only pays off if their overlapping code does not end in merge conflicts and rework. The coordinator watches the parallel plans behind the scenes and, when two would collide, stops both at a fixed point and lets their orchestrators agree on one design first. The user keeps working with the orchestrators, not with the coordinator.
 
-The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a shared rule reaches every workspace at once, while each workspace keeps its own `AGENTS.md` copy and its own values in `LOCAL/`.
+The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a shared rule reaches every workspace at once, while each workspace keeps its own `AGENTS.md` copy and its own values in `LOCAL/`. The toy runs behind these claims are recorded as [experiment reports](/docs/experiments/README.md), with [Workflow comparison](/docs/experiments/workflow-comparison.md) setting the baseline against the latest pair's serial and parallel halves.
 
 ## What exists in the project
 
