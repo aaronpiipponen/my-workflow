@@ -63,6 +63,10 @@
       "model": "<provider>/<model>",
       "variant": "<variant>"
     },
+    "product-judge": {
+      "model": "<provider>/<model>",
+      "variant": "<variant>"
+    },
     "comment-writer": {
       "model": "<provider>/<model>",
       "variant": "<variant>"

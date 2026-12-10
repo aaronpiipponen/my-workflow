@@ -174,7 +174,7 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
 
    The folder holds one copy per branch under a shuffled label, `T1` to `T<n>`, without `transcripts/`, `AGENTS.md`, `plans.md`, `run-summary.md` and `run-data.json`. Each copy holds the default render as `render.png`, every SVG rendered to a PNG under `rendered/`, and any edit of `docs/requirements.md` as `requirements.diff`. The label key is written beside the folder as `trees-key.json`, where a judge reading the folder does not see it.
 
-3. Judge the anchor tree for the product model and each exported copy in three independent read-only passes by the rubric's judged items. Each pass records an `evidence` entry for every judged item it scores, giving a `path:line` citation plus a short quote or exact observation. Map each label back through the key and save the passes as JSON keyed by branch.
+3. Judge the anchor tree for the product model and each exported copy in three independent passes with the `product-judge` subagent. The brief for each pass names one exported tree and `toy/judge-prompt.md`. The prompt carries a `Rubric version: 1` line and the definitions of the rubric's judged items. Each pass follows that prompt and records an `evidence` entry for every judged item it scores, giving a `path:line` citation plus a short quote or exact observation. Map each label back through the key and save the passes as JSON keyed by branch.
 
 4. Print the score table.
 
