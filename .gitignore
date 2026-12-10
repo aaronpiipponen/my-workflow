@@ -18,3 +18,4 @@ plugins/*/*.log
 toy/toy.json
 toy/profile.json
 /toy/raw/
+/scores/

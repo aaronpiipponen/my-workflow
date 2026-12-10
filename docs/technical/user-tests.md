@@ -55,7 +55,7 @@ The command reads `AGENT-INSTRUCTIONS/LOCAL/user-test.json`:
 | `cli` | The exact commands a tester may run with `tester_cli`, default `[]` |
 | `cli_timeout_ms` | How long one CLI command may run, in milliseconds above 0, default 120000 |
 
-The run takes exactly the names `locks` lists and adds nothing, and a browser run lists `fleet` itself. Every name must be in `resources` in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` or in the coordinator's machine-wide lock config. [Shared resources](/docs/technical/coordination.md#shared-resources) describes the lock model.
+The run takes exactly the names `locks` lists and adds nothing. Every name must be in `resources` in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` or in the coordinator's machine-wide lock config. [Shared resources](/docs/technical/coordination.md#shared-resources) describes the lock model.
 
 A run with no `base_url` starts no Chromium.
 

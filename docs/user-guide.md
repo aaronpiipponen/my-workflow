@@ -91,7 +91,7 @@ The tester sees an annotated screenshot with a numbered box on each interactive 
 
 A run with no configured address checks the product through its configured command list instead, and starts no browser.
 
-A run takes exactly the shared resources its configuration lists, under its own run identity, and the fleet is one of them only when the list names it. No chat can release those locks or hand them to another session. Another session may queue for one, and the run's success, cancel or failure releases the locks and grants the first waiter.
+A run takes exactly the shared resources its configuration lists, under its own run identity. No chat can release those locks or hand them to another session. Another session may queue for one, and the run's success, cancel or failure releases the locks and grants the first waiter.
 
 The run starts a tester only while the machine has enough free memory. Once its state is written, only a run that cannot meet that floor fails and gives up its locks, and every other error pauses the run with its locks and its place.
 

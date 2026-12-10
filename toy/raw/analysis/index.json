@@ -1,0 +1,50 @@
+[
+  {
+    "coverage": "run-data",
+    "dataset": "toy/raw/analysis/rt-deepseek-v4.1-flash-007.json",
+    "halves": {
+      "parallel": {
+        "cost": 1.443009,
+        "sessions": 83
+      },
+      "serial": {
+        "cost": 0.627733,
+        "sessions": 39
+      }
+    },
+    "run": "rt-deepseek-v4.1-flash-007",
+    "schema_version": 1
+  },
+  {
+    "coverage": "exports",
+    "dataset": "toy/raw/analysis/rt-deepseek-v4.1-flash-008.json",
+    "halves": {
+      "parallel": {
+        "cost": 2.318548,
+        "sessions": 110
+      },
+      "serial": {
+        "cost": 1.713577,
+        "sessions": 99
+      }
+    },
+    "run": "rt-deepseek-v4.1-flash-008",
+    "schema_version": 1
+  },
+  {
+    "coverage": "exports",
+    "dataset": "toy/raw/analysis/rt-deepseek-v4.1-flash-009.json",
+    "halves": {
+      "parallel": {
+        "cost": 1.272749,
+        "sessions": 61
+      },
+      "serial": {
+        "cost": 1.260245,
+        "sessions": 57
+      }
+    },
+    "run": "rt-deepseek-v4.1-flash-009",
+    "schema_version": 1
+  }
+]

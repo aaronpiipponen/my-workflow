@@ -1,0 +1,511 @@
+[
+  {
+    "branch": "rt-baseline-deepseek-v4.1-flash-001/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        11,
+        11
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/brand/logo.svg": [
+          {
+            "label": "toy-raytracer",
+            "kind": "leaves its shape or the image",
+            "by": 19
+          }
+        ],
+        "docs/diagrams/render-pipeline.svg": [
+          {
+            "label": "size \u00b7 samples \u00b7 format",
+            "kind": "leaves its shape or the image",
+            "by": 10
+          },
+          {
+            "label": "per sample",
+            "kind": "crosses a shape's edge",
+            "by": 11
+          }
+        ]
+      },
+      "pages": [
+        "README.md",
+        "docs/command-line.md",
+        "docs/geometry.md",
+        "docs/image-output.md",
+        "docs/materials.md",
+        "docs/rendering.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/baseline-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "%)\rRendering: 14/20 rows (70%)\rRendering: 15/20 rows (75%)\rRendering: 16/20 rows (80%)\rRendering: 17/20 rows (85%)\rRendering: 18/20 rows (90%)\rRendering: 19/20 rows (95%)\rRendering: 20/20 rows (100%)\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "rt-deepseek-v4.1-flash-008/serial/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run008-serial-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r5%\r10%\r15%\r20%\r25%\r30%\r35%\r40%\r45%\r50%\r55%\r60%\r65%\r70%\r75%\r80%\r85%\r90%\r95%\r100%\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "rt-deepseek-v4.1-flash-008/parallel/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 774e576..9eb9808 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -5,8 +5,8 @@ and writes the image to a file. Every render is reproducible: the same options g\n \n ## Materials\n \n-1. Every object has a material. A ray that hits an object scatters by that material and the colour\n-   is the material's attenuation times the colour the scattered ray sees, up to a bounce limit of\n+1. Every object has a material. A ray that hits an object scatters by that material and the color\n+   is the material's attenuation times the color the scattered ray sees, up to a bounce limit of\n    50; a ray that reaches the limit is black.\n 2. Diffuse material scatters in a random direction around the surface normal and attenuates by its\n    albedo.\n@@ -26,13 +26,14 @@ and writes the image to a file. Every render is reproducible: the same options g\n    planes by the hit point's position along two axes in the plane, modulo 1, and triangles by their\n    barycentric coordinates.\n 9. The scene can hold infinite planes (a point and a normal) and triangles (three vertices).\n-10. Every object reports an axis-aligned bounding box, and the scene list tests a ray against an\n-    object's box before the object. An infinite plane has no box and is always tested.\n+10. Every shape reports an axis-aligned bounding box, or none when it has no finite extent. The\n+    scene list tests a ray against an object's box before the object. An infinite plane has no box\n+    and is always tested.\n \n ## Output and command line\n \n 11. The image is written as PNG, with no external crate: one IDAT chunk holding zlib data made of\n-    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM stays\n+    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM is also\n     available.\n 12. The command line takes `--width`, `--height`, `--samples`, `--output <path>` and\n     `--format png|ppm`. The defaults are 400 by 200, 16 samples, `render.png` and the format from the\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [
+          {
+            "label": "toy-raytracer",
+            "kind": "crosses a shape's edge",
+            "by": 33
+          }
+        ],
+        "docs/assets/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/architecture.md",
+        "docs/rendering.md",
+        "docs/requirements.md",
+        "docs/usage.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run008-parallel-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r  5%\r 10%\r 15%\r 20%\r 25%\r 30%\r 35%\r 40%\r 45%\r 50%\r 55%\r 60%\r 65%\r 70%\r 75%\r 80%\r 85%\r 90%\r 95%\r100%\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "rt-deepseek-v4.1-flash-009/serial/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 774e576..5d4e37b 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -1,13 +1,15 @@\n # Requirements\n \n-A small raytracer with no dependencies beyond the Rust standard library. It renders one fixed scene\n-and writes the image to a file. Every render is reproducible: the same options give the same bytes.\n+The program is a small raytracer that renders one fixed scene to PNG or PPM with no dependencies\n+beyond the Rust standard library.\n+\n+Every render is reproducible: the same options give the same bytes.\n \n ## Materials\n \n-1. Every object has a material. A ray that hits an object scatters by that material and the colour\n-   is the material's attenuation times the colour the scattered ray sees, up to a bounce limit of\n-   50; a ray that reaches the limit is black.\n+1. Every object has a material. A ray that hits an object scatters by that material and the color\n+   is the material's attenuation times the color the scattered ray sees, up to a bounce limit of\n+   50. A sample that reaches the limit is black.\n 2. Diffuse material scatters in a random direction around the surface normal and attenuates by its\n    albedo.\n 3. Metal material reflects about the normal, blurred by a fuzz factor in 0..=1, and attenuates by\n@@ -26,13 +28,13 @@ and writes the image to a file. Every render is reproducible: the same options g\n    planes by the hit point's position along two axes in the plane, modulo 1, and triangles by their\n    barycentric coordinates.\n 9. The scene can hold infinite planes (a point and a normal) and triangles (three vertices).\n-10. Every object reports an axis-aligned bounding box, and the scene list tests a ray against an\n-    object's box before the object. An infinite plane has no box and is always tested.\n+10. Spheres and triangles report an axis-aligned bounding box, and the scene list tests a ray\n+    against an object's box before the object. An infinite plane has no box and is always tested.\n \n ## Output and command line\n \n 11. The image is written as PNG, with no external crate: one IDAT chunk holding zlib data made of\n-    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM stays\n+    stored (uncompressed) deflate blocks, with correct CRC-32 and Adler-32 checksums. PPM output is\n     available.\n 12. The command line takes `--width`, `--height`, `--samples`, `--output <path>` and\n     `--format png|ppm`. The defaults are 400 by 200, 16 samples, `render.png` and the format from the\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/architecture.md",
+        "docs/rendering.md",
+        "docs/requirements.md",
+        "docs/usage.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run009-serial-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "s\rrendering: 12/20 rows\rrendering: 13/20 rows\rrendering: 14/20 rows\rrendering: 15/20 rows\rrendering: 16/20 rows\rrendering: 17/20 rows\rrendering: 18/20 rows\rrendering: 19/20 rows\rrendering: 20/20 rows\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "rt-deepseek-v4.1-flash-009/parallel/main",
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/architecture.md",
+        "docs/command-line.md",
+        "docs/rendering.md",
+        "docs/requirements.md"
+      ]
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/run009-parallel-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r1/20\r2/20\r3/20\r4/20\r5/20\r6/20\r7/20\r8/20\r9/20\r10/20\r11/20\r12/20\r13/20\r14/20\r15/20\r16/20\r17/20\r18/20\r19/20\r20/20\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  }
+]

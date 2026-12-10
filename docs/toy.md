@@ -181,7 +181,7 @@ The baseline never becomes the seed's `main` code, which stays the code of the r
 
 A branch passes the gate when the four Cargo checks pass and its default run exits with status 0, writes nothing to standard output, and writes a valid 400 by 200 PNG named `render.png`.
 
-1. Measure every recorded `main` in the seed, or name branches after the file to measure only those. The examples write into a `scores/` folder outside the repository.
+1. Measure every recorded `main` in the seed, or name branches after the file to measure only those. The examples write into a `scores/` folder at the repository root, which Git ignores. The score records behind the published reports are committed under `toy/scores/`.
 
    ```bash
    python toy/score.py measure --out scores/measured.json
