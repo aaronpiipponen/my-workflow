@@ -846,6 +846,32 @@ await runUserTest("1")
 check("a held run lock refuses the user test and takes none", !existsSync(stateFile) && runLocks().length === 0)
 await a.call("lock_release", { resource: "site" }, "orch-b")
 
+await a.call("lock_take", { resources: ["site"], reason: "hold the site" }, "orch-b")
+const forceOtherSession = await runUserTest("force", "orch-a")
+check(
+  "a force start refuses a lock held by another session and transfers nothing",
+  forceOtherSession.includes('"site"') &&
+    forceOtherSession.includes("session orch-b") &&
+    !existsSync(stateFile) &&
+    runLocks().length === 0 &&
+    readLocks(workspaceLockStore).find((lock) => lock.resource === "site")?.holder === "orch-b",
+  forceOtherSession,
+)
+await a.call("lock_release", { resource: "site" }, "orch-b")
+
+takeLock(workspaceLockStore, { resource: "fleet", holder: "ut-other", plan: "plan-a", reason: "user test ut-other", userTest: "ut-other" })
+const forceOtherRun = await runUserTest("force 1", "orch-a")
+const otherRunEntry = readLocks(workspaceLockStore).find((lock) => lock.resource === "fleet")
+check(
+  "a force start refuses a lock held by another run and leaves its entry intact",
+  forceOtherRun.includes("user test ut-other") &&
+    !existsSync(stateFile) &&
+    otherRunEntry?.holder === "ut-other" &&
+    otherRunEntry?.userTest === "ut-other",
+  forceOtherRun,
+)
+releaseLock(workspaceLockStore, { resource: "fleet", caller: "ut-other" })
+
 // A plain session in the plan worktree may run it; it needs no workflow role. The first tester's
 // turn is interrupted by a message the user types, and its next turn succeeds: the interruption is
 // no result, so the run keeps that tester and settles it from the next round.
@@ -1018,6 +1044,54 @@ check(
     (await a.call("lock_list", {}, "orch-a")).includes("fleet (workspace): session orch-b"),
 )
 check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
+
+// A force start transfers the starting session own locks to the run, names them in the start toast
+// and keeps the run release semantics: the former holder release refuses and changes nothing.
+// With no lock held, force behaves as a plain start.
+testerMode = "usage"
+await a.call("lock_take", { resources: ["site", "fleet"], reason: "hold the served instance" }, "orch-a")
+const plainOwnHeld = await runUserTest("", "orch-a")
+check(
+  "a plain start refuses a lock held by the starting session itself",
+  plainOwnHeld.includes('"site"') && plainOwnHeld.includes("session orch-a") && !existsSync(stateFile),
+  plainOwnHeld,
+)
+const forceEmittedFrom = emitted.length
+await runUserTest("force", "orch-a")
+const forceSlice = emitted.slice(forceEmittedFrom).map((entry) => entry.data?.message ?? "").join("\n")
+const forcedState = runState()
+check(
+  "a force start takes the starting session locks, names them in the start toast and pauses with them run owned",
+  forceSlice.includes("Force-taken locks:") &&
+    forceSlice.includes('"site" from session orch-a') &&
+    forceSlice.includes('"fleet" from session orch-a') &&
+    existsSync(stateFile) &&
+    runLocks().length === 2 &&
+    runLocks().every((lock) => lock.holder === forcedState.run && lock.userTest === forcedState.run),
+  forceSlice,
+)
+const starterRelease = await a.call("lock_release", { resource: "site" }, "orch-a")
+check(
+  "the session that held a transferred lock cannot release the run entry",
+  starterRelease.includes(`user test ${forcedState.run}`) &&
+    runLocks().length === 2 &&
+    runLocks().every((lock) => lock.holder === forcedState.run),
+  starterRelease,
+)
+await runUserTest("cancel", "orch-a")
+check(
+  "cancel after a force start deletes the state and releases every lock",
+  !existsSync(stateFile) && (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.",
+)
+testerMode = "succeed"
+const plainForceEmittedFrom = emitted.length
+const plainForce = await runUserTest("force", "orch-a")
+check(
+  "a force start with no lock held finishes without naming force-taken locks",
+  plainForce.includes("finished") &&
+    !emitted.slice(plainForceEmittedFrom).some((entry) => (entry.data?.message ?? "").includes("Force-taken locks:")),
+  plainForce,
+)
 
 // A paused tester holds its slot and its browser, so a success in the other slot frees it for the
 // next queued tester. Closing that paused tester advances the run to the merger.

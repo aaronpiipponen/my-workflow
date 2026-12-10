@@ -102,7 +102,7 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
     }
     // Take every named lock in sorted order under the run's identity, from the store that names it.
     // The run owns them, so no session can release or transfer them.
-    const takeRunLocks = async (root, { names, plan, run }) => {
+    const takeRunLocks = async (root, { names, plan, run, forceFrom = null }) => {
       const storage = lockStores(root)
       const entries = [...new Set(names)].sort().map((resource) => {
         if (!storage.workspace.settings.resources.includes(resource) && !storage.global.settings.resources.includes(resource)) {
@@ -110,7 +110,13 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
         }
         return { store: resolveStore(resource, storage), resource }
       })
-      return takeLocks(entries, { holder: run, plan, reason: `user test ${run}`, userTest: run }).map((entry) => entry.resource)
+      const options = { holder: run, plan, reason: `user test ${run}`, userTest: run }
+      if (forceFrom) options.forceFrom = forceFrom
+      const taken = takeLocks(entries, options)
+      return {
+        resources: taken.map((entry) => entry.resource),
+        forced: taken.filter((entry) => entry.forcedFrom).map((entry) => ({ resource: entry.resource, holder: entry.forcedFrom })),
+      }
     }
     const testerPrompt = (story, suffix, reportPath, config, plan) => {
       const lines = [
@@ -484,10 +490,19 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
       }
       const config = readUserTestConfig(root)
       const text = (argument ?? "").trim()
-      const n = text ? Number(text) : Math.max(1, Math.floor(config.max_pairs / 2))
-      if (!/^\d+$/.test(text || "1") || n < 1) {
-        throw new Error('/user-test takes a story pair count, "continue" or "cancel"')
+      const tokens = text ? text.split(/\s+/) : []
+      const forceForm = (tokens[0] ?? "").toLowerCase() === "force"
+      let countText = ""
+      if (forceForm) countText = tokens[1] ?? ""
+      else countText = tokens[0] ?? ""
+      if (tokens.length > (forceForm ? 2 : 1)) {
+        throw new Error('/user-test takes a story pair count, "force", "force <N>", "continue" or "cancel"')
       }
+      const n = countText ? Number(countText) : Math.max(1, Math.floor(config.max_pairs / 2))
+      if (!/^\d+$/.test(countText || "1") || n < 1) {
+        throw new Error('/user-test takes a story pair count, "force", "force <N>", "continue" or "cancel"')
+      }
+      const forceFrom = forceForm ? context.sessionID : null
       if (n > config.max_pairs) {
         throw new Error(`N=${n} is above max_pairs=${config.max_pairs} in LOCAL/user-test.json`)
       }
@@ -499,7 +514,7 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
       const merger = await resolveAgent(ctx, "user-report-merger")
       const run = `ut-${Date.now()}`
       const names = config.locks
-      const locks = await takeRunLocks(root, { names, plan, run })
+      const { resources: locks, forced } = await takeRunLocks(root, { names, plan, run, forceFrom })
       const state = {
         run,
         plan,
@@ -518,7 +533,10 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
         written = true
         const pairCount = `${n} pair${n === 1 ? "" : "s"} in flight`
         const storyCount = `${stories.length} stor${stories.length === 1 ? "y" : "ies"} queued`
-        await notify(context.sessionID, `User test ${run} started: ${pairCount}, ${storyCount}.`)
+        const forcedText = forced.length
+          ? ` Force-taken locks: ${forced.map((entry) => `"${entry.resource}" from session ${entry.holder}`).join(", ")}.`
+          : ""
+        await notify(context.sessionID, `User test ${run} started: ${pairCount}, ${storyCount}.${forcedText}`)
         const result = await driveUserTest({ root, plan, directory, config, state, stories, tester, merger })
         if (result.cancelled) return `User test ${run} was cancelled. Its partial reports stay beside the stories.`
         if (result.paused) return pauseResult(readUserTest(root, plan) ?? state)
