@@ -9,7 +9,12 @@ This page indexes every recorded toy run with its date, sessions, wall clock, co
 - `rt-deepseek-v4.1-flash-001` merged no release and built no product. `rt-deepseek-v4.1-flash-005` stalled before any release completed, and `rt-deepseek-v4.1-flash-007` stalled after its serial half released plan-a.
 - The baseline cost $0.0960 and took 0h 23m 28s.
 
-Three pages build on these numbers. [Workflow end to end](/docs/experiments/workflow-end-to-end.md) tells what happened in each run. [Workflow comparison](/docs/experiments/workflow-comparison.md) sets the baseline against the halves of `rt-deepseek-v4.1-flash-009`. [Product quality](/docs/experiments/product-quality.md) explains the quality scores. [Methodology](/docs/experiments/methodology.md) states the limits of the measurements behind every column.
+Related pages:
+
+- [Workflow end to end](/docs/experiments/workflow-end-to-end.md) tells what happened in each run.
+- [Workflow comparison](/docs/experiments/workflow-comparison.md) sets the baseline against the halves of `rt-deepseek-v4.1-flash-009`.
+- [Product quality](/docs/experiments/product-quality.md) explains the quality scores.
+- [Methodology](/docs/experiments/methodology.md) states the limits of the measurements behind every column.
 
 ## All records
 
@@ -41,7 +46,12 @@ No product means the run holds the starting program on its main branch, which fa
 
 ## Quality scores
 
-Two scoring rounds produced the quality columns, and the rounds stay separate. The first round scored the baseline and five records from `rt-deepseek-v4.1-flash-002` to `rt-deepseek-v4.1-flash-006` (`rt-deepseek-v4.1-flash-002`, `-003`, `-004` and both halves of `-006`). The anchor round scored the baseline and the four halves of `rt-deepseek-v4.1-flash-008` and `rt-deepseek-v4.1-flash-009`. A cell reading Not scored marks a record outside that round. Single-pass December figures are not shown.
+Two scoring rounds produced the quality columns, and the rounds stay separate:
+
+- The first round scored the baseline and five records from `rt-deepseek-v4.1-flash-002` to `rt-deepseek-v4.1-flash-006` (`rt-deepseek-v4.1-flash-002`, `-003`, `-004` and both halves of `-006`).
+- The anchor round scored the baseline and the four halves of `rt-deepseek-v4.1-flash-008` and `rt-deepseek-v4.1-flash-009`.
+
+A cell reading Not scored marks a record outside that round. Single-pass December figures are not shown.
 
 The baseline tree carries identical bytes in both rounds. The first round scored it at 92.0 points and the anchor round at 91.0 points, with passes of 89, 91 and 91. Per-pass totals vary by at most 2.0 points within a tree in the anchor round. [Methodology](/docs/experiments/methodology.md) states the measurement limits behind both rounds, and [Product quality](/docs/experiments/product-quality.md) gives the score parts.
 
@@ -103,7 +113,9 @@ A pair completed. Both halves started at 03:27:43. The serial hotfix ended at 05
 
 ### rt-deepseek-v4.1-flash-007
 
-A pair stalled at 21:01:28 on 8 December 2026, 1h 17m 01s after both halves started. The record holds session counts, token counts and cost for each half and carries no quality score, because no scoring round covers this pair. The serial half had released plan-a and advanced into plan-b. The parallel half stopped during plan-c, and the serial half stopped with it. Neither half completed the pair, and the pair cost $2.0707 in total.
+A pair stalled at 21:01:28 on 8 December 2026, 1h 17m 01s after both halves started. The serial half had released plan-a and advanced into plan-b. The parallel half stopped during plan-c, and the serial half stopped with it. Neither half completed the pair, and the pair cost $2.0707 in total.
+
+The record holds session counts, token counts and cost for each half and carries no quality score, because no scoring round covers this pair.
 
 ### rt-deepseek-v4.1-flash-008
 

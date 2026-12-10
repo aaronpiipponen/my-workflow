@@ -40,7 +40,12 @@ The two submodules are separate repositories, and CI runs their suites in a sepa
 
 ### workflow
 
-`setup` in `plugins/workflow/index.js` registers a `context` session hook that resolves the session's directory, reads the bindings, appends each role's text to the system prompt and hides the role's unused tools from the request's tool list, and a `permission` evaluate hook that refuses a `user-tester` or `user-report-merger` subagent, holds an edit to workflow material until the `my-workflow` skill is loaded, holds a documentation edit or write, or a shell write under the documentation root, until the `documentation-style` skill is loaded (unless the role's injected rules already carry the guide's page-writing section) and `AGENT-INSTRUCTIONS/TOOLS/humanized` has run, and applies the shadow implementer's approval gate.
+`setup` in `plugins/workflow/index.js` registers two session hooks.
+
+- A `context` hook resolves the session's directory, reads the bindings, appends each role's text to the system prompt and hides the role's unused tools from the request's tool list.
+- A `permission` evaluate hook refuses a `user-tester` or `user-report-merger` subagent and applies the shadow implementer's approval gate. It also holds two kinds of write:
+  - An edit to workflow material waits until the `my-workflow` skill is loaded.
+  - A documentation edit or write, or a shell write under the documentation root, waits until the `documentation-style` skill is loaded (unless the role's injected rules already carry the guide's page-writing section) and `AGENT-INSTRUCTIONS/TOOLS/humanized` has run.
 
 A `prompt` session hook records that approval. An `execute.before` tool hook refuses a `document-humanizer` start on a dirty checkout.
 
@@ -88,7 +93,11 @@ The server plugin registers the `coordinator-link`, `user-test` and `tester-clos
 
 The coordinator's hold, channel and lock tools and the browser's tester tools and CLI tool are built with `directTool` from `plugins/shared/direct-tool.js`, which sets `codemode: false`, requires every declared property and returns the result as `content`.
 
-`phase_subagent` starts the `phase-implementer` of the phase id it receives. It refuses a phase the status table does not list, a phase that is not `active` and a phase a hold covers, creates the child with `metadata.phase`, writes the implementer's prompt itself and records `IMPLEMENTER STARTED` in the feed. A plan session and a release session may call it. A release session starts the merge-resolution implementer through `phase_subagent` with phase `MR`, so the hold check and the active check apply as they do for any phase, and the release session consumes the implementer's verification receipt and the advancer's review verdict. A plain subagent start of an implementer in a plan is refused by the `execute.before` hook, and so is a follow-up to a session without a recorded phase. A release session in a plan's worktree may start a plain implementer on the user's word to fix a reported defect before closure. That plain path serves a defect fix with no phase. The merge-resolution pass does not use it.
+`phase_subagent` starts the `phase-implementer` of the phase id it receives. It refuses a phase the status table does not list, a phase that is not `active` and a phase a hold covers. It then creates the child with `metadata.phase`, writes the implementer's prompt itself and records `IMPLEMENTER STARTED` in the feed. A plan session and a release session may call it.
+
+A release session starts the merge-resolution implementer through `phase_subagent` with phase `MR`, so the hold check and the active check apply as they do for any phase, and the release session consumes the implementer's verification receipt and the advancer's review verdict.
+
+A plain subagent start of an implementer in a plan is refused by the `execute.before` hook, and so is a follow-up to a session without a recorded phase. A release session in a plan's worktree may start a plain implementer on the user's word to fix a reported defect before closure. That plain path serves a defect fix with no phase. The merge-resolution pass does not use it.
 
 `hold_release` refuses a pair whose channel is open, because only the leader closes an open channel with `channel_close`. `lock_wait` counts a lock held by the calling session or one of its ancestors as held, so a queue entry for that lock is no real wait.
 
@@ -110,7 +119,11 @@ Its process state is reused only when the version, the `contexts` set, the `watc
 
 `plugins/browser/fleet.js` owns `BrowserFleet`: one Chromium process per user-test run, started on first use, one context per tester session ID, and a `context.route` guard that aborts a document navigation outside the base URL's origin. A context opens with no stored state and loads the base address, which must be an HTTP or HTTPS address. The coordinator closes a run's contexts and its Chromium together when the run finishes, is cancelled or fails. A paused tester leaves its context open, and the coordinator closes a done tester's context.
 
-`plugins/browser/index.js` registers the visual tester tools `tester_browser_navigate`, `tester_browser_screenshot`, `tester_browser_text`, `tester_browser_click`, `tester_browser_type`, `tester_browser_upload`, `tester_browser_key`, `tester_browser_scroll` and `tester_browser_back`, and the CLI tool `tester_cli`. It reads `LOCAL/user-test.json` for the base URL, the settle grace, the CLI command list and its timeout, and the session's `userTestRun` and `userTestContext` metadata for the run and the story's context files, and it refuses every session whose agent is not `user-tester`. The base URL is optional. Without it the browser tools refuse and `tester_cli` is the only product tool. `tester_cli` runs one exact command from the configured list in the plan worktree and turns a non-zero exit, a timeout or an oversized output into the command's result. The run that starts a tester and owns its browser is described in [User tests](/docs/technical/user-tests.md).
+`plugins/browser/index.js` registers the visual tester tools `tester_browser_navigate`, `tester_browser_screenshot`, `tester_browser_text`, `tester_browser_click`, `tester_browser_type`, `tester_browser_upload`, `tester_browser_key`, `tester_browser_scroll` and `tester_browser_back`, and the CLI tool `tester_cli`. It refuses every session whose agent is not `user-tester`.
+
+The plugin reads `LOCAL/user-test.json` for the base URL, the settle grace, the CLI command list and its timeout. It reads the session's `userTestRun` and `userTestContext` metadata for the run and the story's context files.
+
+The base URL is optional. Without it the browser tools refuse and `tester_cli` is the only product tool. `tester_cli` runs one exact command from the configured list in the plan worktree and turns a non-zero exit, a timeout or an oversized output into the command's result. The run that starts a tester and owns its browser is described in [User tests](/docs/technical/user-tests.md).
 
 A snapshot lists every interactive element the page paints, not the elements a closed panel or a clipped container hides, capped at 80, each with a stable ref. The snapshot reports how many elements the cap left out. The annotated screenshot draws the refs of the elements inside the viewport, and the element list marks an element outside it as off-screen. Click and type act on a ref or a viewport point, and `tester_browser_upload` puts one of the story's context files into the file input named by a ref, or into the control that opens the file picker. Scroll takes an optional amount, and its default is 600 pixels.
 
@@ -139,7 +152,9 @@ An entry names a file and optionally its sections:
 
 A section is selected by its number, such as `"3a"`, or by its heading title, such as `"Code documentation"`. `selectSections` returns the preamble plus the requested sections in the order asked for, and an unknown section fails loudly. A missing file fails the request unless the entry is `optional`. A whitespace-only file injects nothing, even without `optional`, because an empty slot is one the workspace does not use. A path containing `{plan}` resolves to the session's plan, which `planOf` reads from the worktree's branch, and a session whose branch has no plan folder, such as a release in the integration worktree, skips those entries.
 
-`entriesFor` returns the `*` entries first, then the agent's entries, then the role's entries when the session runs `/plan` or `/release` or is a shadow implementer or shadow orchestrator. An entry an earlier list already names with the same sections is delivered once. `loadEntry` strips HTML comments from the file text before the whitespace check and section selection. `skillContent` strips the skill body and the source file text before joining. Each injected part is marked with `<!-- role-context: <path> -->`, and a skill carries its `skill-source` marker, because each strip runs before its marker is added.
+`entriesFor` returns the `*` entries first, then the agent's entries, then the role's entries when the session runs `/plan` or `/release` or is a shadow implementer or shadow orchestrator. An entry an earlier list already names with the same sections is delivered once.
+
+`loadEntry` strips HTML comments from the file text before the whitespace check and section selection. `skillContent` strips the skill body and the source file text before joining. Each injected part is marked with `<!-- role-context: <path> -->`, and a skill carries its `skill-source` marker, because each strip runs before its marker is added.
 
 `sessionModel` in `plugins/shared/settings.js` resolves `sessions[role]`, then `sessions.default`. `_assignment_for` in `instructions/SUBAGENTS/gen_agents.py` resolves the named agent entry, then the table's `default`. A missing named entry with no `default` entry fails naming the role or agent.
 
@@ -149,9 +164,18 @@ A section is selected by its number, such as `"3a"`, or by its heading title, su
 
 `AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py` renders each source's `write`, `shell`, `external`, `delegates`, `deny-tools` and `allow-tools` front matter into the generated agent. A source with `deny-tools` gets a `tools: false` entry for each named tool, which hides it from the agent's tool list. The family names `tester_browser_*`, `hold`, `channel` and `phase` come from `instructions/SUBAGENTS/tool-groups.json`, which the generator, the workflow plugin and the sample-workspace check all read, and the generator expands `tester_browser_*` to the visual tools and `tester_cli`. Every role with a `deny-tools` list also hides `execute` and denies its `execute` permission, so Code Mode cannot reach the hidden tools.
 
-The user tester hides the file, web, skill, subagent, coordinator, lock, planning, shell, built-in browser and Code Mode tools, reaches the visual `tester_browser_*` tools and `tester_cli` through `allow-tools`, and writes only its report files. Its `browser` permission deny rule removes the built-in browser catalog, and it is the only role that denies it. The workflow plugin's context hook reads the generated `tools:` list and deletes each name from `event.tools`, because OpenCode does not hide plugin tools from the direct list.
+The user tester hides the file, web, skill, subagent, coordinator, lock, planning, shell, built-in browser and Code Mode tools, reaches the visual `tester_browser_*` tools and `tester_cli` through `allow-tools`, and writes only its report files.
 
-The same hook applies a role split to a build session, which has no source file to stamp. The hidden-tool sets for each build role live in `plugins/workflow/index.js`. A root session loses the hold, channel and planning tools and Code Mode. A release session loses the hold and channel tools and Code Mode, and keeps the planning tools for the merge-resolution pass. The release session starts the merge-resolution implementer through `phase_subagent`. The advancer for that pass starts plainly in the background. A plan orchestrator loses the hold tools and Code Mode. A shadow orchestrator loses the hold, channel and `phase_subagent` tools and Code Mode, and has `phase_new`, which it uses to detail its S1 phase. A shadow implementer loses the same tools as the root session. Every non-tester loses the visual browser tools and `tester_cli`.
+Its `browser` permission deny rule removes the built-in browser catalog, and it is the only role that denies it. The workflow plugin's context hook reads the generated `tools:` list and deletes each name from `event.tools`, because OpenCode does not hide plugin tools from the direct list.
+
+The same hook applies a role split to a build session, which has no source file to stamp. The hidden-tool sets for each build role live in `plugins/workflow/index.js`:
+
+- A root session loses the hold, channel and planning tools and Code Mode.
+- A release session loses the hold and channel tools and Code Mode, and keeps the planning tools for the merge-resolution pass. It starts the merge-resolution implementer through `phase_subagent`, and the advancer for that pass starts plainly in the background.
+- A plan orchestrator loses the hold tools and Code Mode.
+- A shadow orchestrator loses the hold, channel and `phase_subagent` tools and Code Mode, and has `phase_new`, which it uses to detail its S1 phase.
+- A shadow implementer loses the same tools as the root session.
+- Every non-tester loses the visual browser tools and `tester_cli`.
 
 The injected parts of a session are built once and reused byte for byte, so the model's read cache holds. `/workflow-reload` drops one session's snapshot and reloads the skill registry. The snapshots live in process state and survive a plugin reload when their shape validates.
 
@@ -175,7 +199,9 @@ The role, skill and humanized-run sets are adopted only when `STATE_VERSION` mat
 
 `isWorkflowPath` decides what counts as workflow material. It covers the workspace's own `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/`, and every file of the workflow workspace that Git does not ignore. `PLANS/` and an ignored file are not held. An edit or a write to a held path waits until the session has loaded the `my-workflow` skill.
 
-The documentation hold covers every file under `docs_root`. An edit or write there waits until the session has loaded the `documentation-style` skill and has run `AGENT-INSTRUCTIONS/TOOLS/humanized` at least once. The hold accepts the tool run directly and through `node`, `bash` or `sh`. A role whose injected rules already carry the guide's page-writing section needs only the humanized run. The `document-humanizer` agent is exempt, so its pass can rewrite the pages it was started on.
+The documentation hold covers every file under `docs_root`. An edit or write there waits until the session has loaded the `documentation-style` skill and has run `AGENT-INSTRUCTIONS/TOOLS/humanized` at least once. The hold accepts the tool run directly and through `node`, `bash` or `sh`.
+
+A role whose injected rules already carry the guide's page-writing section needs only the humanized run. The `document-humanizer` agent is exempt, so its pass can rewrite the pages it was started on.
 
 A shell command that writes an instruction file or a file under the workflow checkout's `instructions/` tree is refused outright. The guard judges the write target rather than any instruction path the command mentions: a redirection, `tee`, or the destination or operand of a writing command, in the command segment that writes. It checks the body of a `$( )` or backtick substitution and an interpreter one-liner that names a writing call too. A command that only mentions an instruction path is allowed, and a write into `PLANS/` is allowed. The documentation hold also covers a shell write under the documentation root.
 
@@ -212,7 +238,12 @@ The coordinator's state lives under `<workspace root>/.opencode/coordinator/`, w
 
 The coordinator's `config.json` beside the plugin is the machine-wide config, with the same lock keys, and `readLockConfig` validates it. A missing file names no machine-wide resource and uses the default intervals. A resource name may appear in only one of the two files, and building the stores refuses a duplicate with an error naming both.
 
-`AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds `base_url`, `max_pairs`, `min_free_gib`, `settle_ms`, `locks`, `cli` and `cli_timeout_ms`, and `readUserTestConfig` in `plugins/shared/settings.js` validates each key. `base_url` is optional, and a file without it runs CLI checks only. `settle_ms` defaults to 1000 milliseconds and accepts 0 to 10000. `cli` defaults to an empty list, and `cli_timeout_ms` defaults to 120000 and accepts a whole number above 0. Every lock name must be in `workspace.json` `resources` or the machine-wide config, and the run takes exactly the names the list holds.
+`AGENT-INSTRUCTIONS/LOCAL/user-test.json` holds `base_url`, `max_pairs`, `min_free_gib`, `settle_ms`, `locks`, `cli` and `cli_timeout_ms`, and `readUserTestConfig` in `plugins/shared/settings.js` validates each key:
+
+- `base_url` is optional, and a file without it runs CLI checks only.
+- `settle_ms` defaults to 1000 milliseconds and accepts 0 to 10000.
+- `cli` defaults to an empty list, and `cli_timeout_ms` defaults to 120000 and accepts a whole number above 0.
+- Every lock name must be in `workspace.json` `resources` or the machine-wide config, and the run takes exactly the names the list holds.
 
 ## OpenCode behavior the plugins rely on
 

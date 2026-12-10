@@ -4,7 +4,9 @@ One plain session and the two halves of rt-deepseek-v4.1-flash-009 built the sam
 
 **Evidence status:** Observational, one baseline and one run pair with no controlled repetition. All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the pair rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
 
-Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. The baseline comparison crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md). [Toy runs](/docs/experiments/toy-runs.md) lists every recorded run. [Workflow end to end](/docs/experiments/workflow-end-to-end.md) narrates the pair.
+Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. The baseline comparison crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
+
+[Toy runs](/docs/experiments/toy-runs.md) lists every recorded run, and [Workflow end to end](/docs/experiments/workflow-end-to-end.md) narrates the pair.
 
 ## Results
 
@@ -21,9 +23,11 @@ Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparis
 | Tests on `main` | 27 | 23 | 24 |
 | Phases closed as done | None, no plan status table | 14 | 14 |
 
-The parallel half finished 78 minutes sooner than the serial half and cost $0.0125 more, about 1% more at off-peak rates.
+Three differences stand out:
 
-The workflow halves cost about 13 times the baseline cost. Their wall clocks were 6.6 times and 3.3 times the baseline wall clock in the serial and parallel halves.
+- The parallel half finished 78 minutes sooner than the serial half and cost $0.0125 more, about 1% more at off-peak rates.
+- The workflow halves cost about 13 times the baseline cost.
+- Their wall clocks were 6.6 times and 3.3 times the baseline wall clock in the serial and parallel halves.
 
 No coordinator hold was armed in the parallel half. The timeline section states the investigation outcome and the merge reconciliation that replaced holds.
 
@@ -45,7 +49,7 @@ The timeline shows both halves of rt-deepseek-v4.1-flash-009 on one clock in min
 
 Overlap accounts for the saving. Parallel plan work ends at 48.2 minutes against 122.9 minutes in the serial half. The half ends 78.0 minutes sooner, at 76.6 minutes against 154.6 minutes.
 
-No hold was armed in the parallel half. The coordinator ran three conflict investigations, two at the start of the pair and a settlement investigation for the glass phase during the pair, and each investigation returned no hold because the overlapping phases had already started implementation.
+No hold was armed in the parallel half. The coordinator ran three conflict investigations, two at the start of the pair and a settlement investigation for the glass phase during the pair. Each investigation returned no hold because the overlapping phases had already started implementation.
 
 Plan-a detailed its samples phase before its glass phase and implemented glass last in the parallel half. Shared record and render changes were reconciled when the releases merged the plan branches. The holding window closed before the investigations returned, so this pair measures overlapped plans with release-time reconciliation and with coordinator stopping power unexercised.
 
@@ -53,9 +57,16 @@ Parallel releases run in the order plan-c, plan-b and plan-a. Each release start
 
 ## Where session time goes
 
-Session records divide wall time into model time, tool time, child-wait time and other time. Model time covers generation intervals. Tool time covers tool intervals. Child-wait time covers waiting for direct child sessions. Other time is the remainder of session wall time.
+Session records divide wall time into four parts:
 
-Normalized time places write tokens at the run reference speed of 5168.28 tokens per minute and covers generation time only. A pause is a gap of at least 60 seconds between generation intervals with no overlapping tool interval. Pause totals are compatible with provider rate limits and are not proof of rate limits. [Methodology](/docs/experiments/methodology.md) states the full definitions.
+- Model time covers generation intervals.
+- Tool time covers tool intervals.
+- Child-wait time covers waiting for direct child sessions.
+- Other time is the remainder of session wall time.
+
+Normalized time places write tokens at the run reference speed of 5168.28 tokens per minute and covers generation time only.
+
+A pause is a gap of at least 60 seconds between generation intervals with no overlapping tool interval. Pause totals are compatible with provider rate limits and are not proof of rate limits. [Methodology](/docs/experiments/methodology.md) states the full definitions.
 
 | Time measure | rt-deepseek-v4.1-flash-009 serial | rt-deepseek-v4.1-flash-009 parallel |
 |:---|:---|:---|
@@ -87,11 +98,13 @@ Each session works under one top-level session. The groups are the plan orchestr
 
 Owner values round independently at four decimals, so the rounded serial values differ from the serial total by $0.0001.
 
-Plans cost nearly the same in both halves because both halves closed the same 14 phases and neither half added resolution phases. The coordinator adds $0.0712 in the parallel half. Plans add $0.0037 more, releases add $0.0005 more and the hotfix spends $0.0629 less in the parallel half, for a net difference of $0.0125.
+Plans cost nearly the same in both halves because both halves closed the same 14 phases and neither half added resolution phases.
+
+In the parallel half, the coordinator adds $0.0712, plans add $0.0037 more and releases add $0.0005 more, while the hotfix spends $0.0629 less. The net difference is $0.0125.
 
 The coordinator cost covers the coordinator session and three conflict investigator sessions. No hold and no channel resulted from those investigations.
 
-The hotfix cost includes extra writer work in both halves. A documentation writer was blocked from running a required documentation check by a permission setting in the toy workspace, asked a question that was answered manually, and the writer round ran again after the permission setting was fixed in each half. One blocked writer round plus the rerun therefore sits inside the hotfix totals of $0.2641 and $0.2012 and exceeds the intended writer flow.
+The hotfix cost includes extra writer work in both halves. A documentation writer was blocked from running a required documentation check by a permission setting in the toy workspace and asked a question that was answered manually. The writer round ran again after the permission setting was fixed in each half. One blocked writer round plus the rerun therefore sits inside the hotfix totals of $0.2641 and $0.2012 and exceeds the intended writer flow.
 
 ## Product quality
 
@@ -106,9 +119,11 @@ All three products pass the build, test, clippy and format gate and end with a r
 | Hygiene /10 | 10.0 | 8.3 | 10.0 |
 | Total /100 | 91.0 | 94.3 | 96.0 |
 
-The baseline loses documentation points. The diagram visual scores 0 and the logo visual scores 1, and measured text fit defects appear in the logo and the diagram. Code scores 16.0 of 20 and tests score 10.0 of 10.
+Where each product loses points:
 
-The serial half loses hygiene points because the requirements wording changed and kept its meaning at a judged score of 1 of 2. The parallel half loses code points only and keeps the requirements wording unchanged.
+- The baseline loses documentation points. The diagram visual scores 0 and the logo visual scores 1, and measured text fit defects appear in the logo and the diagram. Code scores 16.0 of 20 and tests score 10.0 of 10.
+- The serial half loses hygiene points because the requirements wording changed and kept its meaning at a judged score of 1 of 2.
+- The parallel half loses code points only and keeps the requirements wording unchanged.
 
 rt-deepseek-v4.1-flash-009 scores 3.3 points above the baseline in the serial half and 5.0 points above the baseline in the parallel half. Documentation accounts for the full 5.0 point gap in each half, and hygiene sits 1.7 points lower in the serial half. The halves differ by 1.7 points, in hygiene only.
 

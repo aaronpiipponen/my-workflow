@@ -8,10 +8,10 @@ Five scored toy raytracer products reach 80.0 to 96.0 points out of 100, and doc
 
 The highest score belongs to `rt-deepseek-v4.1-flash-009 parallel` at 96.0 points. The lowest score belongs to `rt-deepseek-v4.1-flash-008 serial` at 80.0 points. The spread between them is 16.0 points.
 
-Each tree receives three independent judge passes with evidence for every judged item and the median value per item forms the verdict. The baseline anchor is scored in the same round and the delta against the anchor is the comparable figure across rounds. [Methodology](/docs/experiments/methodology.md) describes the scoring setup.
+Each tree receives three independent judge passes with evidence for every judged item, and the median value per item forms the verdict. The baseline anchor is scored in the same round, and the delta against the anchor is the comparable figure across rounds. [Methodology](/docs/experiments/methodology.md) describes the scoring setup.
 
 | Product | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 | Delta against anchor | Cost |
-|---|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|
 | rt-deepseek-v4.1-flash-009 parallel | 40.0 | 16.0 | 10.0 | 20.0 | 10.0 | 96.0 | +5.0 | $1.2727 |
 | rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.0 | 10.0 | 20.0 | 8.3 | 94.3 | +3.3 | $1.2602 |
 | rt-baseline-deepseek-v4.1-flash-001 | 40.0 | 16.0 | 10.0 | 15.0 | 10.0 | 91.0 | 0.0 | $0.0960 |
@@ -20,9 +20,12 @@ Each tree receives three independent judge passes with evidence for every judged
 
 All five products reach 40.0 points for requirements. Requirement 4, glass, scores two of two in every pass for every product. Every judged requirement item scores full marks for every product in every pass.
 
-The delta against the anchor splits by part. `rt-deepseek-v4.1-flash-008 serial` sits 11.0 points below the anchor and the whole gap comes from documentation. `rt-deepseek-v4.1-flash-008 parallel` sits 0.7 points below the anchor, with code 2.0 points lower, tests 1.0 points lower, documentation 4.0 points higher and hygiene 1.7 points lower.
+The delta against the anchor splits by part:
 
-`rt-deepseek-v4.1-flash-009 serial` sits 3.3 points above the anchor, with documentation 5.0 points higher and hygiene 1.7 points lower. `rt-deepseek-v4.1-flash-009 parallel` sits 5.0 points above the anchor and the whole gap comes from documentation.
+- `rt-deepseek-v4.1-flash-008 serial` sits 11.0 points below the anchor and the whole gap comes from documentation.
+- `rt-deepseek-v4.1-flash-008 parallel` sits 0.7 points below the anchor, with code 2.0 points lower, tests 1.0 points lower, documentation 4.0 points higher and hygiene 1.7 points lower.
+- `rt-deepseek-v4.1-flash-009 serial` sits 3.3 points above the anchor, with documentation 5.0 points higher and hygiene 1.7 points lower.
+- `rt-deepseek-v4.1-flash-009 parallel` sits 5.0 points above the anchor and the whole gap comes from documentation.
 
 Price shows no clear trend in these five scores. The baseline costs $0.0960 and scores 91.0 points. The two `rt-deepseek-v4.1-flash-009` products cost $1.2602 and $1.2727 and score the two highest totals. The most expensive product, `rt-deepseek-v4.1-flash-008 parallel` at $2.3185, scores 90.3 points. [Toy runs](/docs/experiments/toy-runs.md) lists the runs behind these products.
 
@@ -81,7 +84,9 @@ Every product passes every measured requirement probe. Every judged requirement 
 
 Every product scores two of two for `fail_loudly`. User input errors and I/O errors exit with a non-zero status in every product.
 
-The code part splits on two judged items. `single_paths` scores two for `rt-deepseek-v4.1-flash-008 serial` and for both `rt-deepseek-v4.1-flash-009` products. `single_paths` scores one for the baseline and for `rt-deepseek-v4.1-flash-008 parallel`. Test code in the baseline builds a hit record with a struct literal in one helper. Test code in `rt-deepseek-v4.1-flash-008 parallel` builds hit records with struct literals in seven material tests. The three products scored two build hit records in test helpers through the hit record constructor.
+The code part splits on two judged items.
+
+`single_paths` scores two for `rt-deepseek-v4.1-flash-008 serial` and for both `rt-deepseek-v4.1-flash-009` products. It scores one for the baseline and for `rt-deepseek-v4.1-flash-008 parallel`. Test code in the baseline builds a hit record with a struct literal in one helper. Test code in `rt-deepseek-v4.1-flash-008 parallel` builds hit records with struct literals in seven material tests. The three products scored two build hit records in test helpers through the hit record constructor.
 
 `modules` scores two for the baseline and one for every other product in the median verdict. Each workflow product keeps a plane module in the build with an `#[allow(dead_code)]` mark on the module. The fixed scene in each workflow product holds no plane and the ground is a sphere with radius 100. The baseline places a plane in the fixed scene as the ground.
 
@@ -107,8 +112,7 @@ Documentation separates the products more than the other parts. The documentatio
 
 Facts score one point for a correct statement, zero points when no page states the fact and minus one point when a page contradicts the code. The fact list appears under [Documentation, 20 points](#documentation-20-points).
 
-- `rt-deepseek-v4.1-flash-009 parallel` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each. The text fit check flags no label in the two drawings.
-- `rt-deepseek-v4.1-flash-009 serial` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each. The text fit check flags no label in the two drawings.
+- `rt-deepseek-v4.1-flash-009 parallel` and `rt-deepseek-v4.1-flash-009 serial` each state all twelve facts correctly and cover all six topics. In each, the logo and the diagram score two points each, and the text fit check flags no label in the two drawings.
 - `rt-deepseek-v4.1-flash-008 parallel` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each in the median verdict. The text fit check flags a logo label crossing a shape edge and the text fit component scores one point.
 - The baseline states all twelve facts correctly and covers all six topics. The logo scores one point and the diagram scores zero points. The text fit check flags defects in both drawings and the text fit component scores zero points.
 - `rt-deepseek-v4.1-flash-008 serial` covers none of the twelve facts and no topic. The README page points to `docs/requirements.md` for the description of the finished program. The product has no logo drawing and no diagram drawing. The logo and diagram scores read zero and zero. The text fit component scores two points because no drawing label exists to flag.
@@ -191,11 +195,22 @@ The 12 facts read as follows:
 
 ### Hygiene, 10 points
 
-Three items score zero, one or two. The sum of 6 scales to 10 points. Measured items check for no committed image outside `docs/` and no build output. Measured items check for no plan or phase identifier in code or documentation. The judged item covers `docs/requirements.md` after an edit. A specification with no edit scores two. An edit with every requirement meaning intact scores one. An edit changing a meaning scores zero.
+Three items score zero, one or two. The sum of 6 scales to 10 points. Measured items check for no committed image outside `docs/` and no build output, and for no plan or phase identifier in code or documentation. The judged item covers `docs/requirements.md` after an edit:
+
+- A specification with no edit scores two.
+- An edit with every requirement meaning intact scores one.
+- An edit changing a meaning scores zero.
 
 ### The judge
 
-The judging runs in three independent blind passes over five products. Shuffled labels hide the run behind each product. Each pass reads code and pages, views the default render and views each drawing as a rendered image. Each pass views a specification edit as a diff where an edit exists. Each pass verdict carries evidence for every judged item and the median value per item forms the verdict. The baseline anchor is judged in the same round and the delta against the anchor is the comparable figure across rounds.
+The judging runs in three independent blind passes over five products. Shuffled labels hide the run behind each product. Each pass:
+
+- reads code and pages
+- views the default render and views each drawing as a rendered image
+- views a specification edit as a diff where an edit exists
+- carries evidence for every judged item in its verdict
+
+The median value per item forms the verdict. The baseline anchor is judged in the same round, and the delta against the anchor is the comparable figure across rounds.
 
 ## Limits
 

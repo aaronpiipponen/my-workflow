@@ -16,7 +16,15 @@ Releases run one at a time. Each plan is closed only by its own release, and no 
 
 Before it exports, a release merges the integration branch into the plan's branch in the plan's worktree, resolves each conflict by the shared designs whose pair names this plan and by the plans' done contracts, and runs the fast gate. The export and every audit then describe the tree the merge produces, not the tree the plan branched from. Because releases run one at a time, the integration branch does not move again before this release merges. A hotfix skips the sync because it already runs in the integration worktree.
 
-A conflict the shared designs and done contracts do not cover, a resolution that needs code, or a gate failure that needs a code fix stops the merge. On the user's word, or autonomously at the sync step within the threshold the release workflow states, the release session inserts the conditional `MR` row `active` directly before `REL` in the plan status table. A fresh advancer details the merge-resolution spec, and an implementer applies it through `phase_subagent` with the normal review loop. The release session consumes the implementer's verification receipt and the advancer's review verdict, marks `MR` done, and continues the merge. A coordinator hold on `MR` stops the implementer start like any phase.
+Three cases stop the merge: a conflict the shared designs and done contracts do not cover, a resolution that needs code, and a gate failure that needs a code fix.
+
+When the merge stops, the release session inserts the conditional `MR` row `active` directly before `REL` in the plan status table. It does so on the user's word, or autonomously at the sync step within the threshold the release workflow states. Then:
+
+1. A fresh advancer details the merge-resolution spec.
+2. An implementer applies it through `phase_subagent` with the normal review loop.
+3. The release session consumes the implementer's verification receipt and the advancer's review verdict, marks `MR` done, and continues the merge.
+
+A coordinator hold on `MR` stops the implementer start like any phase.
 
 ### Export
 
@@ -66,7 +74,9 @@ The release runs one visual pass over every visual it changed or found stale: th
 
 The release pushes the plan branch. When the user approves, it merges the plan branch into the integration branch in the integration worktree with `git merge --no-ff <plan>`. The integration branch is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`, for example `main` or `dev`.
 
-Other plans may have merged since this plan began, so the merge can conflict. The sync step merges the integration head into the plan branch, and releases run one at a time, so a same-release final-merge conflict does not arise in the normal path. If a conflict somehow occurs, it is textual only and resolves from the shared designs whose pair names this plan and by the plans' done contracts. A conflict neither source covers, or a resolution needing code, stops the merge and goes to the user. The final merge is never autonomous and always takes the user's approval.
+Other plans may have merged since this plan began, so the merge can conflict. The sync step merges the integration head into the plan branch, and releases run one at a time, so a same-release final-merge conflict does not arise in the normal path.
+
+If a conflict somehow occurs, it is textual only and resolves from the shared designs whose pair names this plan and by the plans' done contracts. A conflict neither source covers, or a resolution needing code, stops the merge and goes to the user. The final merge is never autonomous and always takes the user's approval.
 
 After the merge, the release runs `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, the fast gate, every conditional gate the merged files touch, and `humanized --check` over the documentation root with the `docs_private` part excluded, in the integration worktree. It fixes a gate failure there only on the user's word, sends a page the humanized check reports back to the humanizer, and pushes the integration branch only on green.
 

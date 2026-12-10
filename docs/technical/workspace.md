@@ -22,7 +22,13 @@ Reading, tests and checks are never held.
 
 The workflow plugin reads the bindings map to pick the files and sections a session's agent and role receive, and builds that text once for each session, directory, agent and role. The OpenCode service runs every chat and subagent session with that text. The model's read cache therefore holds for the whole session, and a fix to a shared rule reaches every workspace at once. Each request rebuilds only the tool list, and a tool the agent or role does not use is hidden.
 
-Delivered text carries no HTML comment. A canonical file keeps its comments on disk. The plugin strips comments from a binding entry before section selection, from a skill body and its source file, and from a command body. An unterminated comment fails at that seam, naming the file. The `role-context` and `skill-source` markers stand, because each strip runs before its marker is added.
+Delivered text carries no HTML comment, although a canonical file keeps its comments on disk. The plugin strips comments from:
+
+- a binding entry, before section selection
+- a skill body and its source file
+- a command body
+
+An unterminated comment fails at that seam, naming the file. The `role-context` and `skill-source` markers stand, because each strip runs before its marker is added.
 
 Each workspace keeps its own values, such as its gate commands, its models and its documentation set, in its `LOCAL/` slots.
 
@@ -93,7 +99,9 @@ A message a plugin sends, such as a wake or `LOCK GRANTED`, carries metadata and
 
 ### Models and role limits
 
-A session the workflow opens for a role runs on the model the `sessions` table of `LOCAL/models.json` names for it: `plan`, `release` (a hotfix included), `shadow-implementer`, or `coordinator`, which is the one session that also needs an agent persona. The shadow orchestrator is the exception: its session runs on the working session's model, or on the model chosen in the registration dialog. `agents` holds the model of every stamped agent, including the detached user test testers and the merger. A role with no named entry uses the table's `default` entry. A command typed in a plan's worktree runs in that chat on its own model.
+A session the workflow opens for a role runs on the model the `sessions` table of `LOCAL/models.json` names for it: `plan`, `release` (a hotfix included), `shadow-implementer`, or `coordinator`, which is the one session that also needs an agent persona. `agents` holds the model of every stamped agent, including the detached user test testers and the merger. A role with no named entry uses the table's `default` entry.
+
+Two cases differ. The shadow orchestrator's session runs on the working session's model, or on the model chosen in the registration dialog. A command typed in a plan's worktree runs in that chat on its own model.
 
 A session runs one role. `/plan` and `/release` refuse the coordinator, a shadow orchestrator's session (marked `shadowOrchestrator` by its plugin), a session that already runs a role, and any directory that is neither the workspace root, the integration worktree nor a plan's worktree. Typed in a plan's worktree, the command runs in that session. Typed in the workspace root, it opens a session of its own in the plan's worktree, and the chat it was typed in keeps its own role and directory. Only the terminal showing the session that ran the command opens that session. Without a plan name, it offers the workspace's plans to pick from.
 
@@ -121,11 +129,21 @@ A plan's working state lives in `AGENT-INSTRUCTIONS/PLANS/<plan>/` in the root:
 
 ### The phase cycle
 
-One phase moves through three roles. The orchestrator owns the plan and decides what comes next. The phase detailer, the `phase-advancer` agent, details the active phase into its document, audits the finished work, and fixes a small code or documentation change itself. A `phase-implementer` builds and verifies exactly that one phase and returns a receipt, and a substantive fix goes to an implementer. Read-only scouts and reviewers support the cycle, and the writers serve the release and the user test. A review pass with no real finding is a complete valid result. Coverage beyond the phase scope belongs to the closing survey.
+One phase moves through three roles:
 
-Each role works with its own tools and skills. The orchestrator starts its children in the background and edits the plan files, and the plan orchestrator's procedure and the plan authoring and scoping guide are injected into its session. It loads the `cleanup` skill when cleanup starts. It loads the `plan-autonomous` skill when autonomous mode is enabled. The detailer creates a phase file with `phase_new`, delegates only to foreground children, and loads the `plan-detailing`, `plan-remediation`, `ui-building`, `documentation-style` and `shadow` skills, with `debugging` and `documentation-workflow` when its work needs them and `experiments` when the phase is an experiment.
+- The orchestrator owns the plan and decides what comes next.
+- The phase detailer, the `phase-advancer` agent, details the active phase into its document, audits the finished work, and fixes a small code or documentation change itself.
+- A `phase-implementer` builds and verifies exactly that one phase and returns a receipt. A substantive fix goes to an implementer.
 
-The implementer edits files, runs the gates, drives one foreground review, loads the `debugging`, `ui-building` and `documentation-workflow` skills and the `documentation-style` skill when its work changes documentation, and loads `experiments` when the phase is an experiment. The user-test phase is a user milestone with no detailer or implementer, and its suite is written when the plan reaches it.
+Read-only scouts and reviewers support the cycle, and the writers serve the release and the user test. A review pass with no real finding is a complete valid result. Coverage beyond the phase scope belongs to the closing survey.
+
+Each role works with its own tools and skills.
+
+- **Orchestrator:** starts its children in the background and edits the plan files. The plan orchestrator's procedure and the plan authoring and scoping guide are injected into its session. It loads the `cleanup` skill when cleanup starts and the `plan-autonomous` skill when autonomous mode is enabled.
+- **Detailer:** creates a phase file with `phase_new`, delegates only to foreground children, and loads the `plan-detailing`, `plan-remediation`, `ui-building`, `documentation-style` and `shadow` skills, with `debugging` and `documentation-workflow` when its work needs them and `experiments` when the phase is an experiment.
+- **Implementer:** edits files, runs the gates, drives one foreground review, loads the `debugging`, `ui-building` and `documentation-workflow` skills and the `documentation-style` skill when its work changes documentation, and loads `experiments` when the phase is an experiment.
+
+The user-test phase is a user milestone with no detailer or implementer, and its suite is written when the plan reaches it.
 
 ![The orchestrator opens or audits a phase with the phase detailer, the detailer hands the phase document to the implementer, and the implementer returns a receipt to the orchestrator. The detailer delegates to read-only scouts and the spec audit, the implementer drives one reviewer pass, and work that needs a whole page leaves the cycle for the release, whose orchestrator briefs the writers that serve the release and the user test.](/docs/assets/diagrams/workflow-phase-cycle.svg)
 
@@ -133,7 +151,11 @@ The implementer edits files, runs the gates, drives one foreground review, loads
 
 The status table is the single source of truth for a plan's phases, and a phase id never changes once assigned. A split phase takes `<id>.<n>` at any depth, a resolution phase takes `<id>r`, a dropped phase keeps its id with the status `not applicable`, and a retitled phase keeps its id. Holds and the coordinator name phases by these ids.
 
-In a plan orchestrator's session, every implementer starts through `phase_subagent`, which takes only the phase id. The tool checks the workspace's holds and refuses a held phase, refuses a phase that is not `active`, then creates the implementer session with the phase id on its metadata and writes the prompt itself. A plain subagent start of an implementer in a plan is refused, so the recorded phase is always the phase being implemented. A release session starts the merge-resolution implementer through `phase_subagent` with phase `MR`, so the hold check and the active check apply as they do for any phase. The release session consumes the implementer's verification receipt and the advancer's review verdict, marks `MR` done, and continues the merge. A release session in the plan's worktree may start a plain implementer with the `subagent` tool when the user authorizes a fix for a reported defect and no phase exists for the fix, and the plan's holds do not apply to it. The merge-resolution pass does not use that plain path.
+In a plan orchestrator's session, every implementer starts through `phase_subagent`, which takes only the phase id. The tool refuses a held phase, checked against the workspace's holds, and refuses a phase that is not `active`. It then creates the implementer session with the phase id on its metadata and writes the prompt itself. A plain subagent start of an implementer in a plan is refused, so the recorded phase is always the phase being implemented.
+
+A release session starts the merge-resolution implementer through `phase_subagent` with phase `MR`, so the hold check and the active check apply as they do for any phase. The release session consumes the implementer's verification receipt and the advancer's review verdict, marks `MR` done, and continues the merge.
+
+A release session in the plan's worktree may start a plain implementer with the `subagent` tool when the user authorizes a fix for a reported defect and no phase exists for the fix, and the plan's holds do not apply to it. The merge-resolution pass does not use that plain path.
 
 `phase_new` creates one phase file from `AGENT-INSTRUCTIONS/PLANNING/phase-template.md`, from the plan, the phase id, a short title and a kind of `product` or `experiment`. It refuses a plan folder that does not exist, a plan or id that is not one path segment, a title with no slug, and a file that already exists. A plan session, a release session and a shadow orchestrator session can call it, and the root session does not see it.
 

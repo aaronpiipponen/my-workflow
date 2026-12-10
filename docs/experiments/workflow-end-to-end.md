@@ -2,7 +2,20 @@
 
 The workflow builds the toy project end to end, and it breaks in a held plan waiting for its partner and in a stalled user test start.
 
-**Evidence status:** Observational, one run per comparison. **Run dates:** rt-deepseek-v4.1-flash-001 23 November 2026, rt-deepseek-v4.1-flash-002 23 to 24 November 2026, rt-deepseek-v4.1-flash-003 24 November 2026, rt-deepseek-v4.1-flash-004 24 November 2026, rt-deepseek-v4.1-flash-005 6 December 2026, rt-deepseek-v4.1-flash-006 6 December 2026, rt-baseline-deepseek-v4.1-flash-001 6 December 2026, rt-deepseek-v4.1-flash-007 8 December 2026, rt-deepseek-v4.1-flash-008 8 to 9 December 2026, rt-deepseek-v4.1-flash-009 9 December 2026.
+**Evidence status:** Observational, one run per comparison.
+
+**Run dates:**
+
+- rt-deepseek-v4.1-flash-001: 23 November 2026
+- rt-deepseek-v4.1-flash-002: 23 to 24 November 2026
+- rt-deepseek-v4.1-flash-003: 24 November 2026
+- rt-deepseek-v4.1-flash-004: 24 November 2026
+- rt-deepseek-v4.1-flash-005: 6 December 2026
+- rt-deepseek-v4.1-flash-006: 6 December 2026
+- rt-baseline-deepseek-v4.1-flash-001: 6 December 2026
+- rt-deepseek-v4.1-flash-007: 8 December 2026
+- rt-deepseek-v4.1-flash-008: 8 to 9 December 2026
+- rt-deepseek-v4.1-flash-009: 9 December 2026
 
 **The short version:**
 
@@ -190,7 +203,9 @@ The run observed eight gaps:
 
 ## rt-deepseek-v4.1-flash-003: the full test
 
-rt-deepseek-v4.1-flash-003 is the full test: three plan orchestrators, three releases and one hotfix release that writes the program's documentation and README, all in autonomous mode. The orchestrators took the decisions inside their plans' scope themselves, and the driving agent answered only decisions outside that scope. Every result was accepted as reported. The orchestrators started through `/plan` from the workspace root, each in a session in its plan's worktree.
+rt-deepseek-v4.1-flash-003 is the full test: three plan orchestrators, three releases and one hotfix release that writes the program's documentation and README, all in autonomous mode. The orchestrators started through `/plan` from the workspace root, each in a session in its plan's worktree.
+
+The orchestrators took the decisions inside their plans' scope themselves, and the driving agent answered only decisions outside that scope. Every result was accepted as reported.
 
 The coordinator armed and settled three pairs, all around plan-a's first phase, which touched every shared file:
 
@@ -244,9 +259,16 @@ rt-deepseek-v4.1-flash-005 is the first recorded pair. Both halves started at 03
 
 No release or hotfix ran, so the pair did not pass and neither half built a product.
 
-The stall came from a held plan. The coordinator held plan-a's A2 and plan-b's B2 at 3 minutes. From 12.7 minutes the run command saw plan-a idle and answered it with the approval line every 30 to 60 seconds. Plan-a answered each time that it was still holding, that no shared design existed yet and that only a coordinator or plan-b orchestrator message would resume it.
+The stall came from a held plan. The timeline, in minutes from the start:
 
-Meanwhile the coordinator opened the channel to plan-b at 13.9 minutes, and plan-b settled the shared design with plan-a at 16.4 minutes and started writing the A2r resolution phase. The tenth answer to plan-a came at 19.1 minutes, before plan-b had sent `RESOLVED`, and the run stopped at 19.7 minutes. Plan-a's last answer reported the shared design in place, plan-b writing the A2r resolution phase and no `RESOLVED` sent yet, with A2's implementer still refused.
+- 3: The coordinator held plan-a's A2 and plan-b's B2.
+- 12.7: The run command saw plan-a idle and began answering it with the approval line every 30 to 60 seconds. Plan-a answered each time that it was still holding, that no shared design existed yet and that only a coordinator or plan-b orchestrator message would resume it.
+- 13.9: The coordinator opened the channel to plan-b.
+- 16.4: Plan-b settled the shared design with plan-a and started writing the A2r resolution phase.
+- 19.1: The tenth answer went to plan-a, before plan-b had sent `RESOLVED`.
+- 19.7: The run stopped.
+
+Plan-a's last answer reported the shared design in place, plan-b writing the A2r resolution phase and no `RESOLVED` sent yet, with A2's implementer still refused.
 
 ![A sequence over four lifelines: the run command, plan-a, the coordinator and plan-b. The coordinator sends HOLD ARMED to both plans at 3 minutes. The run command sends replies 1 to 6 to plan-a from 12.7 minutes, and plan-a answers that it is still holding. The coordinator opens the channel to plan-b at 13.9 minutes, and plan-b settles the design with plan-a at 16.4 minutes. Replies 7 to 10 follow from 17.5 minutes. Plan-b is still writing A2r with no RESOLVED sent when the run command reaches the reply limit and stops both halves.](/docs/assets/diagrams/toy-run-stall.svg)
 
@@ -273,7 +295,9 @@ The parallel half finished 43 minutes sooner than the serial half and cost $0.63
 
 rt-deepseek-v4.1-flash-007 started both halves at 19:44:27 on 8 December 2026 and stalled at 21:01:28, at 1 hour 17 minutes 1 second. The serial half ran 39 sessions and cost $0.627733. The parallel half ran 83 sessions and cost $1.443009.
 
-The stall stopped the pair in the parallel half. The plan-c session there stalled when its user test did not start and the command sent to it timed out. The serial half had released plan-a and was in plan-b's first phase. No documentation hotfix completed in either half, and plan-b and plan-c had no release in either half.
+The stall stopped the pair in the parallel half. The plan-c session there stalled when its user test did not start and the command sent to it timed out. The serial half had released plan-a and was in plan-b's first phase.
+
+No documentation hotfix completed in either half, and plan-b and plan-c had no release in either half.
 
 Only run data survived for rt-deepseek-v4.1-flash-007. Session records hold no messages, so model time, tool time and child-wait time cannot be computed for the run. Token totals and recorded session costs stand in the data that survived. [Methodology](/docs/experiments/methodology.md) states the coverage result for the run.
 
@@ -283,7 +307,13 @@ rt-deepseek-v4.1-flash-008 started both halves at 21:05:23 on 8 December 2026. T
 
 Both halves completed the three plans, their releases and their documentation hotfixes. The parallel half settled the plan-a and plan-b overlap through resolution phases A1r and B2r and released in the order plan-c, plan-b and plan-a. The serial half ran the plans one at a time and released each plan in turn.
 
-The run was not recorded at the time. The driver stopped after the parallel half had finished and while the serial hotfix was still running, and the pair folder was removed. The serial hotfix continued in the service and completed at 00:17:39. The missing piece was the recording step, so sessions and final trees were recovered afterwards from the session database and snapshots. The recovered trees match the snapshot content for the nine snapshot worktrees. The serial half root had no snapshot and was reconstructed from completed writes, edits and moves. The serial hotfix writes completed before the folder removal were recovered. Later shared-tree updates after the removal did not happen.
+The run was not recorded at the time. The driver stopped after the parallel half had finished and while the serial hotfix was still running, and the pair folder was removed. The serial hotfix continued in the service and completed at 00:17:39.
+
+The missing piece was the recording step, so sessions and final trees were recovered afterwards from the session database and snapshots:
+
+- The recovered trees match the snapshot content for the nine snapshot worktrees.
+- The serial half root had no snapshot and was reconstructed from completed writes, edits and moves.
+- The serial hotfix writes completed before the folder removal were recovered. Later shared-tree updates after the removal did not happen.
 
 ## rt-deepseek-v4.1-flash-009: completed on the changed instructions
 
@@ -291,7 +321,9 @@ rt-deepseek-v4.1-flash-009 started both halves at 19:59:26 on 9 December 2026 an
 
 The serial half ran plan-a, plan-b and plan-c one at a time, released each plan in turn and ended with its documentation hotfix. The parallel half ran the three plans at once under the coordinator, released in the order plan-c, plan-b and plan-a and ended with its documentation hotfix.
 
-The documentation hotfix blocked in both halves. The documentation writer permissions in the toy halves lacked the humanized-paragraph tool, so the documentation writers' edits were held and a writer asked a question that the run command could not answer. The question was answered by hand. The permissions were then fixed in the halves and the hotfix work was rerun through documentation writers, which completed the hotfix. The hotfix tokens include the blocked writer round and the rerun.
+The documentation hotfix blocked in both halves. The documentation writer permissions in the toy halves lacked the humanized-paragraph tool, so the documentation writers' edits were held and a writer asked a question that the run command could not answer.
+
+The recovery ran in three steps: the question was answered by hand, the permissions were fixed in the halves, and the hotfix work was rerun through documentation writers, which completed the hotfix. The hotfix tokens include the blocked writer round and the rerun.
 
 ## Interpretation
 
@@ -316,13 +348,20 @@ A test run needs a step that owns the documentation, and the harness ends every 
 ## Limits
 
 - One run per comparison and one run for rt-baseline-deepseek-v4.1-flash-001. Each result is one observation with one model, and a different model or a different seed may behave differently.
-- The operator's role was played in every run. In rt-deepseek-v4.1-flash-001 to rt-deepseek-v4.1-flash-003 an agent answered the orchestrators, rt-deepseek-v4.1-flash-003's hotfix included, and accepted their results. In rt-deepseek-v4.1-flash-004 the sessions were answered in the chat. The run command answered rt-deepseek-v4.1-flash-005, rt-deepseek-v4.1-flash-006 and rt-deepseek-v4.1-flash-007. In rt-deepseek-v4.1-flash-008 the run command answered until the driver stopped during the serial hotfix. In rt-deepseek-v4.1-flash-009 the run command answered with one documentation hotfix question answered by hand. No human judged the product decisions or the acceptances in rt-deepseek-v4.1-flash-001 to rt-deepseek-v4.1-flash-003, rt-deepseek-v4.1-flash-005, rt-deepseek-v4.1-flash-006, rt-deepseek-v4.1-flash-007 and rt-deepseek-v4.1-flash-008.
+- The operator's role was played in every run:
+  - In rt-deepseek-v4.1-flash-001 to rt-deepseek-v4.1-flash-003 an agent answered the orchestrators, rt-deepseek-v4.1-flash-003's hotfix included, and accepted their results.
+  - In rt-deepseek-v4.1-flash-004 the sessions were answered in the chat.
+  - The run command answered rt-deepseek-v4.1-flash-005, rt-deepseek-v4.1-flash-006 and rt-deepseek-v4.1-flash-007.
+  - In rt-deepseek-v4.1-flash-008 the run command answered until the driver stopped during the serial hotfix.
+  - In rt-deepseek-v4.1-flash-009 the run command answered with one documentation hotfix question answered by hand.
+  - No human judged the product decisions or the acceptances in rt-deepseek-v4.1-flash-001 to rt-deepseek-v4.1-flash-003, rt-deepseek-v4.1-flash-005, rt-deepseek-v4.1-flash-006, rt-deepseek-v4.1-flash-007 and rt-deepseek-v4.1-flash-008.
 - The driving session intervened twice in rt-deepseek-v4.1-flash-003's plan rounds, and rt-deepseek-v4.1-flash-004 needed the leader's resolution ownership corrected and plan-c and plan-b closed by hand. Neither run shows the resolution or release steps without help.
 - rt-deepseek-v4.1-flash-001 has no transcripts in its record, so its narrative rests on the run record. Its cost and time come from the service session records.
 - The recovered record for rt-deepseek-v4.1-flash-008 holds final trees and transcripts. Branch histories from the run folder did not survive, and the serial half root was reconstructed without a snapshot.
 - The toy project is small. Three plans in about 1,000 lines of Rust meet in a few files, and a larger project may produce overlaps that touched-files blocks and investigators judge less reliably.
 - The documentation hotfix ran on rt-deepseek-v4.1-flash-003's recorded end state, not in the same sitting as the plan rounds.
-- Session costs stand as recorded in run data for rt-deepseek-v4.1-flash-007. In rt-deepseek-v4.1-flash-008 costs were computed from stored token counts at the configured rates because the session database held no cost values. The cost and time table prices every session with the off-peak rates. A peak-hour run costs twice those rates, and rt-deepseek-v4.1-flash-003 overlaps some peak windows.
+- Session costs stand as recorded in run data for rt-deepseek-v4.1-flash-007. In rt-deepseek-v4.1-flash-008 costs were computed from stored token counts at the configured rates because the session database held no cost values.
+- The cost and time table prices every session with the off-peak rates. A peak-hour run costs twice those rates, and rt-deepseek-v4.1-flash-003 overlaps some peak windows.
 - rt-deepseek-v4.1-flash-005 and rt-deepseek-v4.1-flash-007 are stalls, not quality or time comparisons. Their wall clocks end at the stall. Only run data survived for rt-deepseek-v4.1-flash-007.
 
 ## Open questions

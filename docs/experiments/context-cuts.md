@@ -28,12 +28,22 @@ The workflow after profile built the workspace part from the delivered template 
 
 ## What the cuts removed
 
-Removal of duplication came first. Duplicated universal rules and a duplicated enforcement sentence left the shared delivery, and a pointer to the workspace rules stayed in place. Reviewer discipline repeated across three reviewer roles became one statement. Restatements of the testing boundary and the test budget in the implementer role became pointers to the injected verification protocol and to the shared rules. The resume rule stayed in the workspace text, and a duplicate copy in the implementer role left the delivery.
+The cuts fall into three groups.
 
-Conditional procedures moved to skills loaded on demand. The cleanup procedure, with the survey method and the user test instructions, the experiment policy, autonomous mode detail, and pre-implementation specification detail all moved behind pointers to on-demand skills. Plan and phase shapes moved out of the injected scoping text behind pointer lines. Sections of the style guide left the injected delivery in roles with a partial entry, and the documentation hold requires loading the documentation style skill in those roles.
+### Duplication
 
-Role bodies were trimmed and deliveries narrowed. Writer role bodies left the release delivery, and each writer receives its own body when it starts. Document, report, review, scout, user story, and user test deliveries narrowed to the sections each role needs. Compressed wording in the delivered shared text kept the held edit, working state, worktree, commit, stop and ask, and resume boundaries.
+- Duplicated universal rules and a duplicated enforcement sentence left the shared delivery, and a pointer to the workspace rules stayed in place.
+- Reviewer discipline repeated across three reviewer roles became one statement.
+- Restatements of the testing boundary and the test budget in the implementer role became pointers to the injected verification protocol and to the shared rules.
+- The resume rule stayed in the workspace text, and a duplicate copy in the implementer role left the delivery.
 
+### Conditional procedures
+
+These moved to skills loaded on demand. The cleanup procedure, with the survey method and the user test instructions, the experiment policy, autonomous mode detail, and pre-implementation specification detail all moved behind pointers to on-demand skills. Plan and phase shapes moved out of the injected scoping text behind pointer lines. Sections of the style guide left the injected delivery in roles with a partial entry, and the documentation hold requires loading the documentation style skill in those roles.
+
+### Role bodies and deliveries
+
+Writer role bodies left the release delivery, and each writer receives its own body when it starts. Document, report, review, scout, user story, and user test deliveries narrowed to the sections each role needs. Compressed wording in the delivered shared text kept the held edit, working state, worktree, commit, stop and ask, and resume boundaries.
 
 ## Injected tokens per unit
 
@@ -96,11 +106,17 @@ Reference speed is 5,652.64 tokens per minute for rt-deepseek-v4.1-flash-008 and
 
 ![Bars show cost at off-peak rates for rt-deepseek-v4.1-flash-009. The serial half costs $1.260245 and the parallel half costs $1.272749.](/docs/assets/charts/context-cuts-cost-009.svg)
 
-Observed change across runs is a fall in sessions from 209 to 118, with the serial half falling from 99 sessions to 57 sessions and the parallel half from 110 sessions to 61 sessions. Cost fell by $0.453332 in the serial half and by $1.045799 in the parallel half. Token counts fell in every category in both halves, and cached write stayed at zero.
+Across the two runs:
+
+- Sessions fell from 209 to 118, with the serial half falling from 99 sessions to 57 sessions and the parallel half from 110 sessions to 61 sessions.
+- Cost fell by $0.453332 in the serial half and by $1.045799 in the parallel half.
+- Token counts fell in every category in both halves, and cached write stayed at zero.
 
 Serial against parallel inside one run is the direct comparison. In rt-deepseek-v4.1-flash-009 the parallel half finished in 1h 16m 38s of wall time against 2h 34m 37s for the serial half, and cost $0.012504 more. In rt-deepseek-v4.1-flash-008 the parallel half finished in 1h 55m 49s against 3h 12m 16s for the serial half, and cost $0.604971 more.
 
-Interpretation is bounded by the cross-run limits. One pair per run and no controlled repetition carry provider speed variation and pause composition into any cross-run reading. rt-deepseek-v4.1-flash-009 records no user test sessions in either half, and rt-deepseek-v4.1-flash-008 records 21 user test sessions in the serial half and 19 in the parallel half. The cross-run cost and session differences therefore bundle the context cuts with a different session mix, and the measurements do not attribute the full cost fall to the injected token cuts alone.
+Interpretation is bounded by the cross-run limits. One pair per run and no controlled repetition carry provider speed variation and pause composition into any cross-run reading.
+
+The two runs also differ in their session mix. rt-deepseek-v4.1-flash-009 records no user test sessions in either half, and rt-deepseek-v4.1-flash-008 records 21 user test sessions in the serial half and 19 in the parallel half. The cross-run cost and session differences therefore bundle the context cuts with a different session mix, and the measurements do not attribute the full cost fall to the injected token cuts alone.
 
 ## Product quality in the anchor scoring round
 
@@ -128,7 +144,12 @@ The first attempt at the after run was discarded before any session ran. The att
 
 In both halves of rt-deepseek-v4.1-flash-009, the documentation writer for the documentation hotfix could not run the tool that reports humanized paragraphs. The toy workspace documentation shell permissions lacked that tool. The documentation edits of the hotfix were held, and the writer asked a question that the toy driver cannot answer.
 
-The question was answered by hand, with the first option. The first writers then reported blocked. Writer permissions were fixed in the halves, and the work ran again through writers, which completed the documentation hotfix.
+The sequence that followed:
+
+1. The question was answered by hand, with the first option.
+2. The first writers then reported blocked.
+3. Writer permissions were fixed in the halves.
+4. The work ran again through writers, which completed the documentation hotfix.
 
 The hotfix therefore used somewhat more tokens than the intended writer flow, with one blocked writer round plus the rerun. No separate extra token figure stands in the recorded data. Each half records one set of writer sessions under the hotfix owner, and those sessions hold the blocked round and the rerun together. Hotfix owner groups total $0.264112 across 6 sessions in the serial half and $0.201207 across 4 sessions in the parallel half, with both rounds inside those totals.
 

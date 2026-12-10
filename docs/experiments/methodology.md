@@ -6,9 +6,13 @@ The normalized measures of a recorded toy run and the limits on comparisons betw
 
 ## Completion boundary
 
-Each half of a run ends at a boundary time. A session record with messages and a creation time after the boundary drops in full. A kept record loses each message with a creation time after the boundary. A record without messages passes through with both dropped counts at zero for that record.
+Each half of a run ends at a boundary time, which is the end time of the half in the recorded run data. The boundary treats session records in three ways:
 
-The boundary is the end time of the half in the recorded run data. The datasets count the dropped sessions and messages per half. Session changes with a time after the boundary enter no measure.
+- A session record with messages and a creation time after the boundary drops in full.
+- A kept record loses each message with a creation time after the boundary.
+- A record without messages passes through with both dropped counts at zero for that record.
+
+The datasets count the dropped sessions and messages per half. Session changes with a time after the boundary enter no measure.
 
 ## Time parts
 
@@ -25,7 +29,9 @@ Intervals are clipped to the session wall before a union is taken. Overlapping i
 
 A run has one reference speed. The speed is the total write tokens of both halves divided by the total model time of both halves, in tokens per minute, rounded to two decimals. Write tokens are uncached write tokens, and reasoning tokens sit inside the uncached write count.
 
-The normalized time of a session is the session write tokens at the reference speed, converted to milliseconds and rounded to a whole millisecond. The normalization puts sessions and halves of a run on one generation rate. The normalization assigns generation time only. The normalization gives no time to tool work, child waiting, pauses or other time. One average rate covers a whole run, so a rate change inside a run takes no adjustment.
+The normalized time of a session is the session write tokens at the reference speed, converted to milliseconds and rounded to a whole millisecond. The normalization puts sessions and halves of a run on one generation rate.
+
+The normalization assigns generation time only. It gives no time to tool work, child waiting, pauses or other time. One average rate covers a whole run, so a rate change inside a run takes no adjustment.
 
 A run with no model time has no reference speed and no normalized time.
 
@@ -53,11 +59,16 @@ Quality enters a dataset only from supplied measured and judged score records. T
 
 ## Coverage
 
-rt-deepseek-v4.1-flash-009 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
+A run has one of two kinds of coverage.
 
-rt-deepseek-v4.1-flash-008 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
+rt-deepseek-v4.1-flash-009 and rt-deepseek-v4.1-flash-008 have exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
 
-rt-deepseek-v4.1-flash-007 has run-data coverage. Session records hold no messages. Model time, tool time and child-wait time are zero in that coverage. Other time equals the session wall time. Pauses are absent, the reference speed is absent and normalized time is absent. Token totals and recorded session costs are computable in that coverage.
+rt-deepseek-v4.1-flash-007 has run-data coverage. Session records hold no messages, so in that coverage:
+
+- Model time, tool time and child-wait time are zero.
+- Other time equals the session wall time.
+- Pauses, the reference speed and normalized time are absent.
+- Token totals and recorded session costs are computable.
 
 ## Limits
 
