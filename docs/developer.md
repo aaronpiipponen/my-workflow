@@ -42,7 +42,7 @@ The two submodules are separate repositories, and CI runs their suites in a sepa
 
 `setup` in `plugins/workflow/index.js` registers two session hooks.
 
-- A `context` hook resolves the session's directory, reads the bindings, appends each role's text to the system prompt and hides the role's unused tools from the request's tool list.
+- A `context` hook resolves the session's directory and reads the bindings. On a session's first request for its directory, agent and role, it hides the role's unused tools, appends each role's text to the system prompt, and snapshots the assembled system text and tool definitions. On every following request, it restores the snapshot in place of the assembled text and tool list and returns without appending or hiding.
 - A `permission` evaluate hook refuses a `user-tester` or `user-report-merger` subagent and applies the shadow implementer's approval gate. It also holds two kinds of write:
   - An edit to workflow material waits until the `my-workflow` skill is loaded.
   - A documentation edit or write, or a shell write under the documentation root, waits until the `documentation-style` skill is loaded (unless the role's injected rules already carry the guide's page-writing section) and `AGENT-INSTRUCTIONS/TOOLS/humanized` has run.
@@ -111,7 +111,7 @@ The coordinator's behavior, its feed, its holds, the channel and the lock rules 
 
 `subagent_foreground` resolves the child agent by id or display name, asks the permission service for the subagent action with the child id, creates or continues the child session, sends the prompt and waits for the child to go idle. A continued session is switched to the named agent when it holds another. The tool passes no model, so the agent's configured model and variant apply. It returns the child's final text and session id, or throws the child's own error. It imports `lastRound`, `assistantText`, `errorText`, `resolveAgent` and `assertSubagentAllowed` from `plugins/shared/session.js`, which the coordinator's channel and user test use too, and it is registered only where the permission service is available.
 
-`config-reload` watches the global configuration directory, `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`: the files `opencode.json`, `opencode.jsonc` and `config.json`, and the `agent`, `agents`, `mode` and `modes` directories. A `.tmp` file of a watched name counts, because a writer renames its temporary file into place. It watches no workspace, so a workspace's `.opencode/agents` files are outside its watcher surface. On a configuration-file event it reloads the provider and model services of every live location. On an agent or mode event it reloads the agent service. A burst is debounced for 500 ms and delayed at most 5000 ms past its first event.
+`config-reload` watches the global configuration directory, `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`: the files `opencode.json`, `opencode.jsonc` and `config.json`, and the `agent`, `agents`, `mode` and `modes` directories. A `.tmp` file of a watched name counts, because a writer renames its temporary file into place. It watches no workspace, so a workspace's `.opencode/agents` files are outside its watcher surface. On a configuration-file event it reloads the provider and model services of every live location. On an agent or mode event it reloads the agent service. A session with a context snapshot restores its frozen system text and tool definitions across an agent service reload, so the rebuilt agent registry reaches that session only through `/workflow-reload` or a fresh session. A burst is debounced for 500 ms and delayed at most 5000 ms past its first event.
 
 Its process state is reused only when the version, the `contexts` set, the `watchers` array, the `pending` object and its `config` boolean all match. Any other shape closes the previous watchers and builds fresh state. `setup` returns early in the terminal UI, which has no provider, model or agent services.
 
@@ -135,9 +135,9 @@ A click or type that does not land returns the reason and the element list inste
 
 ## The bindings map
 
-`plugins/workflow/bindings.default.json` decides which shared text reaches each agent and each workflow role. `plugins/workflow/bindings.json` is the machine's own file: it lists the governed workspaces and may hold `agents` and `roles` overrides. `setup/setup-machine.py` creates it from `bindings.example.json` when it is absent. The plugin reads both files on each change, so a workspace registered while the service runs takes effect on its next request.
+`plugins/workflow/bindings.default.json` decides which shared text reaches each agent and each workflow role. `plugins/workflow/bindings.json` is the machine's own file: it lists the governed workspaces and may hold `agents` and `roles` overrides. `setup/setup-machine.py` creates it from `bindings.example.json` when it is absent. The plugin reads both files on each change. A workspace registered while the service runs takes effect on its next request for a session without a context snapshot. A session with a snapshot restores its frozen text and tools until `/workflow-reload` drops the snapshot or the session changes directory, agent or role into a different key.
 
-![Two binding files are reread when one changes and merge into the entries and sections a session receives, and the selected text is built into one cached snapshot and appended to the system prompt. A reload rebuilds one session's snapshot.](/docs/assets/diagrams/injection-path.svg)
+![Two binding files are reread when one changes and merge into the entries and sections a session receives. On its first request, a session snapshots the assembled system text and tool definitions, and every following request restores the snapshot. A reload drops one session's snapshots.](/docs/assets/diagrams/injection-path.svg)
 
 A local `agents.<name>` or `roles.<name>` list replaces the default list for that name wholesale. It can also add a name the default map does not have. The merge is per name, not per entry.
 
@@ -170,7 +170,7 @@ The generator also writes a JavaScript copy of the same implementation to `plugi
 
 The user tester hides the file, web, skill, subagent, coordinator, lock, planning, shell, built-in browser and Code Mode tools, reaches the visual `tester_browser_*` tools and `tester_cli` through `allow-tools`, and writes only its report files.
 
-Its `browser` permission deny rule removes the built-in browser catalog, and it is the only role that denies it. The workflow plugin's context hook reads the generated `tools:` list and deletes each name from `event.tools`, because OpenCode does not hide plugin tools from the direct list.
+Its `browser` permission deny rule removes the built-in browser catalog, and it is the only role that denies it. The workflow plugin's context hook reads the generated `tools:` list at snapshot creation and deletes each name from `event.tools`, because OpenCode does not hide plugin tools from the direct list. A change to a stamped `tools:` list reaches sessions opened after the change.
 
 The same hook applies a role split to a build session, which has no source file to stamp. The hidden-tool sets for each build role live in `plugins/workflow/index.js`:
 
@@ -181,17 +181,17 @@ The same hook applies a role split to a build session, which has no source file 
 - A shadow implementer loses the same tools as the root session.
 - Every non-tester loses the visual browser tools and `tester_cli`.
 
-The injected parts of a session are built once and reused byte for byte, so the model's read cache holds. `/workflow-reload` drops one session's snapshot and reloads the skill registry. The snapshots live in process state and survive a plugin reload when their shape validates.
+The context snapshot holds the assembled system text and the tool definitions (description and input schema per tool) after hiding, and the injection snapshot holds the built role text. Both are built once per key and reused byte for byte, so the model's read cache holds. `/workflow-reload` drops one session's injection and context snapshots and reloads the skill registry. The snapshots live in process state and survive a plugin reload when their shape validates as maps.
 
 ### Reloads
 
-Anything that rebuilds the injection snapshots changes the system prompt of every affected session at once, and each of those sessions then pays a full uncached request. One rebuild across many running sessions can use most of a usage window. These actions therefore need the user's explicit go-ahead every time:
+Anything that drops a session's snapshots rebuilds its assembled system text and tool definitions on its following request, and that session pays a full uncached request. A drop across many running sessions can use most of a usage window. These actions therefore need the user's explicit go-ahead every time:
 
-- editing a plugin that running sessions load, where it builds, keys or caches injected text, because OpenCode watches a loaded local plugin's files and reloads the plugin when one changes.
-- reloading a location or the plugins through the API.
+- editing a plugin that running sessions load in a way that drops the adopted snapshot maps, because OpenCode watches a loaded local plugin's files and reloads the plugin when one changes.
+- reloading a location or the plugins through the API in a way that drops the adopted snapshot maps.
 - running `/workflow-reload`.
 
-A reload must not misread state either. The workflow plugin adopts the injection, commit and round maps whenever they validate as maps, even across a `STATE_VERSION` change, because the injected text of a running session must not change mid-session. A change to it invalidates that session's whole prompt cache, so `/workflow-reload` is the only action that drops one session's snapshot and rebuilds it.
+A reload must not misread state either. The workflow plugin adopts the injection, context, commit and round maps whenever they validate as maps, even across a `STATE_VERSION` change, because the assembled text of a running session must not change mid-session. A change to it invalidates that session's whole prompt cache. A rebuild therefore happens only through a snapshot drop, a different key from a directory, agent or role change, or a fresh session.
 
 The role, skill and humanized-run sets are adopted only when `STATE_VERSION` matches. Config-reload reuses a state only when its version and every field validate, and closes the previous build's watchers before it builds another.
 
@@ -264,7 +264,7 @@ The plugins depend on these properties of OpenCode:
 | `session.execution.succeeded` and `failed` are a tester job's only results, and `interrupted` marks a turn a message cut short | The user test settles from the round-end events and continues to watch a tester whose turn was interrupted |
 | A tool's `content` array accepts a `{ type: "file", uri, mime }` part | The browser screenshot returns its image to the model |
 | `ctx.tool.hook("execute.before")` sees every tool call with its whole input, and throwing from it refuses the call before the permission check | The refusal of a plain implementer start and the humanizer's rule that the checkout has no changes |
-| A session's `context` event carries the tools the model may call | The workflow plugin hides the role's unused tools from that list |
+| A session's `context` event carries the tools the model may call | The workflow plugin hides the role's unused tools at snapshot creation and restores the snapshotted definitions on following requests |
 | `session.create` accepts `location.directory` | A command opens its own session in the target worktree while the chat it was typed in retains its directory |
 | The terminal plugin API offers `ui.dialog.select` and `ui.dialog.prompt`, and RPC calls take a `location` that routes them to a session's project | `/plan-new`, the plan picker and `/orchestrators` work from a terminal opened in any folder |
 | `opencode session list --format json` and `opencode session export <id>` read a project's sessions from the command line | The toy run's transcript export |
@@ -284,7 +284,7 @@ npm test --prefix plugins/config-reload
 
 `plugins/workflow/test/` holds five files and their shared `fixtures.mjs`:
 
-- `delivery-context.test.mjs` covers section selection, the `optional` and `{plan}` rules, the injection snapshot and `/workflow-reload`, the per-role tool hiding with the shadow orchestrator's `phase_new` and the shadow implementer's hidden coordination tools, the workspace registration, an emptied slot, and the hold on workflow material.
+- `delivery-context.test.mjs` covers section selection, the `optional` and `{plan}` rules, the injection snapshot and `/workflow-reload`, the context snapshot across a rebuilt core assembly, the per-role tool hiding with the shadow orchestrator's `phase_new` and the shadow implementer's hidden coordination tools, the workspace registration, an emptied slot, and the hold on workflow material.
 - `approval.test.mjs` covers the shadow implementer's approval gate and the refusal of a user tester or report merger subagent start.
 - `documentation.test.mjs` covers the humanizer's empty-checkout start, the documentation hold, the humanized record with its growth and prune, the `/humanize` command, the humanized check and a partial style-guide carry.
 - `commands.test.mjs` covers `phase_new`, `/plan`, `/release`, `/shadow-plan`, the session models and the started event, the command routing with its picker and role refusals, and the hotfix target.

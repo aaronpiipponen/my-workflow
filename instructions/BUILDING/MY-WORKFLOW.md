@@ -8,7 +8,8 @@ instruction tree.
 
 A rule has one home. Put it where it belongs the first time: a misplaced rule misleads every
 workspace. The shared files are the source of truth for what agents receive, not a reading list: the
-workflow plugin injects each role's sections into every request, delivers on-demand procedures as
+workflow plugin snapshots each role's sections into a session's system text on its first request
+and restores that text on following requests, delivers on-demand procedures as
 skills whose content is the shared text, and owns the `/plan` and `/release` commands, which add
 their orchestrator's files to the session. Every session also loads the workspace's `AGENTS.md`.
 
@@ -204,10 +205,12 @@ message the user approved. Never push; the user pushes.
 
 After editing anything an agent receives (a shared file, a `LOCAL/` slot or an `AGENTS.md`), ask the
 user whether to run `/workflow-reload` in the session you are working in, and never run it unasked.
-The plugin snapshots the injected text per session so the read cache holds; a reload rebuilds that
-session's snapshot, which costs one full uncached request. Until it runs, the editing session keeps
-the old rules, and a fresh session is the only other thing that reads the new ones. Ask once, after
-all the files are saved. A plugin change takes effect at the next plugin load.
+The plugin snapshots the assembled system text and tool definitions per session so the read cache
+holds. A reload drops the editing session's snapshots and rebuilds them, which costs one full
+uncached request. Until it runs, the editing session reads the rules in its snapshot, and a fresh
+session is the only other thing that reads the changed ones. Ask once, after all the files are
+saved. A plugin change takes effect at the next plugin load, and a session with a snapshot holds
+its snapshotted text and tools across that load.
 
 ## A plugin that will not load
 
