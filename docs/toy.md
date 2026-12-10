@@ -174,17 +174,19 @@ A branch passes the gate when the four Cargo checks pass and its default run exi
 
    The folder holds one copy per branch under a shuffled label, `T1` to `T<n>`, without `transcripts/`, `AGENTS.md`, `plans.md`, `run-summary.md` and `run-data.json`. Each copy holds the default render as `render.png`, every SVG rendered to a PNG under `rendered/`, and any edit of `docs/requirements.md` as `requirements.diff`. The label key is written beside the folder as `trees-key.json`, where a judge reading the folder does not see it.
 
-3. Have one read-only agent session judge the exported copies by the rubric's judged items, and save its scores as JSON keyed by branch, after mapping each label back through the key.
+3. Judge the anchor tree for the product model and each exported copy in three independent read-only passes by the rubric's judged items. Each pass records an `evidence` entry for every judged item it scores, giving a `path:line` citation plus a short quote or exact observation. Map each label back through the key and save the passes as JSON keyed by branch.
 
 4. Print the score table.
 
    ```bash
-   python toy/score.py total scores/measured.json scores/judged.json
+   python toy/score.py total scores/measured.json scores/judged.json <anchor-branch>
    ```
 
    A branch that failed the gate shows `gate failed`. A branch without judged scores shows `not judged`. The command stops with an error when a branch edited `docs/requirements.md` and its judged scores carry no `hygiene.specification_kept`.
 
-Judged scores from different judging rounds are not comparable. Judged parts vary by about 5 points on identical code. The baseline tree scored 92.0 in one round and 86.7 in another.
+The command also stops with an error naming the branch and item when a pass verdict lacks evidence for a judged item, and with an error naming the anchor when the anchor branch has no score. The optional anchor argument prints, after the main table, the total and per-part delta of each scored branch against the anchor judged in the same round.
+
+One anchor tree for a product model is judged in every scoring round with the trees scored in that round. A round's judged file holds the anchor branch and the branches scored in that round, and branches outside that round keep their stored verdicts. The delta against the anchor in the same round is the comparable figure across rounds. A rubric change triggers re-judging recorded trees, and the anchor bridges the rubric versions.
 
 ## Build the report charts and images
 

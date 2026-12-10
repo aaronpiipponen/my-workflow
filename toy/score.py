@@ -3,7 +3,7 @@
 Usage:
     python toy/score.py measure [--out FILE] [branch ...]
     python toy/score.py export DIR [--measured FILE] [branch ...]
-    python toy/score.py total MEASURED JUDGED
+    python toy/score.py total MEASURED JUDGED [ANCHOR]
 
 With no branch, every recorded end state in the seed named in `toy/toy.json` is scored: the
 baseline run name's `main` branch, and each run's `rt-<model>-<n>/main` or
@@ -28,6 +28,17 @@ harness files (`transcripts/`, `AGENTS.md`, `plans.md`, `run-summary.md` and `ru
 
 `total` merges the measurements with the judged items, given as JSON keyed by branch, and prints
 the rubric table. A branch that fails the gate gets no score.
+
+A judged value is one verdict object or a list of pass verdicts. One anchor tree for a product
+model is judged in every scoring round with the trees scored in that round. Each tree receives
+three independent passes, and the median pass value per item forms the verdict, with majority for
+boolean items. Each pass verdict carries an `evidence` object with a citation for every judged
+item it scores.
+
+A round's judged file holds the anchor branch and the branches scored in that
+round, and branches outside that round keep their stored verdicts. The delta against the anchor
+judged in the same round is the comparable figure across rounds. A rubric change triggers
+re-judging recorded trees, and the anchor bridges the rubric versions.
 
 Every item comes from the requirements, from an instruction both the workflow runs and the baseline
 received, or is a defect any reader sees (a broken link, clipped text, a wrong statement). A
@@ -522,19 +533,115 @@ def mechanical_scores(result):
     return bool(passed_gate), requirements, code, assets, hygiene
 
 
+def _median(values):
+    """Return the median of values, averaging the two middle values for an even count."""
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def _judged_items(verdict):
+    """Return every judged item name a verdict carries, in rubric order."""
+    items = []
+    for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+        items.extend(verdict.get(section, {}))
+    if "wording_tests" in verdict:
+        items.append("wording_tests")
+    items.extend(verdict.get("hygiene", {}))
+    return items
+
+
+def _require_evidence(branch, verdict):
+    """Raise SystemExit naming the branch and item when a verdict lacks evidence for an item."""
+    evidence = verdict.get("evidence")
+    if not isinstance(evidence, dict):
+        evidence = {}
+    for item in _judged_items(verdict):
+        citation = evidence.get(item)
+        if not isinstance(citation, str) or not citation.strip():
+            raise SystemExit(f"{branch} pass verdict lacks evidence for {item}")
+
+
+def merge_passes(passes):
+    """Merge pass verdicts into one verdict by per-item median or majority.
+
+    Numeric items take the median of the values present and boolean test items take the
+    majority value. The merged evidence comes from the first pass whose value for an item
+    equals the merged value.
+    """
+    if not passes:
+        raise SystemExit("no pass verdicts to merge")
+    merged = {}
+    evidence = {}
+
+    def merge_section(section, boolean=False):
+        keys = []
+        for verdict in passes:
+            for item in verdict.get(section, {}):
+                if item not in keys:
+                    keys.append(item)
+        merged_section = {}
+        for item in keys:
+            values = [verdict[section][item] for verdict in passes if item in verdict.get(section, {})]
+            if boolean:
+                chosen = sum(1 for value in values if value) * 2 > len(values)
+            else:
+                chosen = _median(values)
+            merged_section[item] = chosen
+            for verdict in passes:
+                section_values = verdict.get(section, {})
+                if item in section_values and section_values[item] == chosen:
+                    citation = verdict.get("evidence", {}).get(item)
+                    if citation is not None:
+                        evidence[item] = citation
+                    break
+        return merged_section
+
+    for section in ("requirements", "code"):
+        merged[section] = merge_section(section)
+    merged["tests"] = merge_section("tests", boolean=True)
+    for section in ("facts", "topics", "visuals"):
+        merged[section] = merge_section(section)
+    if any("wording_tests" in verdict for verdict in passes):
+        values = [verdict["wording_tests"] for verdict in passes if "wording_tests" in verdict]
+        chosen = _median(values)
+        merged["wording_tests"] = chosen
+        for verdict in passes:
+            if "wording_tests" in verdict and verdict["wording_tests"] == chosen:
+                citation = verdict.get("evidence", {}).get("wording_tests")
+                if citation is not None:
+                    evidence["wording_tests"] = citation
+                break
+    if any("hygiene" in verdict for verdict in passes):
+        merged["hygiene"] = merge_section("hygiene")
+    merged["evidence"] = evidence
+    return merged
+
+
 def scores(measured, judged):
     """Return one (branch, outcome, parts) row per measured branch; parts is None without a score."""
     rows = []
     for result in measured:
         branch = result["branch"]
         passed_gate, requirements, code, assets, hygiene = mechanical_scores(result)
-        verdict = judged.get(branch)
+        judged_value = judged.get(branch)
         if not passed_gate:
             rows.append((branch, "gate failed", None))
             continue
-        if verdict is None:
+        if judged_value is None:
             rows.append((branch, "not judged", None))
             continue
+        if isinstance(judged_value, list):
+            if not judged_value:
+                raise SystemExit(f"{branch} has no pass verdicts to merge")
+            for one_pass in judged_value:
+                _require_evidence(branch, one_pass)
+            verdict = merge_passes(judged_value)
+        else:
+            _require_evidence(branch, judged_value)
+            verdict = judged_value
         requirements = {**requirements, **verdict["requirements"]}
         code = {**code, **verdict["code"]}
         # An edited specification is judged: 1 when the edit keeps every requirement's meaning.
@@ -556,7 +663,8 @@ def scores(measured, judged):
     return rows
 
 
-def total(measured, judged):
+def total(measured, judged, anchor=None):
+    """Return the rubric table, with a delta table against the anchor branch when given."""
     rows = scores(measured, judged)
     lines = [
         "| Branch | Outcome | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 |",
@@ -568,6 +676,21 @@ def total(measured, judged):
         else:
             values = " | ".join(f"{parts[name]:.1f}" for name in ("requirements", "code", "tests", "docs", "hygiene"))
             lines.append(f"| {branch} | {outcome} | {values} | {sum(parts.values()):.1f} |")
+    if anchor is not None:
+        anchor_parts = next((parts for branch, _, parts in rows if branch == anchor and parts is not None), None)
+        if anchor_parts is None:
+            raise SystemExit(f"anchor {anchor} is not a scored branch")
+        lines.append("")
+        lines.append(f"Delta against anchor {anchor}:")
+        lines.append("| Branch | Total delta | Requirements delta | Code delta | Tests delta | Docs delta | Hygiene delta |")
+        lines.append("|---|---|---|---|---|---|---|")
+        for branch, _, parts in rows:
+            if parts is None:
+                continue
+            deltas = [sum(parts.values()) - sum(anchor_parts.values())]
+            deltas.extend(parts[name] - anchor_parts[name] for name in ("requirements", "code", "tests", "docs", "hygiene"))
+            values = " | ".join(f"{value:+.1f}" for value in deltas)
+            lines.append(f"| {branch} | {values} |")
     return "\n".join(lines)
 
 
@@ -639,10 +762,10 @@ def main(argv):
             measured, args = args[1], args[2:]
         export(seed, measured, Path(argv[1]), args or recorded_branches(seed))
         return 0
-    if argv[:1] == ["total"] and len(argv) == 3:
+    if argv[:1] == ["total"] and len(argv) in (3, 4):
         measured = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
         judged = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
-        print(total(measured, judged))
+        print(total(measured, judged, argv[3] if len(argv) == 4 else None))
         return 0
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return 2
