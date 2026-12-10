@@ -39,7 +39,8 @@ def archived_runs(raw=None, registry=None):
     A pair run folder holds both pair halves' `run-data.json` files. A baseline run folder holds
     its `baseline/run-data.json` file. A run with entries in the sessions index has exports
     coverage, and a run without index entries has run-data coverage. `registry` maps each toy id
-    to its resolved project entry.
+    to its resolved project entry. A run folder holding an `invalidated.json` marker returns no
+    entry, so build, validate, `load_run` and `load_run_data` all exclude it through this seam.
     """
     if registry is None:
         raise SystemExit("archived_runs needs the project registry")
@@ -56,6 +57,8 @@ def archived_runs(raw=None, registry=None):
     for path in sorted(root.iterdir()):
         parsed = parse_run_name(path.name, registry) if path.is_dir() else None
         if parsed is None:
+            continue
+        if (path / "invalidated.json").is_file():
             continue
         halves = present_halves(path)
         if parsed[0] == "pair" and not all(half in halves for half in ("serial", "parallel")):

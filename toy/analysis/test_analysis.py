@@ -163,5 +163,27 @@ class AnalysisTest(unittest.TestCase):
             self.assertEqual(pair_details["delta_total"], -10.0)
 
 
+    def test_archived_runs_excludes_a_run_with_an_invalidated_marker(self):
+        """Assert archived_runs omits a run folder holding an invalidated marker and keeps the unmarked run."""
+        with tempfile.TemporaryDirectory() as temporary:
+            raw = Path(temporary) / "raw"
+            for run_id, marked in (
+                ("px-muse-ember-1.1-001", True),
+                ("px-muse-ember-1.1-002", False),
+            ):
+                for half in ("serial", "parallel"):
+                    folder = raw / run_id / half
+                    folder.mkdir(parents=True)
+                    (folder / "run-data.json").write_text("{}", encoding="utf-8")
+                if marked:
+                    (raw / run_id / "invalidated.json").write_text(
+                        json.dumps({"run": run_id, "reason": "harness bug"}), encoding="utf-8"
+                    )
+            self.assertEqual(
+                source.archived_runs(raw, REGISTRY),
+                {"px-muse-ember-1.1-002": "run-data"},
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
