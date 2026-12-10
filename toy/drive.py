@@ -14,8 +14,8 @@ hotfix, answers it with the same approval line and waits for the completion line
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
 finish the suite writer, tells it that the test started, runs `/user-test` in its session, reads the
-merged report and sends its problems back for one remediation phase. The driver starts no shadow
-session.
+merged report and sends any problems it lists back for one remediation phase. The driver starts no
+shadow session.
 
 The pair shares one stop signal and one clock. A session counts its automatic replies against the
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
@@ -203,12 +203,12 @@ def last_line_is(text, line):
 
 
 def user_test_report(root, plan):
-    """The merged report path of a plan's user test."""
+    """Return the merged report path of a plan's user test."""
     return Path(root) / "AGENT-INSTRUCTIONS" / "PLANS" / plan / "user-stories" / "report.md"
 
 
 def report_problems(report):
-    """The `###` titles under the merged report's `## Problems` section."""
+    """Return the `###` titles under the merged report's `## Problems` section."""
     titles = []
     in_problems = False
     for line in report.read_text(encoding="utf-8").splitlines():
@@ -317,7 +317,7 @@ class Run:
         )
 
     def plan_rows(self, plan):
-        """The plan's status rows, without the header row."""
+        """Return the plan's status rows, without the header row."""
         full = self.plan_folder(plan) / "full-plan.md"
         if not full.is_file():
             return []
@@ -328,7 +328,7 @@ class Run:
         ]
 
     def user_test_row(self, plan):
-        """The plan's `UT` status row, or None when the plan has no user-test row."""
+        """Return the plan's `UT` status row, or None when the plan has no user-test row."""
         return next((row for row in self.plan_rows(plan) if row.group(1) == USER_TEST), None)
 
     def user_test_due(self, plan):
@@ -343,7 +343,7 @@ class Run:
         )
 
     def user_test_stage(self, plan):
-        """The driver's recorded user-test stage for the plan, or None before it starts."""
+        """Return the driver's recorded user-test stage for the plan, or None before it starts."""
         return self.meta["user_tests"].get(plan)
 
     def set_user_test_stage(self, plan, stage, since=None, seen=None):
@@ -357,7 +357,7 @@ class Run:
         self.save()
 
     def user_test_writer(self, plan):
-        """The suite writer session this plan's orchestrator started, or None until it exists."""
+        """Return the suite writer session this plan's orchestrator started, or None until it exists."""
         parent = self.sessions.get(f"plan {plan}")
         if not parent:
             return None
@@ -660,7 +660,7 @@ def drive_user_test(run, plan, key, active=None):
             "never start a shadow session."
         )
     prompt(run.sessions[key], text)
-    # Answer nothing the orchestrator said before this message, so it starts the remediation.
+    # Answer nothing the orchestrator said before this message.
     message = last_assistant(run.sessions[key])
     if message is not None:
         run.replies(run.sessions[key])["last"] = message["id"]

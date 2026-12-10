@@ -414,8 +414,8 @@ check("closes Chromium on plugin unload", launched.length === 2 && launched.ever
 check("closes every remaining context on plugin unload", launched.every((fake) => fake.browser.contexts.every((context) => context.closed)))
 check("logs no cleanup failure", errors.length === 0, errors.join("\n"))
 
-// A CLI-only run omits the base URL: the browser tools refuse and tester_cli runs one listed command
-// in the plan worktree. No later browser call depends on the rewritten configuration.
+// This configuration omits the base URL and lists one CLI command. tester_cli runs the listed command
+// and refuses an unlisted one, and the browser tool refuses without a base URL.
 writeFileSync(
   path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json"),
   JSON.stringify({ max_pairs: 2, min_free_gib: 1, settle_ms: 700, locks: [], cli: ["printf cli-ok"], cli_timeout_ms: 5000 }),
