@@ -197,6 +197,36 @@ def timeline(spec):
 DRAW = {"bars": bars, "scatter": scatter, "timeline": timeline}
 
 
+def validate_spec(spec):
+    """Validate one chart spec's axes and series before drawing, naming the spec on a fault."""
+    kind = spec.get("type")
+
+    def fail(message):
+        raise SystemExit(f"{spec.get('title')!r} ({kind}): {message}")
+
+    def number(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    def check_axis(axis, name, low):
+        label = "axis" if name == "axis" else f"{name} axis"
+        if not number(axis.get("step")) or axis["step"] <= 0:
+            fail(f"{label} step must be positive")
+        high = axis.get("max")
+        if not number(high) or not number(low) or high <= low:
+            fail(f"{label} max must exceed its min")
+
+    if kind == "bars":
+        series = spec.get("series") or []
+        if len(series) > len(SERIES):
+            fail(f"has {len(series)} series, and at most {len(SERIES)} are drawn")
+        check_axis(spec.get("axis") or {}, "axis", 0)
+    elif kind == "scatter":
+        check_axis(spec.get("x") or {}, "x", (spec.get("x") or {}).get("min"))
+        check_axis(spec.get("y") or {}, "y", (spec.get("y") or {}).get("min"))
+    elif kind == "timeline":
+        check_axis(spec.get("axis") or {}, "axis", 0)
+
+
 def main(paths):
     if not paths:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
@@ -206,6 +236,7 @@ def main(paths):
         spec = json.loads(path.read_text(encoding="utf-8"))
         if spec.get("type") not in DRAW:
             raise SystemExit(f"{path} has an unknown chart type {spec.get('type')!r}")
+        validate_spec(spec)
         target = path.with_suffix(".svg")
         target.write_text(DRAW[spec["type"]](spec), encoding="utf-8")
         print(target)

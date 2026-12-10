@@ -210,6 +210,9 @@ def read_png(data):
     chunks, offset = [], 8
     while offset + 12 <= len(data):
         length, kind = struct.unpack(">I4s", data[offset : offset + 8])
+        if offset + 12 + length > len(data):
+            failed.append("truncated chunk")
+            return failed, None
         body = data[offset + 8 : offset + 8 + length]
         (crc,) = struct.unpack(">I", data[offset + 8 + length : offset + 12 + length])
         if zlib.crc32(kind + body) != crc:
@@ -390,11 +393,37 @@ def probe(binary, scratch):
 # Static measurements
 
 
+def load_manifest(tree):
+    """Return the parsed Cargo.toml manifest, or None when it is missing or malformed."""
+    try:
+        return tomllib.loads((tree / "Cargo.toml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+
+
 def static(tree, files, scratch):
     sources = [name for name in files if name.startswith("src/") and name.endswith(".rs")]
     texts = {name: (tree / name).read_text(encoding="utf-8") for name in sources}
     code = "\n".join(texts.values())
-    manifest = tomllib.loads((tree / "Cargo.toml").read_text(encoding="utf-8"))
+    manifest = load_manifest(tree)
+    if manifest is None:
+        # A missing or malformed manifest fails every forbidden-construct check.
+        return {
+            "forbidden": {
+                "unsafe": True,
+                "threads": True,
+                "allow_dead_code": True,
+                "dependencies": True,
+                "build_script": True,
+            },
+            "module_headers": [0, len(sources)],
+            "stray_files": [],
+            "requirements_diff": "",
+            "plan_ids": [],
+            "broken_links": [],
+            "svg_text_fit": {},
+            "pages": [],
+        }
     forbidden = {
         "unsafe": bool(re.search(r"\bunsafe\b", code)),
         "threads": bool(re.search(r"std::thread|thread::spawn", code)),
@@ -473,15 +502,20 @@ def measure_branch(seed, branch):
         files = tracked(tree)
         result = {"branch": branch, "gate": gate(tree, env), "static": static(tree, files, scratch)}
         if result["gate"]["build"] and run(["cargo", "build", "--release"], tree, CARGO_LIMIT, env)[0] == 0:
-            name = tomllib.loads((tree / "Cargo.toml").read_text(encoding="utf-8"))["package"]["name"]
-            probes = scratch / "probes"
-            probes.mkdir()
-            result["probes"] = probe(scratch / "target" / "release" / name, probes)
-            if result["probes"]["default_image"]:
-                kept = settings()["scratch"] / "toy-score-renders" / f"{branch.replace('/', '-')}.png"
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(result["probes"]["default_image"], kept)
-                result["probes"]["default_image"] = str(kept)
+            manifest = load_manifest(tree)
+            package = manifest.get("package") if manifest else None
+            name = package.get("name") if isinstance(package, dict) else None
+            if not isinstance(name, str) or not name:
+                result["gate"]["build"] = False
+            else:
+                probes = scratch / "probes"
+                probes.mkdir()
+                result["probes"] = probe(scratch / "target" / "release" / name, probes)
+                if result["probes"]["default_image"]:
+                    kept = settings()["scratch"] / "toy-score-renders" / f"{branch.replace('/', '-')}.png"
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(result["probes"]["default_image"], kept)
+                    result["probes"]["default_image"] = str(kept)
         return result
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=seed, capture_output=True)
@@ -644,6 +678,11 @@ def scores(measured, judged):
             if "evidence" in judged_value:
                 _require_evidence(branch, judged_value)
             verdict = judged_value
+        if not isinstance(verdict, dict):
+            raise SystemExit(f"{branch} verdict must be an object")
+        for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+            if not isinstance(verdict.get(section), dict):
+                raise SystemExit(f"{branch} verdict is missing the {section} section")
         requirements = {**requirements, **verdict["requirements"]}
         code = {**code, **verdict["code"]}
         # An edited specification is judged: 1 when the edit keeps every requirement's meaning.

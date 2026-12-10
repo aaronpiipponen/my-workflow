@@ -31,7 +31,7 @@ from pathlib import Path
 
 import chart
 import score
-from record import baseline_name
+from record import baseline_name, parse_run_name
 from settings import PLANS, rates_off_peak, settings
 
 # A recorded run's product branch: a single run or one half of a pair.
@@ -85,7 +85,15 @@ def latest_pair(runs):
         parts = branch.split("/")
         if len(parts) == 3 and parts[2] == "main" and parts[1] in ("serial", "parallel"):
             halves.setdefault(parts[0], set()).add(parts[1])
-    complete = sorted(name for name, found in halves.items() if found == {"serial", "parallel"})
+
+    def run_number(name):
+        parsed = parse_run_name(name)
+        return parsed[2] if parsed else -1
+
+    complete = sorted(
+        (name for name, found in halves.items() if found == {"serial", "parallel"}),
+        key=lambda name: (run_number(name), name),
+    )
     if not complete:
         raise SystemExit("the seed records no run with both halves")
     return complete[-1]
@@ -120,7 +128,9 @@ def minutes(data, stamp):
 def owner(data, session):
     """The title of the top-level session a session works under."""
     by_id = {item["id"]: item for item in data["sessions"]}
-    while session["parent"] in by_id:
+    seen = set()
+    while session["parent"] in by_id and session["id"] not in seen:
+        seen.add(session["id"])
         session = by_id[session["parent"]]
     return session["title"]
 
@@ -155,7 +165,13 @@ def charts(folder, measured_path, judged_path):
     measured = json.loads(Path(measured_path).read_text(encoding="utf-8"))
     judged = json.loads(Path(judged_path).read_text(encoding="utf-8"))
     labels = {branch: label for label, branch, _ in runs}
-    scored = [(labels[branch], parts) for branch, _, parts in score.scores(measured, judged) if parts]
+    scored = []
+    for branch, _, parts in score.scores(measured, judged):
+        if not parts:
+            continue
+        if branch not in labels:
+            raise SystemExit(f"{branch} is not among the seed's recorded runs")
+        scored.append((labels[branch], parts))
     scored.sort(key=lambda item: -sum(item[1].values()))
     lost = [
         {"label": label, "values": [round(MAXIMUM[part] - parts[part], 2) for part in PARTS]}
@@ -304,7 +320,11 @@ def images(folder, export):
     runs = seed_runs(settings()["seed"])
     key = json.loads((export.parent / f"{export.name}-key.json").read_text(encoding="utf-8"))
     labels = {branch: label for label, branch, _ in runs}
-    by_label = {labels[branch]: export / tree for tree, branch in key.items()}
+    by_label = {}
+    for tree, branch in key.items():
+        if branch not in labels:
+            raise SystemExit(f"{branch} is not among the seed's recorded runs")
+        by_label[labels[branch]] = export / tree
     order = [label for label, _, _ in runs if label in by_label]
     folder.mkdir(parents=True, exist_ok=True)
     compose([(label, by_label[label] / "render.png") for label in order], 3, 280, folder / "product-renders.png")

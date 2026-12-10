@@ -45,8 +45,8 @@ def validate_settings(raw, path=SETTINGS):
     if not isinstance(raw, dict):
         raise SystemExit(f"{path} must hold one JSON object")
     for key in ("seed", "runs", "public_repo", "scratch", "model"):
-        if not isinstance(raw.get(key), str):
-            raise SystemExit(f"{path}: {key} must be a string")
+        if not isinstance(raw.get(key), str) or not raw.get(key):
+            raise SystemExit(f"{path}: {key} must be a non-empty string")
     for key in ("denied_plugins",):
         value = raw.get(key)
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):

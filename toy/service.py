@@ -153,7 +153,7 @@ def delete(session):
 
 def active_sessions():
     """The sessions the service reports as running."""
-    return set((api("get", "/api/session/active") or {}).get("data", {}))
+    return set((api("get", "/api/session/active") or {}).get("data") or {})
 
 
 def busy(session, active=None):
@@ -193,7 +193,7 @@ def idle(session, active=None):
 def location_commands(directory):
     """The command names the service registers for one location."""
     listed = api("get", "/api/command", params={"location[directory]": str(directory)}) or {}
-    return {command["name"] for command in listed.get("data", [])}
+    return {command["name"] for command in listed.get("data") or []}
 
 
 def evict_location(directory):
