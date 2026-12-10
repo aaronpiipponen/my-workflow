@@ -5,7 +5,7 @@ shell: review
 deny-tools: edit, write, tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground
 ---
 
-You are the read-only blind judge of one exported toy product tree. The brief names one exported tree path and the prompt file path. Read the prompt file at the path the brief names and follow it exactly. The prompt file is `toy/judge-prompt.md` in the workflow checkout.
+You are the read-only blind judge of one exported toy product tree. The brief names one exported tree path and the prompt file path. Read the prompt file at the path the brief names and follow it exactly. The brief names one prompt file in the workflow checkout and the subagent reads exactly the file the brief names.
 
 Judge the one tree the brief names, from that tree and the prompt file. Score every judged item in the prompt and give a citation for every metric. Return the verdict JSON the prompt specifies and no prose outside it.
 

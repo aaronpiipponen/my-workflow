@@ -12,16 +12,20 @@ import source
 import analyze
 import normalize
 import score
-from settings import CATEGORIES, read_json, write_json
+from record import parse_run_branch
+from settings import CATEGORIES, projects, read_json, write_json
 
 OUTPUT = source.RAW / "analysis"
 
 
-def quality_for(run_id, rows):
+def quality_for(run_id, rows, registry, anchor_branch=None):
     """Return the quality section of one run from score rows, or record the stated absence.
 
     Score rows are branch, outcome and parts triples. A row with no parts records its outcome
-    beside a null parts value.
+    beside a null parts value. Scored branches also carry a details entry with the branch toy,
+    condition and model leaf and its one-decimal total. When an anchor branch is given, details
+    entries carry the anchor and the plain point delta against its total. An anchor that is
+    absent or unscored stops the build naming the anchor.
     """
     if rows is None:
         return {"available": False, "reason": "no scores files supplied"}
@@ -35,19 +39,45 @@ def quality_for(run_id, rows):
             branches[branch] = parts
     if not branches:
         raise SystemExit(f"no supplied scores branch belongs to {run_id}")
-    return {"available": True, "branches": branches}
+    anchor_total = None
+    if anchor_branch is not None:
+        anchor_parts = branches.get(anchor_branch)
+        if not isinstance(anchor_parts, dict) or "requirements" not in anchor_parts:
+            raise SystemExit(f"anchor {anchor_branch} is absent or unscored for {run_id}")
+        anchor_total = round(sum(anchor_parts.values()), 1)
+    details = {}
+    for branch, value in branches.items():
+        if not isinstance(value, dict) or "requirements" not in value:
+            continue
+        parsed = parse_run_branch(branch, registry)
+        if parsed is None:
+            continue
+        _run, kind, model, _number, half, toy = parsed
+        if half is not None:
+            condition = half
+        elif kind == "baseline":
+            condition = "baseline"
+        else:
+            condition = "main"
+        total = round(sum(value.values()), 1)
+        entry = {"toy": toy, "condition": condition, "model": model, "total": total}
+        if anchor_branch is not None:
+            entry["anchor"] = anchor_branch
+            entry["delta_total"] = round(total - anchor_total, 1)
+        details[branch] = entry
+    return {"available": True, "branches": branches, "details": details}
 
 
-def build_dataset(run_id, rows):
+def build_dataset(run_id, rows, registry, anchor=None):
     """Return the canonical dataset of one run, with quality attached from score rows."""
-    loaded = source.load_run(run_id)
+    loaded = source.load_run(run_id, registry)
     analyzed = analyze.analyze_run(loaded)
     speed = analyzed["reference_speed_tok_per_min"]
     halves = {}
     loaded_count = 0
     dropped_sessions = 0
     dropped_messages = 0
-    for half_name in ("serial", "parallel"):
+    for half_name in loaded["halves"]:
         half = loaded["halves"][half_name]
         by_id = {session["id"]: session for session in half["sessions"]}
         records = []
@@ -73,10 +103,7 @@ def build_dataset(run_id, rows):
         loaded_count += len(records)
         dropped_sessions += half["dropped"]["sessions"]
         dropped_messages += half["dropped"]["messages"]
-    sources = [
-        f"toy/raw/{run_id}/serial/run-data.json",
-        f"toy/raw/{run_id}/parallel/run-data.json",
-    ]
+    sources = [f"toy/raw/{run_id}/{half_name}/run-data.json" for half_name in loaded["halves"]]
     export_files = 0
     if loaded["coverage"] == "exports":
         sources += ["toy/raw/sessions-index.json", "toy/raw/sessions"]
@@ -84,6 +111,8 @@ def build_dataset(run_id, rows):
     return {
         "schema_version": 1,
         "run": run_id,
+        "toy": loaded["toy"],
+        "model": loaded["model"],
         "coverage": loaded["coverage"],
         "methodology": source.METHODOLOGY,
         "reference_speed_tok_per_min": speed,
@@ -96,7 +125,7 @@ def build_dataset(run_id, rows):
         },
         "halves": halves,
         "totals": analyzed["totals"],
-        "quality": quality_for(run_id, rows),
+        "quality": quality_for(run_id, rows, registry, anchor),
     }
 
 
@@ -109,6 +138,8 @@ def build_index():
         dataset = read_json(path)
         entries.append({
             "run": dataset["run"],
+            "toy": dataset.get("toy"),
+            "model": dataset.get("model"),
             "dataset": f"toy/raw/analysis/{path.name}",
             "schema_version": dataset["schema_version"],
             "coverage": dataset["coverage"],
@@ -117,7 +148,7 @@ def build_index():
                     "sessions": len(dataset["halves"][half]["sessions"]),
                     "cost": dataset["halves"][half]["measures"]["cost"],
                 }
-                for half in ("serial", "parallel")
+                for half in dataset["halves"]
             },
         })
     return sorted(entries, key=lambda entry: entry["run"])
@@ -131,7 +162,7 @@ def validate_dataset(dataset, run_data):
     faults = []
     if dataset.get("schema_version") != 1:
         faults.append(f"schema-version: expected 1, got {dataset.get('schema_version')!r}")
-    for half_name in ("serial", "parallel"):
+    for half_name in dataset.get("halves", {}):
         half = dataset.get("halves", {}).get(half_name, {})
         sessions = half.get("sessions", [])
         measures = half.get("measures", {})
@@ -184,7 +215,7 @@ def _index_faults(datasets):
             continue
         if entry.get("schema_version") != dataset.get("schema_version") or entry.get("coverage") != dataset.get("coverage"):
             faults.append(f"index-agreement: {run_id} entry disagrees on schema_version or coverage")
-        for half_name in ("serial", "parallel"):
+        for half_name in dataset.get("halves", {}):
             counted = len(dataset.get("halves", {}).get(half_name, {}).get("sessions", []))
             indexed = entry.get("halves", {}).get(half_name, {}).get("sessions")
             if indexed != counted:
@@ -194,36 +225,56 @@ def _index_faults(datasets):
     return faults
 
 
-def validate():
+def validate(registry):
     """Validate every written dataset and the run index, returning fault lines."""
     paths = [path for path in sorted(OUTPUT.glob("*.json")) if path.name != "index.json"]
     if not paths:
         return ["index-agreement: no datasets under toy/raw/analysis/"]
     datasets = [read_json(path) for path in paths]
-    runs = source.archived_runs()
+    runs = source.archived_runs(registry=registry)
     faults = []
     for dataset in datasets:
         run_id = dataset.get("run")
         if run_id not in runs:
             faults.append(f"index-agreement: unknown run {run_id!r}")
             continue
-        faults += validate_dataset(dataset, source.load_run_data(run_id))
+        faults += validate_dataset(dataset, source.load_run_data(run_id, registry))
     faults += _index_faults(datasets)
     return faults
 
 
+def _score_rows(measured, judged, registry, default_toy):
+    """Return score rows grouped by stamped toy, each group scored under its own rubric.
+
+    A measured entry with no toy stamp belongs to the default project.
+    """
+    groups = {}
+    for entry in measured:
+        groups.setdefault(entry.get("toy") or default_toy, []).append(entry)
+    rows = []
+    for toy_id, entries in groups.items():
+        project = registry.get(toy_id)
+        if project is None:
+            raise SystemExit(f"measured scores name toy {toy_id!r}, which is not a configured project")
+        rows.extend(score.scores(entries, judged, score.load_rubric(project["rubric"])))
+    return rows
+
+
 def main(argv=None):
     """Run the build or validate command and return its exit status."""
+    registry_view = projects()
+    registry = registry_view["projects"]
     parser = argparse.ArgumentParser(description="Build or validate canonical run analysis datasets.")
     commands = parser.add_subparsers(dest="command", required=True)
     build_command = commands.add_parser("build")
-    build_command.add_argument("--run", choices=sorted(source.archived_runs()))
+    build_command.add_argument("--run", choices=sorted(source.archived_runs(registry=registry)))
     build_command.add_argument("--scores")
     build_command.add_argument("--judged")
+    build_command.add_argument("--anchor")
     commands.add_parser("validate")
     args = parser.parse_args(argv)
     if args.command == "validate":
-        faults = validate()
+        faults = validate(registry)
         for fault in faults:
             print(fault)
         if faults:
@@ -232,11 +283,15 @@ def main(argv=None):
         return 0
     if bool(args.scores) != bool(args.judged):
         parser.error("--scores and --judged are both required or both absent")
+    if args.anchor and not (args.scores and args.judged):
+        parser.error("--anchor requires --scores and --judged")
     rows = None
     if args.scores:
-        rows = score.scores(read_json(Path(args.scores)), read_json(Path(args.judged)))
-    run_ids = [args.run] if args.run else sorted(source.archived_runs())
-    datasets = [build_dataset(run_id, rows) for run_id in run_ids]
+        rows = _score_rows(
+            read_json(Path(args.scores)), read_json(Path(args.judged)), registry, registry_view["default"]
+        )
+    run_ids = [args.run] if args.run else sorted(source.archived_runs(registry=registry))
+    datasets = [build_dataset(run_id, rows, registry, anchor=args.anchor) for run_id in run_ids]
     for dataset in datasets:
         write_json(OUTPUT / f"{dataset['run']}.json", dataset, sort_keys=True)
     write_json(OUTPUT / "index.json", build_index(), sort_keys=True)

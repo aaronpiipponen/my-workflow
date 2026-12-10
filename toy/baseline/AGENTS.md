@@ -4,6 +4,8 @@ This file holds the conventions for working in this repository. The program is a
 in Rust with no dependencies. `docs/requirements.md` is the specification, and `plans.md` lists the
 work to build.
 
+You may use subagents of your own model.
+
 ## Layout
 
 - `src/` holds the binary and one module per ray-tracing concept. `src/main.rs` owns the scene, the

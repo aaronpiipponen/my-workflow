@@ -73,13 +73,22 @@ def _segments(half, sessions, measures_by_id):
     return windows
 
 
+HALF_ORDER = ("serial", "parallel", "baseline")
+
+
 def analyze_run(loaded):
-    """Return the half analyses, run totals and run-wide reference speed of one loaded run."""
-    all_sessions = [session for half in ("serial", "parallel") for session in loaded["halves"][half]["sessions"]]
+    """Return the half analyses, run totals and run-wide reference speed of one loaded run.
+
+    Halves analyze in serial, parallel, baseline order over whichever halves the run holds. The
+    reference speed and the run totals pool over those halves.
+    """
+    half_names = [half for half in HALF_ORDER if half in loaded["halves"]]
+    half_names += [half for half in loaded["halves"] if half not in half_names]
+    all_sessions = [session for half in half_names for session in loaded["halves"][half]["sessions"]]
     speed = normalize.reference_speed(all_sessions)
     halves = {}
     totals = _empty_aggregate()
-    for half_name in ("serial", "parallel"):
+    for half_name in half_names:
         half = loaded["halves"][half_name]
         sessions = half["sessions"]
         by_id = {session["id"]: session for session in sessions}
@@ -164,8 +173,8 @@ def analyze_run(loaded):
 
     run_totals = {
         **totals,
-        "started": min(loaded["halves"][name]["started"] for name in ("serial", "parallel")),
-        "ended": max(loaded["halves"][name]["boundary"] for name in ("serial", "parallel")),
+        "started": min(loaded["halves"][name]["started"] for name in half_names),
+        "ended": max(loaded["halves"][name]["boundary"] for name in half_names),
     }
     run_totals["wall_ms"] = run_totals["ended"] - run_totals["started"]
     return {"halves": halves, "totals": run_totals, "reference_speed_tok_per_min": speed}

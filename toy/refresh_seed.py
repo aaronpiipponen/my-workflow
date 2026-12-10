@@ -124,17 +124,21 @@ def load_json_slot(root, name):
         return "invalid", None
 
 
-def placeholder_tokens(value):
-    """Return the placeholder tokens in parsed string values, ignoring _comment keys."""
+def placeholder_tokens(value, exempt_keys=("comment_free", "comment_held")):
+    """Return the placeholder tokens in parsed string values, ignoring _comment keys.
+
+    The `comment_free` and `comment_held` lock comment fields carry the coordinator's literal
+    `"<reason>"` token by design. Values under those keys are not placeholders.
+    """
     found = []
     if isinstance(value, dict):
         for key, item in value.items():
-            if isinstance(key, str) and key.startswith("_comment"):
+            if isinstance(key, str) and (key.startswith("_comment") or key in exempt_keys):
                 continue
-            found.extend(placeholder_tokens(item))
+            found.extend(placeholder_tokens(item, exempt_keys))
     elif isinstance(value, list):
         for item in value:
-            found.extend(placeholder_tokens(item))
+            found.extend(placeholder_tokens(item, exempt_keys))
     elif isinstance(value, str):
         found.extend(match.group(0) for match in PLACEHOLDER.finditer(value))
     return found

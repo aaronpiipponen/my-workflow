@@ -22,12 +22,27 @@ RAW = Path(__file__).resolve().parent.parent / "raw"
 METHODOLOGY = read_json(Path(__file__).resolve().parent / "methodology.json")
 
 
-def archived_runs(raw=None):
-    """Return the archived pair runs under one raw archive root, by coverage.
+HALF_ORDER = ("serial", "parallel", "baseline")
 
-    A pair run folder holds both halves' `run-data.json` files. A run with entries in the sessions
-    index has exports coverage, and a run without index entries has run-data coverage.
+
+def present_halves(path):
+    """Return the halves a run folder holds, in archive order.
+
+    A half is present when its subfolder holds a `run-data.json` file.
     """
+    return [half for half in HALF_ORDER if (path / half / "run-data.json").is_file()]
+
+
+def archived_runs(raw=None, registry=None):
+    """Return the archived runs under one raw archive root, by coverage.
+
+    A pair run folder holds both pair halves' `run-data.json` files. A baseline run folder holds
+    its `baseline/run-data.json` file. A run with entries in the sessions index has exports
+    coverage, and a run without index entries has run-data coverage. `registry` maps each toy id
+    to its resolved project entry.
+    """
+    if registry is None:
+        raise SystemExit("archived_runs needs the project registry")
     root = RAW if raw is None else raw
     if not root.is_dir():
         return {}
@@ -39,21 +54,27 @@ def archived_runs(raw=None):
                 indexed.add(entry["run"])
     runs = {}
     for path in sorted(root.iterdir()):
-        parsed = parse_run_name(path.name) if path.is_dir() else None
-        if parsed is None or parsed[0] != "pair":
+        parsed = parse_run_name(path.name, registry) if path.is_dir() else None
+        if parsed is None:
             continue
-        if not all((path / half / "run-data.json").is_file() for half in ("serial", "parallel")):
+        halves = present_halves(path)
+        if parsed[0] == "pair" and not all(half in halves for half in ("serial", "parallel")):
+            continue
+        if parsed[0] == "baseline" and "baseline" not in halves:
             continue
         runs[path.name] = "exports" if path.name in indexed else "run-data"
     return runs
 
 
-def load_run_data(run_id):
-    """Return the parsed run data of both halves of a run, without reading any export."""
-    runs = archived_runs()
+def load_run_data(run_id, registry):
+    """Return the parsed run data of every present half of a run, without reading any export."""
+    runs = archived_runs(registry=registry)
     if run_id not in runs:
         raise SystemExit(f"unknown run {run_id}: the archive holds {', '.join(sorted(runs))}")
-    return {half: read_json(RAW / run_id / half / "run-data.json") for half in ("serial", "parallel")}
+    return {
+        half: read_json(RAW / run_id / half / "run-data.json")
+        for half in present_halves(RAW / run_id)
+    }
 
 
 def apply_boundary(sessions, boundary):
@@ -121,23 +142,25 @@ def _run_data_record(entry):
     }
 
 
-def load_run(run_id):
+def load_run(run_id, registry):
     """Load one archived run as unified session records with the boundary applied per half.
 
     The returned halves carry the run data, the start, the boundary, the kept records in creation
-    order and the dropped counts. A count mismatch stops the load with the counts named, and a
-    session id mismatch between run data and the sessions index stops the load with the ids named.
+    order and the dropped counts, beside the run toy and model leaf. A count mismatch stops the
+    load with the counts named, and a session id mismatch between run data and the sessions index
+    stops the load with the ids named.
     """
-    runs = archived_runs()
+    runs = archived_runs(registry=registry)
     if run_id not in runs:
         raise SystemExit(f"unknown run {run_id}: the archive holds {', '.join(sorted(runs))}")
     coverage = runs[run_id]
-    run_data = load_run_data(run_id)
+    parsed = parse_run_name(run_id, registry)
+    run_data = load_run_data(run_id, registry)
     index = []
     if coverage == "exports":
         index = read_json(RAW / "sessions-index.json")
     halves = {}
-    for half in ("serial", "parallel"):
+    for half in run_data:
         data = run_data[half]
         ids = [entry["id"] for entry in data["sessions"]]
         if len(ids) != len(set(ids)):
@@ -177,4 +200,10 @@ def load_run(run_id):
             "sessions": kept,
             "dropped": dropped,
         }
-    return {"run": run_id, "coverage": coverage, "halves": halves}
+    return {
+        "run": run_id,
+        "coverage": coverage,
+        "halves": halves,
+        "toy": parsed[3] if parsed else None,
+        "model": parsed[1] if parsed else None,
+    }

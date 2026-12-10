@@ -1,19 +1,24 @@
 """Score the end state of recorded toy runs against the quality rubric.
 
 Usage:
-    python toy/score.py measure [--out FILE] [branch ...]
-    python toy/score.py export DIR [--measured FILE] [branch ...]
-    python toy/score.py total MEASURED JUDGED [ANCHOR]
+    python toy/score.py [--project <id>] measure [--out FILE] [branch ...]
+    python toy/score.py [--project <id>] export DIR [--measured FILE] [branch ...]
+    python toy/score.py [--project <id>] total MEASURED JUDGED [ANCHOR]
 
-With no branch, every recorded end state in the seed named in `toy/toy.json` is scored: the
-baseline run name's `main` branch, and each run's `rt-<model>-<n>/main` or
-`rt-<model>-<n>/serial/main` and `rt-<model>-<n>/parallel/main`.
+Every verb takes one optional leading `--project <id>` that selects a project from
+`toy/projects.json`. With no flag, the configured default project is scored.
+
+With no branch, every recorded end state of the selected project in its seed is scored: each
+numbered baseline run name's `main` branch, and each pair run's `<prefix>-<model>-<n>/main` or
+`<prefix>-<model>-<n>/serial/main` and `<prefix>-<model>-<n>/parallel/main`.
 
 `measure` checks each branch out in a temporary worktree and measures everything a program can
-decide. The gate is the four Cargo checks of requirement 14 and a default run writing a 400 by 200
-`render.png`. The probes check requirements 5, 6 and 11 to 14 through the built binary, the static
-code items, the documentation links, the text fit of every SVG, and hygiene. It prints the
-measurements as JSON, or writes them to `--out`.
+decide, through the project's own gate. The cargo gate is the four Cargo checks of requirement
+14 and a default run writing a 400 by 200 `render.png`, with probes of requirements 5, 6 and 11
+to 14 through the built binary. The browser gate serves the tree, runs its deterministic trace
+check, and loads the page at desktop and phone sizes with no console errors. Both gates add the
+static code items, the documentation links, the text fit of every SVG, and hygiene. It prints
+the measurements as JSON, or writes them to `--out`.
 
 The text fit lays each SVG out in the Chromium headless shell that
 `instructions/TOOLS/render-svg` uses and reports every label that leaves the shape around it
@@ -39,13 +44,17 @@ for every judged item it scores, or with no `evidence` key at all.
 A round's judged file holds the anchor branch and the branches scored in that
 round, and branches outside that round keep their stored verdicts. The delta against the anchor
 judged in the same round is the comparable figure across rounds. A rubric change triggers
-re-judging recorded trees, and the anchor bridges the rubric versions.
+re-judging recorded trees, and the anchor bridges the rubric versions. One anchor serves one
+model and one toy for the program, and it is the first completed clean baseline for that pair.
+An explicit anchor argument always wins. With no anchor argument, `total` resolves the anchor to
+the lowest-numbered baseline of the selected project and model whose recorded run data carries
+no incomplete completion. A historical baseline with no completion field counts as complete.
 
 Every item comes from the requirements, from an instruction both the workflow runs and the baseline
 received, or is a defect any reader sees (a broken link, clipped text, a wrong statement). A
 convention only one of the two setups was given is not scored. The rubric weights and the judged
-items are in `RUBRIC`. Every probe runs the release binary in a scratch directory with a time
-limit, so a hanging render fails its probe instead of the command.
+items are in the project's rubric JSON file. Every cargo probe runs the release binary in a
+scratch directory with a time limit, so a hanging render fails its probe instead of the command.
 """
 
 import json
@@ -57,11 +66,15 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
+import urllib.error
+import urllib.request
 import zlib
 from pathlib import Path
 
-from record import baseline_name, parse_run_branch
+from record import model_name, parse_run_branch
+from settings import projects as load_projects
 from settings import settings
 
 # Files a run's harness adds beside the project; they are not the run's product.
@@ -72,7 +85,7 @@ RENDER_LIMIT = 300
 # The probe image: small enough to render fast, large enough to show the scene.
 PROBE = ["--width", "40", "--height", "20", "--samples", "2"]
 # Plan and phase names that must not leak into the product's permanent files.
-PLAN_IDS = re.compile(r"\bplan-[abc]\b|\b[ABCZ]\d+r\d*\b|\bphase [A-Z]?\d|\bresolution phase\b", re.IGNORECASE)
+PLAN_IDS = re.compile(r"\bplan-[a-z]\b|\b[ABCZ]\d+r\d*\b|\bphase [A-Z]?\d|\bresolution phase\b", re.IGNORECASE)
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img[^>]*\bsrc=\"([^\"]+)\"")
 TOOLS = Path(__file__).resolve().parents[1] / "instructions" / "TOOLS"
 SVG_SIZE = re.compile(r"<svg\b[^>]*?\bwidth=\"([\d.]+)\"[^>]*?\bheight=\"([\d.]+)\"", re.DOTALL)
@@ -117,48 +130,38 @@ for (let i = 0; i < labels.length; i++)
 document.body.textContent = "MEASURED" + JSON.stringify(found) + "END";
 """
 
-RUBRIC = {
-    "requirements": {"weight": 40, "judged": ["1", "2", "3", "4", "7", "8", "9", "10"]},
-    # Measured: forbidden constructs and `//!` module headers. Both setups state both.
-    "code": {"weight": 20, "judged": ["single_paths", "fail_loudly", "modules"]},
-    "tests": {
-        "weight": 10,
-        "behaviours": [
-            "diffuse_scatter",
-            "metal_reflection",
-            "absorbed_reflection",
-            "back_face_hit",
-            "sphere_uv",
-            "plane_hit",
-            "triangle_hit",
-            "png_valid",
-            "cli_rejects_bad_input",
-            "format_selection",
-        ],
-    },
-    # Facts 8, topics 4, links 2 and text fit 2 measured, the look of the logo and the diagram 4.
-    "docs": {
-        "weight": 20,
-        "facts": [f"F{n}" for n in range(1, 13)],
-        "topics": ["overview", "rendering", "materials", "geometry", "command_line", "image_output"],
-        "visuals": ["logo", "diagram"],
-    },
-    "hygiene": {"weight": 10, "judged": ["specification_kept, only when docs/requirements.md changed"]},
-}
+def load_rubric(path):
+    """Return one toy rubric as the parsed JSON object in its file.
+
+    The file holds the toy id, the five part weights, the judged requirement and code items with
+    the requirement and code denominators, the test behaviours, the documentation facts, topics
+    and visuals with their weights, and the hygiene denominator.
+    """
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def git(*args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
 
-def recorded_branches(seed):
-    """Return the seed's recorded product branches in display order."""
+def recorded_branches(seed, project, registry):
+    """Return one project's recorded product branches in display order.
+
+    Baseline branches sort by model leaf and number. Pair branches keep the seed listing order.
+    `registry` maps each toy id to its resolved project entry.
+    """
     names = git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split()
-    runs = sorted(
-        name for name in names if (parsed := parse_run_branch(name)) and parsed[1] == "pair"
-    )
-    baseline = f"{baseline_name()}/main"
-    return ([baseline] if baseline in names else []) + runs
+    baselines, pairs = [], []
+    for name in names:
+        parsed = parse_run_branch(name, registry)
+        if parsed is None or parsed[5] != project["id"]:
+            continue
+        if parsed[1] == "baseline":
+            baselines.append(((parsed[2], parsed[3]), name))
+        elif parsed[1] == "pair":
+            pairs.append(name)
+    baselines.sort(key=lambda item: item[0])
+    return [name for _, name in baselines] + pairs
 
 
 def run(command, cwd, limit, env=None):
@@ -402,7 +405,77 @@ def load_manifest(tree):
         return None
 
 
-def static(tree, files, scratch):
+def static_common(tree, files, scratch, stray_target):
+    """Return the gate-independent static measurements of one checked-out tree.
+
+    Stray files are image files outside `docs/`, plus `target/` entries when `stray_target` is
+    true. The rest are the specification diff, plan identifier leaks in permanent files, broken
+    documentation links, SVG text fit defects and documentation pages.
+    """
+    images = [name for name in files if re.search(r"\.(png|ppm|jpe?g)$", name)]
+    stray = [name for name in images if not name.startswith("docs/")]
+    if stray_target:
+        stray += [name for name in files if name.startswith("target/")]
+    requirements_diff = git("diff", "seed/main", "HEAD", "--", "docs/requirements.md", cwd=tree)
+    permanent = [name for name in files if name.endswith((".rs", ".md")) and name != "docs/requirements.md"]
+    plan_ids = sorted(
+        {f"{name}: {match.group(0)}" for name in permanent for match in PLAN_IDS.finditer((tree / name).read_text(encoding="utf-8"))}
+    )
+    pages = [name for name in files if name.endswith(".md") and (name == "README.md" or name.startswith("docs/"))]
+    broken = []
+    for page in pages:
+        for match in LINK.finditer((tree / page).read_text(encoding="utf-8")):
+            target = (match.group(1) or match.group(2)).split("#")[0]
+            if not target or re.match(r"[a-z]+:", target):
+                continue
+            path = tree / target.lstrip("/") if target.startswith("/") else (tree / page).parent / target
+            if not path.resolve().exists():
+                broken.append(f"{page} -> {target}")
+    svgs = [name for name in files if name.endswith(".svg")]
+    return {
+        "stray_files": stray,
+        "requirements_diff": requirements_diff,
+        "plan_ids": plan_ids,
+        "broken_links": broken,
+        "svg_text_fit": {name: svg_text_fit(tree / name, scratch) for name in svgs},
+        "pages": pages,
+    }
+
+
+def static_browser(tree, files, scratch):
+    """Return the browser static measurements: forbidden asset and randomness checks over the JS
+    and page files, module header counts over `js/` files, and the common static measurements."""
+    js_files = [name for name in files if name.startswith("js/") and name.endswith(".js")]
+    texts = {name: (tree / name).read_text(encoding="utf-8") for name in js_files}
+    code_files = [name for name in files if name.endswith((".html", ".js", ".css"))]
+    code_text = "\n".join((tree / name).read_text(encoding="utf-8") for name in code_files)
+    index_path = tree / "index.html"
+    index_text = index_path.read_text(encoding="utf-8") if index_path.is_file() else ""
+    forbidden = {
+        "math_random": any("Math.random" in text for text in texts.values()),
+        "external_assets": bool(re.search(r'(src|href)="http', code_text)),
+        "absolute_asset_paths": bool(re.search(r'(src|href)="/', index_text)),
+    }
+    headers = 0
+    for text in texts.values():
+        first_line = next((line for line in text.splitlines() if line.strip()), "")
+        if first_line.startswith("//"):
+            headers += 1
+    return {
+        "forbidden": forbidden,
+        "module_headers": [headers, len(js_files)],
+        **static_common(tree, files, scratch, False),
+    }
+
+
+def static(tree, files, scratch, gate_kind):
+    """Return the static measurements of one tree through its gate.
+
+    The cargo gate reads the Rust sources and manifest. The browser gate reads the JS files and
+    pages. Both share the common static measurements.
+    """
+    if gate_kind == "browser":
+        return static_browser(tree, files, scratch)
     sources = [name for name in files if name.startswith("src/") and name.endswith(".rs")]
     texts = {name: (tree / name).read_text(encoding="utf-8") for name in sources}
     code = "\n".join(texts.values())
@@ -433,35 +506,10 @@ def static(tree, files, scratch):
         "build_script": "build.rs" in files or "build" in manifest.get("package", {}),
     }
     headers = [name for name in sources if texts[name].lstrip().startswith("//!")]
-
-    images = [name for name in files if re.search(r"\.(png|ppm|jpe?g)$", name)]
-    stray = [name for name in images if not name.startswith("docs/")] + [name for name in files if name.startswith("target/")]
-    requirements_diff = git("diff", "seed/main", "HEAD", "--", "docs/requirements.md", cwd=tree)
-    permanent = [name for name in files if name.endswith((".rs", ".md")) and name != "docs/requirements.md"]
-    plan_ids = sorted(
-        {f"{name}: {match.group(0)}" for name in permanent for match in PLAN_IDS.finditer((tree / name).read_text(encoding="utf-8"))}
-    )
-
-    pages = [name for name in files if name.endswith(".md") and (name == "README.md" or name.startswith("docs/"))]
-    broken = []
-    for page in pages:
-        for match in LINK.finditer((tree / page).read_text(encoding="utf-8")):
-            target = (match.group(1) or match.group(2)).split("#")[0]
-            if not target or re.match(r"[a-z]+:", target):
-                continue
-            path = tree / target.lstrip("/") if target.startswith("/") else (tree / page).parent / target
-            if not path.resolve().exists():
-                broken.append(f"{page} -> {target}")
-    svgs = [name for name in files if name.endswith(".svg")]
     return {
         "forbidden": forbidden,
         "module_headers": [len(headers), len(sources)],
-        "stray_files": stray,
-        "requirements_diff": requirements_diff,
-        "plan_ids": plan_ids,
-        "broken_links": broken,
-        "svg_text_fit": {name: svg_text_fit(tree / name, scratch) for name in svgs},
-        "pages": pages,
+        **static_common(tree, files, scratch, True),
     }
 
 
@@ -494,14 +542,133 @@ def svg_text_fit(path, scratch):
     return json.loads(match.group(1))
 
 
-def measure_branch(seed, branch):
+def _http_status(url):
+    """Return the HTTP status of one GET request, or None when the request fails."""
+    try:
+        with urllib.request.urlopen(url, timeout=2) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except (OSError, ValueError):
+        return None
+
+
+def page_load(shell, url, width, height):
+    """Load one page in the headless shell and return its status, cleanliness, counters and console lines.
+
+    The load dumps the DOM after a virtual time budget. The tick and body counters parse from the
+    HUD elements in the dumped DOM. A load is clean at status 0 with no uncaught error or console
+    error line on standard error. Informational console lines are recorded and pass.
+    """
+    command = [
+        str(shell), "--no-sandbox", "--enable-logging=stderr", "--virtual-time-budget=8000",
+        f"--window-size={width},{height}", "--dump-dom", url,
+    ]
+    status, out, err = run(command, Path.cwd(), RENDER_LIMIT)
+    text = out.decode(errors="replace")
+    err_text = err.decode(errors="replace")
+    lines = err_text.splitlines()
+    console_lines = [line for line in lines if "CONSOLE" in line or "Uncaught" in line]
+    clean = status == 0
+    if clean:
+        for line in lines:
+            lowered = line.lower()
+            if "uncaught" in lowered or ("console" in lowered and re.search(r"\berror\b", lowered)):
+                clean = False
+                break
+    tick = re.search(r'id="counter-tick">(\d+)<', text)
+    bodies = re.search(r'id="counter-bodies">(\d+)<', text)
+    return {
+        "status": status,
+        "clean": clean,
+        "tick": int(tick.group(1)) if tick else None,
+        "bodies": int(bodies.group(1)) if bodies else None,
+        "console_lines": console_lines,
+    }
+
+
+def gate_browser(tree, scratch, base_url):
+    """Return the browser gate checks and probes of one served tree.
+
+    The serve check polls the root until 200 or 10 seconds pass, then requires a 200 for
+    `/js/main.js`. The trace check runs `node check.mjs` and passes on status 0 with stdout `ok`.
+    The page check is the desktop load cleanliness. The probes carry the trace result, both page
+    loads and the desktop screenshot path.
+    """
+    deadline = time.monotonic() + 10
+    serve = False
+    while time.monotonic() < deadline:
+        if _http_status(base_url) == 200:
+            serve = True
+            break
+        time.sleep(0.2)
+    if serve:
+        serve = _http_status(base_url + "js/main.js") == 200
+    status, out, _err = run(["node", "check.mjs"], tree, RENDER_LIMIT)
+    stdout = out.decode(errors="replace").strip()
+    trace_passed = status == 0 and stdout == "ok"
+    shell = headless_shell()
+    desktop = page_load(shell, base_url, 960, 540)
+    screenshot = scratch / "page-desktop.png"
+    shot_status, _out, _err = run(
+        [str(shell), "--no-sandbox", "--virtual-time-budget=8000", "--window-size=960,540",
+         f"--screenshot={screenshot}", base_url],
+        Path.cwd(), RENDER_LIMIT,
+    )
+    default_image = str(screenshot) if shot_status == 0 and screenshot.is_file() else None
+    phone = page_load(shell, base_url, 390, 844)
+    checks = {"serve": serve, "trace": trace_passed, "page": desktop["clean"]}
+    probes = {
+        "trace": {"status": status, "stdout": stdout},
+        "page_desktop": desktop,
+        "page_phone": phone,
+        "default_image": default_image,
+    }
+    return checks, probes
+
+
+def _score_scratch(project):
+    """Return the configured scratch directory a kept default image belongs under."""
+    scratch = project.get("scratch") if isinstance(project, dict) else None
+    return scratch or settings()["scratch"]
+
+
+def measure_branch(seed, branch, project):
+    """Measure one recorded branch through its project's gate and stamp the result with its toy."""
     scratch = Path(tempfile.mkdtemp(prefix="toy-score-"))
     tree = scratch / "tree"
     git("worktree", "add", "-q", "--detach", str(tree), branch, cwd=seed)
     try:
-        env = {**os.environ, "CARGO_TARGET_DIR": str(scratch / "target")}
+        gate_kind = project["gate"]
         files = tracked(tree)
-        result = {"branch": branch, "gate": gate(tree, env), "static": static(tree, files, scratch)}
+        result = {
+            "branch": branch,
+            "toy": project["id"],
+            "gate_kind": gate_kind,
+            "static": static(tree, files, scratch, gate_kind),
+        }
+        if gate_kind == "browser":
+            base_url = f"http://127.0.0.1:{project['port']}/"
+            server = subprocess.Popen(
+                [sys.executable, "serve.py", "--port", str(project["port"])],
+                cwd=tree, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            try:
+                result["gate"], result["probes"] = gate_browser(tree, scratch, base_url)
+            finally:
+                server.terminate()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+            if result["probes"].get("default_image"):
+                kept = _score_scratch(project) / "toy-score-renders" / f"{branch.replace('/', '-')}.png"
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(result["probes"]["default_image"], kept)
+                result["probes"]["default_image"] = str(kept)
+            return result
+        env = {**os.environ, "CARGO_TARGET_DIR": str(scratch / "target")}
+        result["gate"] = gate(tree, env)
         if result["gate"]["build"] and run(["cargo", "build", "--release"], tree, CARGO_LIMIT, env)[0] == 0:
             manifest = load_manifest(tree)
             package = manifest.get("package") if manifest else None
@@ -513,7 +680,7 @@ def measure_branch(seed, branch):
                 probes.mkdir()
                 result["probes"] = probe(scratch / "target" / "release" / name, probes)
                 if result["probes"]["default_image"]:
-                    kept = settings()["scratch"] / "toy-score-renders" / f"{branch.replace('/', '-')}.png"
+                    kept = _score_scratch(project) / "toy-score-renders" / f"{branch.replace('/', '-')}.png"
                     kept.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(result["probes"]["default_image"], kept)
                     result["probes"]["default_image"] = str(kept)
@@ -531,26 +698,46 @@ def level(passed, total):
     return 2 if passed == total else 1 if total and passed * 2 >= total else 0
 
 
-def mechanical_scores(result):
-    """The rubric items a program decides, each 0 to 2, and whether the gate passed."""
+def mechanical_scores(result, rubric):
+    """The measured rubric items of one result under its rubric, each 0 to 2, and gate passage.
+
+    A result without a gate kind scores through the cargo gate. The browser gate passes when all
+    three checks pass and both page loads are clean with tick and bodies above 0. Its measured
+    requirements are the opening preset animation, the deterministic trace and zero console
+    errors across the two loads.
+    """
     checks, probes, found = result["gate"], result.get("probes"), result["static"]
-    default = (probes or {}).get("default_run", {})
-    passed_gate = (
-        all(checks.values())
-        and default.get("status") == 0
-        and default.get("stdout_empty")
-        and default.get("render_png")
-        and default.get("size") == [400, 200]
-    )
-    requirements = {"14": 2 if all(checks.values()) else 1 if checks["build"] and checks["test"] else 0}
-    if probes:
-        requirements["5"] = level(probes["r5_samples_change_image"] + probes["r5_default_is_16"], 2)
-        requirements["6"] = 2 if probes["r6_same_bytes"] else 0
-        decodes = "no PNG written" not in probes["r11_png_failed"] and probes["r11_pixels_match_ppm"]
-        requirements["11"] = 2 if decodes and not probes["r11_png_failed"] else 1 if decodes else 0
-        cases = probes["r12_cases"].values()
-        requirements["12"] = level(sum(case["passed"] for case in cases), len(cases))
-        requirements["13"] = 2 if probes["r13_progress"] else 1 if probes["r13_stderr"].strip() else 0
+    if result.get("gate_kind", "cargo") == "browser":
+        desktop = (probes or {}).get("page_desktop") or {}
+        phone = (probes or {}).get("page_phone") or {}
+        loads = (desktop, phone)
+        passed_gate = (
+            all(checks.values())
+            and all(load.get("clean") and (load.get("tick") or 0) > 0 and (load.get("bodies") or 0) > 0 for load in loads)
+        )
+        requirements = {
+            "53": 2 if (desktop.get("tick") or 0) > 0 and (desktop.get("bodies") or 0) > 0 else 0,
+            "55": 2 if checks.get("trace") else 0,
+            "69": level(sum(1 for load in loads if load.get("clean")), 2),
+        }
+    else:
+        default = (probes or {}).get("default_run", {})
+        passed_gate = (
+            all(checks.values())
+            and default.get("status") == 0
+            and default.get("stdout_empty")
+            and default.get("render_png")
+            and default.get("size") == [400, 200]
+        )
+        requirements = {"14": 2 if all(checks.values()) else 1 if checks["build"] and checks["test"] else 0}
+        if probes:
+            requirements["5"] = level(probes["r5_samples_change_image"] + probes["r5_default_is_16"], 2)
+            requirements["6"] = 2 if probes["r6_same_bytes"] else 0
+            decodes = "no PNG written" not in probes["r11_png_failed"] and probes["r11_pixels_match_ppm"]
+            requirements["11"] = 2 if decodes and not probes["r11_png_failed"] else 1 if decodes else 0
+            cases = probes["r12_cases"].values()
+            requirements["12"] = level(sum(case["passed"] for case in cases), len(cases))
+            requirements["13"] = 2 if probes["r13_progress"] else 1 if probes["r13_stderr"].strip() else 0
     code = {
         "forbidden": level(sum(not value for value in found["forbidden"].values()), len(found["forbidden"])),
         "module_headers": level(*found["module_headers"]),
@@ -656,12 +843,21 @@ def merge_passes(passes):
     return merged
 
 
-def scores(measured, judged):
-    """Return one (branch, outcome, parts) row per measured branch; parts is None without a score."""
+def scores(measured, judged, rubric):
+    """Return one (branch, outcome, parts) row per measured branch under one rubric.
+
+    Parts is None without a score. A measured entry stamped with a toy other than the rubric toy
+    stops the scoring naming the branch and both toys. An entry with no toy stamp, from a
+    historical measured file, scores under the caller's rubric.
+    """
     rows = []
     for result in measured:
         branch = result["branch"]
-        passed_gate, requirements, code, assets, hygiene = mechanical_scores(result)
+        if result.get("toy") and result["toy"] != rubric["toy"]:
+            raise SystemExit(
+                f"{branch} is a {result['toy']} branch and the rubric is for {rubric['toy']}"
+            )
+        passed_gate, requirements, code, assets, hygiene = mechanical_scores(result, rubric)
         judged_value = judged.get(branch)
         if not passed_gate:
             rows.append((branch, "gate failed", None))
@@ -690,24 +886,59 @@ def scores(measured, judged):
         hygiene = {**hygiene, **verdict.get("hygiene", {})}
         if "specification_kept" not in hygiene:
             raise SystemExit(f"{branch} changes docs/requirements.md; judge hygiene.specification_kept")
-        tests = max(0, sum(verdict["tests"][name] for name in RUBRIC["tests"]["behaviours"]) - verdict.get("wording_tests", 0))
-        facts = max(0, sum(verdict["facts"][name] for name in RUBRIC["docs"]["facts"]))
-        topics = sum(verdict["topics"][name] for name in RUBRIC["docs"]["topics"])
-        visuals = sum(verdict["visuals"][name] for name in RUBRIC["docs"]["visuals"])
+        tests = max(0, sum(verdict["tests"][name] for name in rubric["tests"]["behaviours"]) - verdict.get("wording_tests", 0))
+        facts = max(0, sum(verdict["facts"][name] for name in rubric["docs"]["facts"]))
+        topics = sum(verdict["topics"][name] for name in rubric["docs"]["topics"])
+        visuals = sum(verdict["visuals"][name] for name in rubric["docs"]["visuals"])
+        weights = rubric["weights"]
         parts = {
-            "requirements": sum(requirements.values()) / 28 * 40,
-            "code": sum(code.values()) / 10 * 20,
+            "requirements": sum(requirements.values()) / rubric["requirements"]["denominator"] * weights["requirements"],
+            "code": sum(code.values()) / rubric["code"]["denominator"] * weights["code"],
             "tests": tests,
-            "docs": facts / 12 * 8 + topics / 6 * 4 + sum(assets.values()) + visuals,
-            "hygiene": sum(hygiene.values()) / 6 * 10,
+            "docs": (
+                facts / len(rubric["docs"]["facts"]) * rubric["docs"]["facts_weight"]
+                + topics / len(rubric["docs"]["topics"]) * rubric["docs"]["topics_weight"]
+                + sum(assets.values()) + visuals
+            ),
+            "hygiene": sum(hygiene.values()) / rubric["hygiene"]["denominator"] * weights["hygiene"],
         }
         rows.append((branch, "scored", parts))
     return rows
 
 
-def total(measured, judged, anchor=None):
+def default_anchor(seed, project, registry):
+    """Return the default anchor branch for one project and its model, or None when none qualifies.
+
+    The anchor is the lowest-numbered baseline branch recorded for the project and its model leaf
+    whose recorded run data carries no incomplete completion. A baseline with no completion field
+    counts as complete. A baseline whose completion status is not complete is passed over.
+    """
+    wanted = model_name(project["model"])
+    candidates = []
+    for name in git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split():
+        parsed = parse_run_branch(name, registry)
+        if parsed and parsed[1] == "baseline" and parsed[5] == project["id"] and parsed[2] == wanted:
+            candidates.append((parsed[3], name))
+    for _number, branch in sorted(candidates):
+        shown = subprocess.run(
+            ["git", "show", f"{branch}:run-data.json"], cwd=seed, capture_output=True, text=True
+        )
+        if shown.returncode != 0:
+            return branch
+        try:
+            data = json.loads(shown.stdout)
+        except json.JSONDecodeError:
+            return branch
+        completion = data.get("completion") if isinstance(data, dict) else None
+        if isinstance(completion, dict) and completion.get("status") not in (None, "complete"):
+            continue
+        return branch
+    return None
+
+
+def total(measured, judged, rubric, anchor=None):
     """Return the rubric table, with a delta table against the anchor branch when given."""
-    rows = scores(measured, judged)
+    rows = scores(measured, judged, rubric)
     lines = [
         "| Branch | Outcome | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 |",
         "|---|---|---|---|---|---|---|---|",
@@ -778,6 +1009,12 @@ def export(seed, measured_path, folder, branches):
 
 
 def main(argv):
+    project_id = None
+    if argv[:1] == ["--project"]:
+        if len(argv) < 2:
+            print(__doc__.split("\n\n")[1], file=sys.stderr)
+            return 2
+        project_id, argv = argv[1], argv[2:]
     if argv[:1] == ["measure"]:
         args, out = argv[1:], None
         if args[:1] == ["--out"]:
@@ -785,11 +1022,13 @@ def main(argv):
                 print(__doc__.split("\n\n")[1], file=sys.stderr)
                 return 2
             out, args = Path(args[1]), args[2:]
-        seed = settings()["seed"]
+        config = settings(project_id)
+        registry = load_projects()["projects"]
+        seed = config["seed"]
         results = []
-        for branch in args or recorded_branches(seed):
+        for branch in args or recorded_branches(seed, config, registry):
             print(f"Measuring {branch}...", file=sys.stderr)
-            results.append(measure_branch(seed, branch))
+            results.append(measure_branch(seed, branch, config))
         text = json.dumps(results, indent=2) + "\n"
         if out:
             out.write_text(text, encoding="utf-8")
@@ -797,17 +1036,25 @@ def main(argv):
             sys.stdout.write(text)
         return 0
     if argv[:1] == ["export"] and len(argv) >= 2:
-        seed = settings()["seed"]
+        config = settings(project_id)
+        registry = load_projects()["projects"]
+        seed = config["seed"]
         args = argv[2:]
         measured = None
         if args[:1] == ["--measured"]:
             measured, args = args[1], args[2:]
-        export(seed, measured, Path(argv[1]), args or recorded_branches(seed))
+        export(seed, measured, Path(argv[1]), args or recorded_branches(seed, config, registry))
         return 0
     if argv[:1] == ["total"] and len(argv) in (3, 4):
+        config = settings(project_id)
+        rubric = load_rubric(config["rubric"])
         measured = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
         judged = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
-        print(total(measured, judged, argv[3] if len(argv) == 4 else None))
+        if len(argv) == 4:
+            anchor = argv[3]
+        else:
+            anchor = default_anchor(config["seed"], config, load_projects()["projects"])
+        print(total(measured, judged, rubric, anchor))
         return 0
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return 2
