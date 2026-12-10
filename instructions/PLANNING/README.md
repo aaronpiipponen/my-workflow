@@ -14,6 +14,7 @@ named thing does not exist. A plan that defers cleanly beats one that papers ove
   when the idea is still fuzzy. Output: small, ordered, intentionally vague TODO phases and a status
   table in `PLANS/<slug>/full-plan.md`, with no implementation detail yet. Injected into the
   `/plan` session. The `plan-authoring` skill is loaded elsewhere.
+- **`PLAN-ORCHESTRATOR.md`** holds the plan orchestrator's procedure: intent, the start gates, the serial loop, its subagents and the handoff. The plugin injects it into the `/plan` session, and `commands/plan.md` holds the short trigger that starts that session.
 - **`PLAN-PHASE-DETAILING.md`** and **`phase-template.md`** — making one phase implementable: the
   phase names real files, signatures, callers, migrations and tests so a weak model invents
   nothing. The `plan-detailing` skill, loaded by the phase advancer before it details; create the
@@ -40,5 +41,5 @@ named thing does not exist. A plan that defers cleanly beats one that papers ove
   create, update or delete.
 - Read-only and serial phase-workflow subagents: `../SUBAGENTS/README.md`.
 - The `/plan` and `/release` commands are run by the user in their own session. The plugin marks
-  that session's role and injects its files. Agents use their injected rules rather than treating
+  that session's role and injects its files. The `/plan` command body is a short trigger, and the plugin injects the plan orchestrator's procedure and rules. Agents use their injected rules rather than treating
   those prompts as workflow dependencies.

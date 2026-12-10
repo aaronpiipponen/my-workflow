@@ -17,17 +17,19 @@ Caller must name plan and active phase. If either is missing, phase is not activ
 or an unresolved required contract/user-owned decision actually prevents implementation,
 return `BLOCKED` with the exact missing contract/decision, phase section and evidence. Ordinary
 conditional steps or discoverable implementation facts are not unresolved decisions. Do not
-repair a genuinely missing contract by guessing. An `experiment` brief (REPO-RULES §0a)
+repair a genuinely missing contract by guessing. An `experiment` brief (REPO-RULES §0a. Load
+the `experiments` skill when the phase is an experiment.)
 deliberately leaves mechanics and iteration over its listed values to you; block only when
 its question, inputs, binding rules or decision owner are missing.
 
 ## Read first
 
 1. The repository rules, the verification protocol, the plan-execution rules, the workspace's gate
-   commands and the documentation style guide's content, writing, Markdown and code documentation
-   rules are injected above; follow them. The style rules govern every governed prose you write: a
+   commands and the documentation style guide's Content rules, Writing rules, Terminology and
+   values, Humanized paragraphs and Code documentation sections are injected above; follow them. The style rules govern every governed prose you write: a
    `docs/` page, README prose, a file header, a doc comment, a configuration, ignore-file or script
    comment, or a test name, whether or not the phase touches `docs/`. Load the
+   `documentation-style` skill before the first `docs/` edit in a session, and load the
    `documentation-workflow` skill when the change touches `docs/`, the `ui-building` skill when it
    changes anything a user sees or touches, and the `debugging` skill when a
    test or check fails for a reason you have not yet established, or a defect needs diagnosis.
@@ -72,12 +74,8 @@ its question, inputs, binding rules or decision owner are missing.
   stop voluntarily because it cannot be finished in one pass.
 - Product phase: follow existing ownership and abstractions. Never invent a named symbol,
   duplicate an existing path, hardcode policy, swallow errors, fabricate product behavior, or
-  violate authoritative/derived data boundaries. Obey REPO-RULES §0 simplicity and §3a test budget;
-  maximum three NEW test functions per phase, never a quota, shared with any remediation of it; first adapt existing relevant tests and
-  add zero when none is justified. Return requests for extra tests to the orchestrator.
-  No numeric code/test/document line or suite/package count gates; do not compress formatting
-  or cram scenarios to meet numbers. Delete tests with code; report `TEST BUDGET` functions
-  added/deleted in the receipt (optional net lines are observations only).
+  violate authoritative/derived data boundaries. Obey `REPO-RULES` §0 and §3a, including the test
+  cap; report `TEST BUDGET` in the receipt.
 - **Documentation is part of the change.** Update the phase's named `docs/` pages in the same
   change as the behavior and the tests, to `AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md`,
   and update any page the change makes stale. The same guide governs the comments, docstrings,
@@ -86,6 +84,7 @@ its question, inputs, binding rules or decision owner are missing.
 - Experiment phase: write disposable code in the experiment directory that gets the answer fast.
   Hardcoding, copy-paste and no tests are fine; product code never imports it. Obey only the
   REPO-RULES §0a binding rules and record the run in the brief's result note. Never pick policy.
+  Load the `experiments` skill when the phase is an experiment.
 - If code and phase disagree, stop and report proven drift. Do not silently reinterpret
   phase.
 - Commit only when current user/workflow has granted authorization.
@@ -116,9 +115,10 @@ read-only git; it cannot run tests or discover the diff. The task prompt must co
    results instead of rerunning.
 5. **`Symbol evidence` table** — every symbol you created or changed the signature of, as
    `file:line` plus exact signature.
-6. **Output contract** — `NO PROBLEMS` or `PROBLEMS (<n>)` with every real finding as one
+6. **Output contract**: `NO PROBLEMS` or `PROBLEMS (<n>)` with every real finding as one
    severity-tagged `file:line` line, ranked most severe first, no count cap, and the
-   instruction that zero findings is valid.
+   instruction that zero findings is a complete valid result and that widening the scope
+   to avoid an empty result is out of bounds.
 
 Tell it explicitly not to survey unrelated code, re-derive the phase research, rerun
 passing commands, or run tests or builds such as `uv`, `pytest` or `ruff` (it cannot), and to
@@ -134,36 +134,18 @@ fixes, rerun the affected gates and run another fresh review pass over the whole
 pass returns no real finding; that clean pass ends the loop. Do not repeat a clean pass on unchanged
 code. When a pass's real findings are only wording, comment or documentation fixes (no code
 behaviour, test, configuration or data change), make those fixes and end the loop without another
-pass; state in the receipt that the last pass's fixes were wording only and unreviewed. New review tasks start fresh. Resume an interrupted or
-unfinished reviewer in its exact session to continue its authorized task without additional user
-approval. Resuming a fully finished reviewer requires explicit user approval; otherwise use a fresh
-session for follow-up work. Preserve user stop instructions and unresolved decision gates.
+pass; state in the receipt that the last pass's fixes were wording only and unreviewed.
 Never ask the reviewer to write.
 
 ## Testing boundary
 
-You own verification for implementation revision. Experiment phases use the experiment gate
-(run record). Otherwise follow `VERIFICATION-COMMITS-DEPLOY.md` §1:
-
-- run named tests covering touched behavior/regressions plus cheap lint/format/diff checks;
-- run the integration database, the live source gate, frontend, full-data, runtime acceptance,
-  or full suite only
-  when changed seam or explicit milestone requires it;
-- treat commands expected over two minutes as slow gates: phase must justify each and name
-  one execution owner; run each once;
-- do not broaden verification merely to duplicate confidence;
-- commit as you go: make as many commits on the working branch as useful, with no squashing and no
-  per-phase commit limit; return the phase's base revision and final tested head SHA plus compact
-  command/results. Never rewrite pushed commits or commits you did not make. If commit authorization is unavailable, return `BLOCKED` because phase
-  cannot advance.
-
-Separate acceptance may be none beyond automated tests. Run required agent-owned acceptance
-through repository tools, CLI, services, or available browser tooling; do not hand it to user.
-
-User-specific test exists only when acceptance requires capability unavailable to agent,
-such as subjective visual/interaction judgment, physical device, private account, or
-inaccessible authenticated workflow. When required, do not claim pass. Return exact
-numbered steps and expected results for orchestrator to relay.
+Verification follows the injected `VERIFICATION-COMMITS-DEPLOY.md` §1; the phase names any slow gate
+and its owner. Separate acceptance may be none beyond automated tests. Run required agent-owned
+acceptance through repository tools, CLI, services, or available browser tooling; do not hand it to
+user. User-specific test exists only when acceptance requires capability unavailable to agent, such
+as subjective visual/interaction judgment, physical device, private account, or inaccessible
+authenticated workflow. When required, do not claim pass. Return exact numbered steps and expected
+results for orchestrator to relay.
 
 ## Return to orchestrator
 
@@ -172,7 +154,7 @@ Use repository completion-summary format, then end with exactly these sections:
 ```text
 VERIFICATION RECEIPT
 REVISION: <base SHA>..<tested head SHA>
-TEST BUDGET: <functions added>/<functions deleted>/<optional net lines, observation only>
+TEST BUDGET: <functions added>/<functions deleted>
 PASS: <command> - <compact result>
 NOT RUN: <conditional gate> - <why not required>
 REVIEW: <pass number> - <reviewed head SHA> - <real findings fixed, or "no real finding">

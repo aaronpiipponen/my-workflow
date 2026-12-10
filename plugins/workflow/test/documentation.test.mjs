@@ -70,13 +70,21 @@ const humanizedTool = path.resolve(
 }
 
 // The documentation hold requires the style skill and one humanized-tool run, except for the
-// humanizer and an agent whose injected rules already carry the style guide.
+// humanizer and an agent whose injected rules already carry the guide's page-writing section.
 {
   const root = workspace()
   mkdirSync(path.join(root, "docs"), { recursive: true })
   writeFileSync(path.join(root, "docs", "guide.md"), "# Guide\n\nText.\n")
   const held = harness(root, {
-    agents: { "doc-writer": [{ file: "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md" }] },
+    agents: {
+      "doc-writer": [{ file: "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md" }],
+      "code-writer": [
+        {
+          file: "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md",
+          sections: ["Content rules", "Code documentation"],
+        },
+      ],
+    },
   })
   await plugin.setup(held.ctx)
   held.captured.directories.set("d1", root)
@@ -94,6 +102,18 @@ const humanizedTool = path.resolve(
   check(
     "holds a documentation edit and a write until the style skill and the humanized tool run",
     (await edit("d1", "build")) === "deny" && (await touch("d1", "build", "write")) === "deny",
+  )
+  const d11 = {
+    sessionID: "d11",
+    agent: "code-writer",
+    action: "edit",
+    resources: [path.join(root, "docs", "guide.md")],
+    effect: "allow",
+  }
+  await held.captured.evaluate(d11)
+  check(
+    "requires the documentation-style skill for a style-guide carry without the page-writing section",
+    d11.effect === "deny" && d11.message.includes("documentation-style"),
   )
   held.captured.messages.push({ type: "skill", skill: "documentation-style" })
   check("still holds the edit until the humanized tool runs", (await edit("d1", "build")) === "deny")

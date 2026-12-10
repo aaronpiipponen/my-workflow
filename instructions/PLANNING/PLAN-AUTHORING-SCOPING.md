@@ -47,6 +47,8 @@ over a build script. Phases should be small enough to implement safely, but not
 artificially tiny: a cohesive vertical slice may span multiple files when it has one
 clear outcome and one verification story.
 
+Do not write `full-plan.md` before the user approves the suggested shape, and do not detail a phase before the user asks for it.
+
 ### 1a. Research pass for fuzzy ideas
 
 Use a research pass before writing `full-plan.md` when the user gives an idea rather
@@ -69,38 +71,14 @@ Skip research and write the scoped plan directly when:
 Research protocol:
 
 1. Ask short questions until purpose, actors, context, boundaries, needs, risks, and non-goals are clear.
-2. Read the workspace's product and architecture documentation, its repository map (named in `AGENT-INSTRUCTIONS/LOCAL/project.md`) and the actual tree first.
+2. read the sources §2 names first.
 3. Record decisions, open questions, constraints, and obvious non-goals.
 4. Stop before exact implementation detail. Do not name signatures, migrations, or caller lists unless already central and verified.
-5. Convert research note into `full-plan.md` once user-owned decisions are answered or
-   explicitly deferred; do not require confirmation for agent-owned detailing choices.
+5. Convert the research note into `full-plan.md` once user-owned decisions are answered or explicitly deferred and the user approves the suggested shape. Do not require confirmation for agent-owned detailing choices.
 
 Suggested research note shape:
 
-```markdown
-# <Feature / Problem> Research
-
-## Goal
-- <user-visible outcome>
-
-## Actors / workflows
-- <who does what>
-
-## Boundaries / non-goals
-- <what is intentionally excluded>
-
-## Current system anchors
-- `<doc or source path>` - <verified existing seam or constraint>
-
-## Decisions
-- <settled decision>
-
-## Open questions before planning
-- <question that affects scope or safety>
-
-## Plan recommendation
-- <recommended phase shape at a high level>
-```
+Copy the research note shape from `plan-templates/shapes.md`.
 
 ---
 
@@ -108,7 +86,7 @@ Suggested research note shape:
 
 Read before writing, but calibrate depth to this document's purpose:
 
-- Read the workspace's product and architecture documentation, its repository map (named in `AGENT-INSTRUCTIONS/LOCAL/project.md`) and the actual tree first.
+- read the sources §2 names first.
 - Read the architecture docs for touched subsystems.
 - Open enough current files to know where the work belongs and whether named seams exist.
 - Do not fabricate APIs, routes, tables, or config keys.
@@ -145,24 +123,7 @@ enough for a weak model to implement without expansion.
 Every scoped plan starts with a clear status block and use instructions. Copy this
 shape and fill it with the current work:
 
-```markdown
-# <Project / Feature Area> Plan
-
-> **Status:** scoped forward plan - revised <date> on branch <branch if relevant>.
-> **Scope:** <what systems/features this plan covers>.
-> **Out of scope:** <nearby systems/features intentionally excluded>.
-> **Target:** <production-grade / prototype / internal-only / migration-only>.
->
-> **Parts:**
-> - **Part 0 - Groundwork.** Behavior-neutral setup, migrations, seams, or cleanup the rest depends on.
-> - **Part A - Core behavior.** Backend/domain/runtime changes that create the capability.
-> - **Part B - Product/UI.** User-facing screens, interactions, or browser-verifiable behavior.
-> - **Part C - Hardening/deferred.** Follow-up reliability, observability, cleanup, or operator surfaces.
->
-> **How to use this plan:** discuss and edit phase boundaries first. When implementing,
-> first shape the selected vague phase (outcome, boundaries, tradeoffs, open questions),
-> then expand exactly one settled phase into an implementation-grade phase from current code before coding.
-```
+Copy the top matter shape from `plan-templates/shapes.md`.
 
 Rules for top matter:
 
@@ -179,21 +140,13 @@ phase, its status and the gate that lets work move on. This is the first thing a
 implementer reads to learn what is done and what is next. Keep it current — it, not
 prose scattered through the file, is authoritative.
 
-```markdown
-## Phase status
+The table shape is in `plan-templates/shapes.md`.
 
-| Phase | Title | Status | Gate level | Depends on | Phase file | Exit state | Move-on gate |
-|---|---|---|---|---|---|---|---|
-| P0 | Groundwork | done | standard | - | `phases/done/P0-groundwork.md` | seams/migrations in place | tests green, committed |
-| P1 | Read service | active | full | P0 | `phases/P1-read-service.md` | store reads/writes via existing seam | tests + acceptance pass |
-| P2 | Read views | next | security | P1 | - (detail when selected) | - | - |
-| P3 | UI surface | planned | full | P2 | - | - | - |
-```
-
-Statuses: `done`, `active`, `next`, `planned`, `blocked`, `deferred`, `not applicable`; user
-milestone (`ready`) denotes an operator-owned milestone, not permission for another active
-implementation phase. One active phase at a time while work is selected; zero active phases is
-valid when waiting on a user milestone/decision or after completion.
+Statuses: `done`, `active`, `next`, `planned`, `blocked`, `deferred`, `not applicable`. The user
+milestone `ready` marks a phase the user runs, such as a plan's user-test phase. It is an
+operator-owned milestone, not permission for another active implementation phase. One active phase
+at a time while work is selected; zero active phases is valid when waiting on a user
+milestone/decision or after completion.
 
 Rules:
 
@@ -220,6 +173,17 @@ Rules:
 - Every product phase identifies the public behaviors/data integrity its tests protect
   (REPO-RULES §3a). A plan sets no numeric code/test/document line limits or suite/package
   test-count gates.
+A plan's status table ends with two cleanup rows after its last implementation phase, and a third when it includes user tests:
+
+| SV | Closing survey | planned | - | - | - | the survey note is accepted, or its remediation is done | the user accepts the survey results and its remediation is done |
+| UT | User test | ready | - | - | - | the user ran `/user-test` and the report is approved, or its remediation is done | the user approves the report and its remediation is done |
+| REL | Release | ready | - | - | - | the release is complete and the plan is archived | the user runs `/release` and it completes |
+
+The `UT` row is omitted when the plan has no user tests. The rows run in table order: `SV`, then its remediation when needed, then `UT` when present, then its remediation when needed, then `REL`. A remediation row takes the next free normal phase id (`P<n>`), sits directly after its gate, and is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions. `SV` returns to `planned` while a survey remediation phase runs, so the remediation phase is the sole `active` row.
+
+The user milestone `ready` marks a cleanup stop point: the user test and the release. `SV` is
+planned orchestrator work the plan orchestrator runs. `ready` is a trigger for that stage, not
+permission for another active implementation phase.
 
 ### 3b. Phase boundaries
 
@@ -240,41 +204,7 @@ Boundary rules:
 - Do not create child phases reflexively. Split when boundaries are genuinely separate;
   keep moderate multi-file slices together when they share one outcome and gate. Never split to
   evade the test cap (`REPO-RULES.md` §3a).
-- **Closing survey phase (binding).** Every plan's last phase includes a full read-only survey of all
-  areas the plan added or changed, using the previous plan surveys as the base for method and finding
-  classes and following the survey method below. The result is a dated note in the plan's `findings/`. It looks for unnecessary complexity,
-  duplication, dead code, redundant checks/records, test bloat, stale docs and drift from the user's
-  decisions. Findings go to the user and are not fixed inside that phase. The plan is not closed or
-  archived until the user accepts the survey results. A shadow plan, created with `/shadow-plan`, is
-  the one exception: its single cleanup phase S1 is reviewed after every accepted item, those review
-  rounds stand in for the survey, and the user's acceptance of S1 takes the place of the survey
-  acceptance.
-- **Survey method (binding).** This method covers every survey: full, closing
-  and delta. Follow it exactly; do not add steps.
-  1. The orchestrator dispatches one independent read-only `ops-scout` per area, and the areas run
-     in parallel.
-  2. Then it dispatches ONE independent read-only `ops-scout` that cross-checks ALL findings
-     together, claim by claim with evidence. Areas get no per-area checker.
-  3. Then the orchestrator itself writes the dated survey note from the saved returns. No
-     implementer or other child writes it.
-
-  Scout scope:
-  - A scout's scope is its assigned area or diff, and it reads whatever context outside that
-    scope it needs to judge it.
-  - If it notices a problem, or a possible problem, outside its scope, it does not investigate
-    further. It must still report it, as an out-of-scope observation with the evidence it already
-    has.
-  - Dispatch prompts must not tell scouts to report only on the diff.
-- **Survey rounds.** The second round is a full survey from the branch start; later rounds survey
-  the previous round's diff. Fix clear defects and drift from the user's decisions in remediation
-  rounds. A change is "big" only when that single change would need a whole phase of its own,
-  judged against completed phases; ten medium changes that together fill a phase are not big. A big
-  change that fixes broken behavior toward the intended state is made; a big change of correct
-  behavior only to be cleaner, a fix that drifts from a requirement, and every user-owned decision
-  go to the survey note's user-review list instead.
-- **Survey loop stop.** A remediation made only of small, checked one-line
-  fixes needs no further delta survey. When a round leaves only a couple of small documentation
-  changes, make them and end the loop.
+- **Cleanup stage (binding).** The plan status table ends with the cleanup stage rows: a survey row, then the `UT` row when the plan includes user tests, then a release row. The survey and the user test, when their findings need work, are followed by a remediation row. The orchestrator adds that row, the advancer details it, and it is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions and the stopping point; the first full-plan is authored from this rule without loading it. A shadow plan has no survey row; a shadow-built S1's review rounds stand in for the closing survey.
 - **No artificial run caps.** Phases and prompts set no browser-launch or
   rerun limits.
   - Implementers fix their own test or harness mistakes and rerun until the check is valid,
@@ -291,20 +221,7 @@ Boundary rules:
 Scoped plans still need implementation rules, but they should be general and repeated
 inside the plan so implementers do not chase separate guidance. Include a section like:
 
-```markdown
-## How to implement this plan
-
-1. Read the workspace's product and architecture documentation, its repository map (named in `AGENT-INSTRUCTIONS/LOCAL/project.md`) and the actual tree, then every file
-   named by the selected phase.
-2. Never invent a signature, column, table, route, config key, or import. If it does not exist, stop and report drift.
-3. One phase at a time; implementers commit whenever useful, with no squashing and no per-phase commit limit. Only one phase is `active` in the status table.
-4. Before coding, discuss/scope the selected vague phase, then expand it into its own `phases/<id>-<title>.md` file from current code: paths, signatures, callers, migrations, tests, acceptance test steps, docs. Load only `full-plan.md` (top matter + design rules + status table) and that one phase file while implementing.
-5. Do exactly the phase scope. Do not pull later TODOs forward.
-6. Product code: config, not code: model names, provider names, prices, thresholds, budgets, prompt pack ids, and policy knobs belong in config. Experiment phases (gate `experiment`) may hardcode them (REPO-RULES §0a).
-7. Run targeted/fast checks and only conditional gates affected by phase. Full suite belongs at
-   plan milestones or before merge, not every phase; each slow gate has one execution owner.
-8. Fail loudly. No swallowed errors, fabricated fallback data, or fake provider answers.
-```
+The how-to-implement shape is in `plan-templates/shapes.md`.
 
 This section is not a substitute for the detailed-phase document. It is a guardrail
 that keeps scoped phases from being misread as permission to guess.
@@ -318,17 +235,7 @@ unchanged while phases complete: the starting point of the plan is a durable fac
 
 Use this shape:
 
-```markdown
-## Starting state (before implementation starts)
-
-- `<stable doc or source path>` - <responsibility / behavior at the start>.
-- `<source path>` - <known seam likely to be extended>.
-- `<source path>` - <limitation, bug, or missing capability that motivates work>.
-
-What later phases inherit:
-- <API/schema/config/seam that should be reused>.
-- <known constraint or limitation to preserve>.
-```
+The starting-state shape is in `plan-templates/shapes.md`.
 
 Rules:
 
@@ -345,17 +252,7 @@ implementations later.
 
 Example shape:
 
-```markdown
-## Design rules (binding)
-
-1. Existing permission/session boundaries stay authoritative.
-2. Extend existing service/store/tool seams before creating new ones.
-3. User-visible state comes from backend-owned durable state, not frontend-only inference.
-4. Config owns policy knobs; code owns mechanics.
-5. Fail closed on ambiguous identity, ownership, or visibility.
-6. UI phases require objective browser verification; stop for user only when acceptance
-   needs unavailable access or subjective visual/interaction judgment.
-```
+The design-rules shape is in `plan-templates/shapes.md`.
 
 Add subsystem-specific rules from stable architecture docs and current code.
 
@@ -370,16 +267,7 @@ decisions and standing rules, and remove only finished execution detail.
 
 Use this shape for `phases/done/<id>-<title>.md`:
 
-```markdown
-## Phase <id> - <area> [DONE]
-
-Implemented and verified. Build instructions retired. Later phases consume these
-frozen contracts:
-
-- `<path>` now owns <capability>; callers use <real method/route/config key>.
-- `<schema/config>` now contains <real field/key>; downstream phases must not invent a replacement.
-- Known carry-over: <gap intentionally folded into later phase>.
-```
+The done-stub shape is in `plan-templates/shapes.md`.
 
 Keep only the frozen contract. Do not keep obsolete build steps.
 
@@ -389,42 +277,12 @@ Keep only the frozen contract. Do not keep obsolete build steps.
 
 Use this lighter template for each phase:
 
-```markdown
-## Phase <id> - <short title>
-
-**Status:** planned.
-**Depends on:** <real prerequisite phase(s) whose contracts this phase consumes, or none>.
-**Scope:** <one paragraph: what this phase makes possible>.
-**Expected gate level:** <experiment | minimal | standard | full | security>.
-
-**Starting state / reason:**
-- <verified fact or user problem>
-- <known limitation or risk>
-
-**Likely areas to touch:**
-- `<path or subsystem>` - <why it is likely involved>
-- `<path or subsystem>` - <why it is likely involved>
-
-**TODOs:**
-1. <small outcome-level task, not exact code instructions>
-2. <small outcome-level task>
-3. <small outcome-level task>
-
-**Must not:**
-- <invariant or shortcut to avoid>
-- <out-of-scope feature>
-
-**Verification shape:**
-- <targeted/fast checks plus affected conditional gates; flag likely slow gates and milestone owner>
-- <separate acceptance category, or `none beyond automated tests`>
-
-**Exit:** <observable state at phase boundary>.
-**Move-on gate:** <what must pass - automated tests + acceptance test, and user-only test when required - before next phase starts>.
-```
+Use the scoped-phase shape in `plan-templates/shapes.md`.
 
 When this phase is selected for build, it is expanded into its own
 `phases/<id>-<title>.md` per `PLAN-PHASE-DETAILING.md`. The scoped entry here stays as
-the map; exact steps live in the phase file.
+the map; exact steps live in the phase file. The user-test phase is the one row written without this
+shape, as the table rules state.
 
 Good scoped TODO:
 
@@ -513,9 +371,11 @@ Before handing over a scoped plan, check:
 - [ ] Phase TODOs are specific enough to discuss but not enough to implement blindly.
 - [ ] Non-phase sections carry enough operational discipline for a weaker implementer.
 - [ ] Slow/full/live/manual gates are milestone-scoped with one owner, not duplicated per phase.
-- [ ] Closure belongs to the release (`../BUILDING/RELEASE-WORKFLOW.md`) after the closing survey; the
-      release's input includes the plan's `docs-pass.md` list.
-- [ ] The last phase includes the closing survey of all new/changed areas; closure waits for the user's
-      acceptance of its results. A shadow plan has no survey (§3b).
+- [ ] Closure belongs to the release (`../BUILDING/RELEASE-WORKFLOW.md`) after the closing survey
+      and, for a plan with user tests, the user test and its remediation. The release's input
+      includes the plan's `docs-pass.md` list.
+- [ ] The plan status table ends with the cleanup rows: `SV` always, `UT` when the plan includes user tests, and `REL` always, with a remediation row after the survey or the user test when needed; the `cleanup` skill holds the survey and user-test instructions.
+- [ ] A plan that includes user tests carries the `UT` row after the closing survey, and closure waits
+      for its report approval and remediation too.
 - [ ] Open questions are explicit.
 - [ ] Later detailed expansion is delegated to `PLAN-PHASE-DETAILING.md`.

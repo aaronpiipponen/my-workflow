@@ -57,8 +57,9 @@ The reports are public pages. A reader has none of the sources you read.
 
 ## Style
 
-The injected style guide's "Content rules", "Writing rules" and "Terminology and values" bind. The
-report rules, the chart rules and the screenshot rules are injected from
+Load the `documentation-style` skill before writing a page. The injected style guide's "Content
+rules", "Writing rules" and "Terminology and values" bind. The report rules, the chart rules and
+the screenshot rules are injected from
 `AGENT-INSTRUCTIONS/LOCAL/documentation-pages.md`. Read the glossary too. Those rules bind, with the exceptions "Experiment reports" states.
 A product concept uses its glossary term. An experiment concept the glossary lacks is defined in
 the report that uses it.

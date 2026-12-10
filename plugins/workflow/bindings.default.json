@@ -81,7 +81,6 @@
           "Writing rules",
           "Terminology and values",
           "Humanized paragraphs",
-          "Markdown documents",
           "Code documentation"
         ]
       },
@@ -129,12 +128,6 @@
           "3",
           "3b"
         ]
-      },
-      {
-        "file": "AGENT-INSTRUCTIONS/PLANS/README.md",
-        "sections": [
-          "Archive"
-        ]
       }
     ],
     "invariant-reviewer": [
@@ -167,11 +160,7 @@
         "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md",
         "sections": [
           "Content rules",
-          "Writing rules",
-          "Terminology and values",
-          "Humanized paragraphs",
-          "Markdown documents",
-          "Code documentation"
+          "Writing rules"
         ]
       },
       {
@@ -209,11 +198,7 @@
         "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md",
         "sections": [
           "Content rules",
-          "Writing rules",
-          "Terminology and values",
-          "Humanized paragraphs",
-          "Markdown documents",
-          "Code documentation"
+          "Writing rules"
         ]
       },
       {
@@ -250,12 +235,10 @@
       {
         "file": "AGENT-INSTRUCTIONS/PLANNING/PLAN-PHASE-DETAILING.md",
         "sections": [
+          "3",
           "4",
           "6"
         ]
-      },
-      {
-        "file": "AGENT-INSTRUCTIONS/PLANNING/phase-template.md"
       }
     ],
     "document-writer": [
@@ -267,14 +250,15 @@
           "Terminology and values",
           "Humanized paragraphs",
           "Interface wording and translations",
-          "Markdown documents",
-          "Process",
-          "Self-check",
-          "Closing report"
+          "Markdown documents"
         ]
       },
       {
-        "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md"
+        "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md",
+        "sections": [
+          "Where documentation lives",
+          "Rule 1 - docs change in the change that changes behavior"
+        ]
       },
       {
         "file": "AGENT-INSTRUCTIONS/LOCAL/docs-tools.md",
@@ -337,7 +321,12 @@
         ]
       },
       {
-        "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md"
+        "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md",
+        "sections": [
+          "Where documentation lives",
+          "Rule 3 - writing experiment reports",
+          "Tools"
+        ]
       },
       {
         "file": "AGENT-INSTRUCTIONS/LOCAL/docs-tools.md",
@@ -354,7 +343,11 @@
     ],
     "user-story-writer": [
       {
-        "file": "AGENT-INSTRUCTIONS/PLANNING/USER-STORIES.md"
+        "file": "AGENT-INSTRUCTIONS/PLANNING/USER-STORIES.md",
+        "sections": [
+          "The suite",
+          "Writing the suite"
+        ]
       },
       {
         "file": "AGENT-INSTRUCTIONS/PLANS/{plan}/scope.md",
@@ -373,9 +366,7 @@
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md",
         "sections": [
-          "0",
-          "0a",
-          "0b"
+          "0"
         ]
       },
       {
@@ -395,10 +386,14 @@
         ],
         "optional": true
       }
-    ]
+    ],
+    "product-judge": []
   },
   "roles": {
     "plan": [
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/PLAN-ORCHESTRATOR.md"
+      },
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md",
         "sections": [
@@ -434,15 +429,22 @@
         "optional": true
       }
     ],
+    "shadow-orchestrator": [
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/SHADOW.md"
+      }
+    ],
     "release": [
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/RELEASE-WORKFLOW.md"
       },
       {
-        "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md"
-      },
-      {
-        "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md"
+        "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md",
+        "sections": [
+          "Where documentation lives",
+          "Rule 2 - the release",
+          "Tools"
+        ]
       },
       {
         "file": "AGENT-INSTRUCTIONS/LOCAL/style-guide-examples.md",
@@ -459,15 +461,6 @@
       {
         "file": "AGENT-INSTRUCTIONS/LOCAL/docs-tools.md",
         "optional": true
-      },
-      {
-        "file": "AGENT-INSTRUCTIONS/SUBAGENTS/document-writer.md"
-      },
-      {
-        "file": "AGENT-INSTRUCTIONS/SUBAGENTS/comment-writer.md"
-      },
-      {
-        "file": "AGENT-INSTRUCTIONS/SUBAGENTS/document-humanizer.md"
       }
     ],
     "shadow-implementer": [

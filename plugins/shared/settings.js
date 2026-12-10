@@ -2,8 +2,8 @@
 //
 // `LOCAL/workspace.json` supplies the integration branch, the lockable resources and the approval
 // gate. The coordinator's global config supplies the machine-wide locks. `LOCAL/models.json`
-// supplies the model of each session a plugin opens. `LOCAL/user-test.json` supplies the address,
-// pair limit, memory floor and locks of a user test.
+// supplies the model of each session a plugin opens. `LOCAL/user-test.json` supplies the browser
+// address, the pair limit, the memory floor, the locks and the CLI command list of a user test.
 
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
@@ -66,6 +66,9 @@ export function readSettings(root) {
     settings = JSON.parse(readFileSync(file, "utf8"))
   } catch (error) {
     throw new Error(`${file}: ${error.message}`)
+  }
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new Error(`${file}: must hold one JSON object`)
   }
   if (typeof settings.integration !== "string" || !settings.integration.trim()) {
     throw new Error(`${file}: "integration" must name the integration branch`)
@@ -135,11 +138,16 @@ export function readLockConfig(file) {
 function readModels(root) {
   const file = path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "models.json")
   if (!existsSync(file)) throw new Error(`${file} is missing; copy it from setup/local.example/models.json`)
+  let models
   try {
-    return { file, models: JSON.parse(readFileSync(file, "utf8")) }
+    models = JSON.parse(readFileSync(file, "utf8"))
   } catch (error) {
     throw new Error(`${file}: ${error.message}`)
   }
+  if (!models || typeof models !== "object" || Array.isArray(models)) {
+    throw new Error(`${file}: must hold one JSON object`)
+  }
+  return { file, models }
 }
 
 /** Turn one `{ model, variant }` assignment into the service's model reference. */
@@ -160,12 +168,13 @@ function modelRef(file, table, name, entry) {
 
 /**
  * The model of a session the workflow opens for `role` (`plan`, `release` or `shadow-implementer`), from the
- * `sessions` table of the workspace's `LOCAL/models.json`, as the service's model reference. These
- * roles have no stamped agent persona; their procedure is the command text.
+ * `sessions` table of the workspace's `LOCAL/models.json`, as the service's model reference. A role
+ * with no named entry uses the table's `default` entry. These roles carry no stamped agent persona
+ * and their procedure arrives through the bindings map's role delivery.
  */
 export function sessionModel(root, role) {
   const { file, models } = readModels(root)
-  return modelRef(file, "sessions", role, models.sessions?.[role])
+  return modelRef(file, "sessions", role, models.sessions?.[role] ?? models.sessions?.default)
 }
 
 /** The model of a session the coordinator plugin starts: one `sessions` entry, like the orchestrators'. */
@@ -185,8 +194,12 @@ export function readUserTestConfig(root) {
   } catch (error) {
     throw new Error(`${file}: ${error.message}`)
   }
-  if (typeof settings.base_url !== "string" || !settings.base_url.trim()) {
-    throw new Error(`${file}: "base_url" must name the address under test`)
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    throw new Error(`${file}: must hold one JSON object`)
+  }
+  // The browser address is optional: a CLI-only suite leaves it out and its browser tools refuse.
+  if (settings.base_url !== undefined && (typeof settings.base_url !== "string" || !settings.base_url.trim())) {
+    throw new Error(`${file}: "base_url" must name the address under test when it is present`)
   }
   if (!Number.isInteger(settings.max_pairs) || settings.max_pairs < 1) {
     throw new Error(`${file}: "max_pairs" must be a whole number of story pairs, one or more`)
@@ -197,9 +210,20 @@ export function readUserTestConfig(root) {
   if (!Array.isArray(settings.locks) || settings.locks.some((name) => typeof name !== "string" || !name.trim())) {
     throw new Error(`${file}: "locks" must be a list of resource names`)
   }
+  if (settings.cli === undefined) settings.cli = []
+  if (!Array.isArray(settings.cli) || settings.cli.some((command) => typeof command !== "string" || !command.trim())) {
+    throw new Error(`${file}: "cli" must be a list of exact command strings`)
+  }
+  if (settings.cli_timeout_ms === undefined) settings.cli_timeout_ms = 120000
+  if (!Number.isInteger(settings.cli_timeout_ms) || settings.cli_timeout_ms <= 0) {
+    throw new Error(`${file}: "cli_timeout_ms" must be a whole number of milliseconds above 0`)
+  }
   if (settings.settle_ms === undefined) settings.settle_ms = 1000
   if (!Number.isInteger(settings.settle_ms) || settings.settle_ms < 0 || settings.settle_ms > 10_000) {
     throw new Error(`${file}: "settle_ms" must be a whole number of milliseconds from 0 to 10000`)
+  }
+  if (!settings.base_url && !settings.cli.length) {
+    throw new Error(`${file}: a user test needs "base_url" or a non-empty "cli" list`)
   }
   return settings
 }

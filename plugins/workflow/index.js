@@ -24,6 +24,7 @@ import { readBindings } from "../shared/bindings.js"
 import { branchOf, planOf, rootOf } from "../shared/location.js"
 import { setWorkflowNotice } from "../shared/notify.js"
 import { readSettings, sessionModel } from "../shared/settings.js"
+import { stripComments } from "../shared/strip-comments.js"
 import { insideDocs, paragraphHash, paragraphs, readRecord, recordMarkdown, unionHashes, writeRecord } from "./humanized.js"
 import { Workflow } from "./rpc.js"
 import { HUMANIZER_TOOL, runsHumanized, writesPath } from "./shell-writes.js"
@@ -53,11 +54,17 @@ const EDIT_ACTIONS = new Set(["edit", "write"])
 const HOLD_TOOLS = TOOL_GROUPS.hold
 const CHANNEL_TOOLS = TOOL_GROUPS.channel
 const PHASE_TOOLS = TOOL_GROUPS.phase
+// The tester tools every session except a user tester loses.
+const TESTER_TOOL_LIST = TOOL_GROUPS["tester_browser_*"]
+if (!Array.isArray(TESTER_TOOL_LIST) || !TESTER_TOOL_LIST.length) {
+  throw new Error(`tool-groups.json: "tester_browser_*" must list the tester tools`)
+}
+const TESTER_TOOLS = new Set(TESTER_TOOL_LIST)
 // The workflow tools a build session does not see, by the role it runs.
 const HIDDEN_BUILD_TOOLS = {
   root: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
   plan: new Set([...HOLD_TOOLS, "execute"]),
-  release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, ...PHASE_TOOLS, "execute"]),
+  release: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, "execute"]),
   // A shadow orchestrator details its S1 phase with phase_new but starts no implementer and
   // holds no pair.
   [SHADOW_ORCHESTRATOR]: new Set([...HOLD_TOOLS, ...CHANNEL_TOOLS, "phase_subagent", "execute"]),
@@ -229,10 +236,11 @@ function approves(text, words) {
 }
 
 /** Place a command's arguments at `$ARGUMENTS`, or append them when it names no place. */
-export function renderCommand(body, args) {
+export function renderCommand(body, args, file = "command") {
+  const stripped = stripComments(body, file)
   const text = (args ?? "").trim()
-  if (body.includes("$ARGUMENTS")) return body.replaceAll("$ARGUMENTS", text)
-  return text ? `${body}\n\n${text}` : body
+  if (stripped.includes("$ARGUMENTS")) return stripped.replaceAll("$ARGUMENTS", text)
+  return text ? `${stripped}\n\n${text}` : stripped
 }
 
 /** Resolve a path to its real path, joining the segments of a path that does not exist yet. */
@@ -331,9 +339,11 @@ function loadsSkill(message, id) {
 
 /** Return a skill's guidance followed by its source file's text. */
 function skillContent(skill) {
-  const source = readFileSync(skill.sourceFile, "utf8").trim()
-  return `${skill.body}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
+  const source = stripComments(readFileSync(skill.sourceFile, "utf8"), skill.sourceFile).trim()
+  return `${stripComments(skill.body, skill.file)}\n\n<!-- skill-source: ${skill.source} -->\n${source}`
 }
+
+export { stripComments }
 
 /**
  * Resolve one binding entry to its injected text, relative to the workspace.
@@ -347,7 +357,7 @@ function loadEntry(workspace, entry, plan = null) {
     if (entry.optional) return null
     throw new Error(`bindings: ${entry.file} is missing in ${workspace}`)
   }
-  const text = readFileSync(file, "utf8")
+  const text = stripComments(readFileSync(file, "utf8"), file)
   // An emptied slot is one the workspace does not use; it has no sections to select.
   if (!text.trim()) return null
   if (!entry.sections) return text.trim()
@@ -633,7 +643,7 @@ export default {
         const root = rootOf(directory)
         const hidden = event.agent === "build" ? hiddenBuildTools(role) : root ? hiddenToolsForAgent(root, event.agent) : new Set()
         for (const name of Object.keys(event.tools)) {
-          if (name.startsWith("tester_browser_") && event.agent !== "user-tester") delete event.tools[name]
+          if (TESTER_TOOLS.has(name) && event.agent !== "user-tester") delete event.tools[name]
           else if (hidden.has(name)) delete event.tools[name]
         }
       }
@@ -681,9 +691,14 @@ export default {
       if (found) humanizedRuns.add(sessionID)
       return found
     }
-    // A role whose injected rules already carry the documentation style guide reads it every turn.
+    // A role whose injected rules already carry the guide's page-writing section reads the guide every turn.
     const hasStyleGuide = (agent, role) =>
-      entriesFor(settings(), agent, role).some((entry) => entry.file === STYLE_GUIDE_FILE)
+      entriesFor(settings(), agent, role).some(
+        (entry) =>
+          entry.file === STYLE_GUIDE_FILE &&
+          (!entry.sections ||
+            entry.sections.some((section) => section.trim().toLowerCase() === "markdown documents")),
+      )
 
     // A humanizer starts only on a clean checkout, so every change during its run is its own.
     await ctx.tool.hook("execute.before", async (event) => {
@@ -951,7 +966,7 @@ export default {
     // A command typed in the root or the integration worktree starts its own session there, so the
     // chat it was typed in keeps its own role and directory. The new session runs on the model the
     // workspace names for the role.
-    const startSession = async (sourceID, role, target, body, delivery) => {
+    const startSession = async (sourceID, role, target, body, delivery, file) => {
       const source = await ctx.session.get({ sessionID: sourceID })
       const model = sessionModel(rootOf(target.directory), role)
       const title = target.hotfix ? "Release hotfix" : `${role === "plan" ? "Plan" : "Release"} ${path.basename(target.directory)}`
@@ -964,7 +979,7 @@ export default {
       const sessionID = created?.id
       if (!sessionID) throw new Error("the new session was not created")
       await setRole(sessionID, role)
-      await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args), delivery })
+      await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args, file), delivery })
       log(`started ${role} in ${target.directory} as ${sessionID}`)
       if (rpc?.events?.emit) await rpc.events.emit("started", { sessionID, from: sourceID })
       return sessionID
@@ -987,7 +1002,7 @@ export default {
               const existing = await roleOf(sessionID)
               if (existing) throw new Error(`this session already runs the ${existing} role; open a new chat for /${command}`)
               await setRole(sessionID, command)
-              await ctx.session.prompt({ ...prompt, sessionID, text: renderCommand(body, prompt.text), delivery })
+              await ctx.session.prompt({ ...prompt, sessionID, text: renderCommand(body, prompt.text, file), delivery })
               return
             }
             const target = await commandTarget(sessionID, prompt.text, command)
@@ -995,9 +1010,9 @@ export default {
             if (target.here) {
               await setRole(sessionID, command)
               log(`role ${command} for ${sessionID}`)
-              await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args), delivery })
+              await ctx.session.prompt({ sessionID, text: renderCommand(body, target.args, file), delivery })
             } else {
-              await startSession(sessionID, command, target, body, delivery)
+              await startSession(sessionID, command, target, body, delivery, file)
             }
           }),
         })

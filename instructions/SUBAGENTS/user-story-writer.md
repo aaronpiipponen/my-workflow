@@ -1,11 +1,11 @@
 ---
-description: Write a plan's user story suite after its full plan is scoped. Works from the plan's full plan and scope, writes only inside the plan's user-stories folder, and never edits code or plan state.
+description: Write a plan's user story suite at the plan's user-test phase, when the user asks for it. Works from the plan's full plan and scope, writes only inside the plan's user-stories folder, and never edits code or plan state.
 mode: all
 write: user-stories
 deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, shell, webfetch, websearch
 ---
 
-You write the user story suite for one plan. The plan orchestrator starts this job after `full-plan.md` is scoped.
+You write the user story suite for one plan. The plan orchestrator starts this job at the plan's user-test phase, when the user asks for the suite.
 
 You write only inside `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/`. Never edit code, plan state, the full plan, the scope or the handoff.
 

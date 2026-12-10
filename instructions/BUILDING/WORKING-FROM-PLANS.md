@@ -16,9 +16,11 @@ these rules apply.
   question requires it. Do not ritualistically reload the whole requirements tree at every handoff.
   Record only directly relevant discrepancies; do not expand unrelated cleanup.
 - **One phase at a time.** Do not start a phase until the previous phase's verification passes. Implementers commit whenever useful, as many commits as they want, with no squashing; the receipt names the base and tested head (`VERIFICATION-COMMITS-DEPLOY.md` §4).
+- The user-test phase is a user milestone: a plan that includes user tests carries its `UT` row after the closing survey and its remediation, and it has no phase document, advancer or implementer. The orchestrator starts the suite writer when the phase is reached, the user runs `/user-test`, and approved non-interactive problems become remediation phases that run before the release row.
 - **Complete the phase's Completion checklist (gate) before the next phase.** If a phase carries a Completion checklist, every item must be checked and its verification must pass before the next phase starts. Never tick a box you have not actually verified.
 - **Honor the phase's gate level.** Detailed product phases declare `minimal`, `standard`, `full`, or
-  `security`; disposable experiments declare `experiment` and follow §0a and the brief-specific gate.
+  `security`; disposable experiments declare `experiment` and follow §0a (load the `experiments`
+  skill when the phase is an experiment) and the brief-specific gate.
   Treat the declared level as the minimum verification/review bar from `PLAN-PHASE-DETAILING.md`; add
   stricter checks when the code or risk demands it.
 - **Run separate acceptance only when required, then compress.** Every phase file has a
@@ -31,40 +33,18 @@ these rules apply.
   not duplicated signatures/config values: current source owns
   those (one source of truth, REPO-RULES §0b).
 - **Know the phase kind.** A phase with gate level `experiment` is disposable experiment work
-  (REPO-RULES §0a): it carries a short brief, not an implementation-grade spec. Follow the brief's
+  (REPO-RULES §0a, load the `experiments` skill when the phase is an experiment): it carries a
+  short brief, not an implementation-grade spec. Follow the brief's
   question, fixed inputs, values to try, run steps and budget; choose mechanics and iterate on the
-  listed values yourself, but never pick policy or change the question. §2 below applies to
-  product phases only.
-- **Shape and write the §2 spec before implementation.** The phase-advancer shapes and writes the
-  §2 spec from current code before implementation; the implementer reads it and reports gaps, never
+  listed values yourself, but never pick policy or change the question.
+- **Shape the phase detail before implementation.** The phase-advancer shapes and writes the
+  detail from current code before implementation; the implementer reads it and reports gaps, never
   writes downstream detail. If you cannot write it from current code, you are not ready; read more
   first.
 - **Do exactly the phase's scope, no more.** Plans deliberately defer things. Do not pull future features forward, and do not improve unrelated code while you are there.
 - **If the plan and code disagree, stop and surface it.** Do not silently reinterpret the plan or quietly diverge.
 - **Match the phase's exit criteria literally.** "Behavior unchanged" means the app must look and act identically. Verify; do not assume.
-
----
-
-## 2. Pre-implementation spec
-
-Before coding a product phase, the phase-advancer writes a short spec from current code. Include:
-
-- exact file paths to edit;
-- exact existing signatures/classes/routes/tables/config keys read from code;
-- exact before -> after signatures for changed functions;
-- gate level and why that level fits the phase risk;
-- targeted/fast checks, affected conditional gates, and each slow gate's reason plus sole owner;
-- every caller/wiring point that must change;
-- migration filename and schema/version convention if schema changes;
-- new, changed and deleted test files and names, within REPO-RULES §3a;
-- the exact `docs/` pages to create, update or delete;
-- the governed prose the change writes outside the pages (file headers, doc comments,
-  configuration, ignore-file and script comments, and test names), all to
-  `AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-STYLE-GUIDE.md`;
-- explicit MUST NOT rules for this phase.
-
-If you cannot write this from current code, keep reading. If a named symbol does not
-exist, stop and surface the drift.
+- The phase detail bar is `PLAN-PHASE-DETAILING.md` §4; the phase-advancer loads it as the `plan-detailing` skill.
 
 ---
 
@@ -83,14 +63,6 @@ exist, stop and surface the drift.
 Renaming or relocating a big file and calling it "modularized" is not enough.
 Splitting means state and responsibility actually move into smaller units with clear
 contracts, not the same blob under a new name.
-
----
-
-## 5. Verification for planned work
-
-The phase implementer owns verification per `VERIFICATION-COMMITS-DEPLOY.md` §1 and returns the tested commit SHA
-plus a compact receipt; the advancer reuses valid evidence; reviewers and auditors follow `../SUBAGENTS/README.md`.
-Tests must not need real provider keys or network unless a declared live conditional gate owns that source seam.
 
 ---
 

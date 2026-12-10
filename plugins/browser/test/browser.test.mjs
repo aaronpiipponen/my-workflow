@@ -414,5 +414,58 @@ check("closes Chromium on plugin unload", launched.length === 2 && launched.ever
 check("closes every remaining context on plugin unload", launched.every((fake) => fake.browser.contexts.every((context) => context.closed)))
 check("logs no cleanup failure", errors.length === 0, errors.join("\n"))
 
+// This configuration omits the base URL and lists one CLI command. tester_cli runs the listed command
+// and refuses an unlisted one, and the browser tool refuses without a base URL.
+writeFileSync(
+  path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json"),
+  JSON.stringify({ max_pairs: 2, min_free_gib: 1, settle_ms: 700, locks: [], cli: ["printf cli-ok"], cli_timeout_ms: 5000 }),
+)
+const cliOk = await call(tools, "tester_cli", { command: "printf cli-ok" }, "ses_a")
+const cliRefused = await call(tools, "tester_cli", { command: "printf nope" }, "ses_a")
+const noBaseURL = await call(tools, "tester_browser_text", {}, "ses_a")
+check(
+  "runs a listed CLI command, refuses an unlisted one, and refuses the browser without a base URL",
+  String(cliOk).startsWith("Exit code: 0") &&
+    String(cliOk).includes("cli-ok") &&
+    /not one of the commands/.test(cliRefused.error?.message ?? "") &&
+    /has no base_url in AGENT-INSTRUCTIONS\/LOCAL\/user-test\.json/.test(noBaseURL.error?.message ?? ""),
+  JSON.stringify({ cliOk, refused: cliRefused.error?.message, browser: noBaseURL.error?.message }),
+)
+
+writeFileSync(
+  path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json"),
+  JSON.stringify({
+    max_pairs: 2,
+    min_free_gib: 1,
+    settle_ms: 700,
+    locks: [],
+    cli: ["printf to-stdout; printf to-stderr >&2; exit 3", "head -c 1048577 /dev/zero"],
+    cli_timeout_ms: 5000,
+  }),
+)
+const cliFailed = await call(tools, "tester_cli", { command: "printf to-stdout; printf to-stderr >&2; exit 3" }, "ses_a")
+check(
+  "returns a listed command that exits non-zero as its exit code and output",
+  String(cliFailed).startsWith("Exit code: 3") && String(cliFailed).includes("to-stdout") && String(cliFailed).includes("to-stderr") && !cliFailed.error,
+  JSON.stringify(cliFailed),
+)
+const cliOversized = await call(tools, "tester_cli", { command: "head -c 1048577 /dev/zero" }, "ses_a")
+check(
+  "reports output over the 1 MiB buffer as the oversized-output result",
+  String(cliOversized).startsWith("The command output exceeded the 1 MiB buffer:") && !cliOversized.error,
+  String(cliOversized).slice(0, 200),
+)
+
+writeFileSync(
+  path.join(root, "AGENT-INSTRUCTIONS", "LOCAL", "user-test.json"),
+  JSON.stringify({ max_pairs: 2, min_free_gib: 1, settle_ms: 700, locks: [], cli: ["sleep 2"], cli_timeout_ms: 100 }),
+)
+const cliTimedOut = await call(tools, "tester_cli", { command: "sleep 2" }, "ses_a")
+check(
+  "reports a command past the configured timeout as the timeout result",
+  String(cliTimedOut).startsWith("The command timed out after 100 milliseconds.") && !cliTimedOut.error,
+  String(cliTimedOut),
+)
+
 rmSync(root, { recursive: true, force: true })
 report()

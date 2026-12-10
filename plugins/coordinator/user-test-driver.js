@@ -110,9 +110,6 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
         }
         return { store: resolveStore(resource, storage), resource }
       })
-      if (entries.find((entry) => entry.resource === "fleet")?.store !== storage.workspace) {
-        throw new Error('"fleet" from LOCAL/user-test.json must be a resource of the workspace, not of the machine-wide config')
-      }
       return takeLocks(entries, { holder: run, plan, reason: `user test ${run}`, userTest: run }).map((entry) => entry.resource)
     }
     const testerPrompt = (story, suffix, reportPath, config, plan) => {
@@ -120,9 +117,11 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
         `Test the ${suffix} version of the user story ${story.story} for the ${plan} plan.`,
         "",
         suffix === "A" ? story.a : story.b,
-        "",
-        `Base URL: ${config.base_url}`,
-        ...(story.context.length
+        ...(config.base_url ? ["", `Base URL: ${config.base_url}`] : []),
+        ...(config.cli.length
+          ? ["", `You may run these CLI commands with tester_cli:\n${config.cli.map((command) => `- ${command}`).join("\n")}`]
+          : []),
+        ...(config.base_url && story.context.length
           ? [
               "",
               `Files you can upload with tester_browser_upload:\n${story.context.map((file) => `- ${path.basename(file)}`).join("\n")}`,
@@ -499,7 +498,7 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
       const tester = await resolveAgent(ctx, "user-tester")
       const merger = await resolveAgent(ctx, "user-report-merger")
       const run = `ut-${Date.now()}`
-      const names = [...new Set([...config.locks, "fleet"])]
+      const names = config.locks
       const locks = await takeRunLocks(root, { names, plan, run })
       const state = {
         run,

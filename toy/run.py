@@ -7,7 +7,7 @@ Usage:
     python toy/run.py discard <n>
     python toy/run.py discard baseline
 
-A run is a pair of workspaces, `run<n>/serial` and `run<n>/parallel`, laid out as
+A run is a pair of workspaces, `rt-<model>-<n>/serial` and `rt-<model>-<n>/parallel`, laid out as
 `setup/setup-workspace.py` describes. The seed repository named in `toy/toy.json` holds the
 starting state on `seed/` branches (`seed/main`, `seed/plan-a`, `seed/plan-b`, `seed/plan-c` and
 `seed/workflow`), a record of every finished run, and `main` as the published view of the latest
@@ -26,22 +26,24 @@ After both halves exist, the command disposes the service's cached locations of 
 for their `plan` and `release` commands before starting any session, so a run path reused after a
 discard boots with the workspace registered. It then drives both halves in the same minute, writes
 each half's `run-summary.md` and `run-data.json`, and records the run: the seed fetches each half's
-project branches and its root as `run<n>/<half>/<branch>` and `run<n>/<half>/workflow`, its runs
+project branches and its root as `rt-<model>-<n>/<half>/<branch>` and `rt-<model>-<n>/<half>/workflow`, its runs
 table gets one row linking both halves, and its `main` is rebuilt from the parallel half with
 `toy/public-readme.md` as `README.md`, the runs table, and the parallel half's README as
 `README-RUN.md`. The parent folder is deleted. Nothing is pushed. The driving lives in
-`toy/drive.py` and the recording in `toy/record.py`, internal helpers. A person runs this command.
+`toy/drive.py`, which also drives each plan's user-test phase, and the recording in
+`toy/record.py`, internal helpers. A person runs this command.
 
 `<n>` resumes a stopped pair, drives whatever remains, writes any missing summary, records both
 halves the same way, and deletes the folder.
 
 `baseline` creates or resumes the plain baseline checkout: a clone of `seed/main` with
 `toy/baseline/AGENTS.md` and `toy/baseline/plans.md` on top and a configuration that loads none of
-this repository's plugins. It drives the single session, writes its summary, records it as
-`baseline/main`, lists it first in the seed's runs table on `main`, and deletes the folder. The
-baseline never becomes the seed's `main` code. `main` keeps the code of the run the seed publishes.
-A baseline session that is already complete is finalized without a model turn. The seed keeps one
-baseline: recording a baseline replaces `baseline/main` and refreshes the seed's published README.
+this repository's plugins. It drives the single session, writes its summary, records it under the
+baseline run name's `main` branch, lists it first in the seed's runs table on `main`, and deletes
+the folder. The baseline never becomes the seed's `main` code. `main` keeps the code of the run the
+seed publishes. A baseline session that is already complete is finalized without a model turn. The
+seed keeps one baseline: recording a baseline replaces the baseline `main` branch and refreshes
+the seed's published README.
 The template in `toy/baseline/` is the rerunnable input.
 
 `discard <n>` deletes a test pair and `discard baseline` a test baseline checkout without recording
@@ -52,19 +54,24 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from drive import Run, drive_baseline, drive_pair, pair_complete, prepare_pair
 from record import (
-    RUN_NAME,
+    baseline_name,
     git,
+    pair_name,
+    parse_run_name,
     publish_main,
     record_baseline,
     record_half,
     recorded_runs,
+    run_directories,
     seed_refs,
     write_summary,
 )
+from service import active_sessions, api, interrupt, session_directory, sessions_in
 from settings import settings
 
 WORKFLOW = Path(__file__).resolve().parents[1]
@@ -73,9 +80,37 @@ BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.json"
 BASELINE = WORKFLOW / "toy" / "baseline"
 GLOBAL_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
 # The plugins a run needs from this repository.
-RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator")
+RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator", "browser")
 # The seed's start state sits on branches under this prefix, so no run writes it.
 SEED_PREFIX = "seed/"
+# Seconds a discard polls interrupted sessions before it refuses.
+DISCARD_WAIT_S = 120
+RAW = Path(__file__).resolve().parent / "raw"
+
+
+def repo_plugin_paths():
+    """Return the resolved paths of this repository's plugins the global configuration loads.
+
+    An entry for the workflow plugin must carry the bindings option naming this repository's
+    bindings file, because a run registers itself there.
+    """
+    if not GLOBAL_CONFIG.exists():
+        return []
+    root = (WORKFLOW / "plugins").resolve()
+    paths = []
+    for item in json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8")).get("plugins", []):
+        package = item.get("package") if isinstance(item, dict) else item
+        if not isinstance(package, str) or not package.startswith(("/", "~")):
+            continue
+        path = Path(package).expanduser().resolve()
+        if path.parent != root:
+            continue
+        if path.name == "workflow":
+            bindings = (item.get("options") or {}).get("bindings") if isinstance(item, dict) else None
+            if not bindings or Path(bindings).expanduser().resolve() != BINDINGS.resolve():
+                raise SystemExit(f"{GLOBAL_CONFIG} loads the workflow plugin without the bindings option {BINDINGS}")
+        paths.append(path)
+    return paths
 
 
 def globally_loaded():
@@ -84,22 +119,7 @@ def globally_loaded():
     Every entry must name this repository's own bindings file for the workflow plugin, because the
     run registers itself there.
     """
-    if not GLOBAL_CONFIG.exists():
-        return set()
-    loaded = set()
-    for item in json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8")).get("plugins", []):
-        package = item.get("package") if isinstance(item, dict) else item
-        if not isinstance(package, str) or not package.startswith(("/", "~")):
-            continue
-        path = Path(package).expanduser().resolve()
-        name = next((name for name in RUN_PLUGINS if path == (WORKFLOW / "plugins" / name).resolve()), None)
-        if not name:
-            continue
-        bindings = (item.get("options") or {}).get("bindings") if isinstance(item, dict) else None
-        if name == "workflow" and (not bindings or Path(bindings).expanduser().resolve() != BINDINGS.resolve()):
-            raise SystemExit(f"{GLOBAL_CONFIG} loads the workflow plugin without the bindings option {BINDINGS}")
-        loaded.add(name)
-    return loaded
+    return {path.name for path in repo_plugin_paths() if path.name in RUN_PLUGINS}
 
 
 def run_config(run, denied, scratch):
@@ -120,6 +140,7 @@ def run_config(run, denied, scratch):
             {"package": str(plugins / "workflow"), "options": {"bindings": str(BINDINGS)}},
             {"package": str(plugins / "subagent-foreground")},
             {"package": str(plugins / "coordinator")},
+            {"package": str(plugins / "browser")},
         ],
         "policies": [] if loaded else [{"action": "plugin.use", "resource": path, "effect": "deny"} for path in denied],
         # The last matching rule wins: deny everything outside the run, then allow the run itself,
@@ -145,13 +166,69 @@ def ensure_idle(ignore=None):
     active = [
         entry.name
         for entry in runs.iterdir()
-        if (RUN_NAME.match(entry.name) or entry.name == "baseline") and entry.name != ignore
+        if parse_run_name(entry.name) is not None and entry.name != ignore
     ]
     if active:
         raise SystemExit(
             f"{runs} still holds {', '.join(sorted(active))}; finish it with `run.py <n>` or "
             "`run.py baseline`, or delete it with `run.py discard <n>` or `run.py discard baseline`"
         )
+
+
+def pair_session_ids(root):
+    """Return the session ids the service lists in every directory of one run root."""
+    ids = set()
+    for directory in run_directories(root):
+        ids |= {session["id"] for session in sessions_in(directory)}
+    return ids
+
+
+def active_run_sessions():
+    """Return the active session ids whose directory sits inside the runs folder."""
+    runs = settings()["runs"]
+    found = set()
+    for session_id in active_sessions():
+        info = (api("get", f"/api/session/{session_id}") or {}).get("data") or {}
+        directory = session_directory(info)
+        if not directory:
+            continue
+        try:
+            Path(directory).resolve().relative_to(runs.resolve())
+        except ValueError:
+            continue
+        found.add(session_id)
+    return found
+
+
+def stop_run(roots):
+    """Write the discard marker in each root and interrupt the run's active sessions until they stop.
+
+    The wait interrupts only session ids of the roots and collects those ids again on every pass
+    of the poll loop. Past `DISCARD_WAIT_S` seconds the wait fails and names the active session ids.
+    """
+    roots = list(roots)
+    ids = set()
+    for root in roots:
+        marker = Path(root) / ".opencode" / "toy-discarded"
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("", encoding="utf-8")
+        ids |= pair_session_ids(root)
+    started_at = time.monotonic()
+    while True:
+        for root in roots:
+            ids |= pair_session_ids(root)
+        targets = ids & active_sessions()
+        if not targets:
+            return
+        for session_id in sorted(targets):
+            interrupt(session_id)
+            print(f"interrupted {session_id}")
+        if time.monotonic() - started_at >= DISCARD_WAIT_S:
+            raise SystemExit(
+                f"discard refused: sessions {', '.join(sorted(targets))} are active "
+                f"after {DISCARD_WAIT_S} seconds; the folder stays"
+            )
+        time.sleep(2)
 
 
 def create_half(root, config):
@@ -186,11 +263,11 @@ def create_half(root, config):
 
 
 def create_pair(number):
-    """Create `run<n>/serial` and `run<n>/parallel` and return the parent folder."""
+    """Create the pair run folder's `serial` and `parallel` halves and return the parent folder."""
     config = settings()
     runs = config["runs"]
     runs.mkdir(parents=True, exist_ok=True)
-    pair = runs / f"run{number:03d}"
+    pair = runs / pair_name(number)
     if pair.exists():
         raise SystemExit(f"{pair} already exists")
     for half in ("serial", "parallel"):
@@ -202,18 +279,7 @@ def create_pair(number):
 
 def workflow_plugin_paths():
     """The plugin packages under this repository's `plugins/` that the global configuration loads."""
-    if not GLOBAL_CONFIG.exists():
-        return []
-    root = (WORKFLOW / "plugins").resolve()
-    paths = []
-    for item in json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8")).get("plugins", []):
-        package = item.get("package") if isinstance(item, dict) else item
-        if not isinstance(package, str) or not package.startswith(("/", "~")):
-            continue
-        path = Path(package).expanduser().resolve()
-        if path.parent == root:
-            paths.append(str(path))
-    return paths
+    return [str(path) for path in repo_plugin_paths()]
 
 
 def baseline_run():
@@ -226,7 +292,7 @@ def baseline_run():
     config = settings()
     runs = config["runs"]
     runs.mkdir(parents=True, exist_ok=True)
-    run = runs / "baseline"
+    run = runs / baseline_name()
     if (run / "opencode.json").exists():
         return run
     if run.exists():
@@ -276,6 +342,44 @@ def unregister(run):
     BINDINGS.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 
+def archive_pair(pair, exports, run_data=None, raw=None):
+    """Write one half's session exports and run data under `toy/raw/` and rewrite the sessions index.
+
+    A second call for the same pair replaces its index entries and overwrites the same files.
+    `run_data` optionally maps a half to the run data object to write for that half, in place of a
+    copy of its `AGENT-INSTRUCTIONS/run-data.json`. `raw` optionally names the archive root in
+    place of `toy/raw/`.
+    """
+    archive_root = RAW if raw is None else raw
+    index_path = archive_root / "sessions-index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else []
+    for position, item in enumerate(index):
+        if "run" not in item:
+            raise SystemExit(
+                f"archive refused: sessions-index.json entry {position} has no run field; nothing was written"
+            )
+    entries = []
+    for half in ("serial", "parallel"):
+        for entry in exports[half]:
+            info_id = entry["data"]["info"]["id"]
+            target = archive_root / "sessions" / half / f"{info_id}.json"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(entry["text"], encoding="utf-8")
+            entries.append({"run": pair.name, "half": half, "id": info_id, "export": f"sessions/{half}/{info_id}.json"})
+        copied = archive_root / pair.name / half / "run-data.json"
+        copied.parent.mkdir(parents=True, exist_ok=True)
+        if run_data is not None and half in run_data:
+            copied.write_text(json.dumps(run_data[half], indent=1) + "\n", encoding="utf-8")
+        else:
+            source = pair / half / "AGENT-INSTRUCTIONS" / "run-data.json"
+            shutil.copyfile(source, copied)
+    written = {(item["run"], item["half"], item["id"]) for item in entries}
+    index = [item for item in index if (item["run"], item.get("half"), item.get("id")) not in written]
+    index.extend(entries)
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 def record_pair(pair, result):
     """Write both summaries and run data, record both halves, publish `main` when the pair did not
     stall, and delete the pair."""
@@ -285,6 +389,7 @@ def record_pair(pair, result):
         ended = result["ended"] if result["stall"] else result["ends"][half]
         recorded = Run(pair / half).sessions
         exports[half] = write_summary(pair / half, recorded, started=result["started"], ended=ended, stall=result["stall"])
+    archive_pair(pair, exports)
     for half in ("serial", "parallel"):
         record_half(pair / half, f"{pair.name}/{half}", exports[half], config)
     if not result["stall"]:
@@ -296,11 +401,17 @@ def record_pair(pair, result):
 
 def drive_and_record(pair):
     """Drive a pair, record it and return the command's exit status."""
+    if any((pair / half / ".opencode" / "toy-discarded").exists() for half in ("serial", "parallel")):
+        print(f"{pair} was discarded; nothing was recorded.")
+        return 1
     result = pair_complete(pair)
     if result is None:
         result = drive_pair(pair)
+    if result.get("discarded"):
+        print(f"{pair} was discarded; nothing was recorded.")
+        return 1
     record_pair(pair, result)
-    number = int(RUN_NAME.match(pair.name).group(1))
+    number = parse_run_name(pair.name)[2]
     if result["stall"]:
         stall = result["stall"]
         print(
@@ -317,32 +428,42 @@ def drive_and_record(pair):
 
 def new():
     ensure_idle()
+    active = active_run_sessions()
+    if active:
+        raise SystemExit(
+            f"sessions {', '.join(sorted(active))} are active under {settings()['runs']}; "
+            "stop them before a new run"
+        )
     number = next_number()
     return drive_and_record(create_pair(number))
 
 
 def resume(number):
     config = settings()
-    pair = config["runs"] / f"run{number:03d}"
+    pair = config["runs"] / pair_name(number)
     if not pair.is_dir():
         raise SystemExit(f"{pair} does not exist")
     if number in recorded_runs(config["seed"]):
         raise SystemExit(f"the seed already records run {number}")
+    ensure_idle(pair_name(number))
     return drive_and_record(pair)
 
 
 def baseline():
-    ensure_idle("baseline")
+    ensure_idle(baseline_name())
     config = settings()
     seed = config["seed"]
-    replaced = "baseline/main" in seed_refs(seed)
+    replaced = f"{baseline_name()}/main" in seed_refs(seed)
     run = baseline_run()
     result = drive_baseline(run)
+    if result["result"] == "discarded":
+        print(f"{run} was discarded; nothing was recorded.")
+        return 1
     exports = write_summary(run, Run(run).sessions, started=result["started"], ended=result["ended"], stall=result["stall"])
     record_baseline(run, exports, config)
     unregister(run)
     shutil.rmtree(run)
-    replaced_note = ", replacing the recorded baseline/main" if replaced else ""
+    replaced_note = f", replacing the recorded {baseline_name()}/main" if replaced else ""
     if result["result"] == "stalled":
         stall = result["stall"]
         print(
@@ -350,18 +471,19 @@ def baseline():
             f"{replaced_note}; {run} is deleted."
         )
         return 1
-    print(f"The seed records the baseline as baseline/main{replaced_note} and keeps its `main`; {run} is deleted.")
+    print(f"The seed records the baseline as {baseline_name()}/main{replaced_note} and keeps its `main`; {run} is deleted.")
     return 0
 
 
 def discard(number):
     config = settings()
     seed = config["seed"]
-    pair = config["runs"] / f"run{number:03d}"
+    pair = config["runs"] / pair_name(number)
     if not pair.is_dir():
         raise SystemExit(f"{pair} does not exist")
     if number in recorded_runs(seed):
         raise SystemExit(f"the seed records run {number}; it is not a test run")
+    stop_run([pair / half for half in ("serial", "parallel")])
     for half in ("serial", "parallel"):
         unregister(pair / half)
     shutil.rmtree(pair)
@@ -369,9 +491,10 @@ def discard(number):
 
 
 def discard_baseline():
-    baseline = settings()["runs"] / "baseline"
+    baseline = settings()["runs"] / baseline_name()
     if not baseline.is_dir():
         raise SystemExit(f"{baseline} does not exist")
+    stop_run([baseline])
     unregister(baseline)
     shutil.rmtree(baseline)
     print(f"Discarded {baseline}; nothing was recorded.")

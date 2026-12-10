@@ -71,9 +71,76 @@ def command(session, name, text=""):
     api("post", f"/api/session/{session}/command", {"name": name, "text": text})
 
 
+def start_command(session, name, text="", wait=30):
+    """Send a command and return when the service accepts it or `wait` seconds pass.
+
+    A command whose handler drives work for longer than `wait` keeps running in the service. The
+    client stops waiting, so the caller follows the work through its own state instead of the call.
+    """
+    args = ["opencode", "api", "post", f"/api/session/{session}/command", "--data", json.dumps({"name": name, "text": text})]
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=wait)
+    except subprocess.TimeoutExpired:
+        return
+    if result.returncode != 0:
+        raise SystemExit(f"opencode api post /api/session/{session}/command failed: {result.stderr.strip() or result.stdout.strip()}")
+
+
 def prompt(session, text):
     """Send a plain chat message to a session."""
     api("post", f"/api/session/{session}/prompt", {"text": text})
+
+
+def pending_forms(session):
+    """Return a session's pending forms, or an empty list when the service reports none."""
+    response = api("get", f"/api/session/{session}/form") or {}
+    return response.get("data") or []
+
+
+def reply_form(session, form_id, answer):
+    """Send an answer to one pending form of a session."""
+    api("post", f"/api/session/{session}/form/{form_id}/reply", {"answer": answer})
+
+
+def form_answer(form):
+    """Return the first-option answer of a pending form, or None when no first value exists.
+
+    A hidden field contributes no key. A non-hidden external field, or a field type outside
+    `string`, `multiselect`, `boolean`, `integer`, `number` and `external`, makes the whole
+    form unanswerable.
+    """
+    answer = {}
+    for field in form.get("fields") or []:
+        field_type = field.get("type")
+        if field.get("hidden"):
+            continue
+        if field_type == "external":
+            return None
+        key = field.get("key")
+        if not isinstance(key, str) or not key:
+            return None
+        if field_type in ("string", "multiselect"):
+            options = field.get("options")
+            if options:
+                first = options[0]
+                if not isinstance(first, dict) or "value" not in first:
+                    return None
+                answer[key] = [first["value"]] if field_type == "multiselect" else first["value"]
+            elif field_type == "multiselect":
+                return None
+            else:
+                answer[key] = field["default"] if "default" in field else ""
+        elif field_type == "boolean":
+            answer[key] = field["default"] if "default" in field else True
+        elif field_type in ("integer", "number"):
+            if "default" in field:
+                answer[key] = field["default"]
+            else:
+                minimum = field.get("minimum")
+                answer[key] = minimum if isinstance(minimum, (int, float)) and not isinstance(minimum, bool) else 0
+        else:
+            return None
+    return answer
 
 
 def interrupt(session):
@@ -86,7 +153,7 @@ def delete(session):
 
 def active_sessions():
     """The sessions the service reports as running."""
-    return set((api("get", "/api/session/active") or {}).get("data", {}))
+    return set((api("get", "/api/session/active") or {}).get("data") or {})
 
 
 def busy(session, active=None):
@@ -126,7 +193,7 @@ def idle(session, active=None):
 def location_commands(directory):
     """The command names the service registers for one location."""
     listed = api("get", "/api/command", params={"location[directory]": str(directory)}) or {}
-    return {command["name"] for command in listed.get("data", [])}
+    return {command["name"] for command in listed.get("data") or []}
 
 
 def evict_location(directory):

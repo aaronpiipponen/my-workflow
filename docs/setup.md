@@ -101,13 +101,28 @@ The configuration files are machine state and are ignored by Git. `git submodule
 
 3. Fill the workspace's `LOCAL/` slots. `workspace.json` names the integration branch, the documentation root and its private part, how many changed session rounds go into one commit of the root, the protected worktrees (whose files no writing role may edit, such as a deployed site checkout), the workspace's lockable resources, the shell commands each lock guards and the long and short reminder intervals for a held lock, and the shadow implementer's approval words, scratch directory and gated shell commands.
 
-   `user-test.json` names the address under test, the tested maximum of story pairs in flight, the memory floor a tester waits for, how long a page-changing browser action waits for the settled page, and the shared resources every run locks beside `fleet`. A name `user-test.json` locks belongs in `workspace.json` `resources` or in the coordinator's machine-wide config, and `fleet` is a workspace resource.
+   `user-test.json` names:
+
+   - the address under test, which is optional for a CLI-only suite
+   - the tested maximum of story pairs in flight
+   - the memory floor a tester waits for
+   - how long a page-changing browser action waits for the settled page
+   - the complete list of shared resources every run locks
+   - the exact commands a tester may run, and how long one command may run
+
+   A browser run lists `fleet` in that list itself. A name `user-test.json` locks belongs in `workspace.json` `resources` or in the coordinator's machine-wide config.
 
    The other slots name the project's sources, gates, documentation set and publication boundary. Each slot's template describes what it holds.
 
    Empty a slot the workspace does not use instead of deleting it: the setup recreates a missing slot, while an empty one injects nothing and passes `--check`. `workspace.json`, `user-test.json`, `models.json` and `workflow.toml` stay filled, because the tooling reads all four: an emptied one passes `--check`, which does not run the settings readers, and the next tool that reads it fails on the missing value.
 
-4. Assign a model to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`, from a provider configured in OpenCode, then stamp the agents again from the workspace root so the roles take it. Its `sessions` table names the model of each session the tooling opens: the `/plan` and `/release` orchestrators it starts in a session of their own, the `shadow-implementer` working session `/shadow-plan` opens, and the coordinator. Its `agents` table names every stamped subagent, including the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached, and the `user-story-writer` the plan orchestrator starts after scoping. A role that has no model in the table it belongs to fails with the missing entry.
+4. Assign a model to every role in `AGENT-INSTRUCTIONS/LOCAL/models.json`, from a provider configured in OpenCode, then stamp the agents again from the workspace root so the roles take it. Its `sessions` table names the model of each session the tooling opens:
+
+   - the `/plan` and `/release` orchestrators it starts in a session of their own
+   - the `shadow-implementer` working session `/shadow-plan` opens
+   - the coordinator
+
+   Its `agents` table names every stamped subagent, including the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached, and the `user-story-writer` the plan orchestrator starts at the plan's user-test phase when the user asks for user stories. A role with no named entry uses the table's `default` entry. A role with no named entry and no `default` entry fails with the missing entry.
 
    ```bash
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py
@@ -148,7 +163,13 @@ Four scripts do the setup work.
 
 ### The sample workspace and registration
 
-`setup/sample-workspace.py` creates a workspace in a temporary directory with the workspace setup, fills every `LOCAL/` slot with sample text, validates `workspace.json` and `user-test.json` with the plugins' settings reader, stamps the agents, and checks the permissions stamped for `user-tester`, `user-story-writer` and `user-report-merger`. It then runs `setup-workspace.py --check` on the sample and prints its number of findings.
+`setup/sample-workspace.py` creates a workspace in a temporary directory with the workspace setup, then:
+
+1. Fills every `LOCAL/` slot with sample text.
+2. Validates `workspace.json` and `user-test.json` with the plugins' settings reader.
+3. Stamps the agents.
+4. Checks the permissions stamped for `user-tester`, `user-story-writer` and `user-report-merger`. The tester check covers its browser tools and `tester_cli`.
+5. Runs `setup-workspace.py --check` on the sample and prints its number of findings.
 
 The sample sets `WORKFLOW_BINDINGS` to a file in its temporary directory. That variable redirects where `setup-workspace.py` registers a workspace, so the sample never writes `plugins/workflow/bindings.json`. CI runs it on every push and pull request.
 
@@ -222,7 +243,7 @@ The workflow plugin refuses an edit or a write to workflow material until the se
 - anything under the workflow workspace, every checkout and worktree included, except `PLANS/` and the files Git ignores
 - every workspace's `AGENT-INSTRUCTIONS/` except `PLANS/`, and its root `AGENTS.md`
 
-`PLANS/` is not held, and neither is a workspace's product code outside the workflow workspace. An edit or write to a documentation file is held until the session has loaded the `documentation-style` skill, unless the role's rules already carry the style guide, and until the `humanized` tool has run. In the workflow workspace, `docs/` is also workflow material, so the `my-workflow` skill holds it too. Reading, tests, checks, `git status` and `git diff` are not held.
+`PLANS/` is not held, and neither is a workspace's product code outside the workflow workspace. An edit or write to a documentation file is held until the session has loaded the `documentation-style` skill, unless the role's rules already carry the guide's page-writing section, and until the `humanized` tool has run. In the workflow workspace, `docs/` is also workflow material, so the `my-workflow` skill holds it too. Reading, tests, checks, `git status` and `git diff` are not held.
 
 A small fix is made in place in the live checkout on `main`, from any workspace and in any workflow file. A bigger change is a plan in the workflow workspace, worked in its own worktree like any plan. A session started after the save and the next plugin load run the code in `main/`, so the live checkout holds working code at every save.
 

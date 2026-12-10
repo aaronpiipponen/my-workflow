@@ -2,6 +2,8 @@
 
 A release reviews and exports a plan, merges it into the integration branch and closes it, and a hotfix starts in the integration worktree, skips the sync and merges nothing.
 
+A release runs after the plan's phases, its closing survey and its user-test phase, when the plan has one.
+
 ## Starting a release
 
 `/release <name>` started in the workspace root opens a separate release session in the plan's worktree. `/release` in the integration worktree is always a hotfix, whatever the argument. That session has no plan branch, no `docs-pass.md` list and no plan to close, and it serves work that belongs to no plan, such as a documentation pass over the whole product.
@@ -14,6 +16,16 @@ Releases run one at a time. Each plan is closed only by its own release, and no 
 
 Before it exports, a release merges the integration branch into the plan's branch in the plan's worktree, resolves each conflict by the shared designs whose pair names this plan and by the plans' done contracts, and runs the fast gate. The export and every audit then describe the tree the merge produces, not the tree the plan branched from. Because releases run one at a time, the integration branch does not move again before this release merges. A hotfix skips the sync because it already runs in the integration worktree.
 
+Three cases stop the merge: a conflict the shared designs and done contracts do not cover, a resolution that needs code, and a gate failure that needs a code fix.
+
+When the merge stops, the release session inserts the conditional `MR` row `active` directly before `REL` in the plan status table. It does so on the user's word, or autonomously at the sync step within the threshold the release workflow states. Then:
+
+1. A fresh advancer details the merge-resolution spec.
+2. An implementer applies it through `phase_subagent` with the normal review loop.
+3. The release session consumes the implementer's verification receipt and the advancer's review verdict, marks `MR` done, and continues the merge.
+
+A coordinator hold on `MR` stops the implementer start like any phase.
+
 ### Export
 
 The release exports the work into the public checkout named in `LOCAL/publish.md` and lists every uncommitted file there, staged or unstaged: pages, diagrams, screenshots, the documentation index where the workspace has one, the interface wording, and every source, configuration and test file whose comments fall under the style guide. The exporter refuses a root that is not a project checkout, so a run from the workspace root fails instead of cleaning the target.
@@ -22,6 +34,8 @@ The release also compares the public CI workflow with the one in this repository
 
 The release reads three inputs: the uncommitted public changes after a fresh export, the plan's `docs-pass.md` list of documentation items the plan deferred, when a plan is open, and the user's messages in the session. When a plan is open, it deletes each `docs-pass.md` item once it is resolved and reports every item left open with its reason.
 
+A plan with user tests runs them after the closing survey. The release starts only after the user approves the merged report and its approved non-interactive problems are fixed in their remediation phases.
+
 ## Review and fixes
 
 Read-only scouts audit every changed file of the public checkout, on disjoint file sets. They check claims against the source, style drift, pages that changed code made stale, missing coverage for a behavior the change introduces or alters, links and anchors, diagrams, screenshots, interface wording and translations, product naming, material that reached the export and does not belong there, and the export's completeness. A change that needs a diagram or a screenshot is reported, and so is an image that no page uses.
@@ -29,6 +43,8 @@ Read-only scouts audit every changed file of the public checkout, on disjoint fi
 ### Findings and fixes
 
 The release reports the findings, grouped, with a recommendation for everything the user owns. Documentation, presentation, export and security findings are fixed at their source in this repository, through the documentation writers and the comment writer, and the export runs again.
+
+The release loads the `documentation-style` skill before it writes or judges governed prose, and the writers it starts carry their own rules.
 
 The release makes small edits itself and fixes the exporter's file selection. A product defect is reported and fixed only on the user's word, through a fresh phase implementer. Nothing is fixed in the public checkout except the public-only files that [Public fixes and deployment](#public-fixes-and-deployment) describes.
 
@@ -58,7 +74,9 @@ The release runs one visual pass over every visual it changed or found stale: th
 
 The release pushes the plan branch. When the user approves, it merges the plan branch into the integration branch in the integration worktree with `git merge --no-ff <plan>`. The integration branch is named in `AGENT-INSTRUCTIONS/LOCAL/workspace.json`, for example `main` or `dev`.
 
-Other plans may have merged since this plan began, so the merge can conflict. The sync and the final merge resolve each conflict by the shared designs whose pair names this plan and by the plans' done contracts. A done contract settles the shape of work its phase has already implemented, and that plan leads the settlement, so the other branch adapts to it. Two phases that are both done cannot be held, so their conflict is reconciled from the done contracts and the shared designs, and a result those do not determine goes to the user instead of the release choosing a side.
+Other plans may have merged since this plan began, so the merge can conflict. The sync step merges the integration head into the plan branch, and releases run one at a time, so a same-release final-merge conflict does not arise in the normal path.
+
+If a conflict somehow occurs, it is textual only and resolves from the shared designs whose pair names this plan and by the plans' done contracts. A conflict neither source covers, or a resolution needing code, stops the merge and goes to the user. The final merge is never autonomous and always takes the user's approval.
 
 After the merge, the release runs `AGENT-INSTRUCTIONS/TOOLS/humanized --prune`, the fast gate, every conditional gate the merged files touch, and `humanized --check` over the documentation root with the `docs_private` part excluded, in the integration worktree. It fixes a gate failure there only on the user's word, sends a page the humanized check reports back to the humanizer, and pushes the integration branch only on green.
 

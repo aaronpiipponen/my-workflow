@@ -1,0 +1,19 @@
+{
+  "_comment": "The workspace roots and plans, the scratch directory, the local bindings file and the probe model for the context profiler. Copy this file to profile.json and fill every value. A workspace may omit agents_file, and verify_stamps defaults to true when a workspace omits it. See toy/profile.py.",
+  "scratch": "/tmp/opencode/profile",
+  "local_bindings": "~/projects/my-workflow/main/plugins/workflow/bindings.json",
+  "model": "<provider>/<model>#<variant>",
+  "workspaces": {
+    "workflow": {
+      "root": "~/projects/my-workflow",
+      "plan": "example-plan",
+      "agents_file": "~/projects/my-workflow/instructions/AGENTS.template.md",
+      "verify_stamps": false
+    },
+    "product": {
+      "root": "~/projects/example-product",
+      "plan": "example-plan",
+      "verify_stamps": false
+    }
+  }
+}

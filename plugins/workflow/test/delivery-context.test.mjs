@@ -48,25 +48,35 @@ const hideRoot = await run("hide-root", "build", roots.main, {
   lock_take: {},
   phase_subagent: {},
   tester_browser_text: {},
+  tester_cli: {},
 })
 check(
-  "hides the root build tools and the visual browser tools",
+  "hides the root build tools and the tester tools",
   !hideRoot.tools.hold_arm &&
     hideRoot.tools.lock_take &&
     !hideRoot.tools.phase_subagent &&
-    !hideRoot.tools.tester_browser_text,
+    !hideRoot.tools.tester_browser_text &&
+    !hideRoot.tools.tester_cli,
 )
 await ctx.storage.set("role/hide-plan", "plan")
-const hidePlan = await run("hide-plan", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_subagent: {}, tester_browser_text: {} })
+const hidePlan = await run("hide-plan", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_subagent: {}, tester_browser_text: {}, tester_cli: {} })
 check(
-  "hides only the hold tools and the removed test tool from a plan orchestrator",
-  !hidePlan.tools.hold_arm && hidePlan.tools.channel_send && hidePlan.tools.phase_subagent && !hidePlan.tools.tester_browser_text,
+  "hides only the hold tools and the tester tools from a plan orchestrator",
+  !hidePlan.tools.hold_arm &&
+    hidePlan.tools.channel_send &&
+    hidePlan.tools.phase_subagent &&
+    !hidePlan.tools.tester_browser_text &&
+    !hidePlan.tools.tester_cli,
 )
 await ctx.storage.set("role/hide-release", "release")
-const hideRelease = await run("hide-release", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_new: {}, lock_take: {} })
+const hideRelease = await run("hide-release", "build", roots.main, { hold_arm: {}, channel_send: {}, phase_new: {}, lock_take: {}, tester_cli: {} })
 check(
-  "hides the hold, channel and planning tools from a release",
-  !hideRelease.tools.hold_arm && !hideRelease.tools.channel_send && !hideRelease.tools.phase_new && hideRelease.tools.lock_take,
+  "hides the hold, channel and tester tools from a release, phase tools stand",
+  !hideRelease.tools.hold_arm &&
+    !hideRelease.tools.channel_send &&
+    hideRelease.tools.phase_new &&
+    hideRelease.tools.lock_take &&
+    !hideRelease.tools.tester_cli,
 )
 await ctx.storage.set("role/hide-shadow", "shadow-implementer")
 const hideShadow = await run("hide-shadow", "build", roots.main, {
@@ -74,14 +84,16 @@ const hideShadow = await run("hide-shadow", "build", roots.main, {
   channel_send: {},
   phase_new: {},
   lock_take: {},
+  tester_cli: {},
 })
 check(
-  "a shadow implementer build session hides the coordination tools",
+  "a shadow implementer build session hides the coordination tools and the tester tools",
   hiddenBuildTools("shadow-implementer") === hiddenBuildTools() &&
     !hideShadow.tools.hold_arm &&
     !hideShadow.tools.channel_send &&
     !hideShadow.tools.phase_new &&
-    hideShadow.tools.lock_take,
+    hideShadow.tools.lock_take &&
+    !hideShadow.tools.tester_cli,
 )
 const shadowOrch = harness(roots.main)
 await plugin.setup(shadowOrch.ctx)
@@ -91,7 +103,7 @@ const shadowOrchEvent = {
   agent: "build",
   system: [],
   messages: [],
-  tools: { hold_arm: {}, channel_send: {}, phase_subagent: {}, phase_new: {}, lock_take: {} },
+  tools: { hold_arm: {}, channel_send: {}, phase_subagent: {}, phase_new: {}, lock_take: {}, tester_cli: {} },
   options: {},
 }
 await shadowOrch.captured.hook(shadowOrchEvent)
@@ -101,10 +113,11 @@ check(
     !shadowOrchEvent.tools.channel_send &&
     !shadowOrchEvent.tools.phase_subagent &&
     shadowOrchEvent.tools.phase_new &&
-    shadowOrchEvent.tools.lock_take,
+    shadowOrchEvent.tools.lock_take &&
+    !shadowOrchEvent.tools.tester_cli,
 )
-const hideTester = await run("hide-tester", "user-tester", roots.main, { tester_browser_text: {} })
-check("keeps the visual browser tools for a tester", hideTester.tools.tester_browser_text)
+const hideTester = await run("hide-tester", "user-tester", roots.main, { tester_browser_text: {}, tester_cli: {} })
+check("keeps the tester tools for a tester", hideTester.tools.tester_browser_text && hideTester.tools.tester_cli)
 mkdirSync(path.join(roots.main, ".opencode", "agents"), { recursive: true })
 writeFileSync(
   path.join(roots.main, ".opencode", "agents", "ops-scout.md"),
@@ -141,6 +154,30 @@ check("omits sections that were not requested", !injected.includes("domain one")
 check("injects a whole file when no sections are named", injected.includes("verification rules"))
 check("injects the scope of the branch's plan", injected.includes("<!-- role-context: AGENT-INSTRUCTIONS/PLANS/demo/scope.md -->\ncurrent scope"))
 check("marks the source of each part", injected.includes("<!-- role-context: AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md -->"))
+const brokenRoot = workspace()
+writeFileSync(path.join(brokenRoot, "AGENT-INSTRUCTIONS/BUILDING/BROKEN.md"), "text <!-- open\n")
+const broken = harness(brokenRoot, {
+  agents: { build: [{ file: "AGENT-INSTRUCTIONS/BUILDING/BROKEN.md" }] },
+})
+await plugin.setup(broken.ctx)
+let unterminatedThrew = false
+let unterminatedNamed = false
+try {
+  await broken.captured.hook({ sessionID: "broken", agent: "build", system: [], messages: [], tools: {}, options: {} })
+} catch (error) {
+  unterminatedThrew = true
+  unterminatedNamed = /BROKEN\.md: unterminated HTML comment/.test(error.message)
+}
+check("an unterminated comment in an entry fails naming its file", unterminatedThrew && unterminatedNamed)
+let commandUnterminatedThrew = false
+let commandUnterminatedNamed = false
+try {
+  renderCommand("Act <!-- open", "go", "commands/plan.md")
+} catch (error) {
+  commandUnterminatedThrew = true
+  commandUnterminatedNamed = error.message === "commands/plan.md: unterminated HTML comment"
+}
+check("an unterminated comment in a command body fails naming its file", commandUnterminatedThrew && commandUnterminatedNamed)
 execFileSync("git", ["-C", roots.other, "checkout", "-q", "-b", "no-plan"])
 const planless = harness(roots.other)
 await plugin.setup(planless.ctx)
@@ -344,5 +381,49 @@ check("matches whole path segments", isPathPrefix(["/a", "b"], ["/a", "b", "c"])
 check("renders the product skeleton by default", renderPhase(TEMPLATE, { id: "P1", title: "Thing" }).includes("**Scope:**"))
 check("renders the experiment skeleton on request", renderPhase(TEMPLATE, { id: "E1", title: "Thing", kind: "experiment" }).includes("**Question:**"))
 check("substitutes the id and title", renderPhase(TEMPLATE, { id: "P1", title: "Thing" }).includes("## Phase P1 - Thing"))
+
+const commentedRoot = workspace()
+writeFileSync(
+  path.join(commentedRoot, "AGENT-INSTRUCTIONS/BUILDING/COMMENTED.md"),
+  "kept before <!-- entry note --> kept after\n",
+)
+const commented = harness(commentedRoot, {
+  agents: { build: [{ file: "AGENT-INSTRUCTIONS/BUILDING/COMMENTED.md" }] },
+})
+await plugin.setup(commented.ctx)
+const commentedEvent = { sessionID: "commented", agent: "build", system: [], messages: [], tools: {}, options: {} }
+await commented.captured.hook(commentedEvent)
+const commentedText = commentedEvent.system.map((part) => part.text).join("\n")
+const entryStripped =
+  !commentedText.includes("entry note") &&
+  commentedText.includes("kept before") &&
+  commentedText.includes("kept after") &&
+  commentedText.includes("<!-- role-context: AGENT-INSTRUCTIONS/BUILDING/COMMENTED.md -->")
+const firstSkill = roled.captured.skills.find((entry) => entry.id === "debugging")
+const skillWorkflowRoot = path.resolve(path.dirname(firstSkill.path), "..", "..")
+writeFileSync(path.join(skillWorkflowRoot, "instructions/BUILDING/DEBUGGING.md"), "debugging loop text <!-- skill note -->\n")
+const skillsBefore = roled.captured.skills.length
+await plugin.setup(roled.ctx)
+const strippedSkill = roled.captured.skills.slice(skillsBefore).find((entry) => entry.id === "debugging")
+const skillStripped =
+  strippedSkill?.content.includes("debugging loop text") &&
+  !strippedSkill?.content.includes("skill note") &&
+  strippedSkill?.content.includes("<!-- skill-source: instructions/BUILDING/DEBUGGING.md -->")
+const commandStripped = renderCommand("Act <!-- command note --> $ARGUMENTS", "go", "commands/plan.md") === "Act  go"
+const literalRendered = renderCommand(
+  "Act `<!-- partial: id -->` and `<!-- open` <!-- command note -->\n```\n<!-- partial: id -->\n```\n$ARGUMENTS",
+  "go",
+  "commands/plan.md",
+)
+const literalKept =
+  literalRendered.includes("`<!-- partial: id -->`") &&
+  literalRendered.includes("`<!-- open`") &&
+  literalRendered.includes("```\n<!-- partial: id -->\n```") &&
+  !literalRendered.includes("command note") &&
+  literalRendered.endsWith("go")
+check(
+  "delivered entry, skill and command text strip prose HTML comments and keep literal examples",
+  entryStripped && skillStripped && commandStripped && literalKept,
+)
 
 report()

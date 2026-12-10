@@ -9,7 +9,7 @@ so the detailing model can load it without re-reading the whole guide each phase
 ```markdown
 ## Phase <id> - <short title>
 
-**Status:** planned.
+**Status:** active.
 **Depends on:** <real completed phase/contract or none>.
 **Scope:** <exact boundary of this phase>.
 **Gate level:** <minimal | standard | full | security> - <why this level fits the risk>.
@@ -70,7 +70,9 @@ so the detailing model can load it without re-reading the whole guide each phase
 - [ ] Safety commit.
 - [ ] Revision-bound verification receipt exists; acceptance test has passing evidence only when separate acceptance was required.
 - [ ] On passing evidence: compress this file into `phases/done/<id>-<title>.md` (frozen contract only) and flip the `full-plan.md` status row to `done`.
-- [ ] `REVIEW AND ADVANCE` continues in the same session: promote the next phase and detail it, unless a user gate or the end of the plan stops it.
+- [ ] `REVIEW AND ADVANCE` continues in the same session: promote the next phase and detail it, unless
+  the next row is the user-test phase; then leave its `UT` row `ready` and report it, because it has no
+  phase document.
 
 **Exit:** <observable end state>.
 ```

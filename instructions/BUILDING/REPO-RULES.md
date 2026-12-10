@@ -11,15 +11,14 @@ injects is resolved against that file when the workspace provides it.
 
 ## 0. The one rule that matters most
 
-The universal rules are in `AGENTS.md`, which every session loads: never trust built infrastructure
-or documents, do not tape things together, the forbidden list, read before you write, and the
-hobby-project simplicity rule. They govern **product code**; disposable experiment code follows §0a
-instead. What follows is what the build rules add.
+The universal rules are in `AGENTS.md`, which every session loads. They govern **product code**;
+disposable experiment code follows §0a instead. What follows is what the build rules add.
 
 ## 0a. Two kinds of work: product and experiment
 
-Every phase and every piece of code is either **product** or **experiment**. Plans mark
-experiment phases with the `experiment` gate level. When the kind is unclear, ask.
+Every phase and every piece of code is either **product** or **experiment**. Plans mark experiment
+phases with the `experiment` gate level. Experiment work follows the `experiments` skill; load it
+when a phase is an experiment, and ask when the kind is unclear.
 
 - **Product code** stays in the operating product or does real recurring work: everything in
   the product packages, command adapters, migrations, configuration and clients.
@@ -93,14 +92,12 @@ digests merely to prevent edits. Do not add clean-checkout, revision, hash or re
 block development without establishing a fact the operation actually requires. A changed computed
 hash is not itself a defect or a reason for a version bump. This is a single-operator project;
 hypothetical consumers, generic reproducibility and extra test assertions do not justify machinery.
-Apply this rule when adding or changing product code. Do not add a registry, checker, receipt or test
-suite to enforce it.
+Apply this rule when adding or changing product code.
 
 The minimal-record rule does not weaken experiment honesty or decision-output preservation, Git
 history, frozen benchmark evidence, or the revision-bound verification handoff agents need to avoid
 rerunning gates. Keep these once in their existing workflow owner, never in permanent rule/docs files.
-Do not add a telemetry framework, registry, audit command or new test suite to enforce the absence of
-unnecessary records.
+Do not add a telemetry framework, registry, checker, audit command or new test suite to enforce it.
 
 
 ---

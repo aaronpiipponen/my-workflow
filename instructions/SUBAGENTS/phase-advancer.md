@@ -84,7 +84,8 @@ In `DETAIL ACTIVE` mode:
 - Apply any explicit caller-provided correction only when it records settled user intent;
   update `full-plan.md` or directly relevant permanent docs when needed to record that
   correction. Otherwise preserve plan scope and return user-owned ambiguity for decision.
-- Determine the phase kind (REPO-RULES §0a). For gate level `experiment`, write a short
+- Determine the phase kind (REPO-RULES §0a). Load the `experiments` skill when the phase is an
+  experiment. For gate level `experiment`, write a short
   experiment brief from the `phase-template.md` variant instead of an implementation-grade
   phase, skip `phase-spec-auditor`, and keep it cheap: no config keys, frameworks, runbooks,
   permanent docs or test suites. Ask the orchestrator when the kind is unclear.
@@ -127,6 +128,9 @@ In `REVIEW AND ADVANCE` mode:
 - Inspect current diff and implementation yourself. Do not inherit implementer's correctness
   judgment, copied context, or assumptions. Independent judgment does not require rerunning
   passing tests.
+Reuse passing evidence on an unchanged revision; rerun only missing or failed evidence, a focused
+reproducer, or a gate your own correction affects. The injected verification protocol owns the rule. This review covers the phase scope and diff.
+Whole-plan coverage belongs to the closing survey.
 - Product phase: check every phase requirement, caller ripple, test/doc/config/migration
   obligation, scope boundary, completion gate, relevant repository invariant, and test bloat.
   Reject (remediate) an implementation that exceeds the §3a new-function maximum without
@@ -162,7 +166,8 @@ In `REVIEW AND ADVANCE` mode:
   rewrite a phase only because an auditor said so, and never dismiss a gap without checking.
 - If correct, compress phase into `phases/done/` as frozen contract only, flip its
   `full-plan.md` row to `done`, promote next phase, and detail exactly one next phase from
-  current code. Run `phase-spec-auditor` and rewrite detail until implementer can execute
+  current code. A plan's user-test phase is the one exception: leave its `UT` row `ready` and report
+  it, because it has no phase document, advancer or implementer. Run `phase-spec-auditor` and rewrite detail until implementer can execute
   it without inventing contracts or resolving product/architecture choices. If the final
   implementation and verification are complete,
   report readiness without inventing work. The release closes and archives the plan, and it may do
@@ -184,21 +189,6 @@ In `REVIEW AND ADVANCE` mode:
   fix only a tiny discrepancy such as one stale document or two one-line corrections,
   then continue review. If correction changes code/config/schema, rerun focused regression
   and affected gates, commit it, and replace stale receipt evidence.
-
-## Verification evidence
-
-In `REVIEW AND ADVANCE` mode:
-
-- Confirm receipt revision identifies implementation under review. Later
-  plan-only completion edits do not invalidate code evidence.
-- Reuse passing tests and gates when relevant implementation seam is unchanged.
-- Rerun only when evidence is missing/failed, finding needs focused reproduction, relevant code
-  changed after receipt, or you apply allowed correction affecting that gate.
-- Remediation verification is focused regression plus affected fast/conditional gates. Never
-  repeat unrelated full-suite, the integration database, the live source gate, full-data, or
-  manual acceptance.
-- Command expected over two minutes runs once by one agent on unchanged revision. Do not rerun it
-  for independent confidence.
 
 ## Decision authority
 
@@ -246,8 +236,9 @@ so every prompt must contain, explicitly:
 5. **Verification receipt / revision** — when reviewing an implementation, the `<base>..<head>`
    commit range and the compact receipt; when there is none, say so.
 6. **Stop condition and output format** — the agent's own output contract (e.g. `PASS` /
-   `NOT READY (n)`, or every real finding ranked most severe first with no count cap; zero
-   is a valid result).
+   `NOT READY (n)`, or every real finding ranked most severe first with no count cap. Zero findings is a
+   complete valid result in the reviewer's own empty token, and widening the scope to
+   avoid it is out of bounds).
 
 State plainly that bounded reviewers must not survey the repo, re-derive prior research,
 iterate, or run tests or builds such as `uv`, `pytest` or `ruff` (they cannot), and that they
@@ -256,11 +247,7 @@ If it is not, use tracked benchmark evidence or report the missing access instea
 
 ### Boundaries
 
-- New child tasks start fresh. Resume an interrupted or unfinished child in its exact session
-  to continue its authorized task without additional user approval, including scouts and reviewers.
-  Resuming a fully finished child requires explicit user approval; otherwise use a fresh session
-  for follow-up work. Preserve user stop instructions and unresolved decision gates. If the tool
-  rejects the resume, report its error. Never ask a child to write.
+- If the tool rejects a resume, report its error. Never ask a child to write.
 - Re-audit after a rewrite is **delta-scoped**: pass the prior gap list plus changed line
   ranges only, never a fresh full re-audit of unchanged sections.
 - Own synthesis and final judgment. Child output is evidence, not authority.

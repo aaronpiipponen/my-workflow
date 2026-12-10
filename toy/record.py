@@ -21,11 +21,60 @@ from datetime import datetime
 from pathlib import Path
 
 from service import export_session, session_created, sessions_in
-from settings import PLANS, cost_rates, rates_off_peak, settings, token_cost
+from settings import PLANS, category_cost, cost_rates, rates_off_peak, settings, token_categories
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 PUBLIC_README = WORKFLOW / "toy" / "public-readme.md"
-RUN_NAME = re.compile(r"^run(\d+)$")
+
+
+def model_name(model=None):
+    """Return a toy model name with the provider and variant removed."""
+    raw = settings()["model"] if model is None else model
+    core = raw.split("#", 1)[0]
+    return core.split("/", 1)[1] if "/" in core else core
+
+
+def pair_name(number, model=None):
+    """Return the pair run name for a number and model."""
+    return f"rt-{model_name(model)}-{number:03d}"
+
+
+def baseline_name(number=1, model=None):
+    """Return the baseline run name for a number and model."""
+    return f"rt-baseline-{model_name(model)}-{number:03d}"
+
+
+def parse_run_name(name):
+    """Return the kind, model and number of a run name, or None for another name."""
+    baseline = re.match(r"^rt-baseline-(.+)-(\d+)$", name)
+    if baseline:
+        return ("baseline", baseline.group(1), int(baseline.group(2)))
+    pair = re.match(r"^rt-(.+)-(\d+)$", name)
+    if pair:
+        return ("pair", pair.group(1), int(pair.group(2)))
+    return None
+
+
+def parse_run_branch(branch):
+    """Return the run name, kind, model, number and half of one recorded run product branch.
+
+    The half is `serial` or `parallel`, or None for a single run's `main` branch. Return None for
+    another branch name.
+    """
+    parts = branch.split("/")
+    if len(parts) == 2 and parts[1] == "main":
+        half = None
+    elif len(parts) == 3 and parts[1] in ("serial", "parallel") and parts[2] == "main":
+        half = parts[1]
+    else:
+        return None
+    parsed = parse_run_name(parts[0])
+    if parsed is None:
+        return None
+    kind, model, number = parsed
+    return (parts[0], kind, model, number, half)
+
+
 # The coordinator messages a plan or the coordinator receives, by the line that opens them.
 EVENT = re.compile(r"^(HOLD ARMED|CHANNEL OPEN|RESOLVED) \(pair ([^)\s]+)\)|^(PAIR RESOLVED): ([^,\s]+),")
 
@@ -65,7 +114,7 @@ def export_half(root, directories, recorded, since=None):
     for directory in directories:
         for session in sessions_in(directory):
             stamp = session_created(session)
-            if session["id"] in found or (since is not None and stamp is not None and stamp < since):
+            if session["id"] in found or (since is not None and (stamp is None or stamp < since)):
                 continue
             found[session["id"]] = directory
     exports = []
@@ -133,11 +182,12 @@ def render_summary(name, infos, started, ended, end_label, clock_label, stall=No
     model_label = f"{model['providerID']}/{model['id']}"
     if model.get("variant"):
         model_label += f"#{model['variant']}"
-    uncached_read = sum(info["tokens"]["input"] for info in infos)
-    cached_read = sum(info["tokens"]["cache"]["read"] for info in infos)
-    uncached_write = sum(info["tokens"]["output"] + info["tokens"].get("reasoning", 0) for info in infos)
-    cached_write = sum(info["tokens"]["cache"]["write"] for info in infos)
-    cost = sum(token_cost(info["tokens"], rates) for info in infos)
+    categories = [token_categories(info["tokens"]) for info in infos]
+    uncached_read = sum(item["uncached_read"] for item in categories)
+    cached_read = sum(item["cached_read"] for item in categories)
+    uncached_write = sum(item["uncached_write"] for item in categories)
+    cached_write = sum(item["cached_write"] for item in categories)
+    cost = sum(category_cost(item, rates) for item in categories)
     rows = [
         "# Run summary",
         "",
@@ -159,12 +209,13 @@ def render_summary(name, infos, started, ended, end_label, clock_label, stall=No
         "| Session | Role | Uncached read | Cached read | Uncached write | Cached write | Cost |",
         "|---|---|---|---|---|---|---|",
     ]
-    for info in sorted(infos, key=lambda item: item["time"]["created"]):
-        tokens = info["tokens"]
+    for info, tokens in sorted(
+        zip(infos, categories), key=lambda pair: pair[0]["time"]["created"]
+    ):
         rows.append(
-            f"| {info['title']} | {session_role(info) or ''} | {tokens['input']} | {tokens['cache']['read']} | "
-            f"{tokens['output'] + tokens.get('reasoning', 0)} | {tokens['cache']['write']} | "
-            f"${token_cost(tokens, rates):.4f} |"
+            f"| {info['title']} | {session_role(info) or ''} | {tokens['uncached_read']} | {tokens['cached_read']} | "
+            f"{tokens['uncached_write']} | {tokens['cached_write']} | "
+            f"${category_cost(tokens, rates):.4f} |"
         )
     if stall:
         rows += [
@@ -182,6 +233,20 @@ def render_summary(name, infos, started, ended, end_label, clock_label, stall=No
         rows += ["", "The summary covers this half's plans, releases, coordinator and documentation hotfix."]
     rows += ["", cost_note()]
     return "\n".join(rows) + "\n"
+
+
+def top_session(session, by_id):
+    """Return the record at the top of a session parent chain in `by_id`.
+
+    A parent id with no record in the map ends the walk at the highest reachable record. The
+    walk stops when a session id repeats.
+    """
+    seen = set()
+    current = session
+    while current.get("parent") in by_id and current["id"] not in seen:
+        seen.add(current["id"])
+        current = by_id[current["parent"]]
+    return current
 
 
 def session_role(info):
@@ -203,7 +268,7 @@ def run_data(exports, started, ended):
     sessions, events = [], []
     for entry in exports:
         info = entry["data"]["info"]
-        tokens = info["tokens"]
+        counts = token_categories(info["tokens"])
         sessions.append({
             "id": info["id"],
             "parent": info.get("parentID"),
@@ -211,13 +276,8 @@ def run_data(exports, started, ended):
             "title": info["title"],
             "created": info["time"]["created"],
             "ended": session_end(info),
-            "tokens": {
-                "uncached_read": tokens["input"],
-                "cached_read": tokens["cache"]["read"],
-                "uncached_write": tokens["output"] + tokens.get("reasoning", 0),
-                "cached_write": tokens["cache"]["write"],
-            },
-            "cost": round(token_cost(tokens, rates), 6),
+            "tokens": counts,
+            "cost": round(category_cost(counts, rates), 6),
         })
         for message in entry["data"]["messages"]:
             if message.get("type") != "user":
@@ -238,14 +298,18 @@ def run_data(exports, started, ended):
     }
 
 
-def write_summary(root, recorded, started=None, ended=None, stall=None):
+def write_summary(root, recorded, started=None, ended=None, stall=None, exports=None, name=None):
     """Write a half's `run-summary.md` and `run-data.json` and return its session exports.
 
     `recorded` maps the driver's keys to its sessions. `started` and `ended` are the run's clock in
-    milliseconds. The half computes its own when the caller gives none. `stall` names the stalled
-    half, its session and its last message.
+    milliseconds. The half computes its own when the caller gives none. An `ended` value overrides
+    the endpoint-derived end. Without an `ended` value, the summary derives its end from the
+    endpoint session. `stall` names the stalled half, its session and its last message. `exports`
+    optionally supplies the session exports to summarize in place of an export of the half. `name`
+    optionally labels the run in the summary in place of the root folder name.
     """
-    exports = export_half(root, run_directories(root), recorded, since=started)
+    if exports is None:
+        exports = export_half(root, run_directories(root), recorded, since=started)
     infos = [(entry["key"], entry["data"]["info"]) for entry in exports]
     if not infos:
         raise SystemExit(f"{root} has no tracked session to summarize")
@@ -260,14 +324,14 @@ def write_summary(root, recorded, started=None, ended=None, stall=None):
     else:
         endpoint = "baseline" if baseline else "hotfix"
         matching = [info for key, info in infos if key == endpoint]
-        if not matching:
-            raise SystemExit(f"{root} has no {endpoint} session to end the summary")
         if ended is None:
+            if not matching:
+                raise SystemExit(f"{root} has no {endpoint} session to end the summary")
             ended = max(session_end(info) for info in matching)
         end_label = "Completed" if baseline else "Hotfix complete"
         clock_label = "Wall clock to completion" if baseline else "Wall clock to the hotfix"
     text = render_summary(
-        root.name,
+        root.name if name is None else name,
         [info for _, info in infos],
         started,
         ended,
@@ -285,6 +349,24 @@ def write_summary(root, recorded, started=None, ended=None, stall=None):
     return exports
 
 
+def transcript_slug(title):
+    """Return the transcript file slug for one session title."""
+    return re.sub(r"[^a-z0-9]+", "-", (title or "session").lower()).strip("-") or "session"
+
+
+def write_transcripts(folder, exports):
+    """Write each top-level session transcript in `exports` into the folder's `transcripts/`."""
+    folder = Path(folder)
+    for entry in exports:
+        info = (entry.get("data") or {}).get("info") or {}
+        if info.get("parentID"):
+            continue
+        transcripts = folder / "transcripts"
+        transcripts.mkdir(parents=True, exist_ok=True)
+        slug = transcript_slug(info.get("title"))
+        (transcripts / f"{slug}-{info.get('id')}.json").write_text(entry["text"], encoding="utf-8")
+
+
 def commit_transcripts(root, exports, branches):
     """Commit each top-level session's transcript on the branch its directory belongs to.
 
@@ -298,11 +380,12 @@ def commit_transcripts(root, exports, branches):
         info = entry["data"]["info"]
         if info.get("parentID"):
             continue
-        directory = Path(entry["directory"] or (info.get("location") or {}).get("directory"))
+        raw_directory = entry["directory"] or (info.get("location") or {}).get("directory")
+        if not raw_directory:
+            raise SystemExit(f"session {info.get('id')} has no directory to record its transcript in")
+        directory = Path(raw_directory)
         target = root / integration if integration and directory.resolve() == root.resolve() else directory
-        slug = re.sub(r"[^a-z0-9]+", "-", info["title"].lower()).strip("-") or "session"
-        (target / "transcripts").mkdir(exist_ok=True)
-        (target / "transcripts" / f"{slug}-{info['id']}.json").write_text(entry["text"], encoding="utf-8")
+        write_transcripts(target, [entry])
     if integration is None:
         return
     for branch in branches:
@@ -316,9 +399,15 @@ def commit_transcripts(root, exports, branches):
 # The seed
 
 
-def recorded_runs(seed):
-    names = git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split()
-    return {int(match.group(1)) for name in names if (match := RUN_NAME.match(name.split("/")[0]))}
+def recorded_runs(seed, model=None):
+    """Return the pair run numbers recorded for one model."""
+    wanted = model_name(model)
+    numbers = set()
+    for name in git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split():
+        parsed = parse_run_name(name.split("/")[0])
+        if parsed and parsed[0] == "pair" and parsed[1] == wanted:
+            numbers.add(parsed[2])
+    return numbers
 
 
 def seed_refs(seed):
@@ -335,10 +424,11 @@ def runs_table(seed, repo):
     """The markdown table of every recorded run, the baseline first, linked to its code and README."""
     refs = seed_refs(seed)
     rows = ["| Run | Code | The run's README |", "|---|---|---|"]
-    if "baseline/main" in refs:
-        rows.append(f"| baseline | [baseline/main]({repo}/tree/baseline/main) | [README]({repo}/blob/baseline/main/README.md) |")
+    baseline = baseline_name()
+    if f"{baseline}/main" in refs:
+        rows.append(f"| {baseline} | [{baseline}/main]({repo}/tree/{baseline}/main) | [README]({repo}/blob/{baseline}/main/README.md) |")
     for number in sorted(recorded_runs(seed)):
-        name = f"run{number:03d}"
+        name = pair_name(number)
         if f"{name}/parallel/main" in refs:
             code = f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)"
             readme = f"{name}/parallel/main"
@@ -425,8 +515,8 @@ def record_half(half, prefix, exports, config):
 
 
 def record_baseline(baseline, exports, config):
-    """Commit the baseline's transcripts, summary and run data, record it under `baseline/main`
-    (overwriting that branch), and list it in the seed's published README."""
+    """Commit the baseline's transcripts, summary and run data, record it under the baseline
+    run name's `main` branch, and list it in the seed's published README."""
     seed = config["seed"]
     commit_transcripts(baseline, exports, [])
     # The checkout ignores the summary, the run data and the runtime state; the record keeps them.
@@ -434,5 +524,5 @@ def record_baseline(baseline, exports, config):
     if git("status", "--porcelain", cwd=baseline).strip():
         git("commit", "-q", "-m", "Record the end of the baseline", cwd=baseline)
     root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
-    git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/baseline/main", cwd=seed)
+    git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/{baseline_name()}/main", cwd=seed)
     refresh_main_readme(seed)

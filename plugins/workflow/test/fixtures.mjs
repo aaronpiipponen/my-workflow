@@ -84,7 +84,7 @@ export function workflowRepo() {
     "skills/debugging/SKILL.md":
       "---\nname: Debugging\ndescription: Diagnose bugs.\nsource: instructions/BUILDING/DEBUGGING.md\n---\n\nFollow the loop.\n",
     "commands/release.md": "---\ndescription: Release\nworktree: plan\n---\n\nAct as release orchestrator. $ARGUMENTS\n",
-    "commands/plan.md": "---\ndescription: Plan\nworktree: plan\n---\n\nAct as plan orchestrator. This plan: $ARGUMENTS\n",
+    "commands/plan.md": "---\ndescription: Plan\nworktree: plan\n---\n\nAct as plan orchestrator for this repository. Your procedure is injected into this session. This plan: $ARGUMENTS\n",
     // Links each worktree's `AGENT-INSTRUCTIONS` to the root, the part of the real setup script a
     // new plan needs; the real script also registers the workspace in the workflow repository.
     "setup/setup-workspace.py": [

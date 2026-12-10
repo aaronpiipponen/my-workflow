@@ -1,6 +1,6 @@
 # User tests
 
-A plan's user story suite runs through the user-test queue, which starts tester sessions in isolated browser contexts and merges their reports.
+A plan's user-test phase runs its user stories after the closing survey through the user-test queue, which starts testers in browser contexts or on CLI commands and merges their reports.
 
 ## The story suite
 
@@ -8,13 +8,23 @@ A plan's suite lives under `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/<epic>/
 
 A story is a folder inside an epic folder that holds both `A.md` and `B.md`, and a folder missing either file is not a story. The run orders the stories by their `epic/story` name. A story with no context file is valid.
 
-The plan orchestrator starts one `user-story-writer` child after `full-plan.md` is scoped, and that writer writes only inside the plan's `user-stories/`.
+When the user asks for user stories, the plan orchestrator starts one `user-story-writer` child at the plan's user-test phase, and that writer writes only inside the plan's `user-stories/`.
 
 At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/`, as [Release and hotfix](/docs/technical/release.md#closing-the-plan) describes. The move runs in the workspace root, because a worktree's `AGENT-INSTRUCTIONS` is a link that the project repository excludes. A writer for another plan reads the archive. The workspace setup creates `AGENT-INSTRUCTIONS/USER-STORIES/archive/`.
 
+## The user-test phase
+
+A plan that includes user tests carries one extra row in its status table, `UT`, after the closing survey. The row has status `ready`, gate level `-` and no phase file. It has no advancer and no implementer, and it is never detailed.
+
+When the plan reaches the row, the plan orchestrator starts the suite writer and waits for its completion message. The suite is written at that moment. The user then runs `/user-test`, and the command leaves the merged report at `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md`.
+
+The user approves or drops each reported problem and confirms its kind. Every approved non-interactive problem becomes a remediation phase. An approved UI-interactive problem is the user's own work in a separate shadow session, which the orchestrator never starts. The orchestrator marks `UT` done when the report is approved and its remediation phases are done.
+
 ## Starting a run
 
-The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast. A run starts only from the user's `/user-test` command, and no agent starts a tester or a merger.
+The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast.
+
+A run starts only from the user's `/user-test` command, and no agent starts a tester or a merger.
 
 | Argument | Effect |
 |---|---|
@@ -37,17 +47,23 @@ The command reads `AGENT-INSTRUCTIONS/LOCAL/user-test.json`:
 
 | Key | Meaning |
 |---|---|
-| `base_url` | The address a tester context opens. Navigation is confined to its origin. |
+| `base_url` | The address a browser tester context opens, optional. Navigation is confined to its origin, and a run without it uses CLI checks only. |
 | `max_pairs` | The most story pairs a run holds in flight |
 | `min_free_gib` | The `MemAvailable` floor, in GiB, below which a tester does not start |
 | `settle_ms` | The initial grace a page-changing action waits for the page to go quiet, 0 to 10000 milliseconds, default 1000 |
-| `locks` | The shared resources every run takes |
+| `locks` | The complete list of shared resources every run takes |
+| `cli` | The exact commands a tester may run with `tester_cli`, default `[]` |
+| `cli_timeout_ms` | How long one CLI command may run, in milliseconds above 0, default 120000 |
 
-The command always adds `fleet` to `locks`. Every name must be in `resources` in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` or in the coordinator's machine-wide lock config, and `fleet` must be a workspace resource. [Shared resources](/docs/technical/coordination.md#shared-resources) describes the lock model.
+The run takes exactly the names `locks` lists and adds nothing. Each name must appear in `resources` in `AGENT-INSTRUCTIONS/LOCAL/workspace.json` or in the coordinator's machine-wide lock config. [Shared resources](/docs/technical/coordination.md#shared-resources) describes the lock model.
+
+A run with no `base_url` starts no Chromium.
 
 ## The queue
 
 A run holds one flat list of jobs: each story's A job and then its B job, then one merger job. A job starts `queued` with no session. The scheduler gives a tester job a session id and a slot, and the merger job an id and no slot, and marks the job `running`. The run has 2N slots for N pairs, and one slot holds at most one tester.
+
+A CLI-only run starts no Chromium and no browser context.
 
 Each tester job is a detached `user-tester` session in the plan's worktree with no parent. The A and B versions of a story are independent jobs, and the pair count only sets how many jobs are in flight.
 
@@ -72,11 +88,13 @@ A paused run checks the floor only when a free slot lets it start a queued teste
 
 A run's first browser call starts one headless Chromium, and each tester session opens its own context in it. The context is keyed by the session, so one tester's storage is isolated from every other tester's. A tester session carries its run in its session metadata, so every browser call joins that run's Chromium and that session's context.
 
-![A user test run starts one Chromium. Each tester session opens its own isolated context in it, and the context returns element refs and an annotated screenshot to its tester. The coordinator closes a done tester's context and the run's Chromium, while a paused run holds its browsers, and the memory floor refuses a tester start below the configured floor.](/docs/assets/diagrams/browser-fleet.svg)
+![A user test run that uses the browser starts one Chromium. Each tester session opens its own isolated context in it, and the context returns element refs and an annotated screenshot to its tester. The coordinator closes a done tester's context and the run's Chromium, while a paused run holds its browsers, and the memory floor refuses a tester start below the configured floor.](/docs/assets/diagrams/browser-fleet.svg)
 
-A context opens empty, with no stored page state, and loads `base_url`. Navigation is confined to that origin. Another origin is refused, and a cross-origin document request is blocked. The coordinator closes every context and the Chromium. No tester closes its own.
+A context opens empty, with no stored page state, and loads `base_url`. Navigation is confined to that origin. Another origin is refused, and a cross-origin document request is blocked.
 
-A tester drives its context with nine tools:
+The coordinator closes every context and the Chromium, and no tester closes its own. When the run has no `base_url`, the browser tools refuse and the tester uses `tester_cli`.
+
+A tester works with these tools:
 
 | Tool | What it does |
 |---|---|
@@ -89,6 +107,7 @@ A tester drives its context with nine tools:
 | `tester_browser_key` | Presses one key |
 | `tester_browser_scroll` | Scrolls up or down by an amount of pixels |
 | `tester_browser_back` | Goes back one history entry |
+| `tester_cli` | Runs one exact command from `cli` in the plan's worktree and returns its exit code and output |
 
 ### Snapshots and actions
 
@@ -101,6 +120,12 @@ Every action that changes the page waits out the `settle_ms` grace, then a cappe
 A story's context files are the only files a tester can upload. `tester_browser_upload` sets one on a file input named by its ref, or clicks the control that opens the file picker and sets the file there. A name outside the story's context files returns the reason and the element list.
 
 The tester sees the page only through these tool results. [The browser plugin](/docs/developer.md#browser) describes the tools' implementation.
+
+### CLI checks
+
+`tester_cli` runs one exact command from `cli` in the plan's worktree. A command outside the list is refused and names the configuration. The tool starts no browser.
+
+The result carries the exit code, standard output and standard error. A non-zero exit is the command's result, not a tool failure. A command that runs past `cli_timeout_ms` returns the timeout message, and each output is cut at 10,000 characters with a truncation note.
 
 ## Rounds and recovery
 
@@ -132,4 +157,6 @@ The browser plugin subscribes to no round event. The coordinator owns every clos
 
 The merged report holds a coverage table over every story and its A and B versions, and a list of the problems. Each problem names its story and version, the steps, the expected result, the actual result, and a kind of `ui-interactive` or `non-interactive`. The merger marks every problem `candidate` and suggests the kind, and decides nothing.
 
-The user marks each problem as real or drops it and confirms its kind. The orchestrator adds a remediation phase for a real non-interactive problem, and the user works a real UI-interactive problem in a shadow session. The orchestrator starts no shadow.
+The user marks each problem as real or drops it and confirms its kind. The orchestrator adds a remediation phase for a real non-interactive problem. The user works a real UI-interactive problem in a shadow session, and the orchestrator starts no shadow.
+
+The user-test phase is marked done when the report is approved and its remediation phases are done.

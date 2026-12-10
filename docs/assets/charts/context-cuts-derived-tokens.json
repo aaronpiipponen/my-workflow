@@ -1,0 +1,29 @@
+{
+ "type": "bars",
+ "title": "Summed derived tokens before and after the cuts",
+ "desc": "Summed derived text tokens across 21 workflow units fall from 205360 to 150547, with an envelope of 17796 tokens in every profile.",
+ "series": [
+  "Derived text tokens"
+ ],
+ "axis": {
+  "label": "Summed derived text tokens across 21 units",
+  "max": 250000,
+  "step": 50000,
+  "decimals": 0,
+  "tick_decimals": 0
+ },
+ "rows": [
+  {
+   "label": "Workflow before",
+   "values": [
+    205360
+   ]
+  },
+  {
+   "label": "Workflow after",
+   "values": [
+    150547
+   ]
+  }
+ ]
+}

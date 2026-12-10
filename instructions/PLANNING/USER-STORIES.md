@@ -1,6 +1,6 @@
 # User stories and the merged report
 
-A plan carries one user story suite. The suite feeds `/user-test`, and the report a run produces is the approval gate for the plan's user-facing work.
+A plan carries one user story suite when the user asks for one. The suite feeds `/user-test`, and the report a run produces is the approval gate for the plan's user-facing work.
 
 ## The suite
 
@@ -21,13 +21,17 @@ user-stories/
 - The writer writes only inside the plan's `user-stories/`.
 - At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/` before archiving the plan. A writer for another plan reads the archive and copies what applies.
 
+A plan that includes user tests carries the user-test phase as row `UT` after the closing survey and its remediation when needed, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer.
+
 ## Writing the suite
 
-The plan orchestrator starts one `user-story-writer` child after `full-plan.md` is scoped. One story covers one user-visible outcome a person can reach and judge. Name the outcome, not the code. Write the story in the product's words and name no file, function, route or test.
+When the plan reaches its user-test phase, the plan orchestrator starts one `user-story-writer` child and waits for its completion message. One story covers one user-visible outcome a person can reach and judge. Name the outcome, not the code. Write the story in the product's words and name no file, function, route or test. A CLI story names the exact command and the expected exit code and output in its B version, and the tester runs it with `tester_cli`.
 
 ## Running a run
 
-The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree. The command runs no model, and its start, result and errors are toasts. Each story's A and B versions are two independent detached tester jobs. N only sets how many jobs are in flight. Each run has its own Chromium. The testers write `report-A.md` or `report-B.md` beside the story. A tester records the steps it did, pass or fail for each, every bug with its shortest reproduction, improvement ideas, and what works well. Each tester drives the product in its own visual browser context: a snapshot lists the interactive elements with refs, the annotated screenshot draws them over the page, and `tester_browser_click` and `tester_browser_type` act on a ref or a point.
+The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey and its remediation when needed. The command runs no model, and its start, result and errors are toasts. Each story's A and B versions are two independent detached tester jobs. N only sets how many jobs are in flight. A run that uses the browser has its own Chromium, and each tester drives the product in its own visual browser context: a snapshot lists the interactive elements with refs, the annotated screenshot draws them over the page, and `tester_browser_click` and `tester_browser_type` act on a ref or a point. The testers write `report-A.md` or `report-B.md` beside the story. A tester records the steps it did, pass or fail for each, every bug with its shortest reproduction, improvement ideas, and what works well.
+
+The run takes exactly the resources `locks` names and adds none. A run that uses the browser lists `fleet` itself. A run with no `base_url` runs CLI checks only and starts no Chromium.
 
 A tester that ends with an error is paused. It keeps its slot and its browser, and nothing replaces it, while the other free slots keep taking queued testers. `/user-test continue` resumes a paused tester and also recovers a run whose jobs were left running by a restart. Only free memory below the configured `min_free_gib`, with a tester to start and none running, fails a run. `cancel` closes that run's own browsers. The user's `/tester-close` command marks the tester done, closes its browser and ends its turn. A tester cannot close itself.
 
@@ -56,4 +60,4 @@ The `/user-test` command starts one `user-report-merger` session after the run. 
 - The problems list does not repeat a passing check.
 - The merger writes `candidate` and suggests the kind.
 
-The command ends at the list. The user approves or drops each problem and confirms its kind, then hands the list to the orchestrator. The orchestrator adds a remediation phase for an approved non-interactive problem. The user works an approved UI-interactive problem in a separate shadow session. The orchestrator never starts a shadow.
+The command ends at the list. The user approves or drops each problem and confirms its kind, then hands the list to the orchestrator. The orchestrator adds a remediation phase for an approved non-interactive problem. The user works an approved UI-interactive problem in a separate shadow session. The orchestrator never starts a shadow. The user-test phase stays `ready` until the report is approved and its remediation phases are done, and the orchestrator then marks `UT` done.

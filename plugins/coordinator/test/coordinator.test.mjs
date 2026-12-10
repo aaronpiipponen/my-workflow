@@ -90,7 +90,7 @@ write(
 )
 write(
   "AGENT-INSTRUCTIONS/LOCAL/user-test.json",
-  JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: 0.0001, locks: ["site"] }),
+  JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: 0.0001, locks: ["site", "fleet"] }),
 )
 // The workspace lock store the direct fixtures below read and write.
 const workspaceLockStore = workspaceStore(root)
@@ -436,7 +436,9 @@ check("authorizes the child like the subagent tool", permissions.at(-1)?.action 
 check("lets a follow-up reach a child phase_subagent started", (await a.start("orch-a", { ...plain, sessionID: implementer?.id })) === null)
 check("refuses a follow-up to a session without a recorded phase", (await a.start("orch-a", { ...plain, sessionID: "orch-b" })) !== null)
 check("refuses phase_subagent from a session without the plan role", (await a.call("phase_subagent", { phase: "A2" }, "plain-a")).startsWith("ERROR"))
-check("refuses phase_subagent from the release session", (await a.call("phase_subagent", { phase: "A2" }, "rel-a")).startsWith("ERROR"))
+const relStarted = await a.call("phase_subagent", { phase: "A2" }, "rel-a")
+const relImplementer = [...sessions.values()].find((entry) => entry.parentID === "rel-a" && entry.metadata?.phase === "A2")
+check("starts the active phase's implementer from the release session as a child with the phase on its session", relImplementer?.agent === "phase-implementer" && relStarted.includes(`session ${relImplementer.id}`), relStarted)
 check("a release session may start a plain implementer", (await a.start("rel-a", plain)) === null)
 check("a session without a role may not", (await a.start("plain-a", plain)) !== null)
 check("refuses to link the release session as the orchestrator", (await a.commands["coordinator-link"].execute({ sessionID: "rel-a" }), !readLinks(root).linked["rel-a"]))
@@ -1122,7 +1124,7 @@ check("cancel refuses when no run is active", !existsSync(stateFile))
 
 const configFile = "AGENT-INSTRUCTIONS/LOCAL/user-test.json"
 const writeConfig = (floor) =>
-  write(configFile, JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: floor, locks: ["site"] }))
+  write(configFile, JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: floor, locks: ["site", "fleet"] }))
 
 // A paused tester holds its slot, so a run with queued testers and no free slot starts nothing and
 // stays paused below the floor. Closing the paused testers frees their slots, so the next continue
@@ -1204,6 +1206,29 @@ check(
   "a run below the memory floor with no tester running fails, releases its locks and leaves no state",
   !existsSync(stateFile) && !(await a.call("lock_list", {}, "orch-a")).includes("fleet"),
 )
+
+// A CLI-only run takes exactly the locks its configuration lists and puts the commands in the
+// tester prompt instead of a base URL. An empty locks list takes no resource.
+write(configFile, JSON.stringify({ max_pairs: 1, min_free_gib: 0.0001, locks: [], cli: ["cargo test"], cli_timeout_ms: 5000 }))
+testerMode = "usage"
+const beforeCliRun = testers().length
+const cliPausedRun = await runUserTest("1")
+const cliState = runState()
+const cliPrompts = prompts.filter((prompt) => testers().slice(beforeCliRun).some((entry) => entry.id === prompt.sessionID))
+check(
+  "a CLI-only run takes exactly its configured locks and its tester prompt carries the commands without a base URL",
+  cliPausedRun.includes("paused") &&
+    cliState.locks.length === 0 &&
+    cliPrompts.length === 2 &&
+    cliPrompts.every(
+      (prompt) =>
+        !prompt.text.includes("Base URL:") && prompt.text.includes("You may run these CLI commands with tester_cli:\n- cargo test"),
+    ) &&
+    !readLocks(workspaceLockStore).some((lock) => lock.userTest && lock.resource === "fleet"),
+  JSON.stringify({ cliPausedRun, locks: cliState.locks }),
+)
+await runUserTest("cancel")
+testerMode = "succeed"
 writeConfig(0.0001)
 
 // A run whose process restarted with a tester job marked `running` settles it from that session's

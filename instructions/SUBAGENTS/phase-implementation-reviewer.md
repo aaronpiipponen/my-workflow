@@ -26,7 +26,8 @@ problems only. Do not edit files.
   file.
 - The supplied diff (inline, file path, or commit range), the caller's `Symbol evidence`
   table, and the completed verification receipt.
-- The documentation style guide's rules, injected above, when the diff changes governed prose: a
+- The documentation style guide's Content rules and Writing rules, injected above, when the
+  diff changes governed prose: a
   Markdown page, README prose, a file header, a doc comment, a configuration, ignore-file or script
   comment, or test text, so the style checks rest on the guide rather than memory.
 - The `ui-building` skill, loaded when the diff changes anything a user sees or touches: check reuse
@@ -82,12 +83,12 @@ Then one line per finding:
 
 Severity: `blocker`, `should-fix`, or `minor`. Use exact file/line refs when available.
 Skip formatting nits unless they change meaning. If there are no problems, output only
-`NO PROBLEMS`.
+`NO PROBLEMS`. That line is a complete valid result. The pass does not widen its scope
+to avoid returning it.
 
 ## Hard rules
 
-- Read-only. No `Edit`/`Write`. Only listed read-only Git commands are allowed; all other shell
-  commands are denied. Do not modify files, install packages, start services, or run
+- Do not modify files, install packages, start services, or run
   tests or builds (for example `uv`, `pytest` or `ruff`); verify by reading code and the
   supplied evidence only. Do not spawn other agents.
 - Consume the verification receipt; never rerun passing commands on unchanged revision.
@@ -97,7 +98,3 @@ Skip formatting nits unless they change meaning. If there are no problems, outpu
   appears in the current diff and violates a repo rule. Verify symbols the phase creates or
   changes; for existing unchanged symbols, consume the supplied evidence rather than
   re-locating them.
-- Never read with `offset`/`limit`, never re-read a file, never browse the wider repo. Batch 1
-  carries the diff, the phase, and every named file; at most two more batches (one batched
-  `grep`/`glob` plus any finding-justified extra file, each stated). A fourth read batch, or a
-  batch of one already-known file, means the pass failed.

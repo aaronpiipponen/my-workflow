@@ -8,6 +8,8 @@ A plan orchestrator is a long-lived chat that owns one plan from its scope to it
 
 Start a plan with `/plan-new`, which asks for the plan's name and creates its branch, its own working copy and its starting plan files. Then type `/plan <name>` to start its orchestrator. Typed in the workspace root, the command opens the orchestrator in a chat of its own in the plan's working copy, and your own chat is unaffected. Without a name, it offers the workspace's plans to pick from. The session list (Ctrl+O) opens any orchestrator's chat from any folder.
 
+Your orchestrator discusses the plan's parts and its phase list with you, then writes the plan after you approve that shape. It details the first phase when you tell it to start.
+
 The orchestrator asks you for every product decision, each with its recommendation. Before an implementer starts, it gives a short rundown of what the phase changes and why it is ready. A phase that needs your own test stops there with numbered steps and the expected result of each.
 
 The orchestrator waits only on a running process, a coordinator hold, or a shared resource lock its work is queued for. It never waits on a date or an outage. When its last phase is done, it reports the plan ready for its release.
@@ -72,9 +74,14 @@ A plan that is held holds its link until its hold is resolved, so unlinking or a
 
 ## Testing user stories
 
-After a plan's scope is written, its orchestrator has a writer produce a user story suite. Each story describes one thing a person can do and judge in the product, in two versions. The A version gives the starting context and goal, and the B version gives the detailed steps and expected results.
+When you ask for user stories, the plan carries a user-test phase after its closing survey, and the orchestrator has a writer produce a suite when that phase is reached. Each story describes one thing a person can do and judge in the product, in two versions. The A version gives the starting context and goal, and the B version gives the detailed steps and expected results.
 
-Run `/user-test` from any chat in the plan's worktree when the suite is ready. The command runs in that chat without changing its role. Without an argument it runs the suite with the default number of pairs in flight. `/user-test N` runs N pairs at a time, so 2N tester chats are live, and the run works through the queue, starting the next tester when a slot frees. `/user-test continue` resumes the paused testers and a paused merger, then continues the queue. `/user-test cancel` stops the run and leaves the partial reports on disk.
+Run `/user-test` from any chat in the plan's worktree when the plan reaches its user-test phase and the suite is ready. The command runs in that chat without changing its role.
+
+- `/user-test` runs the suite with the default number of pairs in flight.
+- `/user-test N` runs N pairs at a time, so 2N tester chats are live, and the run works through the queue, starting the next tester when a slot frees.
+- `/user-test continue` resumes the paused testers and a paused merger, then continues the queue.
+- `/user-test cancel` stops the run and leaves the partial reports on disk.
 
 The A and B versions of one story are two independent jobs, and the pair count only sets how many are in flight. The run closes a finished tester's browser and leaves its chat open. A chat paused by an error holds its slot and its browser for `/user-test continue`.
 
@@ -82,7 +89,11 @@ Each tester has its own visual browser context. The context starts empty, with n
 
 The tester sees an annotated screenshot with a numbered box on each interactive element in the viewport, and clicks or types by that number instead of guessing a selector. Elements outside the viewport are listed as off-screen, and the list stops at 80 elements with a note of how many more the page holds. The tester can also press keys, scroll, go back and read the page text. The browser opens only addresses on the origin of the configured address for the run.
 
-A run takes its configured shared resources, always including the fleet, under its own run identity. No chat can release those locks or hand them to another session. Another session may queue for one, and the run's success, cancel or failure releases the locks and grants the first waiter. The run starts a tester only while the machine has enough free memory. Once its state is written, only a run that cannot meet that floor fails and gives up its locks, and every other error pauses the run with its locks and its place.
+A run with no configured address checks the product through its configured command list instead, and starts no browser.
+
+A run takes exactly the shared resources its configuration lists, no more and no fewer, and holds them under its own run identity. No chat can release those locks or hand them to another session. Another session may queue for a resource. When the run succeeds, is canceled or fails, it releases its locks and the first waiter gets them.
+
+The run starts a tester only while the machine has enough free memory. Once its state is written, only a run that cannot meet that floor fails and gives up its locks, and every other error pauses the run with its locks and its place.
 
 A paused tester holds its slot and its browser, and a free slot starts the next queued tester. Typing into a running tester only ends its current turn and starts another, so the run waits for that tester and does not pause.
 
@@ -90,7 +101,10 @@ A job whose first prompt failed never received its story, so it goes back to the
 
 To close one tester yourself, run `/tester-close` in that tester's chat. It marks the job done, closes its browser, ends its turn and moves the run on to its next queued tester or its merger. A tester cannot close itself.
 
-When the run ends, read the plan's user story report. It shows which stories passed and lists each problem as a candidate with a suggested kind. Approve or drop each problem and confirm its kind. A non-interactive problem becomes a remediation phase in the plan. A UI-interactive problem you keep is worked in a separate shadow session.
+When the run ends, read the plan's user story report. It shows which stories passed and lists each problem as a candidate with a suggested kind. Approve or drop each problem and confirm its kind. Each problem you keep is handled by its kind:
+
+- A non-interactive problem becomes a remediation phase in the plan.
+- A UI-interactive problem is worked in a separate shadow session, which the orchestrator never starts.
 
 The queue, its statuses, the browser handoff and the report flow are described in [User tests](/docs/technical/user-tests.md).
 

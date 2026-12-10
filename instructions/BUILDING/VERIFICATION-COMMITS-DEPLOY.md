@@ -43,10 +43,11 @@ an unchanged revision.
   necessary, one execution owner, and whether it blocks completion.
 - Run slow/live/full-data/manual acceptance once per tested revision. Never rerun merely for
   independent confidence.
-- Implementer returns compact `VERIFICATION RECEIPT` containing the phase's base revision and tested head commit SHA,
-  command names/results, omitted conditional gates with reasons, and a `TEST BUDGET` line:
-  test functions added/deleted (optional net lines are observations only). Phase cannot advance without
-  its committed, tested head (see §4); obtain standing authorization before implementation loop.
+- Implementer returns compact `VERIFICATION RECEIPT` in the shape its Return-to-orchestrator
+  block defines (`phase-implementer.md`): the `<base>..<head>` revision line, `TEST BUDGET`,
+  pass and not-run lines with reasons, and one `REVIEW` line per pass. That block is the only
+  definition of the receipt shape. Phase cannot advance without its committed, tested head
+  (see §4); obtain standing authorization before implementation loop.
 - Advancer confirms receipt matches current revision and relevant worktree. Reuse passing evidence
   when unchanged. Rerun only missing/failed evidence, a focused reproducer for a finding, or tests
   affected by code advancer changed.

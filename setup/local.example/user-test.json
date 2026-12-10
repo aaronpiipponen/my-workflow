@@ -1,8 +1,10 @@
 {
-  "_comment": "Settings for /user-test. `base_url` is the address the tester sessions open. `max_pairs` is the tested maximum number of story pairs in flight; the default run uses half of it, at least one pair. `min_free_gib` is the MemAvailable floor, in GiB, that a tester waits for. `settle_ms` is how long a page-changing browser action waits for the settled page before reading it; raise it for a product whose results render slowly. `locks` names the shared resources every run takes beside the always-added `fleet`; every name must be in workspace.json `resources` or in the coordinator's machine-wide config, and `fleet` must be in workspace.json `resources`.",
+  "_comment": "Settings for /user-test. `base_url` is the address a browser tester session opens, and navigation stays on its origin. Leave it out for a CLI-only suite, and the browser tools then refuse. `max_pairs` is the tested maximum number of story pairs in flight, and the default run uses half of it, at least one pair. `min_free_gib` is the MemAvailable floor, in GiB, that a tester waits for. `settle_ms` is how long a page-changing browser action waits for the settled page before reading it, and a product whose results render slowly needs a higher value. `locks` is the complete list of shared resources every run takes, so a browser run lists `fleet` itself. Every name must be in workspace.json `resources` or in the coordinator's machine-wide config. `cli` lists the exact commands a tester may run with `tester_cli`. `cli_timeout_ms` is how long one CLI command may run, in milliseconds.",
   "base_url": "<address of the instance under test>",
   "max_pairs": 3,
   "min_free_gib": 4,
   "settle_ms": 1500,
-  "locks": ["site"]
+  "locks": ["site", "fleet"],
+  "cli": [],
+  "cli_timeout_ms": 120000
 }

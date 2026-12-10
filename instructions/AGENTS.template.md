@@ -49,10 +49,9 @@ extra robustness.
 
 ## Project sources of truth
 
-The workspace's own sources are named in `AGENT-INSTRUCTIONS/LOCAL/project.md`: the product
-overview, the requirements, the repository map, the area documentation and any other file this
-workflow treats as product-owned. Read the section a change touches before changing behavior,
-and update a source in the same change that makes it wrong.
+`AGENT-INSTRUCTIONS/LOCAL/project.md`, injected above, names the workspace's product overview, its
+requirements, the repository map and the area documentation. Read the section a change touches
+before changing behavior, and update a source in the same change that makes it wrong.
 
 ## Authority
 
@@ -65,15 +64,11 @@ links to agent material.
 The workflow's rule files are the source of truth for what agents receive. They are not a reading
 list. The workflow plugin delivers them:
 
-- **Injected every request.** Each session receives its role's rules in the system prompt. The main
-  chat agent receives the repository rules (`AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md`), the
-  workspace's domain invariants and the scope fence. Each subagent receives its own sections, and a
-  session started with `/plan` or `/release` also receives that orchestrator's procedure. Pasting a
-  command's text does not start its role. Run the command.
-- **Skills, on demand.** Procedures that only some work needs are skills whose content is the shared
-  text itself: debugging, documentation style, documentation workflow, the root README guide, the
-  logo, UI building, plan authoring, phase detailing, phase remediation, user stories, the shadow
-  orchestrator and `my-workflow`. Load the matching skill when the work starts.
+- **Injected every request.** Each session receives its role's rules in the system prompt; a
+  session started with a workflow command also receives that role's procedure. Pasting a command's
+  text does not start its role. Run the command.
+- **Skills, on demand.** A procedure only some work needs lives in a skill whose text is the
+  shared file it names. Load the matching skill when that work starts.
 - **Held edits.** An edit to workflow material (the workflow repository, or a workspace's
   `AGENT-INSTRUCTIONS/` outside `PLANS/` or its `AGENTS.md`) is held until the session has loaded
   the `my-workflow` skill, which says what is shared, what the workspace owns and how a workflow
@@ -82,8 +77,9 @@ list. The workflow plugin delivers them:
 Working state is read, not injected: the plan named for the work (`AGENT-INSTRUCTIONS/PLANS/`, where
 a completed plan moves to `PLANS/archive/`), and the canonical subagents and their allowed use in
 `AGENT-INSTRUCTIONS/SUBAGENTS/README.md`. Writing subagents are forbidden except the named agents
-and the sanctioned workflows defined there: the serial phase workflow, the release, and the plan's one
-`user-story-writer` child.
+and the sanctioned workflows defined there: the serial phase workflow, the release, the plan's one
+`user-story-writer` child when the user asks for stories, and the user's `/user-test` command's
+tester and merger sessions, which no agent starts.
 
 Each plan works in its own Git worktree, on a branch named after the plan. `AGENT-INSTRUCTIONS/` is
 a link to the workspace root, shared by every worktree, and is not part of the project repository:

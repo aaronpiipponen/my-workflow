@@ -16,13 +16,13 @@ It writes each chart's data file into DIR and draws its SVG beside it:
 
 `images` composes PNGs from a `toy/score.py export` folder EXPORT and its label key beside it into
 DIR: `product-renders.png` with every product's default render, `logos.png` with the baseline's logo
-beside run003's, and `diagrams.png` with the baseline's render pipeline diagram above run003's. The images are laid
+beside the parallel product's logo of the pair `latest_pair` returns, and `diagrams.png` with the
+baseline's render pipeline diagram above that parallel product's diagram. The images are laid
 out and captured in the Chromium headless shell `toy/score.py` uses.
 """
 
 import json
 import math
-import re
 import subprocess
 import sys
 import tempfile
@@ -30,12 +30,9 @@ from pathlib import Path
 
 import chart
 import score
+from record import baseline_name, parse_run_branch, parse_run_name, top_session
 from settings import PLANS, rates_off_peak, settings
 
-# A recorded run's product branch: a single run or one half of a pair.
-RUN_BRANCH = re.compile(r"^run(\d+)/(?:(serial|parallel)/)?main$")
-# The logo and diagram figures compare these recorded runs; the pair is the figure's choice.
-FIGURE_LABELS = ("baseline", "run003")
 PARTS = ["requirements", "code", "tests", "docs", "hygiene"]
 MAXIMUM = {"requirements": 40, "code": 20, "tests": 10, "docs": 20, "hygiene": 10}
 
@@ -56,11 +53,19 @@ def seed_runs(seed):
     """The seed's recorded runs as label, product branch and run-data ref, in display order."""
     refs = branch_names(seed)
     runs = []
-    if "baseline/main" in refs:
-        runs.append(("baseline", "baseline/main", "baseline/main:run-data.json"))
-    numbers = sorted({int(match.group(1)) for name in refs if (match := RUN_BRANCH.match(name))})
-    for number in numbers:
-        name = f"run{number:03d}"
+    baseline = baseline_name()
+    if f"{baseline}/main" in refs:
+        runs.append((baseline, f"{baseline}/main", f"{baseline}/main:run-data.json"))
+    pair_names = {}
+    for name in refs:
+        parsed = parse_run_branch(name)
+        if parsed is None:
+            continue
+        run_name, kind, model, number, _half = parsed
+        if kind == "pair":
+            pair_names[run_name] = (model, number)
+    names = sorted(pair_names, key=lambda name: pair_names[name])
+    for name in names:
         halves = [half for half in ("serial", "parallel") if f"{name}/{half}/main" in refs]
         if halves:
             for half in halves:
@@ -78,7 +83,15 @@ def latest_pair(runs):
         parts = branch.split("/")
         if len(parts) == 3 and parts[2] == "main" and parts[1] in ("serial", "parallel"):
             halves.setdefault(parts[0], set()).add(parts[1])
-    complete = sorted(name for name, found in halves.items() if found == {"serial", "parallel"})
+
+    def run_number(name):
+        parsed = parse_run_name(name)
+        return parsed[2] if parsed else -1
+
+    complete = sorted(
+        (name for name, found in halves.items() if found == {"serial", "parallel"}),
+        key=lambda name: (run_number(name), name),
+    )
     if not complete:
         raise SystemExit("the seed records no run with both halves")
     return complete[-1]
@@ -95,6 +108,17 @@ def cost(data):
     return sum(session["cost"] for session in data["sessions"])
 
 
+def axis_max(value, step):
+    """Return the smallest multiple of step at or above value, and at least step."""
+    return max(step, math.ceil(value / step) * step)
+
+
+def axis_min(value, step):
+    """Return the largest multiple of step at or below value, one step below value when value sits on a multiple."""
+    limit = math.floor(value / step) * step
+    return limit - step if limit == value else limit
+
+
 def minutes(data, stamp):
     return round((stamp - data["started"]) / 60000, 1)
 
@@ -102,9 +126,7 @@ def minutes(data, stamp):
 def owner(data, session):
     """The title of the top-level session a session works under."""
     by_id = {item["id"]: item for item in data["sessions"]}
-    while session["parent"] in by_id:
-        session = by_id[session["parent"]]
-    return session["title"]
+    return top_session(session, by_id)["title"]
 
 
 def half_lanes(data):
@@ -137,18 +159,41 @@ def charts(folder, measured_path, judged_path):
     measured = json.loads(Path(measured_path).read_text(encoding="utf-8"))
     judged = json.loads(Path(judged_path).read_text(encoding="utf-8"))
     labels = {branch: label for label, branch, _ in runs}
-    scored = [(labels[branch], parts) for branch, _, parts in score.scores(measured, judged) if parts]
+    scored = []
+    for branch, _, parts in score.scores(measured, judged):
+        if not parts:
+            continue
+        if branch not in labels:
+            raise SystemExit(f"{branch} is not among the seed's recorded runs")
+        scored.append((labels[branch], parts))
     scored.sort(key=lambda item: -sum(item[1].values()))
     lost = [
         {"label": label, "values": [round(MAXIMUM[part] - parts[part], 2) for part in PARTS]}
         for label, parts in scored
     ]
     lost_step = 2
-    lost_max = max(lost_step, math.ceil(max((sum(row["values"]) for row in lost), default=0) / lost_step) * lost_step)
+    lost_max = axis_max(max((sum(row["values"]) for row in lost), default=0), lost_step)
     rate_label = "off-peak rates" if rates_off_peak() else "configured rates"
     pair = latest_pair(runs)
     costs = [round(cost(data[label]), 4) for label, _, _ in runs]
-    cost_max = math.ceil(max(costs, default=0) / 0.5) * 0.5
+    cost_max = axis_max(max(costs, default=0), 0.5)
+    points = [
+        {"label": label, "x": round(cost(data[label]), 4), "y": round(sum(parts.values()), 1)}
+        for label, parts in scored
+    ]
+    quality_step = 2
+    quality_min = axis_min(min((point["y"] for point in points), default=100), quality_step)
+    timeline_groups = [
+        {"label": "Serial half", "lanes": half_lanes(data[f"{pair} serial"])},
+        {"label": "Parallel half", "lanes": half_lanes(data[f"{pair} parallel"])},
+    ]
+    timeline_max = axis_max(
+        max(
+            (span["end"] for group in timeline_groups for lane in group["lanes"] for span in lane["spans"]),
+            default=0,
+        ),
+        30,
+    )
 
     specs = {
         "run-costs": {
@@ -164,12 +209,8 @@ def charts(folder, measured_path, judged_path):
             "title": "Cost against quality",
             "desc": "Each scored product's run cost against its quality score out of 100.",
             "x": {"label": f"Cost at {rate_label}", "min": 0, "max": cost_max, "step": 0.5, "prefix": "$", "decimals": 2},
-            "y": {"label": "Quality score out of 100", "min": 88, "max": 100, "step": 2},
-            "points": [
-                {"label": label, "x": round(cost(data[label]), 4), "y": round(sum(parts.values()), 1),
-                 **({"anchor": "end"} if cost(data[label]) > 3 else {})}
-                for label, parts in scored
-            ],
+            "y": {"label": "Quality score out of 100", "min": quality_min, "max": 100, "step": quality_step},
+            "points": points,
         },
         "points-lost": {
             "type": "bars",
@@ -183,12 +224,9 @@ def charts(folder, measured_path, judged_path):
             "type": "timeline",
             "title": f"{pair} over time",
             "desc": f"Each plan's work, coordinator holds and release, and the documentation hotfix, for {pair}'s serial and parallel halves, in minutes from the pair's start.",
-            "axis": {"label": "Minutes from the start of the pair", "max": 150, "step": 30},
+            "axis": {"label": "Minutes from the start of the pair", "max": timeline_max, "step": 30},
             "kinds": {"plan": "Plan work", "hold": "Held by the coordinator", "release": "Release", "hotfix": "Documentation hotfix"},
-            "groups": [
-                {"label": "Serial half", "lanes": half_lanes(data[f"{pair} serial"])},
-                {"label": "Parallel half", "lanes": half_lanes(data[f"{pair} parallel"])},
-            ],
+            "groups": timeline_groups,
         },
     }
     owners = ["Plans", "Coordinator", "Releases", "Hotfix"]
@@ -213,7 +251,7 @@ def charts(folder, measured_path, judged_path):
         "title": f"{pair} cost by owner",
         "desc": f"{pair}'s cost split by the top-level session each session works under: the plan orchestrators, the coordinator, the plan releases and the documentation hotfix, each with its subagents.",
         "series": owners,
-        "axis": {"label": f"Cost at {rate_label}", "max": 2.5, "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
+        "axis": {"label": f"Cost at {rate_label}", "max": axis_max(max((sum(row["values"]) for row in rows), default=0), 0.5), "step": 0.5, "prefix": "$", "decimals": 2, "tick_decimals": 2},
         "rows": rows,
     }
 
@@ -223,6 +261,13 @@ def charts(folder, measured_path, judged_path):
         path.write_text(json.dumps(spec, indent=1) + "\n", encoding="utf-8")
         path.with_suffix(".svg").write_text(chart.DRAW[spec["type"]](spec), encoding="utf-8")
         print(path.with_suffix(".svg"))
+
+
+def caption_height(label, cell_width):
+    """The height a figcaption takes at `cell_width`: one 22-unit line per wrapped line, plus padding."""
+    chars = max(10, cell_width // 8)
+    lines = -(-len(label) // chars)
+    return lines * 22 + 16
 
 
 def compose(cells, columns, cell_width, target):
@@ -242,7 +287,11 @@ def compose(cells, columns, cell_width, target):
         html = Path(scratch) / "grid.html"
         html.write_text(page, encoding="utf-8")
         heights = [image_height(image, cell_width) for _, image in cells]
-        row_heights = [max(heights[row * columns:(row + 1) * columns]) + 32 for row in range(rows)]
+        row_heights = [
+            max(heights[row * columns:(row + 1) * columns])
+            + max(caption_height(label, cell_width) for label, _ in cells[row * columns:(row + 1) * columns])
+            for row in range(rows)
+        ]
         width = columns * cell_width + (columns - 1) * 24 + 48
         height = sum(row_heights) + (rows - 1) * 24 + 48
         subprocess.run(
@@ -265,7 +314,11 @@ def images(folder, export):
     runs = seed_runs(settings()["seed"])
     key = json.loads((export.parent / f"{export.name}-key.json").read_text(encoding="utf-8"))
     labels = {branch: label for label, branch, _ in runs}
-    by_label = {labels[branch]: export / tree for tree, branch in key.items()}
+    by_label = {}
+    for tree, branch in key.items():
+        if branch not in labels:
+            raise SystemExit(f"{branch} is not among the seed's recorded runs")
+        by_label[labels[branch]] = export / tree
     order = [label for label, _, _ in runs if label in by_label]
     folder.mkdir(parents=True, exist_ok=True)
     compose([(label, by_label[label] / "render.png") for label in order], 3, 280, folder / "product-renders.png")
@@ -276,8 +329,9 @@ def images(folder, export):
             raise SystemExit(f"{label} has no rendered {kind}")
         return found[0]
 
-    compose([(f"{label} logo", drawing(label, "logo")) for label in FIGURE_LABELS], 2, 420, folder / "logos.png")
-    compose([(f"{label} diagram", drawing(label, "diagram")) for label in FIGURE_LABELS], 1, 860, folder / "diagrams.png")
+    figure_labels = (baseline_name(), f"{latest_pair(runs)} parallel")
+    compose([(f"{label} logo", drawing(label, "logo")) for label in figure_labels], 2, 420, folder / "logos.png")
+    compose([(f"{label} diagram", drawing(label, "diagram")) for label in figure_labels], 1, 860, folder / "diagrams.png")
 
 
 def main(argv):

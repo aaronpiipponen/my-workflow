@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 188" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Summed derived tokens before and after the cuts</title>
+  <desc id="d">Summed derived text tokens across 21 workflow units fall from 205360 to 150547, with an envelope of 17796 tokens in every profile.</desc>
+  <rect width="960" height="188" rx="12" fill="#232434"/>
+  <line x1="166.0" y1="24" x2="166.0" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="166.0" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">0</text>
+  <line x1="304.8" y1="24" x2="304.8" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="304.8" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">50,000</text>
+  <line x1="443.6" y1="24" x2="443.6" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="443.6" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">100,000</text>
+  <line x1="582.4" y1="24" x2="582.4" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="582.4" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">150,000</text>
+  <line x1="721.2" y1="24" x2="721.2" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="721.2" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">200,000</text>
+  <line x1="860.0" y1="24" x2="860.0" y2="112" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="860.0" y="134.0" font-size="14" fill="#a3a4b8" text-anchor="middle">250,000</text>
+  <text x="513.0" y="162.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Summed derived text tokens across 21 units</text>
+  <text x="150.0" y="49.0" font-size="14" fill="#ececf2" text-anchor="end">Workflow before</text>
+  <rect x="166.0" y="32" width="570.1" height="24" fill="#a98ae0"/>
+  <text x="746.1" y="49.0" font-size="14" fill="#ececf2" text-anchor="start">205,360</text>
+  <text x="150.0" y="89.0" font-size="14" fill="#ececf2" text-anchor="end">Workflow after</text>
+  <rect x="166.0" y="72" width="417.9" height="24" fill="#a98ae0"/>
+  <text x="593.9" y="89.0" font-size="14" fill="#ececf2" text-anchor="start">150,547</text>
+</svg>
