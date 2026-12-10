@@ -3545,10 +3545,11 @@
     "boundary": "run-data ended per half",
     "cost_source": "toy/costs.json rates through toy/settings.py",
     "pause_ms": 60000,
-    "quality_source": "toy/score.py RUBRIC through scores(measured, judged)",
+    "quality_source": "toy/score.py rubric through scores(measured, judged)",
     "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session",
     "reference_speed": "total write tokens over total generation-active time, per run, tokens per minute"
   },
+  "model": "deepseek-v4.1-flash",
   "provenance": {
     "export_files": 0,
     "messages_dropped_after_boundary": 0,
@@ -3579,5 +3580,6 @@
       "uncached_write": 1526675
     },
     "wall_ms": 4620800.643798828
-  }
+  },
+  "toy": "raytracer"
 }

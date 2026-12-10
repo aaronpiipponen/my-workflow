@@ -263,4 +263,4 @@ Run each command from the directory the table names, and name the plugin, Python
 
 ## Run a toy test
 
-A toy run plays the workflow on the toy raytracer in two halves and records the result. The baseline plays a plain session without the workflow. [Run a toy test](/docs/toy.md) covers the settings, the commands, the baseline, scoring and the report charts.
+A toy run plays the workflow on a configured toy project in two halves and records the result. The tracked example configures a raytracer and a physics playground. The baseline plays a plain session without the workflow. [Run a toy test](/docs/toy.md) covers the settings, the commands, the baseline, scoring and the report charts.

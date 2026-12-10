@@ -3114,10 +3114,11 @@
     "boundary": "run-data ended per half",
     "cost_source": "toy/costs.json rates through toy/settings.py",
     "pause_ms": 60000,
-    "quality_source": "toy/score.py RUBRIC through scores(measured, judged)",
+    "quality_source": "toy/score.py rubric through scores(measured, judged)",
     "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session",
     "reference_speed": "total write tokens over total generation-active time, per run, tokens per minute"
   },
+  "model": "deepseek-v4.1-flash",
   "provenance": {
     "export_files": 118,
     "messages_dropped_after_boundary": 2,
@@ -3147,6 +3148,20 @@
         "requirements": 40.0,
         "tests": 10
       }
+    },
+    "details": {
+      "rt-deepseek-v4.1-flash-009/parallel/main": {
+        "condition": "parallel",
+        "model": "deepseek-v4.1-flash",
+        "total": 96.0,
+        "toy": "raytracer"
+      },
+      "rt-deepseek-v4.1-flash-009/serial/main": {
+        "condition": "serial",
+        "model": "deepseek-v4.1-flash",
+        "total": 93.0,
+        "toy": "raytracer"
+      }
     }
   },
   "reference_speed_tok_per_min": 5168.28,
@@ -3165,5 +3180,6 @@
       "uncached_write": 1944610
     },
     "wall_ms": 9276939
-  }
+  },
+  "toy": "raytracer"
 }

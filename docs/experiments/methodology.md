@@ -57,6 +57,8 @@ A quality section records supplied scores for branches of the run. The rubric ha
 
 Quality enters a dataset only from supplied measured and judged score records. The analysis computes no score.
 
+A scored branch also carries a quality details entry. The entry names the branch toy, its condition, and its model leaf. The condition is the half name for a half branch, `baseline` for a baseline branch, and `main` for a bare pair branch. The entry holds the branch total at one decimal. When a build supplies an anchor branch scored in the same rows, each entry also names the anchor and holds `delta_total`, the branch total minus the anchor total in plain points at one decimal. An anchor that is absent or unscored stops the build.
+
 ## Coverage
 
 A run has one of two kinds of coverage.
@@ -70,6 +72,10 @@ rt-deepseek-v4.1-flash-007 has run-data coverage. Session records hold no messag
 - Pauses, the reference speed and normalized time are absent.
 - Token totals and recorded session costs are computable.
 
+A baseline run archives under its `baseline` half with the same coverage derivation. Its sessions index membership decides exports or run-data coverage for the baseline half, and the completion boundary applies to that half as it applies to a pair half.
+
 ## Limits
 
-One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with rt-baseline-deepseek-v4.1-flash-001, uses normalized measures and carries the limits of one pair per run with no controlled repetition. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading.
+One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with rt-baseline-deepseek-v4.1-flash-001, uses normalized measures and carries the limits of one pair per run with no controlled repetition. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading. Cross-toy figures are never pooled, and each toy reports under its own rubric.
+
+One anchor serves one model and one toy. The default anchor is the first completed baseline for that model and toy pair, judged again in every scoring round and frozen for the program. Raw part scores stay in the measured and judged records and in the dataset. Deltas against the anchor are plain point differences with no rescaling. Judge passes run on the run model, and that sharing limits cross-model readings of the deltas.

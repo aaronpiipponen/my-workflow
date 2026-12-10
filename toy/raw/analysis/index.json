@@ -12,8 +12,10 @@
         "sessions": 39
       }
     },
+    "model": "deepseek-v4.1-flash",
     "run": "rt-deepseek-v4.1-flash-007",
-    "schema_version": 1
+    "schema_version": 1,
+    "toy": "raytracer"
   },
   {
     "coverage": "exports",
@@ -28,8 +30,10 @@
         "sessions": 99
       }
     },
+    "model": "deepseek-v4.1-flash",
     "run": "rt-deepseek-v4.1-flash-008",
-    "schema_version": 1
+    "schema_version": 1,
+    "toy": "raytracer"
   },
   {
     "coverage": "exports",
@@ -44,7 +48,9 @@
         "sessions": 57
       }
     },
+    "model": "deepseek-v4.1-flash",
     "run": "rt-deepseek-v4.1-flash-009",
-    "schema_version": 1
+    "schema_version": 1,
+    "toy": "raytracer"
   }
 ]

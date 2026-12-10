@@ -42,8 +42,8 @@ Each run is recorded as a set of branches:
 
 <!-- runs -->
 
-`main` holds the latest run's code, this README and `README-RUN.md`. The baseline is recorded as
-`rt-baseline-<model>-001/main`, listed first in the runs table, and never becomes `main`.
+`main` holds the latest run's code, this README and `README-RUN.md`. Each baseline is recorded under
+its own number as `rt-baseline-<model>-<n>/main`, listed first in the runs table, and never becomes `main`.
 
 - **baseline** is one plain session with no workflow plugin that works through the whole job from
   `toy/baseline/plans.md`.
@@ -74,7 +74,7 @@ started on `max` and was switched to `low`.
 
 ```text
 main                         the latest run's code, this README and README-RUN.md
-rt-baseline-<model>-001/main  the baseline
+rt-baseline-<model>-<n>/main  a baseline run
 rt-<model>-001/*             the first run, branch by branch
 rt-<model>-002/*             the second run, branch by branch
 rt-<model>-003/*             the third run, branch by branch
