@@ -1,15 +1,10 @@
 """Test the boundary, child-wait and validation rules on synthetic session records."""
 
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
+import source
 import build
 import normalize
-import source
 
 MODEL = {"providerID": "opencode-go", "id": "deepseek-v4.1-flash", "variant": "low"}
 ZERO_INFO_TOKENS = {"input": 0, "output": 0, "reasoning": 0, "cache": {"read": 0, "write": 0}}

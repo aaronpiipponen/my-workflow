@@ -17,9 +17,8 @@ import re
 import subprocess
 import sys
 
-from settings import read_settings, validate_profile
+from settings import WORKTREE, read_json, read_settings, validate_profile, write_json
 
-WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "profile.json")
 OUTPUT_ROOT = os.path.join(WORKTREE, "toy", "raw", "profile")
 DIRECTIVE = (
@@ -28,15 +27,19 @@ DIRECTIVE = (
 )
 
 
-_PROFILE = read_settings(
-    PROFILE_FILE,
-    validate_profile,
-    missing=f"{PROFILE_FILE}: copy toy/profile.example.json to this file and fill every value",
-)
-WORKSPACES = _PROFILE["workspaces"]
-SCRATCH = _PROFILE["scratch"]
-LOCAL_BINDINGS = _PROFILE["local_bindings"]
-MODEL = _PROFILE["model"]
+_PROFILE = None
+
+
+def _profile():
+    """Return the validated profile settings, reading the profile file on first use."""
+    global _PROFILE
+    if _PROFILE is None:
+        _PROFILE = read_settings(
+            PROFILE_FILE,
+            validate_profile,
+            missing=f"{PROFILE_FILE}: copy toy/profile.example.json to this file and fill every value",
+        )
+    return _PROFILE
 
 ROLES = ["plan", "release", "shadow-orchestrator", "shadow-implementer"]
 VERIFY_AGENTS = ["ops-scout", "phase-implementer", "seam-scout"]
@@ -47,20 +50,6 @@ FRONTMATTER = re.compile(r"^---\n[\s\S]*?\n---\n?")
 
 class ProfileError(Exception):
     """A profile input or a provider answer is not the recorded shape."""
-
-
-def read_json(path):
-    """Read and return the JSON value stored in one file."""
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
-
-
-def write_json(path, value):
-    """Write one value as JSON to one file, creating its parent directory."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(value, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
 
 
 def split_sections(text):
@@ -277,22 +266,24 @@ def stored_parts(parts):
 
 def workspace_names(workspaces):
     """Return the requested workspace names in order, rejecting an unknown name."""
-    names = workspaces or list(WORKSPACES)
+    available = _profile()["workspaces"]
+    names = workspaces or list(available)
     for name in names:
-        if name not in WORKSPACES:
+        if name not in available:
             raise ProfileError(f"unknown workspace: {name}")
     return names
 
 
 def build(output_root=OUTPUT_ROOT, workspaces=None):
     """Build every unit's injected text and parts, and record the fixed inputs."""
-    os.makedirs(SCRATCH, exist_ok=True)
-    local = read_json(LOCAL_BINDINGS)
+    config = _profile()
+    os.makedirs(config["scratch"], exist_ok=True)
+    local = read_json(config["local_bindings"])
     sources = {
-        "model": MODEL,
+        "model": config["model"],
         "directive": DIRECTIVE,
         "local_bindings": {
-            "file": LOCAL_BINDINGS,
+            "file": config["local_bindings"],
             "workspaces": local.get("workspaces", []),
             "agent_overrides": sorted(local.get("agents", {})),
             "role_overrides": sorted(local.get("roles", {})),
@@ -302,7 +293,7 @@ def build(output_root=OUTPUT_ROOT, workspaces=None):
     total = 0
     names = workspace_names(workspaces)
     for name in names:
-        workspace = WORKSPACES[name]
+        workspace = config["workspaces"][name]
         settings = load_settings(workspace, local)
         generator = generator_for(workspace)
         units, agents = unit_names(workspace)
@@ -322,9 +313,9 @@ def build(output_root=OUTPUT_ROOT, workspaces=None):
             os.makedirs(directory, exist_ok=True)
             with open(os.path.join(directory, "injected.txt"), "w", encoding="utf-8") as handle:
                 handle.write(injected)
-            write_json(os.path.join(directory, "parts.json"), stored_parts(parts))
+            write_json(os.path.join(directory, "parts.json"), stored_parts(parts), ensure_ascii=False)
             total += 1
-    write_json(os.path.join(output_root, "sources.json"), sources)
+    write_json(os.path.join(output_root, "sources.json"), sources, ensure_ascii=False)
     print(f"Built {total} units from {len(names)} workspaces into {output_root}")
 
 
@@ -363,7 +354,7 @@ def delete_session(session):
     if session:
         subprocess.run(
             ["opencode", "session", "delete", session],
-            cwd=SCRATCH,
+            cwd=_profile()["scratch"],
             capture_output=True,
             text=True,
         )
@@ -371,7 +362,8 @@ def delete_session(session):
 
 def probe_once(injected):
     """Send one text once and return its session and provider token counts, or retry a failure."""
-    command = ["opencode", "run", "--model", MODEL, "--format", "json", "--archived"]
+    config = _profile()
+    command = ["opencode", "run", "--model", config["model"], "--format", "json", "--archived"]
     if injected:
         command.extend(["--file", injected])
     command.append(DIRECTIVE)
@@ -379,7 +371,7 @@ def probe_once(injected):
     for _attempt in range(3):
         try:
             result = subprocess.run(
-                command, cwd=SCRATCH, capture_output=True, text=True, timeout=900
+                command, cwd=config["scratch"], capture_output=True, text=True, timeout=900
             )
         except subprocess.TimeoutExpired as error:
             last = f"timed out after {error.timeout} seconds"
@@ -417,16 +409,17 @@ def record(session, tokens):
 
 def probe(output_root=OUTPUT_ROOT, workspaces=None):
     """Probe the envelope and every built unit once, recording each provider count."""
-    os.makedirs(SCRATCH, exist_ok=True)
+    config = _profile()
+    os.makedirs(config["scratch"], exist_ok=True)
     envelope_path = os.path.join(output_root, "envelope.json")
     if os.path.exists(envelope_path):
         envelope = read_json(envelope_path)
-        if envelope.get("model") != MODEL or envelope.get("directive") != DIRECTIVE:
+        if envelope.get("model") != config["model"] or envelope.get("directive") != DIRECTIVE:
             raise ProfileError("envelope.json was recorded with another model or directive")
     else:
         session, tokens = probe_once(None)
-        envelope = {"model": MODEL, "directive": DIRECTIVE, **record(session, tokens)}
-        write_json(envelope_path, envelope)
+        envelope = {"model": config["model"], "directive": DIRECTIVE, **record(session, tokens)}
+        write_json(envelope_path, envelope, ensure_ascii=False)
         print(f"envelope: {envelope['full_prompt']} full prompt tokens")
 
     for name in workspace_names(workspaces):
@@ -434,9 +427,9 @@ def probe(output_root=OUTPUT_ROOT, workspaces=None):
         state = (
             read_json(tokens_path)
             if os.path.exists(tokens_path)
-            else {"model": MODEL, "directive": DIRECTIVE, "units": {}}
+            else {"model": config["model"], "directive": DIRECTIVE, "units": {}}
         )
-        if state.get("model") != MODEL or state.get("directive") != DIRECTIVE:
+        if state.get("model") != config["model"] or state.get("directive") != DIRECTIVE:
             raise ProfileError(f"{tokens_path}: another model or directive")
         units_directory = os.path.join(output_root, name)
         units = sorted(
@@ -450,7 +443,7 @@ def probe(output_root=OUTPUT_ROOT, workspaces=None):
             injected = os.path.join(units_directory, unit, "injected.txt")
             session, tokens = probe_once(injected)
             state["units"][unit] = record(session, tokens)
-            write_json(tokens_path, state)
+            write_json(tokens_path, state, ensure_ascii=False)
             print(f"{name}/{unit}: {state['units'][unit]['full_prompt']} full prompt tokens")
 
 
@@ -476,15 +469,16 @@ def ordered_blocks(text):
 
 def attribute(output_root=OUTPUT_ROOT, workspaces=None):
     """Recompute each unit's derived tokens and the byte-share split over its parts."""
+    config = _profile()
     envelope = read_json(os.path.join(output_root, "envelope.json"))
-    local = read_json(LOCAL_BINDINGS)
+    local = read_json(config["local_bindings"])
     result = {
-        "model": MODEL,
+        "model": config["model"],
         "envelope_full_prompt": envelope["full_prompt"],
         "workspaces": {},
     }
     for name in workspace_names(workspaces):
-        workspace = WORKSPACES[name]
+        workspace = config["workspaces"][name]
         settings = load_settings(workspace, local)
         generator = generator_for(workspace)
         units, _agents = unit_names(workspace)
@@ -536,7 +530,7 @@ def attribute(output_root=OUTPUT_ROOT, workspaces=None):
                 "parts": rows,
             }
         result["workspaces"][name] = attributed
-    write_json(os.path.join(output_root, "attribution.json"), result)
+    write_json(os.path.join(output_root, "attribution.json"), result, ensure_ascii=False)
     print(f"Wrote {os.path.join(output_root, 'attribution.json')}")
 
 

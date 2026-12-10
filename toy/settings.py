@@ -36,6 +36,23 @@ def read_settings(path, validate_fn, missing):
     return validate_fn(raw, path)
 
 
+def read_json(path):
+    """Return the JSON value one file holds."""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def write_json(path, value, *, sort_keys=False, ensure_ascii=True):
+    """Write one value as JSON to one file, creating its parent directory.
+
+    The value is written with two-space indent and a trailing newline. Keys are
+    written in sorted order when `sort_keys` is true.
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(value, indent=2, sort_keys=sort_keys, ensure_ascii=ensure_ascii) + "\n"
+    target.write_text(text, encoding="utf-8")
+
+
 def validate_settings(raw, path=SETTINGS):
     """Validate one settings object and return typed paths and values.
 
@@ -134,6 +151,10 @@ def cost_rates(model):
     if key not in models:
         raise SystemExit(f"{COSTS} has no cost for {key}")
     return models[key]
+
+
+# The four token categories, in the order `token_categories` returns them.
+CATEGORIES = ("uncached_read", "cached_read", "uncached_write", "cached_write")
 
 
 def token_categories(tokens):

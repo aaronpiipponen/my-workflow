@@ -4,18 +4,22 @@ The loader reads run data, a sessions index and session exports under the raw ar
 nothing outside that archive and the methodology record beside this module.
 """
 
-import json
+import sys
 from pathlib import Path
 
+# Every analysis module imports this module first. The two entries put the analysis
+# directory and its parent toy directory on the import path for the sibling and toy
+# modules the analysis layer imports by bare name.
+for _directory in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.parent):
+    if str(_directory) not in sys.path:
+        sys.path.insert(0, str(_directory))
+del _directory
+
 from record import parse_run_name, session_end, session_role
+from settings import read_json, token_categories
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
-METHODOLOGY = json.loads((Path(__file__).resolve().parent / "methodology.json").read_text(encoding="utf-8"))
-
-
-def read_json(path):
-    """Return the JSON value a file holds."""
-    return json.loads(path.read_text(encoding="utf-8"))
+METHODOLOGY = read_json(Path(__file__).resolve().parent / "methodology.json")
 
 
 def archived_runs(raw=None):
@@ -44,13 +48,11 @@ def archived_runs(raw=None):
     return runs
 
 
-RUNS = archived_runs()
-
-
 def load_run_data(run_id):
     """Return the parsed run data of both halves of a run, without reading any export."""
-    if run_id not in RUNS:
-        raise SystemExit(f"unknown run {run_id}: the archive holds {', '.join(sorted(RUNS))}")
+    runs = archived_runs()
+    if run_id not in runs:
+        raise SystemExit(f"unknown run {run_id}: the archive holds {', '.join(sorted(runs))}")
     return {half: read_json(RAW / run_id / half / "run-data.json") for half in ("serial", "parallel")}
 
 
@@ -95,12 +97,7 @@ def _export_record(export):
         "role": session_role(info),
         "created": info["time"]["created"],
         "ended": session_end(info),
-        "tokens": {
-            "uncached_read": tokens["input"],
-            "cached_read": tokens["cache"]["read"],
-            "uncached_write": tokens["output"] + tokens.get("reasoning", 0),
-            "cached_write": tokens["cache"]["write"],
-        },
+        "tokens": token_categories(tokens),
         "cost": None,
         "model": info.get("model"),
         "info": info,
@@ -131,9 +128,10 @@ def load_run(run_id):
     order and the dropped counts. A count mismatch stops the load with the counts named, and a
     session id mismatch between run data and the sessions index stops the load with the ids named.
     """
-    if run_id not in RUNS:
-        raise SystemExit(f"unknown run {run_id}: the archive holds {', '.join(sorted(RUNS))}")
-    coverage = RUNS[run_id]
+    runs = archived_runs()
+    if run_id not in runs:
+        raise SystemExit(f"unknown run {run_id}: the archive holds {', '.join(sorted(runs))}")
+    coverage = runs[run_id]
     run_data = load_run_data(run_id)
     index = []
     if coverage == "exports":
