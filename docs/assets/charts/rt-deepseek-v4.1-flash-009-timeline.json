@@ -1,0 +1,138 @@
+{
+ "type": "timeline",
+ "title": "rt-deepseek-v4.1-flash-009 over time",
+ "desc": "Each plan's work, coordinator holds and release, and the documentation hotfix, for rt-deepseek-v4.1-flash-009's serial and parallel halves, in minutes from the pair's start.",
+ "axis": {
+  "label": "Minutes from the start of the pair",
+  "max": 180,
+  "step": 30
+ },
+ "kinds": {
+  "plan": "Plan work",
+  "hold": "Held by the coordinator",
+  "release": "Release",
+  "hotfix": "Documentation hotfix"
+ },
+ "groups": [
+  {
+   "label": "Serial half",
+   "lanes": [
+    {
+     "label": "plan-a",
+     "spans": [
+      {
+       "start": 0.0,
+       "end": 55.8,
+       "kind": "plan"
+      },
+      {
+       "start": 55.9,
+       "end": 58.6,
+       "kind": "release"
+      }
+     ]
+    },
+    {
+     "label": "plan-b",
+     "spans": [
+      {
+       "start": 59.0,
+       "end": 91.3,
+       "kind": "plan"
+      },
+      {
+       "start": 91.3,
+       "end": 96.6,
+       "kind": "release"
+      }
+     ]
+    },
+    {
+     "label": "plan-c",
+     "spans": [
+      {
+       "start": 96.9,
+       "end": 122.9,
+       "kind": "plan"
+      },
+      {
+       "start": 123.1,
+       "end": 125.4,
+       "kind": "release"
+      }
+     ]
+    },
+    {
+     "label": "hotfix",
+     "spans": [
+      {
+       "start": 125.7,
+       "end": 154.6,
+       "kind": "hotfix"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "label": "Parallel half",
+   "lanes": [
+    {
+     "label": "plan-a",
+     "spans": [
+      {
+       "start": 0.0,
+       "end": 48.2,
+       "kind": "plan"
+      },
+      {
+       "start": 48.7,
+       "end": 54.2,
+       "kind": "release"
+      }
+     ]
+    },
+    {
+     "label": "plan-b",
+     "spans": [
+      {
+       "start": 0.0,
+       "end": 43.1,
+       "kind": "plan"
+      },
+      {
+       "start": 43.3,
+       "end": 46.1,
+       "kind": "release"
+      }
+     ]
+    },
+    {
+     "label": "plan-c",
+     "spans": [
+      {
+       "start": 0.0,
+       "end": 29.2,
+       "kind": "plan"
+      },
+      {
+       "start": 29.4,
+       "end": 31.9,
+       "kind": "release"
+      }
+     ]
+    },
+    {
+     "label": "hotfix",
+     "spans": [
+      {
+       "start": 54.5,
+       "end": 76.6,
+       "kind": "hotfix"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

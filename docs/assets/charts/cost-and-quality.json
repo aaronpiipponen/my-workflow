@@ -5,48 +5,42 @@
  "x": {
   "label": "Cost at off-peak rates",
   "min": 0,
-  "max": 4,
+  "max": 4.0,
   "step": 0.5,
   "prefix": "$",
   "decimals": 2
  },
  "y": {
   "label": "Quality score out of 100",
-  "min": 88,
+  "min": 78,
   "max": 100,
   "step": 2
  },
  "points": [
   {
-   "label": "run003",
-   "x": 3.5036,
-   "y": 98.0,
-   "anchor": "end"
+   "label": "rt-deepseek-v4.1-flash-009 parallel",
+   "x": 1.2727,
+   "y": 96.0
   },
   {
-   "label": "run006 parallel",
-   "x": 2.0108,
-   "y": 95.3
+   "label": "rt-deepseek-v4.1-flash-009 serial",
+   "x": 1.2602,
+   "y": 93.0
   },
   {
-   "label": "run004",
-   "x": 2.9047,
-   "y": 94.3
+   "label": "rt-deepseek-v4.1-flash-008 parallel",
+   "x": 2.3185,
+   "y": 87.6
   },
   {
-   "label": "run006 serial",
-   "x": 1.3796,
-   "y": 92.7
-  },
-  {
-   "label": "baseline",
+   "label": "rt-baseline-deepseek-v4.1-flash-001",
    "x": 0.096,
-   "y": 92.0
+   "y": 86.7
   },
   {
-   "label": "run002",
-   "x": 2.6033,
-   "y": 91.3
+   "label": "rt-deepseek-v4.1-flash-008 serial",
+   "x": 1.7136,
+   "y": 80.0
   }
  ]
 }

@@ -39,7 +39,9 @@ A pause is compatible with a provider request rate limit. A pause is not proof o
 
 Cost is in US dollars at the off-peak configured rates. Four rates price one million tokens per category: uncached read, cached read, uncached write and cached write. A session with a model has a cost recomputed from the token counts of the session and the rates of the model. Category costs split the session cost by token category at the same rates.
 
-A run at run-data coverage has no model in the records. Session costs in that coverage stand as recorded. Category costs are absent in that coverage.
+An export can omit the model on a session record. In rt-deepseek-v4.1-flash-008, 117 of the 209 exports omit the model in that way. The model then resolves from the assistant messages of the session, or from an ancestor session when no assistant message carries a model. A session with no model on the record, in its messages or in an ancestor record stops the build.
+
+A run at run-data coverage, such as rt-deepseek-v4.1-flash-007, has no model in the records. Session costs in that coverage stand as recorded. Category costs are absent in that coverage.
 
 Totals round to six decimals. Token counts are whole counts.
 
@@ -51,12 +53,12 @@ Quality enters a dataset only from supplied measured and judged score records. T
 
 ## Coverage
 
-Run009 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
+rt-deepseek-v4.1-flash-009 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
 
-Run008 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
+rt-deepseek-v4.1-flash-008 has exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
 
-Run007 has run-data coverage. Session records hold no messages. Model time, tool time and child-wait time are zero in that coverage. Other time equals the session wall time. Pauses are absent, the reference speed is absent and normalized time is absent. Token totals and recorded session costs are computable in that coverage.
+rt-deepseek-v4.1-flash-007 has run-data coverage. Session records hold no messages. Model time, tool time and child-wait time are zero in that coverage. Other time equals the session wall time. Pauses are absent, the reference speed is absent and normalized time is absent. Token totals and recorded session costs are computable in that coverage.
 
 ## Limits
 
-One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with a baseline, uses normalized measures and carries the limits of one pair per run with no controlled repetition. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading.
+One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with rt-baseline-deepseek-v4.1-flash-001, uses normalized measures and carries the limits of one pair per run with no controlled repetition. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading.

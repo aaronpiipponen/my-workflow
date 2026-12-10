@@ -21,31 +21,39 @@
   <line x1="900.0" y1="32" x2="900.0" y2="432" stroke="#4a4c6b" stroke-width="1"/>
   <text x="900.0" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$4.00</text>
   <line x1="96" y1="432.0" x2="900" y2="432.0" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="84.0" y="437.0" font-size="14" fill="#a3a4b8" text-anchor="end">88</text>
-  <line x1="96" y1="365.3" x2="900" y2="365.3" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="84.0" y="370.3" font-size="14" fill="#a3a4b8" text-anchor="end">90</text>
-  <line x1="96" y1="298.7" x2="900" y2="298.7" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="84.0" y="303.7" font-size="14" fill="#a3a4b8" text-anchor="end">92</text>
-  <line x1="96" y1="232.0" x2="900" y2="232.0" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="84.0" y="237.0" font-size="14" fill="#a3a4b8" text-anchor="end">94</text>
-  <line x1="96" y1="165.3" x2="900" y2="165.3" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="84.0" y="170.3" font-size="14" fill="#a3a4b8" text-anchor="end">96</text>
-  <line x1="96" y1="98.7" x2="900" y2="98.7" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="84.0" y="103.7" font-size="14" fill="#a3a4b8" text-anchor="end">98</text>
+  <text x="84.0" y="437.0" font-size="14" fill="#a3a4b8" text-anchor="end">78</text>
+  <line x1="96" y1="395.6" x2="900" y2="395.6" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="400.6" font-size="14" fill="#a3a4b8" text-anchor="end">80</text>
+  <line x1="96" y1="359.3" x2="900" y2="359.3" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="364.3" font-size="14" fill="#a3a4b8" text-anchor="end">82</text>
+  <line x1="96" y1="322.9" x2="900" y2="322.9" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="327.9" font-size="14" fill="#a3a4b8" text-anchor="end">84</text>
+  <line x1="96" y1="286.5" x2="900" y2="286.5" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="291.5" font-size="14" fill="#a3a4b8" text-anchor="end">86</text>
+  <line x1="96" y1="250.2" x2="900" y2="250.2" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="255.2" font-size="14" fill="#a3a4b8" text-anchor="end">88</text>
+  <line x1="96" y1="213.8" x2="900" y2="213.8" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="218.8" font-size="14" fill="#a3a4b8" text-anchor="end">90</text>
+  <line x1="96" y1="177.5" x2="900" y2="177.5" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="182.5" font-size="14" fill="#a3a4b8" text-anchor="end">92</text>
+  <line x1="96" y1="141.1" x2="900" y2="141.1" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="146.1" font-size="14" fill="#a3a4b8" text-anchor="end">94</text>
+  <line x1="96" y1="104.7" x2="900" y2="104.7" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="109.7" font-size="14" fill="#a3a4b8" text-anchor="end">96</text>
+  <line x1="96" y1="68.4" x2="900" y2="68.4" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="84.0" y="73.4" font-size="14" fill="#a3a4b8" text-anchor="end">98</text>
   <line x1="96" y1="32.0" x2="900" y2="32.0" stroke="#4a4c6b" stroke-width="1"/>
   <text x="84.0" y="37.0" font-size="14" fill="#a3a4b8" text-anchor="end">100</text>
   <text x="498.0" y="482.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Cost at off-peak rates</text>
   <text x="24" y="232.0" font-size="14" fill="#a3a4b8" text-anchor="middle" transform="rotate(-90 24 232.0)">Quality score out of 100</text>
-  <circle cx="800.2" cy="98.7" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="788.2" y="103.7" font-size="14" fill="#ececf2" text-anchor="end">run003</text>
-  <circle cx="500.2" cy="188.7" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="512.2" y="193.7" font-size="14" fill="#ececf2" text-anchor="start">run006 parallel</text>
-  <circle cx="679.8" cy="222.0" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="691.8" y="227.0" font-size="14" fill="#ececf2" text-anchor="start">run004</text>
-  <circle cx="373.3" cy="275.3" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="385.3" y="280.3" font-size="14" fill="#ececf2" text-anchor="start">run006 serial</text>
-  <circle cx="115.3" cy="298.7" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="127.3" y="303.7" font-size="14" fill="#ececf2" text-anchor="start">baseline</text>
-  <circle cx="619.3" cy="322.0" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
-  <text x="631.3" y="327.0" font-size="14" fill="#ececf2" text-anchor="start">run002</text>
+  <circle cx="351.8" cy="104.7" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="363.8" y="109.7" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-009 parallel</text>
+  <circle cx="349.3" cy="159.3" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="361.3" y="164.3" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-009 serial</text>
+  <circle cx="562.0" cy="257.5" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="574.0" y="262.5" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-008 parallel</text>
+  <circle cx="115.3" cy="273.8" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="127.3" y="278.8" font-size="14" fill="#ececf2" text-anchor="start">rt-baseline-deepseek-v4.1-flash-001</text>
+  <circle cx="440.4" cy="395.6" r="6" fill="#a98ae0" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="452.4" y="400.6" font-size="14" fill="#ececf2" text-anchor="start">rt-deepseek-v4.1-flash-008 serial</text>
 </svg>
