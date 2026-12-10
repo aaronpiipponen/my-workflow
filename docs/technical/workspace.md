@@ -20,7 +20,9 @@ In the workflow's own workspace the live checkout and every plan worktree lie be
 
 Reading, tests and checks are never held.
 
-The workflow plugin reads the bindings map to pick the files and sections a session's agent and role receive. On the session's first request, per session, directory, agent and role, the plugin snapshots the assembled system text and the tool definitions after hiding. Every following request restores that snapshot, so a rebuilt agent, skill or tool registry does not reach the session. The model's read cache therefore holds for the whole session, and a fix to a shared rule reaches every workspace at once in sessions opened after the fix. A session opened after a change snapshots the changed text and tools.
+The workflow plugin reads the bindings map to pick the files and sections a session’s agent and role receive. On the first request for its session, directory, agent and role key, the context hook hides unused tools and appends the role text. It then snapshots the assembled system text and the tool definitions, with the description and input schema for each tool, as they stand after hiding.
+
+Every following request restores that snapshot. The hook replaces the system text and the tool list and skips re-hiding and re-appending. A rebuilt agent, skill or tool registry and an edit to a stamped file therefore do not reach a session that holds a snapshot. The model’s read cache holds for the whole session. A fix to a shared rule reaches every workspace at once in sessions opened after the fix, and such a session snapshots the changed text and tools.
 
 Delivered text carries no HTML comment, although a canonical file keeps its comments on disk. The plugin strips comments from:
 
@@ -34,7 +36,9 @@ Each workspace keeps its own values, such as its gate commands, its models and i
 
 ![The workflow repository links its instruction tree into the workspace root, copies its template to the root's own AGENTS.md, stamps the agent files and registers its plugins in the global configuration. Every worktree links AGENTS.md and the instruction tree back to the root. The workflow plugin reads the linked text and the workspace's LOCAL slots, registers its hooks into the OpenCode service and gives each session its role context through it. The agent files define the agents the service runs.](/docs/assets/diagrams/workflow-architecture.svg)
 
-An instruction edit reaches a running session only through `/workflow-reload`. The command drops that one session's snapshots, so its following request rebuilds the assembled system text and tool definitions at the cost of one uncached request. It also reloads the shared skill registry, and every other session restores its snapshot across that reload. The command shows a terminal notice when it is done.
+An instruction edit reaches a running session only through `/workflow-reload`. The command first reloads the shared skill registry. After that reload succeeds, it drops only the invoking session’s injection and context snapshots. The session’s following request rebuilds the assembled system text and tool definitions at the cost of one uncached request.
+
+Every other session restores its snapshot across the shared skill reload. The command shows a terminal notice when it is done.
 
 ## The workspace layout
 
