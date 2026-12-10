@@ -410,6 +410,9 @@ class HarnessTest(unittest.TestCase):
             def user_test_in_flight(self, plan):
                 return False
 
+            def project_locks_held(self):
+                return False
+
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
@@ -444,6 +447,9 @@ class HarnessTest(unittest.TestCase):
             def user_test_in_flight(self, plan):
                 return False
 
+            def project_locks_held(self):
+                return False
+
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
@@ -452,8 +458,8 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(stalls, [])
         self.assertEqual(stage_changes, [])
 
-    def test_user_test_start_waits_while_another_plan_test_is_in_merge(self):
-        """Assert the writing stage waits with no writer lookup, prompt, start or stall while another plan is in merge."""
+    def test_user_test_start_waits_while_a_project_lock_is_held(self):
+        """Assert the writing stage waits with no lookup, prompt, start, stage change or stall while a project lock is held, and while another plan is in merge."""
         stalls = []
         lookups = []
         prompts = []
@@ -461,12 +467,12 @@ class HarnessTest(unittest.TestCase):
         stage_changes = []
         stages = {
             "plan-a": {"stage": "writing", "since": time.time() - drive.USER_TEST_START_WAIT - 1, "seen": False},
-            "plan-b": {"stage": "merge", "since": time.time(), "seen": False},
+            "plan-b": {"stage": "reported", "since": time.time(), "seen": False},
         }
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
-            root = Path("/tmp/toy-test-root")
+            project = {"locks": ["fleet", "toy-physics-serve"]}
 
             def user_test_due(self, plan):
                 return True
@@ -487,21 +493,53 @@ class HarnessTest(unittest.TestCase):
                     for other, entry in stages.items()
                 )
 
+            def project_locks_held(self):
+                return drive.Run.project_locks_held(self)
+
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
-        with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
-            drive, "start_command", lambda session, name: starts.append((session, name))
-        ), patch.object(drive, "idle", lambda session, active=None: True):
-            self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
-        self.assertEqual(lookups, [])
-        self.assertEqual(prompts, [])
-        self.assertEqual(starts, [])
-        self.assertEqual(stage_changes, [])
-        self.assertEqual(stalls, [])
+        with tempfile.TemporaryDirectory() as temporary:
+            stub = StubRun()
+            stub.root = Path(temporary)
+            locks_file = stub.root / ".opencode" / "coordinator" / "locks.json"
+            locks_file.parent.mkdir(parents=True)
+            locks_file.write_text(
+                json.dumps(
+                    {
+                        "locks": [
+                            {
+                                "resource": "toy-physics-serve",
+                                "holder": "ses_ordinary",
+                                "plan": "plan-d",
+                                "reason": "browser gate",
+                            }
+                        ],
+                        "yields": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
+                drive, "start_command", lambda session, name: starts.append((session, name))
+            ), patch.object(drive, "idle", lambda session, active=None: True):
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(lookups, [])
+                self.assertEqual(prompts, [])
+                self.assertEqual(starts, [])
+                self.assertEqual(stage_changes, [])
+                self.assertEqual(stalls, [])
+                locks_file.unlink()
+                stages["plan-b"]["stage"] = "merge"
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+            self.assertEqual(lookups, [])
+            self.assertEqual(prompts, [])
+            self.assertEqual(starts, [])
+            self.assertEqual(stage_changes, [])
+            self.assertEqual(stalls, [])
 
-    def test_user_test_start_proceeds_when_another_plan_test_is_reported(self):
-        """Assert the writing stage prompts and starts the test and records merge when another plan is reported."""
+    def test_user_test_start_proceeds_when_no_project_lock_is_held(self):
+        """Assert the writing stage prompts and starts the test and records merge when no project lock is held and another plan is reported."""
         stalls = []
         prompts = []
         starts = []
@@ -513,7 +551,7 @@ class HarnessTest(unittest.TestCase):
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
-            root = Path("/tmp/toy-test-root")
+            project = {"locks": ["fleet", "toy-physics-serve"]}
 
             def user_test_due(self, plan):
                 return True
@@ -533,15 +571,21 @@ class HarnessTest(unittest.TestCase):
                     for other, entry in stages.items()
                 )
 
+            def project_locks_held(self):
+                return drive.Run.project_locks_held(self)
+
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
-        with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
-            drive, "start_command", lambda session, name: starts.append((session, name))
-        ), patch.object(drive, "idle", lambda session, active=None: True), patch.object(
-            drive, "last_assistant", lambda session: None
-        ):
-            self.assertTrue(drive.drive_user_test(StubRun(), "plan-a", "plan plan-a"))
+        with tempfile.TemporaryDirectory() as temporary:
+            stub = StubRun()
+            stub.root = Path(temporary)
+            with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
+                drive, "start_command", lambda session, name: starts.append((session, name))
+            ), patch.object(drive, "idle", lambda session, active=None: True), patch.object(
+                drive, "last_assistant", lambda session: None
+            ):
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
         self.assertEqual(len(prompts), 1)
         self.assertEqual(prompts[0][0], "ses_plan")
         self.assertEqual(starts, [("ses_plan", "user-test")])
