@@ -253,6 +253,13 @@ def charts(folder, measured_path, judged_path):
         print(path.with_suffix(".svg"))
 
 
+def caption_height(label, cell_width):
+    """The height a figcaption takes at `cell_width`: one 22-unit line per wrapped line, plus padding."""
+    chars = max(10, cell_width // 8)
+    lines = -(-len(label) // chars)
+    return lines * 22 + 16
+
+
 def compose(cells, columns, cell_width, target):
     """Capture a grid of labelled images on the diagram background as one PNG."""
     rows = -(-len(cells) // columns)
@@ -270,7 +277,11 @@ def compose(cells, columns, cell_width, target):
         html = Path(scratch) / "grid.html"
         html.write_text(page, encoding="utf-8")
         heights = [image_height(image, cell_width) for _, image in cells]
-        row_heights = [max(heights[row * columns:(row + 1) * columns]) + 32 for row in range(rows)]
+        row_heights = [
+            max(heights[row * columns:(row + 1) * columns])
+            + max(caption_height(label, cell_width) for label, _ in cells[row * columns:(row + 1) * columns])
+            for row in range(rows)
+        ]
         width = columns * cell_width + (columns - 1) * 24 + 48
         height = sum(row_heights) + (rows - 1) * 24 + 48
         subprocess.run(
