@@ -16,9 +16,10 @@ When a plan has a user-test (`UT`) row and reaches it, the driver waits for the 
 finish the suite writer, tells it that the test started, runs `/user-test` in its session, reads the
 merged report and sends any problems it lists back for one remediation phase. The driver starts no
 shadow session. One user test is in flight in a half at a time. A plan whose writer finished waits until
-the earlier user test reaches the reported stage, and waits while any lock named in the project
-configuration is held in the half's coordinator lock store, before the driver prompts it and runs
-`/user-test`.
+the earlier user test reaches the reported stage, and waits while a lock named in the project
+configuration is held by another session or run in the half's coordinator lock store. When the only
+held project locks belong to the waiting plan session and that session is idle, the driver starts
+`/user-test force` for it.
 
 The pair shares one stop signal and one clock. A session counts its automatic replies against the
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
@@ -424,16 +425,16 @@ class Run:
         pairs = json.loads(file.read_text(encoding="utf-8"))["pairs"]
         return any(side["plan"] == plan for record in pairs for side in record["sides"])
 
-    def project_locks_held(self):
-        """Report whether any lock named in the project configuration is held in this half lock store."""
+    def project_lock_entries(self):
+        """Return this half lock store entries for the locks the project configuration names."""
         names = set(self.project["locks"])
         if not names:
-            return False
+            return []
         file = self.root / ".opencode" / "coordinator" / "locks.json"
         if not file.exists():
-            return False
+            return []
         locks = json.loads(file.read_text(encoding="utf-8")).get("locks") or []
-        return any(entry.get("resource") in names for entry in locks)
+        return [entry for entry in locks if entry.get("resource") in names]
 
 
 class Pair:
@@ -660,8 +661,12 @@ def drive_user_test(run, plan, key, active=None):
         run.set_user_test_stage(plan, "writing", since=time.time())
         return True
     if stage == "writing":
-        if run.user_test_in_flight(plan) or run.project_locks_held():
+        if run.user_test_in_flight(plan):
             return True
+        entries = run.project_lock_entries()
+        if any(entry.get("holder") != run.sessions[key] for entry in entries):
+            return True
+        force = bool(entries)
         since = entry.get("since")
         if since is None:
             run.set_user_test_stage(plan, "writing", since=time.time())
@@ -686,7 +691,7 @@ def drive_user_test(run, plan, key, active=None):
         )
         since = time.time()
         try:
-            start_command(run.sessions[key], "user-test")
+            start_command(run.sessions[key], "user-test", "force" if force else "")
         except SystemExit as error:
             run.stall(key, str(error), "the user test did not start")
             return True
