@@ -1,29 +1,116 @@
 """Test discard stops and the resume refusal on synthetic run folders."""
 
+import binascii
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import shutil
 import sqlite3
+import struct
 import sys
 import tempfile
 import time
 import unittest
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import chart
 import drive
 import record
+import report
 import run
 import salvage
+import score
 import service
 from record import baseline_name, pair_name, parse_run_name
 
 SESSION = "ses_synthetic"
 MODEL_SETTINGS = {"model": "opencode-go/deepseek-v4.1-flash#low"}
+
+
+def synthetic_measured(branch):
+    """Return a measured entry with a passing gate and full mechanical scores."""
+    return {
+        "branch": branch,
+        "gate": {"build": True, "test": True, "clippy": True, "fmt": True},
+        "static": {
+            "forbidden": {
+                "unsafe": False,
+                "threads": False,
+                "allow_dead_code": False,
+                "dependencies": False,
+                "build_script": False,
+            },
+            "module_headers": [1, 1],
+            "svg_text_fit": {},
+            "broken_links": [],
+            "stray_files": [],
+            "plan_ids": [],
+            "requirements_diff": "",
+        },
+        "probes": {
+            "default_run": {"status": 0, "stdout_empty": True, "render_png": True, "size": [400, 200]},
+            "r5_samples_change_image": True,
+            "r5_default_is_16": True,
+            "r6_same_bytes": True,
+            "r11_png_failed": [],
+            "r11_pixels_match_ppm": True,
+            "r12_cases": {"case": {"passed": True}},
+            "r13_progress": True,
+            "r13_stderr": "done\n",
+        },
+    }
+
+
+def synthetic_pass(requirement_one, diffuse_scatter):
+    """Return a judged pass with evidence for every judged item."""
+    verdict = {
+        "requirements": {name: 0 for name in score.RUBRIC["requirements"]["judged"]},
+        "code": {name: 2 for name in score.RUBRIC["code"]["judged"]},
+        "tests": {name: False for name in score.RUBRIC["tests"]["behaviours"]},
+        "facts": {name: 0 for name in score.RUBRIC["docs"]["facts"]},
+        "topics": {name: 0 for name in score.RUBRIC["docs"]["topics"]},
+        "visuals": {name: 0 for name in score.RUBRIC["docs"]["visuals"]},
+    }
+    verdict["requirements"]["1"] = requirement_one
+    verdict["tests"]["diffuse_scatter"] = diffuse_scatter
+    items = []
+    for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+        items.extend(verdict[section])
+    verdict["evidence"] = {name: f"evidence for {name}" for name in items}
+    return verdict
+
+
+def synthetic_png():
+    """Return a one-pixel PNG with a stored zlib stream and one red pixel."""
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", binascii.crc32(kind + body) & 0xFFFFFFFF)
+
+    scanline = b"\x00\xff\x00\x00"
+    stream = (
+        b"\x78\x01\x01"
+        + struct.pack("<HH", len(scanline), 0xFFFF ^ len(scanline))
+        + scanline
+        + struct.pack(">I", zlib.adler32(scanline) & 0xFFFFFFFF)
+    )
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", stream) + chunk(b"IEND", b"")
+
+
+def load_profile():
+    """Load the profile module from the toy folder."""
+    path = Path(__file__).resolve().parent / "profile.py"
+    spec = importlib.util.spec_from_file_location("toy_profile_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class HarnessTest(unittest.TestCase):
@@ -542,6 +629,137 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(report["serial"]["missing"], 0)
             self.assertEqual(report["serial"]["problems"], [])
             self.assertEqual((out / "parallel" / "main" / "src" / "p.txt").read_text(encoding="utf-8"), "parallel\n")
+
+    def test_merged_passes_score_to_median_and_majority_values(self):
+        """Assert three passes score through the median numeric value and the majority boolean value."""
+        passes = [synthetic_pass(0, False), synthetic_pass(2, True), synthetic_pass(2, True)]
+        rows = score.scores([synthetic_measured("synthetic/main")], {"synthetic/main": passes})
+        self.assertEqual(
+            rows,
+            [("synthetic/main", "scored", {"requirements": 20.0, "code": 20.0, "tests": 1, "docs": 4.0, "hygiene": 10.0})],
+        )
+
+    def test_missing_pass_evidence_names_the_branch_and_item(self):
+        """Assert a pass without evidence for an item stops scoring and names the branch and the item."""
+        incomplete = synthetic_pass(2, True)
+        del incomplete["evidence"]["diffuse_scatter"]
+        passes = [synthetic_pass(0, False), incomplete]
+        with self.assertRaises(SystemExit) as raised:
+            score.scores([synthetic_measured("synthetic/main")], {"synthetic/main": passes})
+        self.assertEqual(str(raised.exception), "synthetic/main pass verdict lacks evidence for diffuse_scatter")
+
+    def test_read_png_decodes_a_one_pixel_png(self):
+        """Assert a PNG with a stored stream decodes to its pixel bytes with no failed checks."""
+        failed, decoded = score.read_png(synthetic_png())
+        self.assertEqual(failed, [])
+        self.assertEqual(decoded, (1, 1, b"\xff\x00\x00"))
+
+    def test_read_png_returns_failed_checks_for_an_oversized_chunk(self):
+        """Assert an oversized chunk length returns a failed check and no image."""
+        data = bytearray(synthetic_png())
+        struct.pack_into(">I", data, 8, 9999)
+        failed, decoded = score.read_png(bytes(data))
+        self.assertEqual(failed, ["truncated chunk"])
+        self.assertIsNone(decoded)
+
+    def test_scatter_spec_with_equal_bounds_fails_naming_the_spec(self):
+        """Assert equal scatter bounds stop validation and name the spec title and axis."""
+        spec = {
+            "type": "scatter",
+            "title": "Synthetic scatter",
+            "desc": "A synthetic chart.",
+            "x": {"label": "X", "min": 5, "max": 5, "step": 1},
+            "y": {"label": "Y", "min": 0, "max": 10, "step": 1},
+            "points": [],
+        }
+        with self.assertRaises(SystemExit) as raised:
+            chart.validate_spec(spec)
+        self.assertEqual(str(raised.exception), "'Synthetic scatter' (scatter): x axis max must exceed its min")
+
+    def test_bars_spec_with_extra_series_fails_naming_the_spec(self):
+        """Assert a bars spec beyond the drawn series count stops validation and names the spec title."""
+        spec = {
+            "type": "bars",
+            "title": "Synthetic bars",
+            "desc": "A synthetic chart.",
+            "series": ["A", "B", "C", "D", "E", "F"],
+            "axis": {"label": "Value", "max": 10, "step": 1},
+            "rows": [],
+        }
+        with self.assertRaises(SystemExit) as raised:
+            chart.validate_spec(spec)
+        self.assertEqual(str(raised.exception), "'Synthetic bars' (bars): has 6 series, and at most 5 are drawn")
+
+    def test_valid_bars_spec_draws_an_svg_file(self):
+        """Assert main validates a valid bars spec and writes its SVG beside the data file."""
+        spec = {
+            "type": "bars",
+            "title": "Synthetic bars",
+            "desc": "A synthetic chart.",
+            "series": ["Cost"],
+            "axis": {"label": "Cost", "max": 10, "step": 5},
+            "rows": [{"label": "One", "values": [3]}],
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "chart.json"
+            path.write_text(json.dumps(spec) + "\n", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(chart.main([str(path)]), 0)
+            target = path.with_suffix(".svg")
+            self.assertTrue(target.is_file())
+            svg = target.read_text(encoding="utf-8")
+            self.assertIn("<svg", svg)
+            self.assertIn("Synthetic bars", svg)
+            self.assertTrue(svg.endswith("</svg>\n"))
+
+    def test_highest_numbered_complete_pair_wins(self):
+        """Assert the highest numbered run with both halves wins over a higher numbered run with one half."""
+        runs = []
+        for number in (999, 1000):
+            for half in ("serial", "parallel"):
+                branch = f"rt-synthetic-model-{number}/{half}/main"
+                runs.append((f"rt-synthetic-model-{number} {half}", branch, "synthetic-ref"))
+        runs.append(("rt-synthetic-model-1001 serial", "rt-synthetic-model-1001/serial/main", "synthetic-ref"))
+        self.assertEqual(report.latest_pair(runs), "rt-synthetic-model-1000")
+
+    def test_owner_stops_on_a_parent_two_cycle(self):
+        """Assert owner returns the starting session title on a parent two-cycle."""
+        sessions = [
+            {"id": "ses_a", "parent": "ses_b", "title": "Top A"},
+            {"id": "ses_b", "parent": "ses_a", "title": "Top B"},
+        ]
+        self.assertEqual(report.owner({"sessions": sessions}, sessions[0]), "Top A")
+        self.assertEqual(report.owner({"sessions": sessions}, sessions[1]), "Top B")
+
+    def test_split_sections_rejects_a_duplicate_heading(self):
+        """Assert a repeated section heading raises ProfileError naming the heading."""
+        profile = load_profile()
+        with self.assertRaises(profile.ProfileError) as raised:
+            profile.split_sections("## Alpha\nfirst\n\n## Alpha\nsecond\n")
+        self.assertEqual(str(raised.exception), 'duplicate section heading "Alpha"')
+
+    def test_parse_probe_and_record_default_omitted_reasoning_to_zero(self):
+        """Assert a probe token count without reasoning records zero reasoning tokens."""
+        profile = load_profile()
+        tokens = {"input": 10, "output": 3, "cache": {"read": 4, "write": 1}}
+        stdout = (
+            "\n".join(
+                json.dumps(event)
+                for event in [
+                    {"type": "text", "sessionID": "ses_probe", "part": {"text": "OK"}},
+                    {"type": "step_finish", "sessionID": "ses_probe", "part": {"tokens": tokens}},
+                ]
+            )
+            + "\n"
+        )
+        session, parsed, wrong = profile.parse_probe(stdout)
+        self.assertEqual((session, parsed, wrong), ("ses_probe", tokens, None))
+        with patch.object(profile, "delete_session", lambda deleted: None):
+            recorded = profile.record(session, parsed)
+        self.assertEqual(
+            recorded,
+            {"input": 10, "cache_read": 4, "cache_write": 1, "output": 3, "reasoning": 0, "full_prompt": 15},
+        )
 
 
 if __name__ == "__main__":
