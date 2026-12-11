@@ -98,13 +98,6 @@
         "image_output": "README.md PNG and PPM output section and docs/running.md:35-41 one-IDAT PNG / P3 PPM described",
         "logo": "rendered/docs/assets/brand/logo.png observed: framed scene icon left, 'toy-raytracer' text fully visible right, nothing clipped or obscured",
         "diagram": "rendered/docs/diagrams/render-pipeline.png observed: all labels inside boxes, arrows connect boxes (miss/hit/absorbed/scattered), flow CLI->render->hit/scatter->sky/black->average->file readable and matches code"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T1",
-        "pass": 1
       }
     },
     {
@@ -205,13 +198,6 @@
         "image_output": "docs/running.md:35-41 PNG one IDAT stored blocks and PPM P3/255, expanded in README.md:79-85",
         "logo": "rendered/docs/assets/brand/logo.png clean finished logo, 'toy-raytracer' fully visible, nothing clipped at edges",
         "diagram": "rendered/docs/diagrams/render-pipeline.png all labels inside boxes, arrows connect correct boxes in readable flow matching render loop/scatter/sky/gamma/output"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T1",
-        "pass": 2
       }
     },
     {
@@ -312,13 +298,6 @@
         "image_output": "docs/running.md:35-41 PNG one IDAT stored zlib and PPM P3 format covered",
         "logo": "rendered/docs/assets/brand/logo.png observed: clean icon and 'toy-raytracer' text fully visible, nothing clipped or obscured",
         "diagram": "rendered/docs/diagrams/render-pipeline.png observed: labels inside boxes, miss/absorbed/scattered labels clear of lines, arrows connect the correct boxes and flow matches code"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T1",
-        "pass": 3
       }
     }
   ],
@@ -421,13 +400,6 @@
         "image_output": "docs/rendering.md:90-101 output formats gamma, PNG one IDAT/stored/CRC/Adler, PPM P3; docs/usage.md:74-80 PPM example",
         "logo": "rendered/docs/assets/brand/logo.png observed: red sphere icon left, 'toy-raytracer' text fully visible, nothing clipped, no text over shape obscuring it, legible at size",
         "diagram": "rendered/docs/diagrams/render-pipeline.png observed: all labels inside boxes, product/hit/absorbed/miss labels beside arrows not over lines/edges, arrows connect box to box, flow matches code command-line->jitter->camera->hit->scatter->attenuated/black->averaged pixel"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T2",
-        "pass": 1
       }
     },
     {
@@ -528,13 +500,6 @@
         "image_output": "docs/rendering.md:90-101 gamma byte conversion, PNG one IDAT stored blocks CRC/Adler, PPM P3 layout",
         "logo": "rendered/docs/assets/brand/logo.png (whole image): clean dark rounded banner, red sphere icon left of fully visible 'toy-raytracer' text, no clipping or text-over-shape obscuring letters",
         "diagram": "rendered/docs/diagrams/render-pipeline.png (whole image): all labels inside boxes, hit/product/miss/absorbed labels clear of lines/edges, arrows connect correct boxes, flow matches ray_colour pipeline"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T2",
-        "pass": 2
       }
     },
     {
@@ -635,13 +600,6 @@
         "image_output": "docs/rendering.md:90-101 PNG/PPM output formats, gamma, checksums; also README.md:52-54",
         "logo": "rendered/docs/assets/brand/logo.png observed: red sphere icon left, 'toy-raytracer' text fully visible, nothing clipped, no obscuring overlap",
         "diagram": "rendered/docs/diagrams/render-pipeline.png observed: all labels inside boxes, edge labels (product/hit/absorbed/miss) beside arrows not crossing boxes, arrows terminate on connected boxes, flow and box-test/absorbed/black/sky logic matches code"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T2",
-        "pass": 3
       }
     }
   ],
@@ -744,13 +702,6 @@
         "image_output": "docs/image-output.md:5-24 covers gamma conversion, PPM and PNG chunk/zlib/checksum layout usefully",
         "logo": "rendered/docs/brand/logo.png observed: clean red sphere on light background, fully inside frame, nothing clipped or obscured",
         "diagram": "rendered/docs/diagrams/render-pipeline.png observed: sublabels overflow boxes - 'size, samples, format' spills past Settings left edge, 'jittered rays per pixel' and 'samples per pixel' spill past box edges into arrows"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T3",
-        "pass": 1
       }
     },
     {
@@ -851,13 +802,6 @@
         "image_output": "docs/image-output.md:3-24 gamma to_byte, PPM format and hand-written PNG chunk/zlib layout",
         "logo": "rendered/docs/brand/logo.png observed: clean red sphere on blue gradient with grey shadow ellipse, fully inside frame, no clipped text or obscured shape",
         "diagram": "rendered/docs/diagrams/render-pipeline.png observed: Settings sublabel clipped as 'ize, samples, forma' past both box edges and Average sublabel 'samples per pixel' also runs past box edges \u2014 several text-overflow flaws"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T3",
-        "pass": 2
       }
     },
     {
@@ -958,13 +902,6 @@
         "image_output": "docs/image-output.md:3-22 gamma PPM PNG chunk layout checksums",
         "logo": "rendered/docs/brand/logo.png: clean red sphere on blue gradient with shadow, fully visible no clipped text/edges",
         "diagram": "rendered/docs/diagrams/render-pipeline.png: subtitles clipped at box edges in Settings ('ize, samples, forma'), Camera ('jittered rays per pixel' cut) and Average ('samples per pixel' cut) - several flaws"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "raytracer",
-        "label": "T3",
-        "pass": 3
       }
     }
   ]

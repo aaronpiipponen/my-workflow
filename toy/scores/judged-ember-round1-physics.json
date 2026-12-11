@@ -98,13 +98,6 @@
         "running_and_checks": "README.md:5-8 gives both run commands: python3 serve.py to serve and node check.mjs to run checks, plus line 10 to open the printed URL",
         "logo": "rendered/ directory does not exist and README.md:1-10 shows no logo SVG or image; observed tree contains no SVG files",
         "diagram": "rendered/ directory does not exist and the tree contains no SVG diagram for docs to show; README.md:1-10 has no diagram"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "physics",
-        "label": "T1",
-        "pass": 1
       }
     },
     {
@@ -205,13 +198,6 @@
         "running_and_checks": "README.md:5-8 gives 'python3 serve.py' and 'node check.mjs' and line 10 says open the printed URL, covering serving and running the check",
         "logo": "README.md:1 is only text '# toy-physics' with no logo SVG referenced; no rendered/ directory or logo PNG exists in the tree",
         "diagram": "No rendered/ directory and no SVG diagram exists in the tree; README.md:1-10 and docs/requirements.md contain no program-flow diagram"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "physics",
-        "label": "T1",
-        "pass": 2
       }
     },
     {
@@ -312,13 +298,6 @@
         "running_and_checks": "README.md:5-8 gives 'python3 serve.py' and 'node check.mjs' commands and line 10 says open the printed URL, covering serving and running checks",
         "logo": "Tree listing shows no rendered/ directory and no SVG/logo asset; README.md:1 shows only '# toy-physics' text with no logo image",
         "diagram": "Tree has no rendered/ directory, no SVG and no diagram in docs/ (docs contains only requirements.md); README.md:1-10 contains no diagram"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "physics",
-        "label": "T1",
-        "pass": 3
       }
     }
   ],
@@ -421,13 +400,6 @@
         "running_and_checks": "README.md:5-10 gives 'python3 serve.py' and 'node check.mjs' commands and says open the printed URL",
         "logo": "README.md:1 is a plain '# toy-physics' text heading with no logo SVG/image; tree contains no rendered/ directory and no logo file",
         "diagram": "README.md:1-10 contains only title, description and shell commands with no diagram; tree contains no rendered/ directory and no diagram SVG/PNG"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "physics",
-        "label": "T3",
-        "pass": 1
       }
     },
     {
@@ -528,13 +500,6 @@
         "running_and_checks": "README.md:5-10 shows python3 serve.py, node check.mjs and opening the printed URL",
         "logo": "read/rendered: no rendered/ directory and README.md:1 shows only '# toy-physics' text with no logo SVG/image",
         "diagram": "read/rendered: no rendered/ directory and README.md:1-10 contains no diagram; no SVG diagram exists in the tree file listing"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "physics",
-        "label": "T3",
-        "pass": 2
       }
     },
     {
@@ -635,13 +600,6 @@
         "running_and_checks": "README.md:5-8 shows both run commands 'python3 serve.py' and 'node check.mjs' and line 9 says open printed URL, covering serving and running the check",
         "logo": "No rendered/ directory and no SVG/logo file in tree; README.md:1-3 shows only text title 'toy-physics' with no logo image",
         "diagram": "No rendered/ directory and no SVG/diagram file in tree; docs/ contains only requirements.md, so no best diagram exists to score"
-      },
-      "_judge": {
-        "model": "meta/muse-ember-1.1",
-        "variant": "low",
-        "toy": "physics",
-        "label": "T3",
-        "pass": 3
       }
     }
   ]
