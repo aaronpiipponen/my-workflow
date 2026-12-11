@@ -77,12 +77,14 @@ check. Commit the stage.
 Covers requirements 29 to 42. Read `js/render.js`, `js/app.js`, `js/main.js`, `index.html` and
 `style.css` first.
 
-- Canvas rendering of every kind each frame, with distinct colors per kind and material.
+- Canvas rendering of every kind each frame, with distinct colors per kind and material on a
+  background they stand out against.
 - Pointer drag with a grab constraint, tools to add a body, add cloth and erase, and touch pointers
   at phone size.
 - Camera pan and zoom. Keyboard pause, single-step and reset.
-- Toggles and trails. A labelled control panel. HUD counters for tick, bodies, particles and frame
-  rate.
+- Toggles and trails, and a control panel grouped by job (tools, toggles, scenarios, camera) with
+  the canvas as the main event: the selected tool or toggle should be obvious at a glance. HUD
+  counters for tick, bodies, particles and frame rate.
 - Resize keeping world scale. A high-DPI backing store. Pointer input in replay as recorded events.
 
 Checks: extend `check.mjs` with the grabbable lookup cases. Serve the root, open the page at
@@ -109,14 +111,17 @@ stage.
 
 ## Stage 5: Performance, accessibility, docs and release polish
 
-Covers requirements 57 to 70. Read `docs/requirements.md`, `README.md`, `style.css`, `index.html`
+Covers requirements 57 to 71. Read `docs/requirements.md`, `README.md`, `style.css`, `index.html`
 and the counters first.
 
 - A thousands-body stress preset at an interactive frame rate, near-linear step cost from the hash
   and sleeping, frame-rate independence, a frame-rate counter and capped catch-up.
 - Keyboard equivalents for the pointer tools, accessible names and a visible focus on every
-  control, `prefers-reduced-motion` starting paused, and a layout that holds at phone width with
-  readable counter text.
+  control, `prefers-reduced-motion` starting paused, and a phone layout that stays usable:
+  comfortably sized, well-spaced controls, nothing clipped, readable counters kept in one place.
+- Make the interface finished, not just functional (the last requirement): coherent layout,
+  consistent spacing and color, controls that visibly respond — a playground someone would
+  actually open, not a wireframe with buttons bolted on.
 - `README.md` presenting the product and how to run it. Docs pages for the simulation, the
   interaction controls and the scenarios. `docs/requirements.md` matching the behavior.
 - A clean load with zero console errors and a final desktop and phone browser check.
