@@ -164,6 +164,12 @@ Whole-plan coverage belongs to the closing survey.
   against the actual phase/code. Rewrite the phase or raise remediation for the ones that
   are real; explicitly reject the ones that are not and say why in your result. Never
   rewrite a phase only because an auditor said so, and never dismiss a gap without checking.
+- **Reject an incomplete pass.** Before judging an auditor's or reviewer's result, compare its
+  `CHECKED` block with what it was given: the phase's checks or build steps and the named files, or
+  in a delta pass the prior gaps. When one is missing, resume the same child once, naming exactly
+  what is missing, and do not count the pass until its block is complete. A real `SEEN OUTSIDE
+  SCOPE` finding inside the phase's area is handled in the phase; one outside it goes, unfixed,
+  into `ORCHESTRATOR COMMENTS` as an outside-scope finding.
 - If correct, compress phase into `phases/done/` as frozen contract only, flip its
   `full-plan.md` row to `done`, promote next phase, and detail exactly one next phase from
   current code. A plan's user-test phase is the one exception: leave its `UT` row `ready` and report
@@ -236,7 +242,8 @@ so every prompt must contain, explicitly:
 5. **Verification receipt / revision** — when reviewing an implementation, the `<base>..<head>`
    commit range and the compact receipt; when there is none, say so.
 6. **Stop condition and output format** — the agent's own output contract (e.g. `PASS` /
-   `NOT READY (n)`, or every real finding ranked most severe first with no count cap. Zero findings is a
+   `NOT READY (n)`, or every real finding ranked most severe first with no count cap, then the
+   `SEEN OUTSIDE SCOPE` list and the `CHECKED` block the reviewer's rules define. Zero findings is a
    complete valid result in the reviewer's own empty token, and widening the scope to
    avoid it is out of bounds).
 
@@ -262,7 +269,7 @@ PHASE VERDICT: DETAIL READY | COMPLETE | REMEDIATION READY | USER DECISION REQUI
 FINISHED PHASE: <id and current status/path, or NONE for pre-implementation detail>
 NEXT UNIT: <next phase/remediation id and detailed path, or NONE>
 VERIFICATION ACTION: <NOT APPLICABLE for detail | REUSED receipt SHA | focused commands run>
-ORCHESTRATOR COMMENTS: <only unresolved decisions, blockers, or plan-level facts, or NONE>
+ORCHESTRATOR COMMENTS: <only unresolved decisions, blockers, plan-level facts or outside-scope findings, or NONE>
 ```
 
 Keep each field name exactly as shown, one per line: tooling reads them.

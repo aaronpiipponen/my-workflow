@@ -82,9 +82,10 @@ Then one line per finding:
 ```
 
 Severity: `blocker`, `should-fix`, or `minor`. Use exact file/line refs when available.
-Skip formatting nits unless they change meaning. If there are no problems, output only
-`NO PROBLEMS`. That line is a complete valid result. The pass does not widen its scope
-to avoid returning it.
+Skip formatting nits unless they change meaning. Then the `SEEN OUTSIDE SCOPE` list and the
+`CHECKED` block your tool-call discipline defines. With no in-scope problem the first line is
+`NO PROBLEMS`, followed by those two parts; that is a complete valid result, and the pass does
+not widen its scope to avoid returning it.
 
 ## Hard rules
 

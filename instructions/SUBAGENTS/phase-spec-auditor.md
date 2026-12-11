@@ -81,7 +81,8 @@ Then one line per gap:
 <section or line ref>: <what is missing/ambiguous>. <which check #>.
 ```
 
-If PASS, output only `PASS`.
+Then the `SEEN OUTSIDE SCOPE` list and the `CHECKED` block your tool-call discipline defines. If
+the phase passes, the first line is `PASS`, followed by those two parts.
 
 ## Hard rules
 
