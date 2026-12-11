@@ -116,7 +116,8 @@ read-only git; it cannot run tests or discover the diff. The task prompt must co
 5. **`Symbol evidence` table** — every symbol you created or changed the signature of, as
    `file:line` plus exact signature.
 6. **Output contract**: `NO PROBLEMS` or `PROBLEMS (<n>)` with every real finding as one
-   severity-tagged `file:line` line, ranked most severe first, no count cap, and the
+   severity-tagged `file:line` line, ranked most severe first, no count cap, then the
+   `SEEN OUTSIDE SCOPE` list and the `CHECKED` block the reviewer's rules define, and the
    instruction that zero findings is a complete valid result and that widening the scope
    to avoid an empty result is out of bounds.
 
@@ -124,14 +125,23 @@ Tell it explicitly not to survey unrelated code, re-derive the phase research, r
 passing commands, or run tests or builds such as `uv`, `pytest` or `ruff` (it cannot), and to
 name missing evidence rather than expand scope.
 
+**Reject an incomplete pass.** Before judging findings, compare the `CHECKED` block with the
+phase's build steps and the changed files, or in a delta pass with the prior findings. When a step,
+file or finding is missing, resume the same reviewer session once, naming exactly what is missing,
+and do not count the pass until its block is complete.
+
 **Judge every finding yourself; do not blindly trust the reviewer.** The reviewer's job is
 to surface candidates from a bounded read — it can be wrong, stale, or misread a rule. For
 each finding, verify it against the actual code and the phase before acting. Fix the ones
 that are real, and explicitly reject the ones that are not (say why in your summary). Never
 apply a change only because the reviewer said so, and never dismiss one without checking.
-Add another reviewer only for a named, genuinely distinct high-risk seam. After relevant
-fixes, rerun the affected gates and run another fresh review pass over the whole diff. Repeat until a
-pass returns no real finding; that clean pass ends the loop. Do not repeat a clean pass on unchanged
+A real `SEEN OUTSIDE SCOPE` finding inside the phase's area is fixed in the phase; one outside it
+goes, unfixed, into the `Notes / Risks` of your completion summary under an
+`OUTSIDE-SCOPE FINDINGS` line, for the orchestrator. Add another
+reviewer only for a named, genuinely distinct high-risk seam. The first pass of a phase covers the
+full `<base>..<head>` diff. After relevant fixes, rerun the affected gates and run a fresh delta
+pass: the commit range of the fixes, the prior findings and the changed line ranges only, never the
+whole phase diff again. Repeat until a pass returns no real finding; that clean pass ends the loop. Do not repeat a clean pass on unchanged
 code. When a pass's real findings are only wording, comment or documentation fixes (no code
 behaviour, test, configuration or data change), make those fixes and end the loop without another
 pass; state in the receipt that the last pass's fixes were wording only and unreviewed.

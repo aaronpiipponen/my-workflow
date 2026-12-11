@@ -53,8 +53,9 @@ One line per finding:
 <path:line>: <severity>: <problem>. <which rule>.
 ```
 
-Severity: `blocker`, `should-fix`, or `minor`. Skip pure formatting nits. If nothing is
-wrong, output exactly `NO PROBLEMS`.
+Severity: `blocker`, `should-fix`, or `minor`. Skip pure formatting nits. Then the
+`SEEN OUTSIDE SCOPE` list and the `CHECKED` block your tool-call discipline defines. If nothing in
+scope is wrong, the first line is `NO PROBLEMS`, followed by those two parts.
 
 ## Hard rules
 

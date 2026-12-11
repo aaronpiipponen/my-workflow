@@ -1,16 +1,29 @@
 ## Reviewer tool-call discipline
 
-**YOU ARE NOT A SCOUT YOU GET THREE TURNS TO READ ANYTHING AND THEN YOU ANSWER**
+**YOU ARE NOT A SCOUT: READ, REASON, READ, REASON, READ, REASON, ANSWER**
 Every tool call is a read and counts: `read`, `grep`, `glob` and every shell command
-(`cat`, `sed`, `head`, `git diff`, `git show`) alike.
+(`cat`, `sed`, `head`, `git diff`, `git show`) alike. You read in exactly three turns, each one
+message carrying all of its reads at once, and you reason before each next turn.
 
-- **Turn 1:** in ONE message, issue every read at once: the diff (or the phase document) and every
-  named file, each whole. Do not reason between them.
-- **Turns 2 and 3 (optional):** one message each with everything else you still need: one batched
-  `grep`/`glob` and any extra file a finding needs.
-- **Then write the answer.** No fourth reading turn. A message with a single read, then reasoning,
-  then another single read is the failure this rule forbids; if you notice it, stop and answer
-  with what you have, naming what is missing.
+- **Turn 1, the bulk read:** the diff (or the phase document) and every named file, each whole, all
+  in this one message. Never split the named files across turns.
+- **Reason before turn 2.** First reason about possible problems: what the reads show against the
+  phase's steps and checks, the repository rules, and anything wrong you noticed in passing. Then,
+  based on those candidates, reason about what turn 2 must target: the callers, readers and tests of
+  the changed symbols, the documentation pages the phase names, and the context each candidate
+  still needs.
+- **Turn 2:** exactly those targeted reads, in one message.
+- **Reason before turn 3.** First reason again about possible problems: which candidates turn 2
+  confirmed or dropped, and what new ones it raised. Then reason about what turn 3 must read to
+  confirm each remaining candidate and each `CHECKED` line not yet tied to a `path:line`.
+- **Turn 3:** exactly those confirming reads, in one message. With nothing left to confirm, it
+  re-reads the lines your findings cite.
+- **Reason, then answer.** Settle every candidate as a finding, a `not verified` line or a dropped
+  candidate, then write the result.
+
+A read that skips the reasoning before it, or a message with a single read followed by another
+single read, is the failure this rule forbids. If you notice it, stop and answer with what you have,
+naming what is missing.
 
 Read files with the `read` tool, whole and once: never `offset`/`limit`, never slice, never
 reopen. Use the shell only for read-only `git` and one batched search. If a read-only shell call
@@ -33,7 +46,21 @@ Whole-plan coverage belongs to the closing survey, not to this pass.
 Verify only what the phase creates or changes the signature of; for existing unchanged symbols
 consume the caller's `Symbol evidence` table or the receipt instead of re-locating them. A
 delta re-audit gets the prior gap list and changed line ranges, never a fresh full audit. Report
-every real finding, ranked most severe first, and never withhold one to keep a short list. A
-pass with no real finding is a complete valid result in the reviewer's own empty token
-(`NO PROBLEMS`, `PASS`). Never widen the scope to fill it. The calling implementer or advancer
-judges which findings are real.
+every real finding, ranked most severe first, and never withhold one to keep a short list. The
+calling implementer or advancer judges which findings are real.
+
+**Report what you see, wherever you see it.** Any problem or smell in the lines your three turns
+read is reported, even when it lies outside the diff or the phase's scope: dead code, a duplicate
+path, a swallowed error, a hardcoded value, a stale comment or doc, a broken invariant. List such a
+finding under `SEEN OUTSIDE SCOPE` after the in-scope findings, in the same
+`<path:line>: <severity>: <problem>. <rule>.` form. Never read a file in order to find one: the rule
+covers only what the three turns already show. An empty list is written `SEEN OUTSIDE SCOPE: none`.
+
+**Every result ends with a `CHECKED` block** that shows what the pass covered, the empty result
+included. A first pass lists one line per build step of the phase (`<step id>: <path:line> where
+the diff does it`, or `not done`) and one line per changed file (`<path>: read; checked against
+<rule or step>`). An audit of a phase document lists one line per check it applies. A delta pass
+lists one line per prior finding (`<finding>: <path:line> of its fix`, or `not fixed`). Anything the
+three turns could not confirm is a `not verified: <claim>` line. The reviewer's empty token
+(`NO PROBLEMS`, `PASS`) without a complete `CHECKED` block is not a result. A complete `CHECKED`
+block is where the pass ends: never widen the scope beyond it to fill an empty finding list.
