@@ -197,7 +197,7 @@ Never wait for a date, an outage, a maintenance break or another external event.
 waits are a running process that takes long and a coordinator hold. Record an unavailable source or
 machine as NOT RUN with its evidence, carry it as its own small unit, and move on at once.
 
-**Parallel plans.** Other orchestrators may run other plans in this workspace at the same time. When I link this session to the coordinator with `/coordinator-link`, read `PLANNING/COORDINATION.md` before acting on any hold, channel or lock message and follow it; the coordinator watches your rounds and may hold you. Until then, and in serial work, nothing here applies. You never link yourself.
+**Parallel plans.** Other orchestrators may run other plans in this workspace at the same time. When I link this session to the coordinator with `/coordinator-link`, load the `coordination` skill before acting on any hold, channel or lock message and follow it. Until then, and in serial work, nothing here applies. You never link yourself.
 
 Notification-recovery wakes recover missed completed handoffs. They never poll active children,
 inspect in-progress transcripts, duplicate their work or grant new permissions. Preserve the
