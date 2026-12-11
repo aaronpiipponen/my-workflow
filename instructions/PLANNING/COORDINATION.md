@@ -1,6 +1,6 @@
 # COORDINATION.md - Coordinator holds, the pair channel and shared resources
 
-Read this file when `/coordinator-link` links a plan orchestrator's session; `PLAN-ORCHESTRATOR.md` keeps the trigger and the rule that the session never links itself.
+The `coordination` skill delivers this file when `/coordinator-link` links a plan orchestrator's session; `PLAN-ORCHESTRATOR.md` keeps the trigger and the rule that the session never links itself.
 
 A coordinator hold refuses a `phase_subagent` start with a `COORDINATOR HOLD` error naming another
 plan's phase. When a `HOLD ARMED` message has told you a phase is held, still make its
