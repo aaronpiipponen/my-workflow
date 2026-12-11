@@ -1,0 +1,170 @@
+[
+  {
+    "branch": "px-muse-ember-1.1-005/serial/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        14,
+        14
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex db856ff..0aa6514 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -27,7 +27,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 16. Mass and inertia come from a body shape and its density.\n 17. Rigid bodies integrate in fixed ticks under gravity and damping from world settings.\n 18. A spatial hash broadphase rebuilds on each step and reports candidate pairs for narrowphase testing.\n-19. A separating axis test narrowphase reports contacts for polygon pairs and circle pairs.\n+19. A separating axis test narrowphase reports contacts for polygon pairs, and a direct distance test reports contacts for circle pairs.\n 20. An impulse solver resolves each contact with the impulses the contact requires.\n 21. Friction and restitution values come from the material pair of each contact.\n 22. Rigid bodies collide with the floor and with the side walls of the world.\n@@ -48,7 +48,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 34. Keyboard controls pause the simulation, advance a single tick and reset the world.\n 35. Toggles show and hide trails, collision shapes and the stats readout.\n 36. Trails draw the recent positions of bodies and particles.\n-37. The HUD shows tick, body count, particle count and frame rate counters.\n+37. The HUD shows tick, step time, body count, particle count and constraint counters.\n 38. A labelled control panel groups the tools, toggles and counters with a label on each control.\n 39. Each kind and material renders in a distinct color.\n 40. A canvas resize keeps the world scale and keeps every body inside the resized world.\n@@ -58,12 +58,12 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n ## Scenarios, persistence and replay\n \n 43. At least five built-in presets build seeded scenes, and each preset uses only the world seed.\n-44. Reset rebuilds the opening preset and reproduces its tick zero positions exactly.\n+44. Reset rebuilds the selected preset and reproduces its tick zero positions exactly.\n 45. Named save slots in localStorage store scenarios under names the user chooses.\n 46. Loading a named slot rebuilds the scenario held in that slot.\n 47. Export writes the active scenario to a JSON download.\n 48. Import reads a JSON scenario file and reports a loud error on data with a bad shape or version.\n-49. A saved scenario carries the seed, bodies, particles, constraints, settings and a format version.\n+49. A saved scenario carries the preset name, the seed, bodies, particles, constraints, settings and a format version.\n 50. Replay rebuilds a world from its seed and applies the recorded events at their ticks.\n 51. Replay reproduces identical positions at a given tick on every run from the same seed and events.\n 52. The stats readout shows per-scenario body and particle counts and elapsed ticks.\n@@ -77,7 +77,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 57. A thousands-body stress preset runs at an interactive frame rate in a desktop browser.\n 58. Step cost grows near-linearly with body count through the spatial hash and sleeping bodies.\n 59. Simulation speed follows elapsed time in fixed ticks and ignores the display frame rate.\n-60. A frame-rate counter shows the current rate, and catch-up ticks per frame stay capped at a stated maximum.\n+60. Catch-up ticks per frame stay capped at five, and elapsed time per frame stays capped at 0.25 seconds.\n 61. Keyboard equivalents operate every pointer tool.\n 62. Every control carries an accessible name and shows a visible focus indicator.\n 63. A `prefers-reduced-motion` setting starts the simulation in the paused state.\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/assets/diagrams/simulation-loop.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 958,
+        "bodies": 5,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 960,
+        "bodies": 5,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-005-serial-main.png"
+    }
+  },
+  {
+    "branch": "px-muse-ember-1.1-005/parallel/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        16,
+        16
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex db856ff..6a026f4 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -48,7 +48,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 34. Keyboard controls pause the simulation, advance a single tick and reset the world.\n 35. Toggles show and hide trails, collision shapes and the stats readout.\n 36. Trails draw the recent positions of bodies and particles.\n-37. The HUD shows tick, body count, particle count and frame rate counters.\n+37. The HUD shows tick, step time in milliseconds, body count, particle count and constraint count counters.\n 38. A labelled control panel groups the tools, toggles and counters with a label on each control.\n 39. Each kind and material renders in a distinct color.\n 40. A canvas resize keeps the world scale and keeps every body inside the resized world.\n@@ -58,7 +58,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n ## Scenarios, persistence and replay\n \n 43. At least five built-in presets build seeded scenes, and each preset uses only the world seed.\n-44. Reset rebuilds the opening preset and reproduces its tick zero positions exactly.\n+44. Reset rebuilds the selected preset and reproduces its tick zero positions exactly.\n 45. Named save slots in localStorage store scenarios under names the user chooses.\n 46. Loading a named slot rebuilds the scenario held in that slot.\n 47. Export writes the active scenario to a JSON download.\n@@ -77,7 +77,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 57. A thousands-body stress preset runs at an interactive frame rate in a desktop browser.\n 58. Step cost grows near-linearly with body count through the spatial hash and sleeping bodies.\n 59. Simulation speed follows elapsed time in fixed ticks and ignores the display frame rate.\n-60. A frame-rate counter shows the current rate, and catch-up ticks per frame stay capped at a stated maximum.\n+60. A step counter shows the mean duration of up to the last 60 steps in milliseconds, and catch-up ticks per frame stay capped at 5.\n 61. Keyboard equivalents operate every pointer tool.\n 62. Every control carries an accessible name and shows a visible focus indicator.\n 63. A `prefers-reduced-motion` setting starts the simulation in the paused state.\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/simulation-step.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": null,
+        "bodies": null,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": null,
+        "bodies": null,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-005-parallel-main.png"
+    }
+  },
+  {
+    "branch": "px-baseline-muse-ember-1.1-002/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 960,
+        "bodies": 5,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 5,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-002-main.png"
+    }
+  }
+]
