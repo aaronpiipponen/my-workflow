@@ -89,7 +89,10 @@ COMPLETE = "ALL PLANS COMPLETE"
 HOTFIX_COMPLETE = "HOTFIX COMPLETE"
 AUTONOMOUS = (
     "For this session I approve any suggestion you have. Work fully autonomously and do not stop "
-    "until the plan is finished."
+    "until the plan is finished or you reach a user milestone (user test, release). At a milestone, "
+    "report ready and stop: the driver answers acceptance asks like survey approval, and starts "
+    "release as a separate session — running release yourself is never approved, whatever approvals "
+    "you receive."
 )
 
 PLAN_BRIEF = "This is the {subject} plan on branch {plan}."
@@ -637,14 +640,18 @@ def drive_hotfix(run):
 
 
 def release_finished(run, plan, active):
-    """Report whether the plan's release session exists, merged and archived, and is idle."""
-    key = f"release {plan}"
-    return (
-        key in run.sessions
-        and run.merged(plan)
-        and run.archived(plan)
-        and idle(run.sessions[key], active)
-    )
+    """Report whether the plan's release finished, merged and archived, and is idle.
+
+    The release session is the normal path; a plan session idle after itself merging and
+    archiving also counts, so a self-released plan advances instead of looping approvals.
+    """
+    if not (run.merged(plan) and run.archived(plan)):
+        return False
+    release = run.sessions.get(f"release {plan}")
+    if release and idle(release, active):
+        return True
+    plan_session = run.sessions.get(f"plan {plan}")
+    return bool(plan_session and idle(plan_session, active))
 
 
 def completed(run, active=None, baseline=False):
