@@ -74,11 +74,11 @@ The seed `workflow` branch's `AGENT-INSTRUCTIONS/LOCAL/workflow.toml` grants `sh
 
 ## Check a seed workflow side
 
-`toy/refresh_seed.py` checks the workflow side of one seed repository against explicit arguments. The arguments name the seed repository, the expected model, the test kind and the expected plans. A browser test names a port and each lock in `--lock` arguments. A CLI test refuses `--port`. The script reads no settings file and no project configuration. The `new` command runs this check as a preflight with the selected project's seed, model, test kind, port, locks and plans, and refuses before creating anything when the seed workflow side fails.
+`toy/refresh_seed.py` checks the workflow side of one seed repository against explicit arguments. The arguments name the seed repository, the expected model, the test kind and the expected plans. A browser test names a port and each lock in `--lock` arguments. A machine-wide lock names itself in one `--machine-lock` argument per lock. A machine-wide lock stays out of the seed workspace store. A CLI test refuses `--port`. The script reads no settings file and no project configuration. The `new` command runs this check as a preflight with the selected project's seed, model, test kind, port, locks, machine locks and plans, and refuses before creating anything when the seed workflow side fails.
 
 ```bash
 python toy/refresh_seed.py --seed <seed-repository> --model <provider>/<model>#<variant> \
-    --test-kind browser --port <port> --lock <lock> --plan <plan>
+    --test-kind browser --port <port> --lock <lock> --machine-lock <lock> --plan <plan>
 ```
 
 Check mode is the default mode and writes nothing to the seed repository. The script prints one `PASS` or `FAIL` line for each of nine items. A `FAIL` line names the defect that breaks a first run. The command exits 0 when every item passes, 1 when any item fails and 2 for a usage refusal or a missing prerequisite.

@@ -83,12 +83,11 @@ from record import (
     write_summary,
 )
 from service import active_sessions, api, interrupt, session_directory, sessions_in
-from settings import HALVES, coordinator_global_config, settings
+from settings import GLOBAL_OPENCODE as GLOBAL_CONFIG, HALVES, coordinator_global_config, settings
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 SETUP = WORKFLOW / "setup" / "setup-workspace.py"
 BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.json"
-GLOBAL_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
 # The plugins a run needs from this repository.
 RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator", "browser")
 # The browser plugin whose Playwright module and Chromium a pair run needs.

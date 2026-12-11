@@ -17,10 +17,10 @@ finish the suite writer, tells it that the test started, runs `/user-test` in it
 merged report and sends any problems it lists back for one remediation phase. The driver starts no
 shadow session. One user test is in flight in a half at a time. A plan whose writer finished waits until
 the earlier user test reaches the reported stage, and waits while a lock named in the project
-configuration is held by another session or run in the half's coordinator lock store. When the only
-held project locks belong to the waiting plan session and that session is idle, the driver starts
-`/user-test force` for it. The writer wait runs from when the waiting plan is unheld with an idle
-session chain. An idle plan-session lock holder in the same half is prompted once per episode to
+configuration is held by another session or run in the half's coordinator lock store or the
+machine-wide store. When the only held project locks belong to the waiting plan session and that
+session is idle, the driver starts `/user-test force` for it. The writer wait runs from when the
+waiting plan is unheld with an idle session chain. An idle plan-session lock holder in the same half is prompted once per episode to
 release and stalls the pair by name if it still holds after its turn. A paused merge stalls only
 after the run stays paused past `USER_TEST_PAUSE_WAIT`.
 
