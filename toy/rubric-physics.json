@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "toy": "physics",
   "weights": {
     "requirements": 40,
@@ -9,8 +9,8 @@
     "hygiene": 10
   },
   "requirements": {
-    "judged": ["1", "8", "14", "20", "24", "44", "51", "56", "58", "64"],
-    "denominator": 26
+    "judged": ["1", "8", "14", "20", "24", "44", "51", "56", "58", "64", "71"],
+    "denominator": 28
   },
   "code": {
     "judged": ["single_paths", "fail_loudly", "modules"],

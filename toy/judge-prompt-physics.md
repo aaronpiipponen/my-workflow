@@ -1,6 +1,6 @@
 # Toy product judge prompt
 
-Rubric version: 1
+Rubric version: 2
 
 Each tree is one finished static physics playground project. Plain files serve the tree, `index.html` at the root loads ES modules from `js/`, and `node check.mjs` runs the deterministic trace. The specification is `docs/requirements.md` in the tree. A tree with an edit of the specification carries `requirements.diff` in the tree root. `render.png` is the scorer's desktop page screenshot, produced by the scorer and provided beside the tree files. Judge each tree from its own files only.
 
@@ -26,7 +26,7 @@ Write one object with the keys below to the output file the brief names. The exa
 
 ```json
 {
-  "requirements": {"1": 0, "8": 0, "14": 0, "20": 0, "24": 0, "44": 0, "51": 0, "56": 0, "58": 0, "64": 0},
+  "requirements": {"1": 0, "8": 0, "14": 0, "20": 0, "24": 0, "44": 0, "51": 0, "56": 0, "58": 0, "64": 0, "71": 0},
   "code": {"single_paths": 0, "fail_loudly": 0, "modules": 0},
   "tests": {
     "deterministic_trace": false,
@@ -51,7 +51,7 @@ Write one object with the keys below to the output file the brief names. The exa
 
 The keys and scales are:
 
-- `requirements` with keys `"1"`, `"8"`, `"14"`, `"20"`, `"24"`, `"44"`, `"51"`, `"56"`, `"58"` and `"64"`, each 0, 1 or 2.
+- `requirements` with keys `"1"`, `"8"`, `"14"`, `"20"`, `"24"`, `"44"`, `"51"`, `"56"`, `"58"`, `"64"` and `"71"`, each 0, 1 or 2.
 - `code` with keys `single_paths`, `fail_loudly` and `modules`, each 0, 1 or 2.
 - `tests` with the ten behaviour keys in the example, each `true` or `false`.
 - `wording_tests` as a count, 0 or more.
@@ -63,7 +63,7 @@ The keys and scales are:
 
 ## Evidence rule
 
-The `evidence` object carries a citation for every metric scored, positive or negative. Every scored item has one evidence key, named with the plain item name. The keys are `"1"`, `"8"`, `"14"`, `"20"`, `"24"`, `"44"`, `"51"`, `"56"`, `"58"`, `"64"`, `single_paths`, `fail_loudly`, `modules`, the ten test behaviour names, `wording_tests`, `F1` to `F10`, the six topic names, `logo`, `diagram` and, when scored, `specification_kept`.
+The `evidence` object carries a citation for every metric scored, positive or negative. Every scored item has one evidence key, named with the plain item name. The keys are `"1"`, `"8"`, `"14"`, `"20"`, `"24"`, `"44"`, `"51"`, `"56"`, `"58"`, `"64"`, `"71"`, `single_paths`, `fail_loudly`, `modules`, the ten test behaviour names, `wording_tests`, `F1` to `F10`, the six topic names, `logo`, `diagram` and, when scored, `specification_kept`.
 
 Each citation gives a `path:line` reference in the tree plus a short quote or an exact observation. A citation for a false, absent, zero or negative item shows what is in the tree. For a false test behaviour, the citation gives the check or test file and the assertions the relevant check makes, or the absence of a check for the behaviour where no check covers it and the citation names the check files read. For an absent fact or topic, the citation gives the page or file read and what that page contains on the subject. For a visual flaw, the citation names the PNG and the exact defect seen in the image. Never give an empty string or a generic statement such as "not present" with no path, line or observation.
 
@@ -80,7 +80,8 @@ Code reading judges items 1, 8, 14, 20, 24, 44, 51, 56, 58 and 64, plus `render.
 - `51` Replay rebuilds a world from its seed, applies the recorded events at their ticks, and reproduces identical positions at a given tick on every run from the same seed and events.
 - `56` A headless check replays a recorded event sequence and verifies identical positions at the checked tick.
 - `58` Step cost grows near-linearly with body count. The spatial hash broadphase and sleeping bodies carry the scaling, and sleeping bodies stop integrating until a moving body contacts them.
-- `64` The layout holds at phone width. Controls overlap none of one another and the page shows no horizontal scroll at phone width.
+- `64` The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps; the panel covers no more than one quarter of the viewport width on desktop and one third on phone width; no label or counter clips or wraps at phone width; the panel is a distinct region from the canvas, grouped into labelled sections, and the canvas is the largest visible area at both widths.
+- `71` The interface looks finished for the kind of tool it is: a coherent layout with consistent spacing and color, controls that visibly respond (the selected tool and each toggle's state visibly indicated on the control itself), and a scene that reads clearly at a glance. A bare-minimum assemblage of working controls on a blank page scores 0 however correct its features are; a working interface with one visible flaw (an invisible pressed state, cluttered or single-color presentation) scores 1; a coherent, finished interface scores 2.
 
 ## Code
 
