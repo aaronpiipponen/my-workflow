@@ -11,7 +11,7 @@ Every item scores 0, 1 or 2 unless a section states a different scale. On the 0 
 - Judge the one tree named in the brief, from that tree and this prompt file.
 - Never look for a label key, branch names, run names, model names, or provenance.
 - Never read another exported tree.
-- Never edit a file, run a test or a build, or merge passes. Merging passes is the work of `toy/score.py`.
+- Never edit a tree file, run a test or a build, or merge passes. Writing the one verdict output file the brief names is not editing a tree file. Merging passes is the work of `toy/score.py`.
 
 ## Read order
 
@@ -22,7 +22,7 @@ Every item scores 0, 1 or 2 unless a section states a different scale. On the 0 
 
 ## Verdict JSON
 
-Return one object with the keys below. The example shows the shape and the valid values, with placeholder values in place of scores.
+Write one object with the keys below to the output file the brief names. The example shows the shape and the valid values, with placeholder values in place of scores.
 
 ```json
 {
@@ -146,4 +146,4 @@ Score this item only for a tree with `requirements.diff`.
 
 ## Return format
 
-Return only the JSON object. Give no prose outside it, and no Markdown fence around it.
+Write the verdict JSON object, plus the brief's stamp object as the top-level `_judge` key, to the output file the brief names. Write no other file and use no Markdown fence. Reply with one line confirming the file was written.
