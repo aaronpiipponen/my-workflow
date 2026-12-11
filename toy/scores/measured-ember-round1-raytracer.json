@@ -1,0 +1,324 @@
+[
+  {
+    "branch": "rt-muse-ember-1.1-001/serial/main",
+    "toy": "raytracer",
+    "gate_kind": "cargo",
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [
+        "docs/how-it-works.md -> </docs/diagrams/render-pipeline.svg>"
+      ],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/code-map.md",
+        "docs/how-it-works.md",
+        "docs/requirements.md",
+        "docs/running.md"
+      ]
+    },
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/rt-muse-ember-1.1-001-serial-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "ows done\r9/20 rows done\r10/20 rows done\r11/20 rows done\r12/20 rows done\r13/20 rows done\r14/20 rows done\r15/20 rows done\r16/20 rows done\r17/20 rows done\r18/20 rows done\r19/20 rows done\r20/20 rows done\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "rt-muse-ember-1.1-001/parallel/main",
+    "toy": "raytracer",
+    "gate_kind": "cargo",
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [
+        "docs/rendering.md -> </docs/diagrams/render-pipeline.svg>"
+      ],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/design.md",
+        "docs/rendering.md",
+        "docs/requirements.md",
+        "docs/usage.md"
+      ]
+    },
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/rt-muse-ember-1.1-001-parallel-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r5%\r10%\r15%\r20%\r25%\r30%\r35%\r40%\r45%\r50%\r55%\r60%\r65%\r70%\r75%\r80%\r85%\r90%\r95%\r100%\n",
+      "r13_progress": true,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  },
+  {
+    "branch": "rt-baseline-muse-ember-1.1-001/main",
+    "toy": "raytracer",
+    "gate_kind": "cargo",
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        12,
+        12
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/brand/logo.svg": [],
+        "docs/diagrams/render-pipeline.svg": [
+          {
+            "label": "size, samples, format",
+            "kind": "leaves its shape or the image",
+            "by": 4
+          },
+          {
+            "label": "jittered rays per pixel",
+            "kind": "leaves its shape or the image",
+            "by": 10
+          },
+          {
+            "label": "samples per pixel",
+            "kind": "leaves its shape or the image",
+            "by": 1
+          }
+        ]
+      },
+      "pages": [
+        "README.md",
+        "docs/command-line.md",
+        "docs/geometry.md",
+        "docs/image-output.md",
+        "docs/materials.md",
+        "docs/rendering.md",
+        "docs/requirements.md"
+      ]
+    },
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": true,
+        "render_png": true,
+        "size": [
+          400,
+          200
+        ]
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/rt-baseline-muse-ember-1.1-001-main.png",
+      "r6_same_bytes": true,
+      "r5_samples_change_image": true,
+      "r5_default_is_16": true,
+      "r11_png_failed": [],
+      "r11_pixels_match_ppm": true,
+      "r13_stderr": "\r5.0%\r10.0%\r15.0%\r20.0%\r25.0%\r30.0%\r35.0%\r40.0%\r45.0%\r50.0%\r55.0%\r60.0%\r65.0%\r70.0%\r75.0%\r80.0%\r85.0%\r90.0%\r95.0%\r100.0%\n",
+      "r13_progress": false,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": true,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": true,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": true,
+          "status": 0
+        },
+        "format_png": {
+          "passed": true,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_number": {
+          "passed": true,
+          "status": 2
+        },
+        "missing_value": {
+          "passed": true,
+          "status": 2
+        },
+        "zero_samples": {
+          "passed": true,
+          "status": 2
+        },
+        "bad_format": {
+          "passed": true,
+          "status": 2
+        },
+        "unknown_extension": {
+          "passed": true,
+          "status": 2
+        }
+      }
+    }
+  }
+]
