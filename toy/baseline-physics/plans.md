@@ -60,6 +60,8 @@ Covers requirements 15 to 28. Read `js/rigid.js` as stage 2 creates it, `js/worl
 and `check.mjs` first.
 
 - Circles and convex polygons with angle, angular velocity, mass and inertia from shape and density.
+  Replace the starting falling circles with these rigid bodies — one kind of body thereafter,
+  integrating and colliding in the one step.
 - Fixed-step integration under gravity and damping. A spatial hash broadphase rebuilt each step.
 - SAT narrowphase for polygon and circle pairs and an impulse solver with deterministic contact
   order.
