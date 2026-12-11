@@ -92,7 +92,8 @@ AUTONOMOUS = (
     "until the plan is finished or you reach a user milestone (user test, release). At a milestone, "
     "report ready and stop: the driver answers acceptance asks like survey approval, and starts "
     "release as a separate session — running release yourself is never approved, whatever approvals "
-    "you receive."
+    "you receive. Never use web search, web fetch, or image/video generation in this run; probe "
+    "the toy locally with curl and the browser tooling instead."
 )
 
 PLAN_BRIEF = "This is the {subject} plan on branch {plan}."
