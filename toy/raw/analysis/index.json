@@ -29,6 +29,20 @@
   },
   {
     "coverage": "exports",
+    "dataset": "toy/raw/analysis/px-baseline-muse-ember-1.1-003.json",
+    "halves": {
+      "baseline": {
+        "cost": 0.031352,
+        "sessions": 1
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "px-baseline-muse-ember-1.1-003",
+    "schema_version": 1,
+    "toy": "physics"
+  },
+  {
+    "coverage": "exports",
     "dataset": "toy/raw/analysis/px-muse-ember-1.1-004.json",
     "halves": {
       "parallel": {
@@ -60,6 +74,24 @@
     },
     "model": "muse-ember-1.1",
     "run": "px-muse-ember-1.1-005",
+    "schema_version": 1,
+    "toy": "physics"
+  },
+  {
+    "coverage": "exports",
+    "dataset": "toy/raw/analysis/px-muse-ember-1.1-006.json",
+    "halves": {
+      "parallel": {
+        "cost": 2.238262,
+        "sessions": 314
+      },
+      "serial": {
+        "cost": 0.541525,
+        "sessions": 92
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "px-muse-ember-1.1-006",
     "schema_version": 1,
     "toy": "physics"
   },
