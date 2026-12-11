@@ -157,22 +157,23 @@ def validate_projects(raw, path=PROJECTS):
         test_kind = entry.get("test_kind")
         if test_kind not in ("cli", "browser"):
             raise SystemExit(f"projects.{project_id}.test_kind must be cli or browser")
-        port = entry.get("port")
+        ports = entry.get("ports")
         if test_kind == "browser":
-            if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
-                raise SystemExit(f"projects.{project_id}.port must be a whole number from 1 to 65535")
-        elif port is not None:
-            raise SystemExit(f"projects.{project_id}.port must be null for a cli test kind")
+            if (
+                not isinstance(ports, dict)
+                or set(ports) != set(HALVES)
+                or any(not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 65535 for value in ports.values())
+                or len(set(ports.values())) != len(HALVES)
+            ):
+                raise SystemExit(
+                    f"projects.{project_id}.ports must name one distinct whole-number port from 1 to 65535 for each half"
+                )
+            ports = {half: ports[half] for half in HALVES}
+        elif ports is not None:
+            raise SystemExit(f"projects.{project_id}.ports must be null for a cli test kind")
         locks = entry.get("locks")
         if not isinstance(locks, list) or any(not isinstance(name, str) for name in locks):
             raise SystemExit(f"projects.{project_id}.locks must be a list of strings")
-        machine_locks = entry.get("machine_locks", [])
-        if (
-            not isinstance(machine_locks, list)
-            or any(not isinstance(name, str) for name in machine_locks)
-            or not set(machine_locks) <= set(locks)
-        ):
-            raise SystemExit(f"projects.{project_id}.machine_locks must be a list of names from projects.{project_id}.locks")
 
         def worktree_path(value):
             path = Path(value)
@@ -199,9 +200,8 @@ def validate_projects(raw, path=PROJECTS):
             "published_half": published_half,
             "public_readme": worktree_path(public_readme) if public_readme else None,
             "test_kind": test_kind,
-            "port": port,
+            "ports": ports,
             "locks": list(locks),
-            "machine_locks": list(machine_locks),
         }
     return {"default": default, "projects": resolved}
 
@@ -255,41 +255,6 @@ def validate_profile(raw, path):
 
 # The global OpenCode configuration that loads this repository's plugins.
 GLOBAL_OPENCODE = Path.home() / ".config" / "opencode" / "opencode.json"
-
-
-def coordinator_global_config():
-    """Return the coordinator plugin machine-wide lock config path the global configuration sets.
-
-    The plugin entry whose package resolves to this repository's coordinator plugin supplies the
-    path through its string `options.config` value. Without that entry or value, the path is the
-    plugin's own `config.json` beside the plugin.
-    """
-    fallback = Path(WORKTREE) / "plugins" / "coordinator" / "config.json"
-    if not GLOBAL_OPENCODE.exists():
-        return fallback
-    try:
-        raw = json.loads(GLOBAL_OPENCODE.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        raise SystemExit(f"{GLOBAL_OPENCODE}: invalid JSON: {error}") from error
-    if not isinstance(raw, dict):
-        return fallback
-    coordinator = (Path(WORKTREE) / "plugins" / "coordinator").resolve()
-    for item in raw.get("plugins", []):
-        package = item.get("package") if isinstance(item, dict) else item
-        if not isinstance(package, str) or not package.startswith(("/", "~")):
-            continue
-        if Path(package).expanduser().resolve() != coordinator:
-            continue
-        config = (item.get("options") or {}).get("config") if isinstance(item, dict) else None
-        if isinstance(config, str) and config:
-            return Path(config).expanduser()
-        return fallback
-    return fallback
-
-
-def global_locks_file():
-    """Return the machine-wide lock registry beside the coordinator global config."""
-    return coordinator_global_config().with_name("locks.json")
 
 
 def projects():

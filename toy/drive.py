@@ -17,9 +17,9 @@ finish the suite writer, tells it that the test started, runs `/user-test` in it
 merged report and sends any problems it lists back for one remediation phase. The driver starts no
 shadow session. One user test is in flight in a half at a time. A plan whose writer finished waits until
 the earlier user test reaches the reported stage, and waits while a lock named in the project
-configuration is held by another session or run in the half's coordinator lock store or the
-machine-wide store. When the only held project locks belong to the waiting plan session and that
-session is idle, the driver starts `/user-test force` for it. The writer wait runs from when the
+configuration is held by another session or run in the half's coordinator lock store. When the only
+held project locks belong to the waiting plan session and that session is idle, the driver starts
+`/user-test force` for it. The writer wait runs from when the
 waiting plan is unheld with an idle session chain. An idle plan-session lock holder in the same half is prompted once per episode to
 release and stalls the pair by name if it still holds after its turn. A paused merge stalls only
 after the run stays paused past `USER_TEST_PAUSE_WAIT`.
@@ -69,7 +69,7 @@ from service import (
     start_command,
     start_session,
 )
-from settings import HALVES, global_locks_file, settings
+from settings import HALVES, settings
 
 # Seconds between two reads of a run's state while the driver waits.
 POLL = 30
@@ -433,17 +433,15 @@ class Run:
         return any(side["plan"] == plan for record in pairs for side in record["sides"])
 
     def project_lock_entries(self):
-        """Return the lock entries for the project configuration names across both lock stores."""
+        """Return the lock entries for the project configuration names in the half workspace lock store."""
         names = set(self.project["locks"])
         if not names:
             return []
-        entries = []
-        for file in (self.root / ".opencode" / "coordinator" / "locks.json", global_locks_file()):
-            if not file.exists():
-                continue
-            locks = json.loads(file.read_text(encoding="utf-8")).get("locks") or []
-            entries.extend(entry for entry in locks if entry.get("resource") in names)
-        return entries
+        file = self.root / ".opencode" / "coordinator" / "locks.json"
+        if not file.exists():
+            return []
+        locks = json.loads(file.read_text(encoding="utf-8")).get("locks") or []
+        return [entry for entry in locks if entry.get("resource") in names]
 
 
 class Pair:

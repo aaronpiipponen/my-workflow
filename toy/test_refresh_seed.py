@@ -24,8 +24,6 @@ EXPECTED_ARGUMENTS = [
     "fleet",
     "--lock",
     "toy-physics-serve",
-    "--machine-lock",
-    "toy-physics-serve",
     "--plan",
     "plan-a",
     "--plan",
@@ -243,8 +241,15 @@ class RefreshSeedTest(unittest.TestCase):
             self.assertEqual(scratch_user_test["base_url"], "http://127.0.0.1:8911/")
             self.assertEqual(scratch_user_test["locks"], ["fleet", "toy-physics-serve"])
             scratch_workspace = read_json(scratch / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json")
-            self.assertEqual(scratch_workspace["resources"], ["fleet"])
-            self.assertNotIn("toy-physics-serve", scratch_workspace.get("locked_commands") or {})
+            self.assertEqual(scratch_workspace["resources"], ["fleet", "toy-physics-serve"])
+            self.assertEqual(
+                scratch_workspace["locked_commands"]["toy-physics-serve"],
+                {
+                    "shell": ["python3 serve.py"],
+                    "comment_free": 'The toy-physics-serve lock is free. Take it with lock_take ["toy-physics-serve"] "<reason>", then run the command again.',
+                    "comment_held": 'The toy-physics-serve lock is held by another session. Queue with lock_request ["toy-physics-serve"] "<reason>".',
+                },
+            )
             self.assertEqual(git(scratch, "rev-parse", "HEAD").stdout.strip(), fixture_tip)
 
             fixture_models = subprocess.run(

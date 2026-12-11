@@ -44,7 +44,6 @@ class Expected:
     port: int | None
     locks: tuple
     plans: tuple
-    machine_locks: tuple = ()
 
     @property
     def model_ref(self):
@@ -328,21 +327,13 @@ def locks_item(json_slots, expected):
         resource_names = set()
     else:
         resource_names = set(resources)
-    for name in expected.machine_locks:
-        if name in resource_names:
-            breaches.append(f"machine lock {name} is in resources")
-    locked_names = data.get("locked_commands")
-    if isinstance(locked_names, dict):
-        for name in expected.machine_locks:
-            if name in locked_names:
-                breaches.append(f"machine lock {name} is in locked_commands")
     user_status, user_data = json_slots["user-test.json"]
     if user_status == "ok" and isinstance(user_data, dict) and isinstance(user_data.get("locks"), list):
         seen = set()
         for name in user_data["locks"]:
             if isinstance(name, str) and name not in seen:
                 seen.add(name)
-                if name not in resource_names and name not in expected.machine_locks:
+                if name not in resource_names:
                     breaches.append(f"lock {name} is not in resources")
     else:
         breaches.append("user-test lock membership not checked: user-test.json missing or invalid")
@@ -581,21 +572,14 @@ def apply_sync(scratch, expected):
         data = load_json_object(workspace_path)
         if data is not None:
             original = copy.deepcopy(data)
-            workspace_locks = [name for name in expected.locks if name not in expected.machine_locks]
+            workspace_locks = list(expected.locks)
             resources = data.get("resources")
             if not isinstance(resources, list):
                 data["resources"] = list(workspace_locks)
             else:
-                for name in expected.machine_locks:
-                    if name in resources:
-                        resources.remove(name)
                 for name in workspace_locks:
                     if name not in resources:
                         resources.append(name)
-            locked = data.get("locked_commands")
-            if isinstance(locked, dict):
-                for name in expected.machine_locks:
-                    locked.pop(name, None)
             if data != original:
                 write_json(workspace_path, data)
 
@@ -610,9 +594,6 @@ def build_parser():
     parser.add_argument("--test-kind", required=True, choices=("cli", "browser"), help="expected test kind")
     parser.add_argument("--port", type=int, default=None, help="port for a browser test")
     parser.add_argument("--lock", action="append", default=[], dest="locks", metavar="NAME", help="expected lock name")
-    parser.add_argument(
-        "--machine-lock", action="append", default=[], dest="machine_locks", metavar="NAME", help="expected machine-wide lock name"
-    )
     parser.add_argument("--plan", action="append", required=True, dest="plans", metavar="PLAN-ID", help="expected plan id")
     parser.add_argument("--apply", action="store_true", help="clone into --scratch and synchronize it")
     parser.add_argument("--scratch", default=None, help="scratch clone directory for --apply")
@@ -721,7 +702,6 @@ def main(argv):
         port=args.port,
         locks=tuple(args.locks),
         plans=tuple(args.plans),
-        machine_locks=tuple(args.machine_locks),
     )
     seed = Path(args.seed).expanduser()
     if not seed_branch_present(seed):

@@ -83,7 +83,7 @@ from record import (
     write_summary,
 )
 from service import active_sessions, api, interrupt, session_directory, sessions_in
-from settings import GLOBAL_OPENCODE as GLOBAL_CONFIG, HALVES, coordinator_global_config, settings
+from settings import GLOBAL_OPENCODE as GLOBAL_CONFIG, HALVES, settings
 
 WORKFLOW = Path(__file__).resolve().parents[1]
 SETUP = WORKFLOW / "setup" / "setup-workspace.py"
@@ -253,6 +253,24 @@ def stop_run(roots, project):
         time.sleep(2)
 
 
+def write_half_base_url(root, config):
+    """Write the half serve address into one browser half's user test config.
+
+    A cli project leaves every file untouched. A browser project takes the half from the root
+    folder name and stops naming the half and `ports` when the half holds no configured port.
+    """
+    if config.get("test_kind") != "browser":
+        return
+    half = Path(root).name
+    ports = config.get("ports") or {}
+    if half not in ports:
+        raise SystemExit(f"{root}: half {half!r} holds no configured port in projects ports")
+    path = Path(root) / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["base_url"] = f"http://127.0.0.1:{ports[half]}/"
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def create_half(root, config):
     """Create one workspace of a pair at `root` from the seed, without recording it there."""
     seed = config["seed"]
@@ -280,6 +298,7 @@ def create_half(root, config):
     setup = subprocess.run([sys.executable, str(SETUP), str(root)], capture_output=True, text=True)
     if setup.returncode != 0:
         raise SystemExit(f"workspace setup failed:\n{setup.stdout}{setup.stderr}")
+    write_half_base_url(root, config)
     print(f"Created {root}.")
     return root
 
@@ -301,7 +320,7 @@ def create_pair(number, project):
 def seed_preflight(project):
     """Check one project's seed workflow side through `toy/refresh_seed.py` and stop on a failure.
 
-    The check runs with the project's model, test kind, port when browser, locks and plans. A
+    The check runs with the project's model, test kind, serial port when browser, locks and plans. A
     failure prints the check output and stops naming the seed, before anything is created.
     """
     arguments = [
@@ -312,11 +331,9 @@ def seed_preflight(project):
         "--test-kind", project["test_kind"],
     ]
     if project["test_kind"] == "browser":
-        arguments += ["--port", str(project["port"])]
+        arguments += ["--port", str(project["ports"]["serial"])]
     for lock in project["locks"]:
         arguments += ["--lock", lock]
-    for lock in project.get("machine_locks") or []:
-        arguments += ["--machine-lock", lock]
     for plan in project["plans"]:
         arguments += ["--plan", plan]
     result = subprocess.run(arguments, capture_output=True, text=True)
@@ -362,83 +379,6 @@ def ensure_browser_dependencies():
         tail = ((result.stdout or "") + (result.stderr or "")).strip()[-1000:]
         raise SystemExit(f"browser dependency probe still fails after install: {tail}")
     print("Installed the browser plugin dependencies (Playwright module and Chromium).")
-
-
-def _seed_locked_entry(project, name):
-    """Return one seed workspace `locked_commands` entry from `seed/workflow`, or None."""
-    result = subprocess.run(
-        ["git", "-C", str(project["seed"]), "show", "seed/workflow:AGENT-INSTRUCTIONS/LOCAL/workspace.json"],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return None
-    try:
-        workspace = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return None
-    entry = (workspace.get("locked_commands") or {}).get(name)
-    return entry if isinstance(entry, dict) else None
-
-
-def ensure_machine_locks(project, seed_locked_commands=None):
-    """Register the project's machine locks in the coordinator machine-wide lock config.
-
-    Absent config keys take the shape the coordinator validator requires. Each machine lock joins
-    `resources`, and a lock with no `locked_commands` entry yet copies the entry named by
-    `seed_locked_commands` when given, else the seed workspace entry. The file is written only
-    when something changed, with one printed line per added resource.
-    """
-    names = project.get("machine_locks") or []
-    if not names:
-        return
-    config_path = coordinator_global_config()
-    if config_path.exists():
-        try:
-            data = json.loads(config_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as error:
-            raise SystemExit(f"{config_path}: invalid JSON: {error}") from error
-        if not isinstance(data, dict):
-            raise SystemExit(f"{config_path} must hold one JSON object")
-    else:
-        data = {}
-    changed = False
-    for key, value in (
-        ("resources", []),
-        ("locked_commands", {}),
-        ("lock_reminder_minutes", 60),
-        ("lock_reminder_short_minutes", 15),
-    ):
-        if key not in data:
-            data[key] = value
-            changed = True
-    resources = data["resources"]
-    if not isinstance(resources, list):
-        raise SystemExit(f"{config_path}: resources must be a list of strings")
-    locked = data["locked_commands"]
-    if not isinstance(locked, dict):
-        raise SystemExit(f"{config_path}: locked_commands must be an object")
-    for name in names:
-        if name not in resources:
-            resources.append(name)
-            changed = True
-            print(f"Added machine lock {name} to {config_path}.")
-    for name in names:
-        if name in locked:
-            continue
-        entry = None
-        if seed_locked_commands:
-            candidate = seed_locked_commands.get(name)
-            if isinstance(candidate, dict):
-                entry = candidate
-        if entry is None:
-            entry = _seed_locked_entry(project, name)
-        if entry is not None:
-            locked[name] = entry
-            changed = True
-    if changed:
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        config_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def workflow_plugin_paths():
@@ -612,27 +552,18 @@ def new(project_id=None):
         )
     seed_preflight(project)
     ensure_browser_dependencies()
-    ensure_machine_locks(project)
     if project["test_kind"] == "browser":
-        port = project["port"]
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=2):
-                pass
-        except OSError:
-            pass
-        else:
-            holder_note = ""
-            locks_path = coordinator_global_config().with_name("locks.json")
-            if locks_path.exists():
-                try:
-                    held = json.loads(locks_path.read_text(encoding="utf-8")).get("locks") or []
-                except (json.JSONDecodeError, AttributeError):
-                    held = []
-                for entry in held:
-                    if entry.get("resource") in (project.get("machine_locks") or []):
-                        holder_note = f" The machine-wide lock {entry['resource']} is held by {entry.get('holder')}."
-                        break
-            raise SystemExit(f"port {port} already answers on 127.0.0.1; stop the server answering there before a new run.{holder_note}")
+        answering = []
+        for port in project["ports"].values():
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=2):
+                    pass
+            except OSError:
+                continue
+            answering.append(port)
+        if answering:
+            joined = ", ".join(str(port) for port in answering)
+            raise SystemExit(f"port {joined} already answers on 127.0.0.1; stop the server answering there before a new run.")
     number = next_number(project)
     return drive_and_record(create_pair(number, project), project)
 
@@ -646,7 +577,6 @@ def resume(number, project_id=None):
         raise SystemExit(f"the seed already records run {number}")
     ensure_idle(pair_name(number, config), config)
     ensure_browser_dependencies()
-    ensure_machine_locks(config)
     return drive_and_record(pair, config)
 
 

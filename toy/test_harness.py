@@ -49,7 +49,7 @@ PX_PROJECT = {
     "model": "meta/muse-ember-1.1#low",
     "integration": "main",
     "plans": ["plan-a", "plan-b", "plan-c", "plan-d", "plan-e"],
-    "port": 8911,
+    "ports": {"serial": 8911, "parallel": 8912},
     "locks": ["fleet", "toy-physics-serve"],
 }
 REGISTRY = {"raytracer": RT_PROJECT, "physics": PX_PROJECT}
@@ -523,9 +523,7 @@ class HarnessTest(unittest.TestCase):
             )
             with patch.object(drive, "idle", lambda session, active=None: session != "ses_writer"), patch.object(
                 drive, "prompt", lambda session, text: prompts.append((session, text))
-            ), patch.object(drive, "start_command", lambda session, name, text="": starts.append((session, name, text))), patch.object(
-                drive, "global_locks_file", lambda: Path(temporary) / "absent-global-locks.json"
-            ):
+            ), patch.object(drive, "start_command", lambda session, name, text="": starts.append((session, name, text))):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
         self.assertEqual(stalls, [])
         self.assertEqual(stage_changes, [])
@@ -606,12 +604,9 @@ class HarnessTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            global_file = Path(temporary) / "global-locks.json"
             with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
                 drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
-            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)), patch.object(
-                drive, "global_locks_file", lambda: global_file
-            ):
+            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(lookups, [])
                 self.assertEqual(prompts, [])
@@ -693,7 +688,7 @@ class HarnessTest(unittest.TestCase):
                 stage_changes.clear()
                 stalls.clear()
                 locks_file.unlink()
-                global_file.write_text(
+                locks_file.write_text(
                     json.dumps(
                         {
                             "locks": [
@@ -715,7 +710,7 @@ class HarnessTest(unittest.TestCase):
                 self.assertEqual(starts, [])
                 self.assertEqual(stage_changes, [])
                 self.assertEqual(stalls, [])
-                global_file.unlink()
+                locks_file.unlink()
                 stages["plan-b"]["stage"] = "merge"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
             self.assertEqual(lookups, [])
@@ -803,7 +798,7 @@ class HarnessTest(unittest.TestCase):
                 drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
             ), patch.object(drive, "idle", lambda session, active=None: True), patch.object(
                 drive, "last_assistant", lambda session: None
-            ), patch.object(drive, "global_locks_file", lambda: Path(temporary) / "absent-global-locks.json"):
+            ):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(len(prompts), 1)
                 self.assertEqual(prompts[0][0], "ses_plan")
@@ -855,8 +850,8 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(stage_changes[0][1], "merge")
         self.assertEqual(stalls, [])
 
-    def test_created_half_denies_shared_text_edits_and_creation_ensures_browser_and_machine_locks(self):
-        """Assert a created half denies shared-text edits only, and creation ensures browser and machine locks."""
+    def test_created_half_denies_shared_text_edits_and_writes_half_serve_config(self):
+        """Assert a created half denies shared-text edits only, and creation writes the half serve address."""
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             half = base / "half"
@@ -943,27 +938,26 @@ class HarnessTest(unittest.TestCase):
                 self.assertIn("npm install --no-package-lock", str(raised.exception))
                 self.assertIn("install boom tail", str(raised.exception))
 
-            global_config = base / "global" / "config.json"
-            serve_entry = {
-                "shell": ["python3 serve.py"],
-                "comment_free": "The serve lock is free.",
-                "comment_held": "The serve lock is held.",
-            }
-            project = {"machine_locks": ["toy-physics-serve"], "seed": base / "seed"}
-            with patch.object(run, "coordinator_global_config", lambda: global_config):
-                run.ensure_machine_locks(project, {"toy-physics-serve": serve_entry})
-                written = json.loads(global_config.read_text(encoding="utf-8"))
-                self.assertIn("toy-physics-serve", written["resources"])
-                self.assertEqual(written["locked_commands"]["toy-physics-serve"], serve_entry)
-                self.assertEqual(written["lock_reminder_minutes"], 60)
-                self.assertEqual(written["lock_reminder_short_minutes"], 15)
-                before = global_config.read_bytes()
-                run.ensure_machine_locks(project, {"toy-physics-serve": serve_entry})
-                self.assertEqual(global_config.read_bytes(), before)
-                untouched = base / "absent" / "config.json"
-                with patch.object(run, "coordinator_global_config", lambda: untouched):
-                    run.ensure_machine_locks({"machine_locks": []})
-                self.assertFalse(untouched.exists())
+            browser_project = {"test_kind": "browser", "ports": {"serial": 8911, "parallel": 8912}}
+            for half_name, expected_url in (
+                ("serial", "http://127.0.0.1:8911/"),
+                ("parallel", "http://127.0.0.1:8912/"),
+            ):
+                half_root = base / half_name
+                user_test_path = half_root / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
+                user_test_path.parent.mkdir(parents=True)
+                user_test_path.write_text(
+                    json.dumps({"base_url": "http://127.0.0.1:8911/"}, indent=2) + "\n", encoding="utf-8"
+                )
+                run.write_half_base_url(half_root, browser_project)
+                self.assertEqual(json.loads(user_test_path.read_text(encoding="utf-8"))["base_url"], expected_url)
+            cli_root = base / "cli-half"
+            cli_path = cli_root / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
+            cli_path.parent.mkdir(parents=True)
+            cli_path.write_text(json.dumps({"base_url": "http://127.0.0.1:8911/"}, indent=2) + "\n", encoding="utf-8")
+            cli_before = cli_path.read_bytes()
+            run.write_half_base_url(cli_root, {"test_kind": "cli", "ports": None})
+            self.assertEqual(cli_path.read_bytes(), cli_before)
 
     def test_run_naming_round_trips(self):
         """Assert pair and baseline names parse back for both toys and foreign names parse to None."""
@@ -1343,20 +1337,21 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(physics["prefix"], "px")
         self.assertEqual(len(physics["plans"]), 5)
         self.assertEqual(physics["gate"], "browser")
-        self.assertEqual(physics["port"], 8911)
+        self.assertEqual(physics["ports"], {"serial": 8911, "parallel": 8912})
         self.assertEqual(physics["locks"], ["fleet", "toy-physics-serve"])
-        self.assertEqual(physics["machine_locks"], ["toy-physics-serve"])
-        self.assertEqual(raytracer["machine_locks"], [])
+        self.assertNotIn("machine_locks", physics)
+        self.assertIsNone(raytracer["ports"])
+        self.assertNotIn("machine_locks", raytracer)
         broken = copy.deepcopy(raw_projects)
         broken["projects"]["physics"]["gate"] = "bogus"
         with self.assertRaises(SystemExit) as raised:
             toy_settings.validate_projects(broken, toy_dir / "projects.example.json")
         self.assertIn("projects.physics.gate", str(raised.exception))
-        broken_machine = copy.deepcopy(raw_projects)
-        broken_machine["projects"]["physics"]["machine_locks"] = ["outside-locks"]
+        broken_ports = copy.deepcopy(raw_projects)
+        broken_ports["projects"]["physics"]["ports"] = {"serial": 8911, "parallel": 8911}
         with self.assertRaises(SystemExit) as raised:
-            toy_settings.validate_projects(broken_machine, toy_dir / "projects.example.json")
-        self.assertIn("projects.physics.machine_locks", str(raised.exception))
+            toy_settings.validate_projects(broken_ports, toy_dir / "projects.example.json")
+        self.assertIn("projects.physics.ports", str(raised.exception))
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "toy.json").write_text(json.dumps(raw_global), encoding="utf-8")

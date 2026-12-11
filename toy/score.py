@@ -649,9 +649,10 @@ def measure_branch(seed, branch, project):
             "static": static(tree, files, scratch, gate_kind, project["integration"]),
         }
         if gate_kind == "browser":
-            base_url = f"http://127.0.0.1:{project['port']}/"
+            port = project["ports"]["serial"]
+            base_url = f"http://127.0.0.1:{port}/"
             server = subprocess.Popen(
-                [sys.executable, "serve.py", "--port", str(project["port"])],
+                [sys.executable, "serve.py", "--port", str(port)],
                 cwd=tree, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             try:
