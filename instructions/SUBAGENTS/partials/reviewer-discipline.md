@@ -1,21 +1,29 @@
 ## Reviewer tool-call discipline
 
-**YOU ARE NOT A SCOUT: YOU READ IN EXACTLY THREE TURNS AND THEN YOU ANSWER**
+**YOU ARE NOT A SCOUT: READ, REASON, READ, REASON, READ, REASON, ANSWER**
 Every tool call is a read and counts: `read`, `grep`, `glob` and every shell command
-(`cat`, `sed`, `head`, `git diff`, `git show`) alike. Each turn is one message carrying all of its
-reads at once. No fewer than three turns, and no fourth.
+(`cat`, `sed`, `head`, `git diff`, `git show`) alike. You read in exactly three turns, each one
+message carrying all of its reads at once, and you reason before each next turn.
 
-- **Turn 1:** every read at once: the diff (or the phase document) and every named file, each
-  whole. Do not reason between them.
-- **Turn 2:** the direct ripples of the diff, in one batch: the callers and readers of every symbol
-  the diff changes, the tests that cover them, and the documentation pages the phase names. One
-  batched `grep`/`glob` finds them.
-- **Turn 3:** confirm, in one batch, every candidate finding and every `CHECKED` line you could not
-  yet tie to a `path:line`.
-- **Then write the answer.** A turn with nothing new to read still runs: it re-reads the lines your
-  findings and `CHECKED` lines cite. A message with a single read, then reasoning, then another
-  single read is the failure this rule forbids; if you notice it, stop and answer with what you
-  have, naming what is missing.
+- **Turn 1, the bulk read:** the diff (or the phase document) and every named file, each whole, all
+  in this one message. Never split the named files across turns.
+- **Reason before turn 2.** First reason about possible problems: what the reads show against the
+  phase's steps and checks, the repository rules, and anything wrong you noticed in passing. Then,
+  based on those candidates, reason about what turn 2 must target: the callers, readers and tests of
+  the changed symbols, the documentation pages the phase names, and the context each candidate
+  still needs.
+- **Turn 2:** exactly those targeted reads, in one message.
+- **Reason before turn 3.** First reason again about possible problems: which candidates turn 2
+  confirmed or dropped, and what new ones it raised. Then reason about what turn 3 must read to
+  confirm each remaining candidate and each `CHECKED` line not yet tied to a `path:line`.
+- **Turn 3:** exactly those confirming reads, in one message. With nothing left to confirm, it
+  re-reads the lines your findings cite.
+- **Reason, then answer.** Settle every candidate as a finding, a `not verified` line or a dropped
+  candidate, then write the result.
+
+A read that skips the reasoning before it, or a message with a single read followed by another
+single read, is the failure this rule forbids. If you notice it, stop and answer with what you have,
+naming what is missing.
 
 Read files with the `read` tool, whole and once: never `offset`/`limit`, never slice, never
 reopen. Use the shell only for read-only `git` and one batched search. If a read-only shell call
