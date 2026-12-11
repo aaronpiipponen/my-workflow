@@ -1,0 +1,4107 @@
+{
+  "coverage": "exports",
+  "halves": {
+    "parallel": {
+      "measures": {
+        "boundary_dropped": {
+          "messages": 1,
+          "sessions": 0
+        },
+        "by_group": {
+          "coordination": {
+            "cost": 0.029299,
+            "model_ms": 76378,
+            "sessions": 7,
+            "tokens": {
+              "cached_read": 3310192,
+              "cached_write": 0,
+              "uncached_read": 192228,
+              "uncached_write": 26349
+            }
+          },
+          "docs": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "implementation": {
+            "cost": 0.085966,
+            "model_ms": 245027,
+            "sessions": 12,
+            "tokens": {
+              "cached_read": 10254488,
+              "cached_write": 0,
+              "uncached_read": 566286,
+              "uncached_write": 73765
+            }
+          },
+          "other": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "planning": {
+            "cost": 0.301784,
+            "model_ms": 1059859,
+            "sessions": 52,
+            "tokens": {
+              "cached_read": 25424656,
+              "cached_write": 0,
+              "uncached_read": 2156984,
+              "uncached_write": 285557
+            }
+          },
+          "release": {
+            "cost": 0.081157,
+            "model_ms": 225069,
+            "sessions": 9,
+            "tokens": {
+              "cached_read": 9005888,
+              "cached_write": 0,
+              "uncached_read": 500499,
+              "uncached_write": 80320
+            }
+          },
+          "review": {
+            "cost": 0.031271,
+            "model_ms": 51529,
+            "sessions": 12,
+            "tokens": {
+              "cached_read": 434436,
+              "cached_write": 0,
+              "uncached_read": 350061,
+              "uncached_write": 16852
+            }
+          },
+          "user_test": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          }
+        },
+        "by_owner": {
+          "ses_d9ada4a3effem2nJSGVfcvJOCz": {
+            "cost": 0.035578,
+            "model_ms": 113865,
+            "role": "release",
+            "sessions": 4,
+            "tokens": {
+              "cached_read": 3475008,
+              "cached_write": 0,
+              "uncached_read": 199975,
+              "uncached_write": 41799
+            }
+          },
+          "ses_d9adcb6e5ffez1c8Au1xCzj5jo": {
+            "cost": 0.022079,
+            "model_ms": 54985,
+            "role": "release",
+            "sessions": 2,
+            "tokens": {
+              "cached_read": 3128244,
+              "cached_write": 0,
+              "uncached_read": 129592,
+              "uncached_write": 19291
+            }
+          },
+          "ses_d9aded085ffebVEHwxaN545Qt5": {
+            "cost": 0.010708,
+            "model_ms": 24146,
+            "role": "release",
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 1456828,
+              "cached_write": 0,
+              "uncached_read": 68534,
+              "uncached_write": 8564
+            }
+          },
+          "ses_d9ae04f76ffef0gRz5pbg1AdEz": {
+            "cost": 0.012792,
+            "model_ms": 32073,
+            "role": "release",
+            "sessions": 2,
+            "tokens": {
+              "cached_read": 945808,
+              "cached_write": 0,
+              "uncached_read": 102398,
+              "uncached_write": 10666
+            }
+          },
+          "ses_d9af02ea9ffePeL60jwjkvpric": {
+            "cost": 0.029299,
+            "model_ms": 76378,
+            "role": "coordinator",
+            "sessions": 7,
+            "tokens": {
+              "cached_read": 3310192,
+              "cached_write": 0,
+              "uncached_read": 192228,
+              "uncached_write": 26349
+            }
+          },
+          "ses_d9af03006ffeSRMH0jm96kafez": {
+            "cost": 0.104701,
+            "model_ms": 328614,
+            "role": "plan",
+            "sessions": 20,
+            "tokens": {
+              "cached_read": 8540024,
+              "cached_write": 0,
+              "uncached_read": 790401,
+              "uncached_write": 92263
+            }
+          },
+          "ses_d9af031e0ffeq8cD2hEUvuqXn2": {
+            "cost": 0.127125,
+            "model_ms": 410894,
+            "role": "plan",
+            "sessions": 24,
+            "tokens": {
+              "cached_read": 10660568,
+              "cached_write": 0,
+              "uncached_read": 917164,
+              "uncached_write": 118865
+            }
+          },
+          "ses_d9af0339bffem0E3cUsw6Az8VL": {
+            "cost": 0.187195,
+            "model_ms": 616907,
+            "role": "plan",
+            "sessions": 32,
+            "tokens": {
+              "cached_read": 16912988,
+              "cached_write": 0,
+              "uncached_read": 1365766,
+              "uncached_write": 165046
+            }
+          }
+        },
+        "by_role": {
+          "conflict-investigator": {
+            "cost": 0.016138,
+            "model_ms": 46281,
+            "sessions": 6,
+            "tokens": {
+              "cached_read": 679760,
+              "cached_write": 0,
+              "uncached_read": 134541,
+              "uncached_write": 15316
+            }
+          },
+          "coordinator": {
+            "cost": 0.013161,
+            "model_ms": 30097,
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 2630432,
+              "cached_write": 0,
+              "uncached_read": 57687,
+              "uncached_write": 11033
+            }
+          },
+          "phase-implementation-reviewer": {
+            "cost": 0.031271,
+            "model_ms": 51529,
+            "sessions": 12,
+            "tokens": {
+              "cached_read": 434436,
+              "cached_write": 0,
+              "uncached_read": 350061,
+              "uncached_write": 16852
+            }
+          },
+          "phase-implementer": {
+            "cost": 0.085966,
+            "model_ms": 245027,
+            "sessions": 12,
+            "tokens": {
+              "cached_read": 10254488,
+              "cached_write": 0,
+              "uncached_read": 566286,
+              "uncached_write": 73765
+            }
+          },
+          "plan": {
+            "cost": 0.301784,
+            "model_ms": 1059859,
+            "sessions": 52,
+            "tokens": {
+              "cached_read": 25424656,
+              "cached_write": 0,
+              "uncached_read": 2156984,
+              "uncached_write": 285557
+            }
+          },
+          "release": {
+            "cost": 0.081157,
+            "model_ms": 225069,
+            "sessions": 9,
+            "tokens": {
+              "cached_read": 9005888,
+              "cached_write": 0,
+              "uncached_read": 500499,
+              "uncached_write": 80320
+            }
+          }
+        },
+        "cache": {
+          "cached_read": {
+            "cost": 0.096861,
+            "tokens": 48429660
+          },
+          "cached_write": {
+            "cost": 0.0,
+            "tokens": 0
+          },
+          "uncached_read": {
+            "cost": 0.263622,
+            "tokens": 3766058
+          },
+          "uncached_write": {
+            "cost": 0.168989,
+            "tokens": 482843
+          }
+        },
+        "cost": 0.529477,
+        "critical_path": [
+          "ses_d9ada4a3effem2nJSGVfcvJOCz"
+        ],
+        "ended": 1796993498767,
+        "max_concurrent": 12,
+        "pauses": {
+          "count": 26,
+          "ms": 2372968
+        },
+        "process": {
+          "coordination_sessions": 7,
+          "docs_sessions": 0,
+          "release_sessions": 9,
+          "review_sessions": 12,
+          "rework_sessions": 9,
+          "user_test_sessions": 0
+        },
+        "segments": [
+          {
+            "at": 1796991863911,
+            "cost": 0.109511,
+            "opened_by": "start",
+            "sessions": 8,
+            "tokens": {
+              "cached_read": 18433480,
+              "cached_write": 0,
+              "uncached_read": 614794,
+              "uncached_write": 84594
+            }
+          },
+          {
+            "at": 1796991887511,
+            "cost": 0,
+            "opened_by": "hold armed",
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          {
+            "at": 1796991887546,
+            "cost": 0.068489,
+            "opened_by": "hold armed",
+            "sessions": 12,
+            "tokens": {
+              "cached_read": 3831140,
+              "cached_write": 0,
+              "uncached_read": 558445,
+              "uncached_write": 62104
+            }
+          },
+          {
+            "at": 1796992090239,
+            "cost": 0.044,
+            "opened_by": "channel open",
+            "sessions": 11,
+            "tokens": {
+              "cached_read": 2590892,
+              "cached_write": 0,
+              "uncached_read": 321498,
+              "uncached_write": 46609
+            }
+          },
+          {
+            "at": 1796992249755,
+            "cost": 0,
+            "opened_by": "resolved",
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          {
+            "at": 1796992249796,
+            "cost": 0.022067,
+            "opened_by": "pair resolved",
+            "sessions": 5,
+            "tokens": {
+              "cached_read": 1837736,
+              "cached_write": 0,
+              "uncached_read": 174119,
+              "uncached_write": 17723
+            }
+          },
+          {
+            "at": 1796992286302,
+            "cost": 0,
+            "opened_by": "hold armed",
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          {
+            "at": 1796992286343,
+            "cost": 0.089488,
+            "opened_by": "hold armed",
+            "sessions": 17,
+            "tokens": {
+              "cached_read": 5712352,
+              "cached_write": 0,
+              "uncached_read": 717141,
+              "uncached_write": 79609
+            }
+          },
+          {
+            "at": 1796992615123,
+            "cost": 0.035116,
+            "opened_by": "channel open",
+            "sessions": 7,
+            "tokens": {
+              "cached_read": 2226996,
+              "cached_write": 0,
+              "uncached_read": 289869,
+              "uncached_write": 29630
+            }
+          },
+          {
+            "at": 1796992739729,
+            "cost": 0,
+            "opened_by": "resolved",
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          {
+            "at": 1796992739777,
+            "cost": 0.160806,
+            "opened_by": "pair resolved",
+            "sessions": 32,
+            "tokens": {
+              "cached_read": 13797064,
+              "cached_write": 0,
+              "uncached_read": 1090192,
+              "uncached_write": 162574
+            }
+          }
+        ],
+        "session_ms": 8055557,
+        "started": 1796991863911,
+        "time": {
+          "child_wait_ms": 2284009,
+          "model_ms": 1657862,
+          "normalized_ms": 1634069,
+          "other_ms": 3616564,
+          "tool_ms": 497122,
+          "wall_ms": 1634856
+        },
+        "tokens": {
+          "cached_read": 48429660,
+          "cached_write": 0,
+          "uncached_read": 3766058,
+          "uncached_write": 482843
+        }
+      },
+      "sessions": [
+        {
+          "child_wait_ms": 904034,
+          "cost": 0.036235,
+          "created": 1796991863911,
+          "ended": 1796993122338,
+          "id": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "model_ms": 55328,
+          "normalized_ms": 78782,
+          "other_ms": 288003,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": null,
+          "role": "plan",
+          "tokens": {
+            "cached_read": 6821928,
+            "cached_write": 0,
+            "uncached_read": 206342,
+            "uncached_write": 23279
+          },
+          "tool_ms": 11062,
+          "wall_ms": 1258427
+        },
+        {
+          "child_wait_ms": 653035,
+          "cost": 0.01848,
+          "created": 1796991864365,
+          "ended": 1796992879311,
+          "id": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "model_ms": 28354,
+          "normalized_ms": 50852,
+          "other_ms": 332875,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": null,
+          "role": "plan",
+          "tokens": {
+            "cached_read": 3318276,
+            "cached_write": 0,
+            "uncached_read": 94061,
+            "uncached_write": 15026
+          },
+          "tool_ms": 682,
+          "wall_ms": 1014946
+        },
+        {
+          "child_wait_ms": 453953,
+          "cost": 0.018806,
+          "created": 1796991864828,
+          "ended": 1796992880809,
+          "id": "ses_d9af03006ffeSRMH0jm96kafez",
+          "model_ms": 41122,
+          "normalized_ms": 55424,
+          "other_ms": 505709,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": null,
+          "role": "plan",
+          "tokens": {
+            "cached_read": 3295888,
+            "cached_write": 0,
+            "uncached_read": 92600,
+            "uncached_write": 16377
+          },
+          "tool_ms": 15197,
+          "wall_ms": 1015981
+        },
+        {
+          "child_wait_ms": 51340,
+          "cost": 0.013161,
+          "created": 1796991865176,
+          "ended": 1796993123841,
+          "id": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "model_ms": 30097,
+          "normalized_ms": 37339,
+          "other_ms": 1176965,
+          "owner": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "parent": null,
+          "role": "coordinator",
+          "tokens": {
+            "cached_read": 2630432,
+            "cached_write": 0,
+            "uncached_read": 57687,
+            "uncached_write": 11033
+          },
+          "tool_ms": 263,
+          "wall_ms": 1258665
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002473,
+          "created": 1796991873783,
+          "ended": 1796991885610,
+          "id": "ses_d9af00d0cffewoLobB102eBI6t",
+          "model_ms": 4347,
+          "normalized_ms": 6146,
+          "other_ms": 7071,
+          "owner": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "parent": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "role": "conflict-investigator",
+          "tokens": {
+            "cached_read": 88516,
+            "cached_write": 0,
+            "uncached_read": 23716,
+            "uncached_write": 1816
+          },
+          "tool_ms": 409,
+          "wall_ms": 11827
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002971,
+          "created": 1796991873795,
+          "ended": 1796991888083,
+          "id": "ses_d9af00d0bffe0ozNMVfEi3JV67",
+          "model_ms": 6165,
+          "normalized_ms": 7381,
+          "other_ms": 7739,
+          "owner": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "parent": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "role": "conflict-investigator",
+          "tokens": {
+            "cached_read": 85956,
+            "cached_write": 0,
+            "uncached_read": 29086,
+            "uncached_write": 2181
+          },
+          "tool_ms": 384,
+          "wall_ms": 14288
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.011815,
+          "created": 1796991873911,
+          "ended": 1796991975722,
+          "id": "ses_d9af00c8cffeqRZtqTmidfq49I",
+          "model_ms": 23743,
+          "normalized_ms": 36117,
+          "other_ms": 63268,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1652248,
+            "cached_write": 0,
+            "uncached_read": 68223,
+            "uncached_write": 10672
+          },
+          "tool_ms": 14800,
+          "wall_ms": 101811
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00557,
+          "created": 1796991874640,
+          "ended": 1796991922463,
+          "id": "ses_d9af009b2ffe1OJxF03IXFZ7lA",
+          "model_ms": 13094,
+          "normalized_ms": 14248,
+          "other_ms": 25470,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 540236,
+            "cached_write": 0,
+            "uncached_read": 43079,
+            "uncached_write": 4210
+          },
+          "tool_ms": 9259,
+          "wall_ms": 47823
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002643,
+          "created": 1796991912074,
+          "ended": 1796991917581,
+          "id": "ses_d9aef7789ffe3ka5EkRLBRb8Ey",
+          "model_ms": 3258,
+          "normalized_ms": 3570,
+          "other_ms": 1958,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af009b2ffe1OJxF03IXFZ7lA",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19316,
+            "cached_write": 0,
+            "uncached_read": 31934,
+            "uncached_write": 1055
+          },
+          "tool_ms": 291,
+          "wall_ms": 5507
+        },
+        {
+          "child_wait_ms": 8090,
+          "cost": 0.011642,
+          "created": 1796991925825,
+          "ended": 1796992023144,
+          "id": "ses_d9aef41c0ffe9IkgoDmA00ksHC",
+          "model_ms": 60173,
+          "normalized_ms": 48151,
+          "other_ms": 4071,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 802252,
+            "cached_write": 0,
+            "uncached_read": 72259,
+            "uncached_write": 14228
+          },
+          "tool_ms": 24985,
+          "wall_ms": 97319
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.012292,
+          "created": 1796991942706,
+          "ended": 1796992024317,
+          "id": "ses_d9aeeffd1ffe0ku0r6f4G31pzJ",
+          "model_ms": 33858,
+          "normalized_ms": 36628,
+          "other_ms": 32340,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1226640,
+            "cached_write": 0,
+            "uncached_read": 86437,
+            "uncached_write": 10823
+          },
+          "tool_ms": 15413,
+          "wall_ms": 81611
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003195,
+          "created": 1796991957113,
+          "ended": 1796991966926,
+          "id": "ses_d9aeec794ffe6vWuHHpvi95kZq",
+          "model_ms": 4967,
+          "normalized_ms": 5310,
+          "other_ms": 4592,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af00c8cffeqRZtqTmidfq49I",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19572,
+            "cached_write": 0,
+            "uncached_read": 37239,
+            "uncached_write": 1569
+          },
+          "tool_ms": 254,
+          "wall_ms": 9813
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003442,
+          "created": 1796991982181,
+          "ended": 1796992015942,
+          "id": "ses_d9aee659effebW6ttmi9gchzUj",
+          "model_ms": 11601,
+          "normalized_ms": 12041,
+          "other_ms": 22050,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9aef41c0ffe9IkgoDmA00ksHC",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 93136,
+            "cached_write": 0,
+            "uncached_read": 28718,
+            "uncached_write": 3558
+          },
+          "tool_ms": 110,
+          "wall_ms": 33761
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.010917,
+          "created": 1796991983094,
+          "ended": 1796992076024,
+          "id": "ses_d9aee620dffeJAJFZNXxqYH3u2",
+          "model_ms": 64400,
+          "normalized_ms": 41021,
+          "other_ms": 1188,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 706148,
+            "cached_write": 0,
+            "uncached_read": 75172,
+            "uncached_write": 12121
+          },
+          "tool_ms": 27342,
+          "wall_ms": 92930
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002639,
+          "created": 1796992006216,
+          "ended": 1796992016194,
+          "id": "ses_d9aee07cfffeb1p7LoB7XV0wIb",
+          "model_ms": 5977,
+          "normalized_ms": 5669,
+          "other_ms": 3714,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9aeeffd1ffe0ku0r6f4G31pzJ",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 31208,
+            "cached_write": 0,
+            "uncached_read": 28438,
+            "uncached_write": 1675
+          },
+          "tool_ms": 287,
+          "wall_ms": 9978
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003046,
+          "created": 1796992015404,
+          "ended": 1796992025001,
+          "id": "ses_d9aede3d7ffeToee6glYwMgirx",
+          "model_ms": 5746,
+          "normalized_ms": 5547,
+          "other_ms": 3588,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9aee620dffeJAJFZNXxqYH3u2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18292,
+            "cached_write": 0,
+            "uncached_read": 34801,
+            "uncached_write": 1639
+          },
+          "tool_ms": 263,
+          "wall_ms": 9597
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00945,
+          "created": 1796992030039,
+          "ended": 1796992106838,
+          "id": "ses_d9aedaaabffeY8k83hUEfCWKBL",
+          "model_ms": 39121,
+          "normalized_ms": 29017,
+          "other_ms": 21344,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 832064,
+            "cached_write": 0,
+            "uncached_read": 68360,
+            "uncached_write": 8574
+          },
+          "tool_ms": 16334,
+          "wall_ms": 76799
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003037,
+          "created": 1796992057867,
+          "ended": 1796992073284,
+          "id": "ses_d9aed3df8ffe6KsHFLAtk9GfFH",
+          "model_ms": 11218,
+          "normalized_ms": 8870,
+          "other_ms": 4132,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9aee620dffeJAJFZNXxqYH3u2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18164,
+            "cached_write": 0,
+            "uncached_read": 29763,
+            "uncached_write": 2621
+          },
+          "tool_ms": 67,
+          "wall_ms": 15417
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.0028,
+          "created": 1796992086040,
+          "ended": 1796992095531,
+          "id": "ses_d9aeccff0ffenJzyBDtRzJkYpY",
+          "model_ms": 4967,
+          "normalized_ms": 4772,
+          "other_ms": 4277,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9aedaaabffeY8k83hUEfCWKBL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18420,
+            "cached_write": 0,
+            "uncached_read": 32419,
+            "uncached_write": 1410
+          },
+          "tool_ms": 247,
+          "wall_ms": 9491
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003386,
+          "created": 1796992086054,
+          "ended": 1796992100987,
+          "id": "ses_d9aeccfedffeLOmkvEJNJIcgsl",
+          "model_ms": 10012,
+          "normalized_ms": 9581,
+          "other_ms": 4861,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9aedaaabffeY8k83hUEfCWKBL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 45928,
+            "cached_write": 0,
+            "uncached_read": 32905,
+            "uncached_write": 2831
+          },
+          "tool_ms": 60,
+          "wall_ms": 14933
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00342,
+          "created": 1796992124743,
+          "ended": 1796992165032,
+          "id": "ses_d9aec38bbffeWM5qHCJJfKsBKA",
+          "model_ms": 11549,
+          "normalized_ms": 11974,
+          "other_ms": 20284,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 511192,
+            "cached_write": 0,
+            "uncached_read": 16559,
+            "uncached_write": 3538
+          },
+          "tool_ms": 8456,
+          "wall_ms": 40289
+        },
+        {
+          "child_wait_ms": 7594,
+          "cost": 0.01355,
+          "created": 1796992133752,
+          "ended": 1796992242665,
+          "id": "ses_d9aec158effeyFy5D9cKVmET8z",
+          "model_ms": 67838,
+          "normalized_ms": 55752,
+          "other_ms": 10124,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 1094580,
+            "cached_write": 0,
+            "uncached_read": 79924,
+            "uncached_write": 16474
+          },
+          "tool_ms": 23357,
+          "wall_ms": 108913
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00237,
+          "created": 1796992156940,
+          "ended": 1796992161143,
+          "id": "ses_d9aebbb05ffeWbR7wYxpQpRIbl",
+          "model_ms": 2073,
+          "normalized_ms": 2498,
+          "other_ms": 1882,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9aec38bbffeWM5qHCJJfKsBKA",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19188,
+            "cached_write": 0,
+            "uncached_read": 29622,
+            "uncached_write": 738
+          },
+          "tool_ms": 248,
+          "wall_ms": 4203
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004844,
+          "created": 1796992169210,
+          "ended": 1796992192173,
+          "id": "ses_d9aeb8b08ffePA0BFH0Ae4oCsb",
+          "model_ms": 3982,
+          "normalized_ms": 7936,
+          "other_ms": 17792,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 365332,
+            "cached_write": 0,
+            "uncached_read": 47042,
+            "uncached_write": 2345
+          },
+          "tool_ms": 1189,
+          "wall_ms": 22963
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002908,
+          "created": 1796992201463,
+          "ended": 1796992219340,
+          "id": "ses_d9aeb0d1bffeDZjk09LX3rzkIx",
+          "model_ms": 11003,
+          "normalized_ms": 10085,
+          "other_ms": 6261,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 55772,
+            "cached_write": 0,
+            "uncached_read": 25053,
+            "uncached_write": 2980
+          },
+          "tool_ms": 613,
+          "wall_ms": 17877
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00285,
+          "created": 1796992201477,
+          "ended": 1796992220468,
+          "id": "ses_d9aeb0d1bffdDYscahcFxo66e0",
+          "model_ms": 12012,
+          "normalized_ms": 10745,
+          "other_ms": 6895,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 74192,
+            "cached_write": 0,
+            "uncached_read": 22714,
+            "uncached_write": 3175
+          },
+          "tool_ms": 84,
+          "wall_ms": 18991
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002036,
+          "created": 1796992201489,
+          "ended": 1796992213030,
+          "id": "ses_d9aeb0d1affeI2FzguR2ppgW0j",
+          "model_ms": 7238,
+          "normalized_ms": 6058,
+          "other_ms": 4126,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 34396,
+            "cached_write": 0,
+            "uncached_read": 19147,
+            "uncached_write": 1790
+          },
+          "tool_ms": 177,
+          "wall_ms": 11541
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002159,
+          "created": 1796992201501,
+          "ended": 1796992221391,
+          "id": "ses_d9aeb0d19ffelH6yUw1e9zjfcv",
+          "model_ms": 11359,
+          "normalized_ms": 10007,
+          "other_ms": 7688,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 98116,
+            "cached_write": 0,
+            "uncached_read": 13249,
+            "uncached_write": 2957
+          },
+          "tool_ms": 843,
+          "wall_ms": 19890
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003013,
+          "created": 1796992202492,
+          "ended": 1796992219748,
+          "id": "ses_d9aeb0907ffe0Gi4L7SufL8YPg",
+          "model_ms": 11965,
+          "normalized_ms": 10995,
+          "other_ms": 5191,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9aec158effeyFy5D9cKVmET8z",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 62556,
+            "cached_write": 0,
+            "uncached_read": 25009,
+            "uncached_write": 3249
+          },
+          "tool_ms": 100,
+          "wall_ms": 17256
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002923,
+          "created": 1796992202500,
+          "ended": 1796992236393,
+          "id": "ses_d9aeb0907ffdAlWdnd6byxUGDi",
+          "model_ms": 13888,
+          "normalized_ms": 12275,
+          "other_ms": 19932,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9aec158effeyFy5D9cKVmET8z",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 86480,
+            "cached_write": 0,
+            "uncached_read": 21157,
+            "uncached_write": 3627
+          },
+          "tool_ms": 73,
+          "wall_ms": 33893
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003927,
+          "created": 1796992226128,
+          "ended": 1796992265721,
+          "id": "ses_d9aeaacb4ffezf1uhteNk4hyrT",
+          "model_ms": 23559,
+          "normalized_ms": 19412,
+          "other_ms": 12672,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 189088,
+            "cached_write": 0,
+            "uncached_read": 22022,
+            "uncached_write": 5736
+          },
+          "tool_ms": 3362,
+          "wall_ms": 39593
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.009994,
+          "created": 1796992257334,
+          "ended": 1796992349154,
+          "id": "ses_d9aea32cdffeyKegheFbhSRYE8",
+          "model_ms": 22211,
+          "normalized_ms": 22827,
+          "other_ms": 53562,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1298248,
+            "cached_write": 0,
+            "uncached_read": 71959,
+            "uncached_write": 6745
+          },
+          "tool_ms": 16047,
+          "wall_ms": 91820
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003996,
+          "created": 1796992258187,
+          "ended": 1796992290492,
+          "id": "ses_d9aea2f77ffe22zvWv9Efig1uS",
+          "model_ms": 14543,
+          "normalized_ms": 13121,
+          "other_ms": 12057,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 195884,
+            "cached_write": 0,
+            "uncached_read": 32103,
+            "uncached_write": 3877
+          },
+          "tool_ms": 5705,
+          "wall_ms": 32305
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003725,
+          "created": 1796992258612,
+          "ended": 1796992284027,
+          "id": "ses_d9aea2ddbffeJFX9MVvRdmBdG8",
+          "model_ms": 14161,
+          "normalized_ms": 13723,
+          "other_ms": 10469,
+          "owner": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "parent": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "role": "conflict-investigator",
+          "tokens": {
+            "cached_read": 146092,
+            "cached_write": 0,
+            "uncached_read": 28764,
+            "uncached_write": 4055
+          },
+          "tool_ms": 785,
+          "wall_ms": 25415
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002886,
+          "created": 1796992258623,
+          "ended": 1796992276822,
+          "id": "ses_d9aea2ddaffeSSLgtOimugBTDQ",
+          "model_ms": 4891,
+          "normalized_ms": 7340,
+          "other_ms": 12375,
+          "owner": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "parent": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "role": "conflict-investigator",
+          "tokens": {
+            "cached_read": 166176,
+            "cached_write": 0,
+            "uncached_read": 25631,
+            "uncached_write": 2169
+          },
+          "tool_ms": 933,
+          "wall_ms": 18199
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.001466,
+          "created": 1796992279379,
+          "ended": 1796992284465,
+          "id": "ses_d9ae9dcb0ffeji0xmHv8igbhb7",
+          "model_ms": 1422,
+          "normalized_ms": 2968,
+          "other_ms": 3404,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9aea2f77ffe22zvWv9Efig1uS",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 31336,
+            "cached_write": 0,
+            "uncached_read": 15662,
+            "uncached_write": 877
+          },
+          "tool_ms": 260,
+          "wall_ms": 5086
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.008819,
+          "created": 1796992297895,
+          "ended": 1796992359557,
+          "id": "ses_d9ae9945bffeMbjnp69mHHe7sz",
+          "model_ms": 33834,
+          "normalized_ms": 31193,
+          "other_ms": 14163,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 555260,
+            "cached_write": 0,
+            "uncached_read": 64042,
+            "uncached_write": 9217
+          },
+          "tool_ms": 13665,
+          "wall_ms": 61662
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002968,
+          "created": 1796992332686,
+          "ended": 1796992343802,
+          "id": "ses_d9ae90c80ffetxCVYnKHZlKfI6",
+          "model_ms": 4839,
+          "normalized_ms": 4691,
+          "other_ms": 5531,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9aea32cdffeyKegheFbhSRYE8",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 80220,
+            "cached_write": 0,
+            "uncached_read": 33172,
+            "uncached_write": 1386
+          },
+          "tool_ms": 746,
+          "wall_ms": 11116
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003163,
+          "created": 1796992341135,
+          "ended": 1796992353727,
+          "id": "ses_d9ae8eb74ffepFUiGTytNOyG7t",
+          "model_ms": 8813,
+          "normalized_ms": 7983,
+          "other_ms": 3677,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9ae9945bffeMbjnp69mHHe7sz",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18292,
+            "cached_write": 0,
+            "uncached_read": 32863,
+            "uncached_write": 2359
+          },
+          "tool_ms": 102,
+          "wall_ms": 12592
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00889,
+          "created": 1796992358546,
+          "ended": 1796992440911,
+          "id": "ses_d9ae8a770ffeXOArVKll0N8sDh",
+          "model_ms": 53892,
+          "normalized_ms": 35305,
+          "other_ms": 850,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 696292,
+            "cached_write": 0,
+            "uncached_read": 54947,
+            "uncached_write": 10432
+          },
+          "tool_ms": 27623,
+          "wall_ms": 82365
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.006929,
+          "created": 1796992367967,
+          "ended": 1796992439342,
+          "id": "ses_d9ae882a4ffeJWzJw8XvF8KCHT",
+          "model_ms": 19622,
+          "normalized_ms": 22580,
+          "other_ms": 39278,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1055748,
+            "cached_write": 0,
+            "uncached_read": 35468,
+            "uncached_write": 6672
+          },
+          "tool_ms": 12475,
+          "wall_ms": 71375
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002849,
+          "created": 1796992373861,
+          "ended": 1796992383832,
+          "id": "ses_d9ae86b9dffeDKgZ0EQ3X28EFC",
+          "model_ms": 3613,
+          "normalized_ms": 4586,
+          "other_ms": 6097,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae8a770ffeXOArVKll0N8sDh",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 49384,
+            "cached_write": 0,
+            "uncached_read": 32507,
+            "uncached_write": 1355
+          },
+          "tool_ms": 261,
+          "wall_ms": 9971
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003106,
+          "created": 1796992418448,
+          "ended": 1796992434183,
+          "id": "ses_d9ae7bd72ffeaoRdoEExAPds2u",
+          "model_ms": 11473,
+          "normalized_ms": 9175,
+          "other_ms": 4194,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae8a770ffeXOArVKll0N8sDh",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18292,
+            "cached_write": 0,
+            "uncached_read": 30299,
+            "uncached_write": 2711
+          },
+          "tool_ms": 68,
+          "wall_ms": 15735
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002939,
+          "created": 1796992424856,
+          "ended": 1796992432424,
+          "id": "ses_d9ae7a47affeHQ7wCVhc99NNII",
+          "model_ms": 3352,
+          "normalized_ms": 4684,
+          "other_ms": 3911,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9ae882a4ffeJWzJw8XvF8KCHT",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19316,
+            "cached_write": 0,
+            "uncached_read": 34507,
+            "uncached_write": 1384
+          },
+          "tool_ms": 305,
+          "wall_ms": 7568
+        },
+        {
+          "child_wait_ms": 9864,
+          "cost": 0.010692,
+          "created": 1796992444167,
+          "ended": 1796992538945,
+          "id": "ses_d9ae758feffekR5qKnd5Q9vYVB",
+          "model_ms": 53770,
+          "normalized_ms": 40696,
+          "other_ms": 9438,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 866892,
+            "cached_write": 0,
+            "uncached_read": 67853,
+            "uncached_write": 12025
+          },
+          "tool_ms": 21706,
+          "wall_ms": 94778
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.008447,
+          "created": 1796992449731,
+          "ended": 1796992525476,
+          "id": "ses_d9ae7433fffe1I5obBrn6xGH0X",
+          "model_ms": 18951,
+          "normalized_ms": 22211,
+          "other_ms": 47673,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1024644,
+            "cached_write": 0,
+            "uncached_read": 58580,
+            "uncached_write": 6563
+          },
+          "tool_ms": 9121,
+          "wall_ms": 75745
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004133,
+          "created": 1796992503827,
+          "ended": 1796992534345,
+          "id": "ses_d9ae66ff3ffec3lMS51i94Mze1",
+          "model_ms": 10607,
+          "normalized_ms": 10921,
+          "other_ms": 19813,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9ae758feffekR5qKnd5Q9vYVB",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 84444,
+            "cached_write": 0,
+            "uncached_read": 40491,
+            "uncached_write": 3227
+          },
+          "tool_ms": 98,
+          "wall_ms": 30518
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002769,
+          "created": 1796992515446,
+          "ended": 1796992520788,
+          "id": "ses_d9ae6429dffeDl61yHOMIJaiCY",
+          "model_ms": 1800,
+          "normalized_ms": 2355,
+          "other_ms": 3194,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae7433fffe1I5obBrn6xGH0X",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19316,
+            "cached_write": 0,
+            "uncached_read": 35530,
+            "uncached_write": 696
+          },
+          "tool_ms": 348,
+          "wall_ms": 5342
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.008779,
+          "created": 1796992531142,
+          "ended": 1796992601948,
+          "id": "ses_d9ae60545ffe3aH0Y3G08O7I2o",
+          "model_ms": 49560,
+          "normalized_ms": 34848,
+          "other_ms": 2597,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 375712,
+            "cached_write": 0,
+            "uncached_read": 63198,
+            "uncached_write": 10297
+          },
+          "tool_ms": 18649,
+          "wall_ms": 70806
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.006828,
+          "created": 1796992552863,
+          "ended": 1796992613454,
+          "id": "ses_d9ae5b063ffeZDOUvfa97bw6dT",
+          "model_ms": 22999,
+          "normalized_ms": 21849,
+          "other_ms": 26370,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 793152,
+            "cached_write": 0,
+            "uncached_read": 42606,
+            "uncached_write": 6456
+          },
+          "tool_ms": 11222,
+          "wall_ms": 60591
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002538,
+          "created": 1796992560187,
+          "ended": 1796992566104,
+          "id": "ses_d9ae593daffeRnCiLc6okmG5oy",
+          "model_ms": 1349,
+          "normalized_ms": 3009,
+          "other_ms": 4325,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae60545ffe3aH0Y3G08O7I2o",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18420,
+            "cached_write": 0,
+            "uncached_read": 31288,
+            "uncached_write": 889
+          },
+          "tool_ms": 243,
+          "wall_ms": 5917
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002642,
+          "created": 1796992587958,
+          "ended": 1796992599238,
+          "id": "ses_d9ae5274cffeFj9Cp0mM1FtRrq",
+          "model_ms": 8952,
+          "normalized_ms": 6769,
+          "other_ms": 2252,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae60545ffe3aH0Y3G08O7I2o",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18164,
+            "cached_write": 0,
+            "uncached_read": 27218,
+            "uncached_write": 2000
+          },
+          "tool_ms": 76,
+          "wall_ms": 11280
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002997,
+          "created": 1796992599001,
+          "ended": 1796992609922,
+          "id": "ses_d9ae4fc29ffeaj4Ec7PD0u7yi4",
+          "model_ms": 7215,
+          "normalized_ms": 6565,
+          "other_ms": 3629,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9ae5b063ffeZDOUvfa97bw6dT",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18804,
+            "cached_write": 0,
+            "uncached_read": 32572,
+            "uncached_write": 1940
+          },
+          "tool_ms": 77,
+          "wall_ms": 10921
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.008481,
+          "created": 1796992622353,
+          "ended": 1796992696988,
+          "id": "ses_d9ae4a0f0ffesA00iJQ5rlXiTt",
+          "model_ms": 24483,
+          "normalized_ms": 22417,
+          "other_ms": 34648,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1069560,
+            "cached_write": 0,
+            "uncached_read": 57485,
+            "uncached_write": 6624
+          },
+          "tool_ms": 15504,
+          "wall_ms": 74635
+        },
+        {
+          "child_wait_ms": 7136,
+          "cost": 0.010476,
+          "created": 1796992648209,
+          "ended": 1796992733027,
+          "id": "ses_d9ae43bf5ffeCo9rZiSdxk6vkw",
+          "model_ms": 50065,
+          "normalized_ms": 39152,
+          "other_ms": 6632,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 700272,
+            "cached_write": 0,
+            "uncached_read": 71802,
+            "uncached_write": 11569
+          },
+          "tool_ms": 20985,
+          "wall_ms": 84818
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003121,
+          "created": 1796992680295,
+          "ended": 1796992692241,
+          "id": "ses_d9ae3beabffeuXmXvEhCH9l6JC",
+          "model_ms": 4040,
+          "normalized_ms": 4288,
+          "other_ms": 7593,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9ae4a0f0ffesA00iJQ5rlXiTt",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 55016,
+            "cached_write": 0,
+            "uncached_read": 36680,
+            "uncached_write": 1267
+          },
+          "tool_ms": 313,
+          "wall_ms": 11946
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00371,
+          "created": 1796992700080,
+          "ended": 1796992730159,
+          "id": "ses_d9ae37154ffeACF837cQ8ABwBy",
+          "model_ms": 10437,
+          "normalized_ms": 8958,
+          "other_ms": 19539,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9ae43bf5ffeCo9rZiSdxk6vkw",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 78428,
+            "cached_write": 0,
+            "uncached_read": 37518,
+            "uncached_write": 2647
+          },
+          "tool_ms": 103,
+          "wall_ms": 30079
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003174,
+          "created": 1796992700089,
+          "ended": 1796992716260,
+          "id": "ses_d9ae37153ffeTmcSvUj9faanYd",
+          "model_ms": 13597,
+          "normalized_ms": 8958,
+          "other_ms": 2503,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9ae43bf5ffeCo9rZiSdxk6vkw",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18164,
+            "cached_write": 0,
+            "uncached_read": 31588,
+            "uncached_write": 2647
+          },
+          "tool_ms": 71,
+          "wall_ms": 16171
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004487,
+          "created": 1796992702976,
+          "ended": 1796992733320,
+          "id": "ses_d9ae36603ffePm1mgPgX3uhsRM",
+          "model_ms": 15556,
+          "normalized_ms": 12823,
+          "other_ms": 7496,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 275756,
+            "cached_write": 0,
+            "uncached_read": 37274,
+            "uncached_write": 3789
+          },
+          "tool_ms": 7292,
+          "wall_ms": 30344
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.001667,
+          "created": 1796992717723,
+          "ended": 1796992724393,
+          "id": "ses_d9ae32c67ffeDiitXwVX5EGkMK",
+          "model_ms": 3726,
+          "normalized_ms": 3679,
+          "other_ms": 2693,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9ae36603ffePm1mgPgX3uhsRM",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 29800,
+            "cached_write": 0,
+            "uncached_read": 17522,
+            "uncached_write": 1087
+          },
+          "tool_ms": 251,
+          "wall_ms": 6670
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002384,
+          "created": 1796992742316,
+          "ended": 1796992760829,
+          "id": "ses_d9ae2cc73ffe5p1j5kAan1wXHS",
+          "model_ms": 10870,
+          "normalized_ms": 9929,
+          "other_ms": 6840,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 67652,
+            "cached_write": 0,
+            "uncached_read": 17461,
+            "uncached_write": 2934
+          },
+          "tool_ms": 803,
+          "wall_ms": 18513
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.001681,
+          "created": 1796992742329,
+          "ended": 1796992758455,
+          "id": "ses_d9ae2cc72ffe5aVWB758y2plo2",
+          "model_ms": 8973,
+          "normalized_ms": 9087,
+          "other_ms": 5993,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 80708,
+            "cached_write": 0,
+            "uncached_read": 8289,
+            "uncached_write": 2685
+          },
+          "tool_ms": 1160,
+          "wall_ms": 16126
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002665,
+          "created": 1796992742341,
+          "ended": 1796992760948,
+          "id": "ses_d9ae2cc72ffdLLZZcBzsyqDEvR",
+          "model_ms": 10848,
+          "normalized_ms": 10474,
+          "other_ms": 7658,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 74692,
+            "cached_write": 0,
+            "uncached_read": 20466,
+            "uncached_write": 3095
+          },
+          "tool_ms": 101,
+          "wall_ms": 18607
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004169,
+          "created": 1796992742353,
+          "ended": 1796992778035,
+          "id": "ses_d9ae2cc71ffettqb1rR5XR89ry",
+          "model_ms": 16714,
+          "normalized_ms": 16319,
+          "other_ms": 15311,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 198548,
+            "cached_write": 0,
+            "uncached_read": 29773,
+            "uncached_write": 4822
+          },
+          "tool_ms": 3657,
+          "wall_ms": 35682
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.006345,
+          "created": 1796992744526,
+          "ended": 1796992814539,
+          "id": "ses_d9ae2c3c8ffeO7TejPaJUlWoX6",
+          "model_ms": 27160,
+          "normalized_ms": 18827,
+          "other_ms": 26593,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 669876,
+            "cached_write": 0,
+            "uncached_read": 43690,
+            "uncached_write": 5563
+          },
+          "tool_ms": 16260,
+          "wall_ms": 70013
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002054,
+          "created": 1796992746453,
+          "ended": 1796992760309,
+          "id": "ses_d9ae2bc3affeAKhhV3KIMhGQ6u",
+          "model_ms": 8449,
+          "normalized_ms": 8833,
+          "other_ms": 4190,
+          "owner": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "parent": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "role": "conflict-investigator",
+          "tokens": {
+            "cached_read": 89156,
+            "cached_write": 0,
+            "uncached_read": 13745,
+            "uncached_write": 2610
+          },
+          "tool_ms": 1217,
+          "wall_ms": 13856
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002029,
+          "created": 1796992746463,
+          "ended": 1796992763911,
+          "id": "ses_d9ae2bc39ffePKx5myi0hXB8JW",
+          "model_ms": 8268,
+          "normalized_ms": 8410,
+          "other_ms": 7612,
+          "owner": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "parent": "ses_d9af02ea9ffePeL60jwjkvpric",
+          "role": "conflict-investigator",
+          "tokens": {
+            "cached_read": 103864,
+            "cached_write": 0,
+            "uncached_read": 13599,
+            "uncached_write": 2485
+          },
+          "tool_ms": 1568,
+          "wall_ms": 17448
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.005507,
+          "created": 1796992750842,
+          "ended": 1796992801401,
+          "id": "ses_d9ae2ab08ffe9wITe8ODvdyFoL",
+          "model_ms": 11316,
+          "normalized_ms": 14505,
+          "other_ms": 31504,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 635688,
+            "cached_write": 0,
+            "uncached_read": 39073,
+            "uncached_write": 4286
+          },
+          "tool_ms": 7739,
+          "wall_ms": 50559
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004731,
+          "created": 1796992783402,
+          "ended": 1796992832551,
+          "id": "ses_d9ae22bd8ffedotyQvq2GY1Sot",
+          "model_ms": 23027,
+          "normalized_ms": 21832,
+          "other_ms": 18860,
+          "owner": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "parent": "ses_d9af031e0ffeq8cD2hEUvuqXn2",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 396492,
+            "cached_write": 0,
+            "uncached_read": 23996,
+            "uncached_write": 6451
+          },
+          "tool_ms": 7262,
+          "wall_ms": 49149
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002559,
+          "created": 1796992791014,
+          "ended": 1796992803746,
+          "id": "ses_d9ae20e1cffeqTw415SpEQPFn8",
+          "model_ms": 7469,
+          "normalized_ms": 9026,
+          "other_ms": 3440,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9ae2c3c8ffeO7TejPaJUlWoX6",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 62940,
+            "cached_write": 0,
+            "uncached_read": 21422,
+            "uncached_write": 2667
+          },
+          "tool_ms": 1823,
+          "wall_ms": 12732
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.001554,
+          "created": 1796992794467,
+          "ended": 1796992798598,
+          "id": "ses_d9ae200b5ffeVqO41cgyf4auXm",
+          "model_ms": 1585,
+          "normalized_ms": 2284,
+          "other_ms": 2281,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae2ab08ffe9wITe8ODvdyFoL",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 31080,
+            "cached_write": 0,
+            "uncached_read": 17936,
+            "uncached_write": 675
+          },
+          "tool_ms": 265,
+          "wall_ms": 4131
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.007191,
+          "created": 1796992806935,
+          "ended": 1796992878433,
+          "id": "ses_d9ae1cff0ffeWtq540JRlORS8O",
+          "model_ms": 34677,
+          "normalized_ms": 26255,
+          "other_ms": 19025,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 660580,
+            "cached_write": 0,
+            "uncached_read": 45058,
+            "uncached_write": 7758
+          },
+          "tool_ms": 17796,
+          "wall_ms": 71498
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00455,
+          "created": 1796992819427,
+          "ended": 1796992838847,
+          "id": "ses_d9ae19f24ffeAi912mkwg4WXcx",
+          "model_ms": 2054,
+          "normalized_ms": 7516,
+          "other_ms": 16790,
+          "owner": "ses_d9af03006ffeSRMH0jm96kafez",
+          "parent": "ses_d9af03006ffeSRMH0jm96kafez",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 212920,
+            "cached_write": 0,
+            "uncached_read": 47814,
+            "uncached_write": 2221
+          },
+          "tool_ms": 576,
+          "wall_ms": 19420
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.001441,
+          "created": 1796992827068,
+          "ended": 1796992831963,
+          "id": "ses_d9ae18147ffeifXa3lxIUfgQGz",
+          "model_ms": 1350,
+          "normalized_ms": 2714,
+          "other_ms": 3302,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae1cff0ffeWtq540JRlORS8O",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 29544,
+            "cached_write": 0,
+            "uncached_read": 15733,
+            "uncached_write": 802
+          },
+          "tool_ms": 243,
+          "wall_ms": 4895
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.001782,
+          "created": 1796992860381,
+          "ended": 1796992871578,
+          "id": "ses_d9ae0ff25ffeRD173COMEsQWAI",
+          "model_ms": 8214,
+          "normalized_ms": 7134,
+          "other_ms": 2927,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae1cff0ffeWtq540JRlORS8O",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 29800,
+            "cached_write": 0,
+            "uncached_read": 14060,
+            "uncached_write": 2108
+          },
+          "tool_ms": 56,
+          "wall_ms": 11197
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00317,
+          "created": 1796992887623,
+          "ended": 1796992933753,
+          "id": "ses_d9ae094baffew8VOeysURrj6jA",
+          "model_ms": 24497,
+          "normalized_ms": 14187,
+          "other_ms": 4208,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 374524,
+            "cached_write": 0,
+            "uncached_read": 13630,
+            "uncached_write": 4192
+          },
+          "tool_ms": 17425,
+          "wall_ms": 46130
+        },
+        {
+          "child_wait_ms": 17253,
+          "cost": 0.008671,
+          "created": 1796992905368,
+          "ended": 1796992971052,
+          "id": "ses_d9ae04f76ffef0gRz5pbg1AdEz",
+          "model_ms": 18905,
+          "normalized_ms": 24167,
+          "other_ms": 24264,
+          "owner": "ses_d9ae04f76ffef0gRz5pbg1AdEz",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 877364,
+            "cached_write": 0,
+            "uncached_read": 63100,
+            "uncached_write": 7141
+          },
+          "tool_ms": 5262,
+          "wall_ms": 65684
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003048,
+          "created": 1796992914144,
+          "ended": 1796992929071,
+          "id": "ses_d9ae02d22ffeRwfptRbStaHQ6o",
+          "model_ms": 10747,
+          "normalized_ms": 9689,
+          "other_ms": 3890,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9ae094baffew8VOeysURrj6jA",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 45928,
+            "cached_write": 0,
+            "uncached_read": 27919,
+            "uncached_write": 2863
+          },
+          "tool_ms": 290,
+          "wall_ms": 14927
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004121,
+          "created": 1796992925106,
+          "ended": 1796992946077,
+          "id": "ses_d9ae00250ffeqI5ek1c5hMNp7t",
+          "model_ms": 13168,
+          "normalized_ms": 11930,
+          "other_ms": 7260,
+          "owner": "ses_d9ae04f76ffef0gRz5pbg1AdEz",
+          "parent": "ses_d9ae04f76ffef0gRz5pbg1AdEz",
+          "role": "release",
+          "tokens": {
+            "cached_read": 68444,
+            "cached_write": 0,
+            "uncached_read": 39298,
+            "uncached_write": 3525
+          },
+          "tool_ms": 543,
+          "wall_ms": 20971
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004045,
+          "created": 1796992939877,
+          "ended": 1796992980809,
+          "id": "ses_d9adfc89dffeSXoZPui7zhaLoW",
+          "model_ms": 9165,
+          "normalized_ms": 11804,
+          "other_ms": 30543,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 359560,
+            "cached_write": 0,
+            "uncached_read": 30069,
+            "uncached_write": 3488
+          },
+          "tool_ms": 1224,
+          "wall_ms": 40932
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004307,
+          "created": 1796992991428,
+          "ended": 1796993026019,
+          "id": "ses_d9adeff4fffe2n2T1VQh7Gf4cT",
+          "model_ms": 24993,
+          "normalized_ms": 16789,
+          "other_ms": 7738,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 90564,
+            "cached_write": 0,
+            "uncached_read": 34143,
+            "uncached_write": 4961
+          },
+          "tool_ms": 1860,
+          "wall_ms": 34591
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002659,
+          "created": 1796992991443,
+          "ended": 1796993012207,
+          "id": "ses_d9adeff4fffdQiDKRYeqR3B1Gc",
+          "model_ms": 9206,
+          "normalized_ms": 8461,
+          "other_ms": 9116,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 110380,
+            "cached_write": 0,
+            "uncached_read": 22337,
+            "uncached_write": 2500
+          },
+          "tool_ms": 2442,
+          "wall_ms": 20764
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003056,
+          "created": 1796992991460,
+          "ended": 1796993006808,
+          "id": "ses_d9adeff4effeLz1Yh3XAmJwMkZ",
+          "model_ms": 8667,
+          "normalized_ms": 8532,
+          "other_ms": 5511,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 62544,
+            "cached_write": 0,
+            "uncached_read": 29263,
+            "uncached_write": 2521
+          },
+          "tool_ms": 1170,
+          "wall_ms": 15348
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004205,
+          "created": 1796992991596,
+          "ended": 1796993024450,
+          "id": "ses_d9adeff48ffe6I51WjLWxGvMV5",
+          "model_ms": 14537,
+          "normalized_ms": 14298,
+          "other_ms": 15664,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 168864,
+            "cached_write": 0,
+            "uncached_read": 34117,
+            "uncached_write": 4225
+          },
+          "tool_ms": 2653,
+          "wall_ms": 32854
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.010708,
+          "created": 1796993003389,
+          "ended": 1796993100488,
+          "id": "ses_d9aded085ffebVEHwxaN545Qt5",
+          "model_ms": 24146,
+          "normalized_ms": 28983,
+          "other_ms": 63262,
+          "owner": "ses_d9aded085ffebVEHwxaN545Qt5",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 1456828,
+            "cached_write": 0,
+            "uncached_read": 68534,
+            "uncached_write": 8564
+          },
+          "tool_ms": 9691,
+          "wall_ms": 97099
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004517,
+          "created": 1796993031269,
+          "ended": 1796993070954,
+          "id": "ses_d9ade639fffeeAnV0BiJx5rz0T",
+          "model_ms": 22220,
+          "normalized_ms": 21463,
+          "other_ms": 15138,
+          "owner": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "parent": "ses_d9af0339bffem0E3cUsw6Az8VL",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 235272,
+            "cached_write": 0,
+            "uncached_read": 26100,
+            "uncached_write": 6342
+          },
+          "tool_ms": 2327,
+          "wall_ms": 39685
+        },
+        {
+          "child_wait_ms": 23179,
+          "cost": 0.017356,
+          "created": 1796993141021,
+          "ended": 1796993289589,
+          "id": "ses_d9adcb6e5ffez1c8Au1xCzj5jo",
+          "model_ms": 37589,
+          "normalized_ms": 47569,
+          "other_ms": 72126,
+          "owner": "ses_d9adcb6e5ffez1c8Au1xCzj5jo",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 2930452,
+            "cached_write": 0,
+            "uncached_read": 93940,
+            "uncached_write": 14056
+          },
+          "tool_ms": 15674,
+          "wall_ms": 148568
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004723,
+          "created": 1796993228568,
+          "ended": 1796993259024,
+          "id": "ses_d9adb60edffeMPw0bQ03AK08fN",
+          "model_ms": 17396,
+          "normalized_ms": 17717,
+          "other_ms": 11536,
+          "owner": "ses_d9adcb6e5ffez1c8Au1xCzj5jo",
+          "parent": "ses_d9adcb6e5ffez1c8Au1xCzj5jo",
+          "role": "release",
+          "tokens": {
+            "cached_read": 197792,
+            "cached_write": 0,
+            "uncached_read": 35652,
+            "uncached_write": 5235
+          },
+          "tool_ms": 1524,
+          "wall_ms": 30456
+        },
+        {
+          "child_wait_ms": 148531,
+          "cost": 0.010383,
+          "created": 1796993299908,
+          "ended": 1796993498777,
+          "id": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "model_ms": 12879,
+          "normalized_ms": 26864,
+          "other_ms": 34604,
+          "owner": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 1361620,
+            "cached_write": 0,
+            "uncached_read": 69741,
+            "uncached_write": 7938
+          },
+          "tool_ms": 2855,
+          "wall_ms": 198869
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.01068,
+          "created": 1796993317184,
+          "ended": 1796993432093,
+          "id": "ses_d9ada06c3ffegqXt4D3mxk3DOY",
+          "model_ms": 46899,
+          "normalized_ms": 50239,
+          "other_ms": 60327,
+          "owner": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "parent": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "role": "release",
+          "tokens": {
+            "cached_read": 934764,
+            "cached_write": 0,
+            "uncached_read": 51638,
+            "uncached_write": 14845
+          },
+          "tool_ms": 7683,
+          "wall_ms": 114909
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.010392,
+          "created": 1796993317196,
+          "ended": 1796993419911,
+          "id": "ses_d9ada06c3ffd8D4rJ8EWEGhhVC",
+          "model_ms": 40757,
+          "normalized_ms": 46429,
+          "other_ms": 59442,
+          "owner": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "parent": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "role": "release",
+          "tokens": {
+            "cached_read": 837124,
+            "cached_write": 0,
+            "uncached_read": 55940,
+            "uncached_write": 13719
+          },
+          "tool_ms": 2516,
+          "wall_ms": 102715
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004123,
+          "created": 1796993444784,
+          "ended": 1796993479910,
+          "id": "ses_d9ad81451ffeOY56XFJ7xlPTHa",
+          "model_ms": 13330,
+          "normalized_ms": 17926,
+          "other_ms": 21584,
+          "owner": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "parent": "ses_d9ada4a3effem2nJSGVfcvJOCz",
+          "role": "release",
+          "tokens": {
+            "cached_read": 341500,
+            "cached_write": 0,
+            "uncached_read": 22656,
+            "uncached_write": 5297
+          },
+          "tool_ms": 212,
+          "wall_ms": 35126
+        }
+      ]
+    },
+    "serial": {
+      "measures": {
+        "boundary_dropped": {
+          "messages": 1,
+          "sessions": 0
+        },
+        "by_group": {
+          "coordination": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "docs": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "implementation": {
+            "cost": 0.070612,
+            "model_ms": 169541,
+            "sessions": 9,
+            "tokens": {
+              "cached_read": 8583220,
+              "cached_write": 0,
+              "uncached_read": 461499,
+              "uncached_write": 60401
+            }
+          },
+          "other": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "planning": {
+            "cost": 0.202778,
+            "model_ms": 760479,
+            "sessions": 38,
+            "tokens": {
+              "cached_read": 15872416,
+              "cached_write": 0,
+              "uncached_read": 1414401,
+              "uncached_write": 205782
+            }
+          },
+          "release": {
+            "cost": 0.072572,
+            "model_ms": 196568,
+            "sessions": 8,
+            "tokens": {
+              "cached_read": 8524512,
+              "cached_write": 0,
+              "uncached_read": 431870,
+              "uncached_write": 72265
+            }
+          },
+          "review": {
+            "cost": 0.024835,
+            "model_ms": 24281,
+            "sessions": 9,
+            "tokens": {
+              "cached_read": 174356,
+              "cached_write": 0,
+              "uncached_read": 306558,
+              "uncached_write": 8649
+            }
+          },
+          "user_test": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          }
+        },
+        "by_owner": {
+          "ses_d9ace30c9ffecAOkML8zcUALU0": {
+            "cost": 0.033791,
+            "model_ms": 106489,
+            "role": "release",
+            "sessions": 3,
+            "tokens": {
+              "cached_read": 3651264,
+              "cached_write": 0,
+              "uncached_read": 180307,
+              "uncached_write": 39620
+            }
+          },
+          "ses_d9ad09425ffew9L5Hpp520Eu3M": {
+            "cost": 0.012497,
+            "model_ms": 15704,
+            "role": "release",
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 2352532,
+              "cached_write": 0,
+              "uncached_read": 71745,
+              "uncached_write": 7915
+            }
+          },
+          "ses_d9ad9c68fffet6r9wslZIL6YHS": {
+            "cost": 0.099185,
+            "model_ms": 285101,
+            "role": "plan",
+            "sessions": 20,
+            "tokens": {
+              "cached_read": 8293832,
+              "cached_write": 0,
+              "uncached_read": 741135,
+              "uncached_write": 87758
+            }
+          },
+          "ses_d9adbaf72ffeYiv5W23PqZl05F": {
+            "cost": 0.010729,
+            "model_ms": 31441,
+            "role": "release",
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 1273276,
+              "cached_write": 0,
+              "uncached_read": 60853,
+              "uncached_write": 11208
+            }
+          },
+          "ses_d9ae550c6ffesAlcOdOuBVjH8l": {
+            "cost": 0.101561,
+            "model_ms": 378574,
+            "role": "plan",
+            "sessions": 18,
+            "tokens": {
+              "cached_read": 7802760,
+              "cached_write": 0,
+              "uncached_read": 737961,
+              "uncached_write": 97993
+            }
+          },
+          "ses_d9ae7318dffeHwz2hr5LlkasaC": {
+            "cost": 0.015555,
+            "model_ms": 42934,
+            "role": "release",
+            "sessions": 3,
+            "tokens": {
+              "cached_read": 1247440,
+              "cached_write": 0,
+              "uncached_read": 118965,
+              "uncached_write": 13522
+            }
+          },
+          "ses_d9af0336fffeu0zx5NdseL5wrp": {
+            "cost": 0.097479,
+            "model_ms": 290626,
+            "role": "plan",
+            "sessions": 18,
+            "tokens": {
+              "cached_read": 8533400,
+              "cached_write": 0,
+              "uncached_read": 703362,
+              "uncached_write": 89081
+            }
+          }
+        },
+        "by_role": {
+          "phase-implementation-reviewer": {
+            "cost": 0.024835,
+            "model_ms": 24281,
+            "sessions": 9,
+            "tokens": {
+              "cached_read": 174356,
+              "cached_write": 0,
+              "uncached_read": 306558,
+              "uncached_write": 8649
+            }
+          },
+          "phase-implementer": {
+            "cost": 0.070612,
+            "model_ms": 169541,
+            "sessions": 9,
+            "tokens": {
+              "cached_read": 8583220,
+              "cached_write": 0,
+              "uncached_read": 461499,
+              "uncached_write": 60401
+            }
+          },
+          "plan": {
+            "cost": 0.202778,
+            "model_ms": 760479,
+            "sessions": 38,
+            "tokens": {
+              "cached_read": 15872416,
+              "cached_write": 0,
+              "uncached_read": 1414401,
+              "uncached_write": 205782
+            }
+          },
+          "release": {
+            "cost": 0.072572,
+            "model_ms": 196568,
+            "sessions": 8,
+            "tokens": {
+              "cached_read": 8524512,
+              "cached_write": 0,
+              "uncached_read": 431870,
+              "uncached_write": 72265
+            }
+          }
+        },
+        "cache": {
+          "cached_read": {
+            "cost": 0.06631,
+            "tokens": 33154504
+          },
+          "cached_write": {
+            "cost": 0.0,
+            "tokens": 0
+          },
+          "uncached_read": {
+            "cost": 0.183004,
+            "tokens": 2614328
+          },
+          "uncached_write": {
+            "cost": 0.12149,
+            "tokens": 347097
+          }
+        },
+        "cost": 0.370797,
+        "critical_path": [
+          "ses_d9ace30c9ffecAOkML8zcUALU0"
+        ],
+        "ended": 1796994343740,
+        "max_concurrent": 5,
+        "pauses": {
+          "count": 12,
+          "ms": 1052342
+        },
+        "process": {
+          "coordination_sessions": 0,
+          "docs_sessions": 0,
+          "release_sessions": 8,
+          "review_sessions": 9,
+          "rework_sessions": 6,
+          "user_test_sessions": 0
+        },
+        "segments": [
+          {
+            "at": 1796991863911,
+            "cost": 0.370797,
+            "opened_by": "start",
+            "sessions": 64,
+            "tokens": {
+              "cached_read": 33154504,
+              "cached_write": 0,
+              "uncached_read": 2614328,
+              "uncached_write": 347097
+            }
+          }
+        ],
+        "session_ms": 4574964,
+        "started": 1796991863911,
+        "time": {
+          "child_wait_ms": 1680642,
+          "model_ms": 1150869,
+          "normalized_ms": 1174664,
+          "other_ms": 1436554,
+          "tool_ms": 331904,
+          "wall_ms": 2479829
+        },
+        "tokens": {
+          "cached_read": 33154504,
+          "cached_write": 0,
+          "uncached_read": 2614328,
+          "uncached_write": 347097
+        }
+      },
+      "sessions": [
+        {
+          "child_wait_ms": 489942,
+          "cost": 0.013181,
+          "created": 1796991863959,
+          "ended": 1796992431023,
+          "id": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "model_ms": 14449,
+          "normalized_ms": 31010,
+          "other_ms": 61071,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": null,
+          "role": "plan",
+          "tokens": {
+            "cached_read": 2298516,
+            "cached_write": 0,
+            "uncached_read": 76820,
+            "uncached_write": 9163
+          },
+          "tool_ms": 1602,
+          "wall_ms": 567064
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.01143,
+          "created": 1796991874765,
+          "ended": 1796991968640,
+          "id": "ses_d9af0095bffefLUSRfivwX81jD",
+          "model_ms": 25972,
+          "normalized_ms": 37369,
+          "other_ms": 54412,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1566104,
+            "cached_write": 0,
+            "uncached_read": 63331,
+            "uncached_write": 11042
+          },
+          "tool_ms": 13491,
+          "wall_ms": 93875
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003146,
+          "created": 1796991953985,
+          "ended": 1796991962332,
+          "id": "ses_d9aeed3d1ffepqbgLeIKLWzMEL",
+          "model_ms": 5042,
+          "normalized_ms": 4931,
+          "other_ms": 3034,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0095bffefLUSRfivwX81jD",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19572,
+            "cached_write": 0,
+            "uncached_read": 37098,
+            "uncached_write": 1457
+          },
+          "tool_ms": 271,
+          "wall_ms": 8347
+        },
+        {
+          "child_wait_ms": 5543,
+          "cost": 0.01202,
+          "created": 1796991971235,
+          "ended": 1796992073696,
+          "id": "ses_d9aee905fffeL3SXz47NZJ0UDu",
+          "model_ms": 65179,
+          "normalized_ms": 46804,
+          "other_ms": 0,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 866904,
+            "cached_write": 0,
+            "uncached_read": 77798,
+            "uncached_write": 13830
+          },
+          "tool_ms": 33789,
+          "wall_ms": 102461
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00438,
+          "created": 1796992028556,
+          "ended": 1796992067011,
+          "id": "ses_d9aedb077ffeBHaIq9Z9N19c9D",
+          "model_ms": 18925,
+          "normalized_ms": 14840,
+          "other_ms": 19424,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9aee905fffeL3SXz47NZJ0UDu",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 120272,
+            "cached_write": 0,
+            "uncached_read": 37215,
+            "uncached_write": 4385
+          },
+          "tool_ms": 106,
+          "wall_ms": 38455
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.009441,
+          "created": 1796992081298,
+          "ended": 1796992156721,
+          "id": "ses_d9aece270ffecQj8F7otMp12Jl",
+          "model_ms": 17041,
+          "normalized_ms": 24685,
+          "other_ms": 47136,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1288672,
+            "cached_write": 0,
+            "uncached_read": 61588,
+            "uncached_write": 7294
+          },
+          "tool_ms": 11246,
+          "wall_ms": 75423
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.0027,
+          "created": 1796992146340,
+          "ended": 1796992152193,
+          "id": "ses_d9aebe470ffeOFRsHVofuwEQ7M",
+          "model_ms": 1469,
+          "normalized_ms": 2548,
+          "other_ms": 3989,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9aece270ffecQj8F7otMp12Jl",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19444,
+            "cached_write": 0,
+            "uncached_read": 34253,
+            "uncached_write": 753
+          },
+          "tool_ms": 395,
+          "wall_ms": 5853
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.008155,
+          "created": 1796992159848,
+          "ended": 1796992220753,
+          "id": "ses_d9aebaf9affeje4nET5a8SuVky",
+          "model_ms": 28112,
+          "normalized_ms": 25044,
+          "other_ms": 18003,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 573692,
+            "cached_write": 0,
+            "uncached_read": 63113,
+            "uncached_write": 7400
+          },
+          "tool_ms": 14790,
+          "wall_ms": 60905
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002824,
+          "created": 1796992199163,
+          "ended": 1796992212388,
+          "id": "ses_d9aeb1608ffeUoxjO2o8EYkcja",
+          "model_ms": 10023,
+          "normalized_ms": 7858,
+          "other_ms": 2840,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9aebaf9affeje4nET5a8SuVky",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18164,
+            "cached_write": 0,
+            "uncached_read": 28207,
+            "uncached_write": 2322
+          },
+          "tool_ms": 362,
+          "wall_ms": 13225
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.006251,
+          "created": 1796992227502,
+          "ended": 1796992285266,
+          "id": "ses_d9aeaa754ffeS25iBe5WYQXDsl",
+          "model_ms": 11306,
+          "normalized_ms": 16579,
+          "other_ms": 38352,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 694708,
+            "cached_write": 0,
+            "uncached_read": 44960,
+            "uncached_write": 4899
+          },
+          "tool_ms": 8106,
+          "wall_ms": 57764
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002191,
+          "created": 1796992273764,
+          "ended": 1796992277890,
+          "id": "ses_d9ae9f2b1ffeBl6D1WJNXkmLv2",
+          "model_ms": 1037,
+          "normalized_ms": 1790,
+          "other_ms": 2841,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9aeaa754ffeS25iBe5WYQXDsl",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19316,
+            "cached_write": 0,
+            "uncached_read": 28102,
+            "uncached_write": 529
+          },
+          "tool_ms": 248,
+          "wall_ms": 4126
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003871,
+          "created": 1796992287076,
+          "ended": 1796992313046,
+          "id": "ses_d9ae9be9effePJZTZqDhFa9NeA",
+          "model_ms": 10416,
+          "normalized_ms": 10183,
+          "other_ms": 9165,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 256556,
+            "cached_write": 0,
+            "uncached_read": 32923,
+            "uncached_write": 3009
+          },
+          "tool_ms": 6389,
+          "wall_ms": 25970
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002166,
+          "created": 1796992297647,
+          "ended": 1796992303180,
+          "id": "ses_d9ae99553ffeCoZytyuMD1aQXc",
+          "model_ms": 2962,
+          "normalized_ms": 2745,
+          "other_ms": 2329,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9ae9be9effePJZTZqDhFa9NeA",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18420,
+            "cached_write": 0,
+            "uncached_read": 26357,
+            "uncached_write": 811
+          },
+          "tool_ms": 242,
+          "wall_ms": 5533
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002804,
+          "created": 1796992324291,
+          "ended": 1796992354336,
+          "id": "ses_d9ae92d44ffeJwpwummkdyC5K6",
+          "model_ms": 20365,
+          "normalized_ms": 17233,
+          "other_ms": 9564,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 85316,
+            "cached_write": 0,
+            "uncached_read": 12165,
+            "uncached_write": 5092
+          },
+          "tool_ms": 116,
+          "wall_ms": 30045
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002716,
+          "created": 1796992324303,
+          "ended": 1796992345059,
+          "id": "ses_d9ae92d43ffeKvRPYR4WYDfbJR",
+          "model_ms": 10066,
+          "normalized_ms": 11875,
+          "other_ms": 10237,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 120748,
+            "cached_write": 0,
+            "uncached_read": 17810,
+            "uncached_write": 3509
+          },
+          "tool_ms": 453,
+          "wall_ms": 20756
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002202,
+          "created": 1796992324314,
+          "ended": 1796992345349,
+          "id": "ses_d9ae92d43ffdwt1A262xV6v1Xc",
+          "model_ms": 11473,
+          "normalized_ms": 10992,
+          "other_ms": 8722,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 114616,
+            "cached_write": 0,
+            "uncached_read": 11943,
+            "uncached_write": 3248
+          },
+          "tool_ms": 840,
+          "wall_ms": 21035
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004684,
+          "created": 1796992324325,
+          "ended": 1796992362284,
+          "id": "ses_d9ae92d42ffeQt6Q3tGoDzqzXS",
+          "model_ms": 21024,
+          "normalized_ms": 18928,
+          "other_ms": 14908,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 252808,
+            "cached_write": 0,
+            "uncached_read": 31727,
+            "uncached_write": 5593
+          },
+          "tool_ms": 2027,
+          "wall_ms": 37959
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003317,
+          "created": 1796992366511,
+          "ended": 1796992404343,
+          "id": "ses_d9ae88853ffeLjLfC2zoXVZkzF",
+          "model_ms": 15765,
+          "normalized_ms": 16058,
+          "other_ms": 20241,
+          "owner": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "parent": "ses_d9af0336fffeu0zx5NdseL5wrp",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 199572,
+            "cached_write": 0,
+            "uncached_read": 17952,
+            "uncached_write": 4745
+          },
+          "tool_ms": 1826,
+          "wall_ms": 37832
+        },
+        {
+          "child_wait_ms": 39059,
+          "cost": 0.007699,
+          "created": 1796992454261,
+          "ended": 1796992553442,
+          "id": "ses_d9ae7318dffeHwz2hr5LlkasaC",
+          "model_ms": 16869,
+          "normalized_ms": 21351,
+          "other_ms": 37532,
+          "owner": "ses_d9ae7318dffeHwz2hr5LlkasaC",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 894224,
+            "cached_write": 0,
+            "uncached_read": 52893,
+            "uncached_write": 6309
+          },
+          "tool_ms": 5721,
+          "wall_ms": 99181
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.005582,
+          "created": 1796992474954,
+          "ended": 1796992514778,
+          "id": "ses_d9ae6e0bdffeRFvr3937xVN7rm",
+          "model_ms": 21648,
+          "normalized_ms": 19043,
+          "other_ms": 16471,
+          "owner": "ses_d9ae7318dffeHwz2hr5LlkasaC",
+          "parent": "ses_d9ae7318dffeHwz2hr5LlkasaC",
+          "role": "release",
+          "tokens": {
+            "cached_read": 204064,
+            "cached_write": 0,
+            "uncached_read": 45784,
+            "uncached_write": 5627
+          },
+          "tool_ms": 1705,
+          "wall_ms": 39824
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002274,
+          "created": 1796992474965,
+          "ended": 1796992493376,
+          "id": "ses_d9ae6e0beffeUlt7uNea3IDksj",
+          "model_ms": 4417,
+          "normalized_ms": 5367,
+          "other_ms": 13144,
+          "owner": "ses_d9ae7318dffeHwz2hr5LlkasaC",
+          "parent": "ses_d9ae7318dffeHwz2hr5LlkasaC",
+          "role": "release",
+          "tokens": {
+            "cached_read": 149152,
+            "cached_write": 0,
+            "uncached_read": 20288,
+            "uncached_write": 1586
+          },
+          "tool_ms": 850,
+          "wall_ms": 18411
+        },
+        {
+          "child_wait_ms": 514699,
+          "cost": 0.015113,
+          "created": 1796992577341,
+          "ended": 1796993195761,
+          "id": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "model_ms": 21153,
+          "normalized_ms": 37802,
+          "other_ms": 80264,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": null,
+          "role": "plan",
+          "tokens": {
+            "cached_read": 2466300,
+            "cached_write": 0,
+            "uncached_read": 89591,
+            "uncached_write": 11170
+          },
+          "tool_ms": 2304,
+          "wall_ms": 618420
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.006266,
+          "created": 1796992588557,
+          "ended": 1796992637363,
+          "id": "ses_d9ae524f8ffeBsk99hNWW6PQ4g",
+          "model_ms": 16415,
+          "normalized_ms": 13879,
+          "other_ms": 23298,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 589016,
+            "cached_write": 0,
+            "uncached_read": 52179,
+            "uncached_write": 4101
+          },
+          "tool_ms": 9093,
+          "wall_ms": 48806
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002493,
+          "created": 1796992624570,
+          "ended": 1796992630185,
+          "id": "ses_d9ae4990cffe4N0YPg2YrJ5TXx",
+          "model_ms": 2164,
+          "normalized_ms": 3042,
+          "other_ms": 3166,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae524f8ffeBsk99hNWW6PQ4g",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19316,
+            "cached_write": 0,
+            "uncached_read": 30564,
+            "uncached_write": 899
+          },
+          "tool_ms": 285,
+          "wall_ms": 5615
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.012557,
+          "created": 1796992642122,
+          "ended": 1796992780633,
+          "id": "ses_d9ae453b8ffeLA6ShspHWH45SD",
+          "model_ms": 105293,
+          "normalized_ms": 54754,
+          "other_ms": 0,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 839872,
+            "cached_write": 0,
+            "uncached_read": 74498,
+            "uncached_write": 16179
+          },
+          "tool_ms": 56173,
+          "wall_ms": 138511
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00274,
+          "created": 1796992671418,
+          "ended": 1796992691936,
+          "id": "ses_d9ae3e148ffeg4mtTqv9sPlwVN",
+          "model_ms": 11580,
+          "normalized_ms": 13040,
+          "other_ms": 8861,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae453b8ffeLA6ShspHWH45SD",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 30824,
+            "cached_write": 0,
+            "uncached_read": 19002,
+            "uncached_write": 3853
+          },
+          "tool_ms": 77,
+          "wall_ms": 20518
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003782,
+          "created": 1796992729456,
+          "ended": 1796992755301,
+          "id": "ses_d9ae2fe92ffeKz2q0f3ilb22bx",
+          "model_ms": 22801,
+          "normalized_ms": 17855,
+          "other_ms": 2941,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae453b8ffeLA6ShspHWH45SD",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 22120,
+            "cached_write": 0,
+            "uncached_read": 27014,
+            "uncached_write": 5276
+          },
+          "tool_ms": 103,
+          "wall_ms": 25845
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002142,
+          "created": 1796992767113,
+          "ended": 1796992775583,
+          "id": "ses_d9ae26b7effeOnsHuuLETDPbhx",
+          "model_ms": 5371,
+          "normalized_ms": 5774,
+          "other_ms": 3070,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae453b8ffeLA6ShspHWH45SD",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 21864,
+            "cached_write": 0,
+            "uncached_read": 21441,
+            "uncached_write": 1706
+          },
+          "tool_ms": 29,
+          "wall_ms": 8470
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.009308,
+          "created": 1796992786424,
+          "ended": 1796992876272,
+          "id": "ses_d9ae2200affewYTurdgRPumXB9",
+          "model_ms": 24404,
+          "normalized_ms": 26106,
+          "other_ms": 51510,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1308128,
+            "cached_write": 0,
+            "uncached_read": 57028,
+            "uncached_write": 7714
+          },
+          "tool_ms": 13934,
+          "wall_ms": 89848
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002951,
+          "created": 1796992858526,
+          "ended": 1796992866890,
+          "id": "ses_d9ae10675ffeQMnZS91rKestjK",
+          "model_ms": 4590,
+          "normalized_ms": 4772,
+          "other_ms": 3481,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae2200affewYTurdgRPumXB9",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19444,
+            "cached_write": 0,
+            "uncached_read": 34546,
+            "uncached_write": 1410
+          },
+          "tool_ms": 293,
+          "wall_ms": 8364
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.010043,
+          "created": 1796992880951,
+          "ended": 1796992955407,
+          "id": "ses_d9ae0aee3ffeCoy2wl6bPt0hch",
+          "model_ms": 47682,
+          "normalized_ms": 39227,
+          "other_ms": 14105,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 606716,
+            "cached_write": 0,
+            "uncached_read": 68179,
+            "uncached_write": 11591
+          },
+          "tool_ms": 12669,
+          "wall_ms": 74456
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003318,
+          "created": 1796992940938,
+          "ended": 1796992952851,
+          "id": "ses_d9adfc478ffeWo5jBCyPL8KSbA",
+          "model_ms": 9424,
+          "normalized_ms": 8515,
+          "other_ms": 2382,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae0aee3ffeCoy2wl6bPt0hch",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18420,
+            "cached_write": 0,
+            "uncached_read": 34288,
+            "uncached_write": 2516
+          },
+          "tool_ms": 107,
+          "wall_ms": 11913
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.009201,
+          "created": 1796992962604,
+          "ended": 1796993035254,
+          "id": "ses_d9adf6fd8ffe9b7Zrh76w0Pxin",
+          "model_ms": 18674,
+          "normalized_ms": 25040,
+          "other_ms": 41695,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 1169132,
+            "cached_write": 0,
+            "uncached_read": 61041,
+            "uncached_write": 7399
+          },
+          "tool_ms": 12281,
+          "wall_ms": 72650
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00312,
+          "created": 1796993021593,
+          "ended": 1796993028265,
+          "id": "ses_d9ade8976ffe4epdBerw05EaPv",
+          "model_ms": 2975,
+          "normalized_ms": 3912,
+          "other_ms": 3449,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9adf6fd8ffe9b7Zrh76w0Pxin",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19444,
+            "cached_write": 0,
+            "uncached_read": 38238,
+            "uncached_write": 1156
+          },
+          "tool_ms": 248,
+          "wall_ms": 6672
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003937,
+          "created": 1796993040704,
+          "ended": 1796993059628,
+          "id": "ses_d9ade3ec2ffeBjCvMoldibHsIz",
+          "model_ms": 4588,
+          "normalized_ms": 8234,
+          "other_ms": 12948,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 260128,
+            "cached_write": 0,
+            "uncached_read": 36647,
+            "uncached_write": 2433
+          },
+          "tool_ms": 1388,
+          "wall_ms": 18924
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003133,
+          "created": 1796993066993,
+          "ended": 1796993088666,
+          "id": "ses_d9addd817ffeegf4OeI5cXX5je",
+          "model_ms": 14829,
+          "normalized_ms": 12779,
+          "other_ms": 6154,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 74960,
+            "cached_write": 0,
+            "uncached_read": 23740,
+            "uncached_write": 3776
+          },
+          "tool_ms": 690,
+          "wall_ms": 21673
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003588,
+          "created": 1796993067004,
+          "ended": 1796993096116,
+          "id": "ses_d9addd816ffd0ws6j9VDyp2y4Q",
+          "model_ms": 19403,
+          "normalized_ms": 15155,
+          "other_ms": 8833,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 89412,
+            "cached_write": 0,
+            "uncached_read": 26306,
+            "uncached_write": 4478
+          },
+          "tool_ms": 876,
+          "wall_ms": 29112
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003713,
+          "created": 1796993067085,
+          "ended": 1796993094644,
+          "id": "ses_d9addd816ffePM8h4hdFZsMZAv",
+          "model_ms": 19839,
+          "normalized_ms": 16329,
+          "other_ms": 6742,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 82384,
+            "cached_write": 0,
+            "uncached_read": 26562,
+            "uncached_write": 4825
+          },
+          "tool_ms": 978,
+          "wall_ms": 27559
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004156,
+          "created": 1796993100372,
+          "ended": 1796993146082,
+          "id": "ses_d9add55b2ffesoedy610ncC06g",
+          "model_ms": 27389,
+          "normalized_ms": 25419,
+          "other_ms": 16733,
+          "owner": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "parent": "ses_d9ae550c6ffesAlcOdOuBVjH8l",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 165280,
+            "cached_write": 0,
+            "uncached_read": 17097,
+            "uncached_write": 7511
+          },
+          "tool_ms": 1588,
+          "wall_ms": 45710
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.010729,
+          "created": 1796993208465,
+          "ended": 1796993304681,
+          "id": "ses_d9adbaf72ffeYiv5W23PqZl05F",
+          "model_ms": 31441,
+          "normalized_ms": 37931,
+          "other_ms": 55143,
+          "owner": "ses_d9adbaf72ffeYiv5W23PqZl05F",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 1273276,
+            "cached_write": 0,
+            "uncached_read": 60853,
+            "uncached_write": 11208
+          },
+          "tool_ms": 9632,
+          "wall_ms": 96216
+        },
+        {
+          "child_wait_ms": 440219,
+          "cost": 0.016193,
+          "created": 1796993333619,
+          "ended": 1796993913522,
+          "id": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "model_ms": 21797,
+          "normalized_ms": 44902,
+          "other_ms": 115614,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": null,
+          "role": "plan",
+          "tokens": {
+            "cached_read": 2894784,
+            "cached_write": 0,
+            "uncached_read": 82283,
+            "uncached_write": 13268
+          },
+          "tool_ms": 2273,
+          "wall_ms": 579903
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.010977,
+          "created": 1796993347358,
+          "ended": 1796993416137,
+          "id": "ses_d9ad990e4ffeiVdNKYfkITaiiL",
+          "model_ms": 25681,
+          "normalized_ms": 33511,
+          "other_ms": 31154,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 863296,
+            "cached_write": 0,
+            "uncached_read": 82635,
+            "uncached_write": 9902
+          },
+          "tool_ms": 11944,
+          "wall_ms": 68779
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003509,
+          "created": 1796993403612,
+          "ended": 1796993411491,
+          "id": "ses_d9ad8b536ffeoVM8ws3RmK6fTP",
+          "model_ms": 4515,
+          "normalized_ms": 3855,
+          "other_ms": 2539,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad990e4ffeiVdNKYfkITaiiL",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19444,
+            "cached_write": 0,
+            "uncached_read": 43879,
+            "uncached_write": 1139
+          },
+          "tool_ms": 825,
+          "wall_ms": 7879
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.01126,
+          "created": 1796993422791,
+          "ended": 1796993515193,
+          "id": "ses_d9ad86a3bffelUTl2tpWdSSyRg",
+          "model_ms": 44971,
+          "normalized_ms": 35010,
+          "other_ms": 21503,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 1215004,
+            "cached_write": 0,
+            "uncached_read": 74411,
+            "uncached_write": 10345
+          },
+          "tool_ms": 25928,
+          "wall_ms": 92402
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003572,
+          "created": 1796993433737,
+          "ended": 1796993441774,
+          "id": "ses_d9ad83f79ffe1FhFoArIJqdhsJ",
+          "model_ms": 4097,
+          "normalized_ms": 4657,
+          "other_ms": 3694,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad86a3bffelUTl2tpWdSSyRg",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18548,
+            "cached_write": 0,
+            "uncached_read": 43614,
+            "uncached_write": 1376
+          },
+          "tool_ms": 246,
+          "wall_ms": 8037
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002786,
+          "created": 1796993484383,
+          "ended": 1796993496479,
+          "id": "ses_d9ad779a6ffe21Xq1YxH3WqIpe",
+          "model_ms": 9368,
+          "normalized_ms": 7137,
+          "other_ms": 2677,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad86a3bffelUTl2tpWdSSyRg",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 18164,
+            "cached_write": 0,
+            "uncached_read": 28731,
+            "uncached_write": 2109
+          },
+          "tool_ms": 51,
+          "wall_ms": 12096
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.001497,
+          "created": 1796993505771,
+          "ended": 1796993510098,
+          "id": "ses_d9ad72617ffeWrC8yaSaDwLs6i",
+          "model_ms": 1086,
+          "normalized_ms": 1773,
+          "other_ms": 3226,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad86a3bffelUTl2tpWdSSyRg",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 23656,
+            "cached_write": 0,
+            "uncached_read": 18083,
+            "uncached_write": 524
+          },
+          "tool_ms": 15,
+          "wall_ms": 4327
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003921,
+          "created": 1796993524460,
+          "ended": 1796993575980,
+          "id": "ses_d9ad6dd16ffe7t1ScoNkWjiEAY",
+          "model_ms": 17250,
+          "normalized_ms": 14014,
+          "other_ms": 21589,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 600256,
+            "cached_write": 0,
+            "uncached_read": 18153,
+            "uncached_write": 4141
+          },
+          "tool_ms": 12681,
+          "wall_ms": 51520
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002345,
+          "created": 1796993561538,
+          "ended": 1796993570025,
+          "id": "ses_d9ad64c51ffeWJ9ZB6jFlHPRcH",
+          "model_ms": 1073,
+          "normalized_ms": 2051,
+          "other_ms": 7151,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad6dd16ffe7t1ScoNkWjiEAY",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19188,
+            "cached_write": 0,
+            "uncached_read": 29922,
+            "uncached_write": 606
+          },
+          "tool_ms": 263,
+          "wall_ms": 8487
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.005432,
+          "created": 1796993580398,
+          "ended": 1796993603903,
+          "id": "ses_d9ad60294ffepeErSGsqN3F7QN",
+          "model_ms": 4287,
+          "normalized_ms": 10708,
+          "other_ms": 17994,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 336928,
+            "cached_write": 0,
+            "uncached_read": 52147,
+            "uncached_write": 3164
+          },
+          "tool_ms": 1224,
+          "wall_ms": 23505
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004223,
+          "created": 1796993615927,
+          "ended": 1796993647514,
+          "id": "ses_d9ad577e9ffeyth60iBGtDwoVm",
+          "model_ms": 18342,
+          "normalized_ms": 16803,
+          "other_ms": 11660,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 153516,
+            "cached_write": 0,
+            "uncached_read": 31113,
+            "uncached_write": 4965
+          },
+          "tool_ms": 1585,
+          "wall_ms": 31587
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002452,
+          "created": 1796993615939,
+          "ended": 1796993642363,
+          "id": "ses_d9ad577e9ffdVzqE7xA4tIeXg7",
+          "model_ms": 18636,
+          "normalized_ms": 14041,
+          "other_ms": 7519,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 66896,
+            "cached_write": 0,
+            "uncached_read": 12369,
+            "uncached_write": 4149
+          },
+          "tool_ms": 269,
+          "wall_ms": 26424
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002523,
+          "created": 1796993615963,
+          "ended": 1796993641224,
+          "id": "ses_d9ad577e8ffeoLWdh7tEmNvolf",
+          "model_ms": 13783,
+          "normalized_ms": 12762,
+          "other_ms": 10899,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 126124,
+            "cached_write": 0,
+            "uncached_read": 13583,
+            "uncached_write": 3771
+          },
+          "tool_ms": 579,
+          "wall_ms": 25261
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004761,
+          "created": 1796993615992,
+          "ended": 1796993654880,
+          "id": "ses_d9ad577e8ffdZQiasblDUPECrj",
+          "model_ms": 22156,
+          "normalized_ms": 20756,
+          "other_ms": 14418,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 225800,
+            "cached_write": 0,
+            "uncached_read": 30903,
+            "uncached_write": 6133
+          },
+          "tool_ms": 2314,
+          "wall_ms": 38888
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004302,
+          "created": 1796993658458,
+          "ended": 1796993701109,
+          "id": "ses_d9ad4d1a8ffeLsuVy5nlXBSrXk",
+          "model_ms": 23825,
+          "normalized_ms": 22336,
+          "other_ms": 15502,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 271484,
+            "cached_write": 0,
+            "uncached_read": 20699,
+            "uncached_write": 6600
+          },
+          "tool_ms": 3324,
+          "wall_ms": 42651
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.005883,
+          "created": 1796993733994,
+          "ended": 1796993789802,
+          "id": "ses_d9ad3aa98ffemHEIlOo7DS5GxF",
+          "model_ms": 29968,
+          "normalized_ms": 20526,
+          "other_ms": 15977,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 429588,
+            "cached_write": 0,
+            "uncached_read": 41445,
+            "uncached_write": 6065
+          },
+          "tool_ms": 9863,
+          "wall_ms": 55808
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.002374,
+          "created": 1796993778365,
+          "ended": 1796993788065,
+          "id": "ses_d9ad2fd45ffepCMUrVEXpOPCYg",
+          "model_ms": 6738,
+          "normalized_ms": 5865,
+          "other_ms": 2911,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad3aa98ffemHEIlOo7DS5GxF",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 29928,
+            "cached_write": 0,
+            "uncached_read": 24392,
+            "uncached_write": 1733
+          },
+          "tool_ms": 51,
+          "wall_ms": 9700
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.003817,
+          "created": 1796993799250,
+          "ended": 1796993839661,
+          "id": "ses_d9ad2abb0ffebiuU1ntIIh1LOm",
+          "model_ms": 12798,
+          "normalized_ms": 13229,
+          "other_ms": 19122,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "phase-implementer",
+          "tokens": {
+            "cached_read": 503908,
+            "cached_write": 0,
+            "uncached_read": 20584,
+            "uncached_write": 3909
+          },
+          "tool_ms": 8491,
+          "wall_ms": 40411
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.00238,
+          "created": 1796993829960,
+          "ended": 1796993834973,
+          "id": "ses_d9ad233dcffeCNfvREPID890Xw",
+          "model_ms": 1416,
+          "normalized_ms": 2369,
+          "other_ms": 3356,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad2abb0ffebiuU1ntIIh1LOm",
+          "role": "phase-implementation-reviewer",
+          "tokens": {
+            "cached_read": 19188,
+            "cached_write": 0,
+            "uncached_read": 29956,
+            "uncached_write": 700
+          },
+          "tool_ms": 241,
+          "wall_ms": 5013
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.004978,
+          "created": 1796993845191,
+          "ended": 1796993873039,
+          "id": "ses_d9ad1f83bffeSlvCvi3P2zJw62",
+          "model_ms": 3314,
+          "normalized_ms": 10691,
+          "other_ms": 23885,
+          "owner": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "parent": "ses_d9ad9c68fffet6r9wslZIL6YHS",
+          "role": "plan",
+          "tokens": {
+            "cached_read": 458132,
+            "cached_write": 0,
+            "uncached_read": 42233,
+            "uncached_write": 3159
+          },
+          "tool_ms": 649,
+          "wall_ms": 27848
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.012497,
+          "created": 1796993936350,
+          "ended": 1796994069830,
+          "id": "ses_d9ad09425ffew9L5Hpp520Eu3M",
+          "model_ms": 15704,
+          "normalized_ms": 26786,
+          "other_ms": 108827,
+          "owner": "ses_d9ad09425ffew9L5Hpp520Eu3M",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 2352532,
+            "cached_write": 0,
+            "uncached_read": 71745,
+            "uncached_write": 7915
+          },
+          "tool_ms": 8949,
+          "wall_ms": 133480
+        },
+        {
+          "child_wait_ms": 191180,
+          "cost": 0.008883,
+          "created": 1796994092857,
+          "ended": 1796994343749,
+          "id": "ses_d9ace30c9ffecAOkML8zcUALU0",
+          "model_ms": 18565,
+          "normalized_ms": 26472,
+          "other_ms": 38839,
+          "owner": "ses_d9ace30c9ffecAOkML8zcUALU0",
+          "parent": null,
+          "role": "release",
+          "tokens": {
+            "cached_read": 905000,
+            "cached_write": 0,
+            "uncached_read": 61932,
+            "uncached_write": 7822
+          },
+          "tool_ms": 2308,
+          "wall_ms": 250892
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.012763,
+          "created": 1796994112308,
+          "ended": 1796994304292,
+          "id": "ses_d9acde4d4ffeGoU4kMLzfHOXGq",
+          "model_ms": 52156,
+          "normalized_ms": 60131,
+          "other_ms": 131020,
+          "owner": "ses_d9ace30c9ffecAOkML8zcUALU0",
+          "parent": "ses_d9ace30c9ffecAOkML8zcUALU0",
+          "role": "release",
+          "tokens": {
+            "cached_read": 1311476,
+            "cached_write": 0,
+            "uncached_read": 56020,
+            "uncached_write": 17768
+          },
+          "tool_ms": 8808,
+          "wall_ms": 191984
+        },
+        {
+          "child_wait_ms": 0,
+          "cost": 0.012145,
+          "created": 1796994112321,
+          "ended": 1796994217077,
+          "id": "ses_d9acde4d3ffeM4plLIlhoyWVfH",
+          "model_ms": 35768,
+          "normalized_ms": 47481,
+          "other_ms": 67288,
+          "owner": "ses_d9ace30c9ffecAOkML8zcUALU0",
+          "parent": "ses_d9ace30c9ffecAOkML8zcUALU0",
+          "role": "release",
+          "tokens": {
+            "cached_read": 1434788,
+            "cached_write": 0,
+            "uncached_read": 62355,
+            "uncached_write": 14030
+          },
+          "tool_ms": 1700,
+          "wall_ms": 104756
+        }
+      ]
+    }
+  },
+  "methodology": {
+    "boundary": "run-data ended per half",
+    "cost_source": "toy/costs.json rates through toy/settings.py",
+    "pause_ms": 60000,
+    "quality_source": "toy/score.py rubric through scores(measured, judged)",
+    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session",
+    "reference_speed": "total write tokens over total generation-active time, per run, tokens per minute"
+  },
+  "model": "muse-ember-1.1",
+  "provenance": {
+    "export_files": 156,
+    "messages_dropped_after_boundary": 2,
+    "sessions_dropped_after_boundary": 0,
+    "sessions_loaded": 156,
+    "sources": [
+      "toy/raw/rt-muse-ember-1.1-004/serial/run-data.json",
+      "toy/raw/rt-muse-ember-1.1-004/parallel/run-data.json",
+      "toy/raw/sessions-index.json",
+      "toy/raw/sessions"
+    ]
+  },
+  "quality": {
+    "available": true,
+    "branches": {
+      "rt-muse-ember-1.1-004/parallel/main": {
+        "code": 14.0,
+        "docs": 17.333333333333332,
+        "hygiene": 10.0,
+        "requirements": 40.0,
+        "tests": 10
+      },
+      "rt-muse-ember-1.1-004/serial/main": {
+        "code": 12.0,
+        "docs": 19.333333333333332,
+        "hygiene": 10.0,
+        "requirements": 40.0,
+        "tests": 10
+      }
+    },
+    "details": {
+      "rt-muse-ember-1.1-004/parallel/main": {
+        "anchor": "rt-baseline-muse-ember-1.1-004/main",
+        "condition": "parallel",
+        "delta_total": -4.7,
+        "model": "muse-ember-1.1",
+        "total": 91.3,
+        "toy": "raytracer"
+      },
+      "rt-muse-ember-1.1-004/serial/main": {
+        "anchor": "rt-baseline-muse-ember-1.1-004/main",
+        "condition": "serial",
+        "delta_total": -4.7,
+        "model": "muse-ember-1.1",
+        "total": 91.3,
+        "toy": "raytracer"
+      }
+    }
+  },
+  "reference_speed_tok_per_min": 17729.15,
+  "run": "rt-muse-ember-1.1-004",
+  "schema_version": 1,
+  "totals": {
+    "cost": 0.900274,
+    "ended": 1796994343740,
+    "model_ms": 2808731,
+    "sessions": 156,
+    "started": 1796991863911,
+    "tokens": {
+      "cached_read": 81584164,
+      "cached_write": 0,
+      "uncached_read": 6380386,
+      "uncached_write": 829940
+    },
+    "wall_ms": 2479829
+  },
+  "toy": "raytracer"
+}
