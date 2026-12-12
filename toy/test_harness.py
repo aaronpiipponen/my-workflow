@@ -414,6 +414,44 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(len(stalls), 1)
         self.assertIsNone(stub.idle_since)
 
+    def test_idle_lock_holder_is_asked_to_release_then_stalls_the_pair(self):
+        """Assert an idle holder with a waiter is prompted once, then stalls the pair when it still holds the lock."""
+        prompts = []
+        stalls = []
+        entry = {"resource": "toy-physics-serve", "holder": "ses_done", "waiters": [{"holder": "ses_wait"}]}
+
+        class StubRun:
+            sessions = {"plan plan-a": "ses_plan"}
+
+            def __init__(self):
+                self.lock_idle = {}
+
+            def halted(self):
+                return False
+
+            def project_lock_entries(self):
+                return [entry]
+
+            def stall(self, key, message, reason):
+                stalls.append(reason)
+
+        stub = StubRun()
+        state = {"idle": True}
+        with patch.object(drive, "active_sessions", lambda: set()), patch.object(
+            drive, "idle", lambda session, active=None: state["idle"]
+        ), patch.object(drive, "prompt", lambda session, text: prompts.append(session)):
+            drive.Run.release_idle_lock_holders(stub)
+            self.assertEqual(prompts, [])
+            stub.lock_idle["ses_done"]["since"] -= drive.LOCK_IDLE_WAIT + 1
+            drive.Run.release_idle_lock_holders(stub)
+            self.assertEqual(prompts, ["ses_done"])
+            state["idle"] = False
+            drive.Run.release_idle_lock_holders(stub)
+            state["idle"] = True
+            drive.Run.release_idle_lock_holders(stub)
+        self.assertEqual(prompts, ["ses_done"])
+        self.assertEqual(stalls, ["session ses_done still holds lock toy-physics-serve after the release prompt"])
+
     def test_user_test_writing_stalls_past_the_start_wait(self):
         """Assert the writing stage stalls past its wait with no writer, and the wait does not run while held or busy."""
         stalls = []

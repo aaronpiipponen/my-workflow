@@ -24,6 +24,8 @@ waiting plan is unheld with an idle session chain. An idle plan-session lock hol
 release and stalls the pair by name if it still holds after its turn. A paused merge stalls only
 after the run stays paused past `USER_TEST_PAUSE_WAIT`.
 
+A project lock that an idle session holds while another session waits for it is released by asking that
+session once after `LOCK_IDLE_WAIT` seconds, and stalls the pair by name when it still holds it after its turn.
 A half in which no session runs for `IDLE_STALL` seconds, counted over every session in the half's
 folder including child and user test sessions, stalls the pair.
 
@@ -90,6 +92,12 @@ USER_TEST_START_WAIT = 120
 USER_TEST_PAUSE_WAIT = 600
 # Seconds a half may have no running session before the pair stalls.
 IDLE_STALL = 600
+# Seconds an idle session may hold a project lock another session waits for before it is asked to release it.
+LOCK_IDLE_WAIT = 300
+RELEASE_LOCK = (
+    "You are idle and still hold a project lock another session waits for. Stop any server you started "
+    "and release the project locks your session holds with lock_release."
+)
 APPROVE = "Approved, use your recommendation and continue."
 CONTINUE = "Continue until every plan is complete."
 COMPLETE = "ALL PLANS COMPLETE"
@@ -284,6 +292,7 @@ class Run:
         self.pair = None
         self.idle_since = None
         self.locations = {}
+        self.lock_idle = {}
 
     def save(self):
         self.record.parent.mkdir(parents=True, exist_ok=True)
@@ -320,6 +329,43 @@ class Run:
         else:
             time.sleep(POLL)
         self.check_idle()
+        self.release_idle_lock_holders()
+
+    def release_idle_lock_holders(self):
+        """Ask an idle session that holds a project lock another session waits for to release it.
+
+        A finished session keeps its lock, and nobody else can free it while the session still exists.
+        The driver asks once after `LOCK_IDLE_WAIT` seconds of idleness, and stalls the pair by name
+        when the session is idle again and still holds the lock.
+        """
+        if self.halted():
+            return
+        active = active_sessions()
+        now = time.time()
+        stuck = {
+            entry["holder"]: entry["resource"]
+            for entry in self.project_lock_entries()
+            if entry.get("waiters") and not entry.get("userTest")
+        }
+        for holder in list(self.lock_idle):
+            if holder not in stuck:
+                del self.lock_idle[holder]
+        for holder, resource in stuck.items():
+            state = self.lock_idle.setdefault(holder, {"since": None, "prompted": False, "ran": False})
+            if not idle(holder, active):
+                state["ran"] = state["prompted"]
+                state["since"] = None
+                continue
+            if state["since"] is None:
+                state["since"] = now
+            if not state["prompted"]:
+                if now - state["since"] >= LOCK_IDLE_WAIT:
+                    prompt(holder, RELEASE_LOCK)
+                    state.update(prompted=True, since=now)
+            elif state["ran"] or now - state["since"] >= LOCK_IDLE_WAIT:
+                key = next(reversed(self.sessions), "half")
+                self.stall(key, "", f"session {holder} still holds lock {resource} after the release prompt")
+                return
 
     def running(self):
         """Report whether any session runs in this half's folder, or below a session the driver started.
