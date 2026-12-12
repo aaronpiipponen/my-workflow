@@ -86,6 +86,20 @@ export function noteRoundEnd(sessionID) {
  * holder.
  */
 export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liveWaiters, grant }) {
+    // A browser user test needs its base URL answering before any run state or lock exists. A CLI
+    // suite carries no base URL and skips the probe.
+    const requireBaseUrl = async (config) => {
+      if (!config.base_url) return
+      let response
+      try {
+        response = await fetch(config.base_url, { signal: AbortSignal.timeout(3000) })
+      } catch {
+        throw new Error(`the user test base URL ${config.base_url} does not answer; start the server there before /user-test`)
+      }
+      if (!response.ok) {
+        throw new Error(`the user test base URL ${config.base_url} does not answer; start the server there before /user-test`)
+      }
+    }
     // A user test takes the run's locks, starts detached tester sessions, waits for them and has the
     // report merged. The state lives per plan worktree, so `continue` and `cancel` find the run.
     const releaseRunLocks = async (root, holder, resources) => {
@@ -492,6 +506,7 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
         )
       }
       const config = readUserTestConfig(root)
+      await requireBaseUrl(config)
       const text = (argument ?? "").trim()
       const tokens = text ? text.split(/\s+/) : []
       const forceForm = (tokens[0] ?? "").toLowerCase() === "force"
@@ -576,6 +591,7 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
       const state = readUserTest(root, plan)
       if (!state) throw new Error(`no user test is running for ${plan}; start one with /user-test`)
       const cancelled = () => `User test ${state.run} was cancelled. Its partial reports stay beside the stories.`
+      await requireBaseUrl(readUserTestConfig(root))
       // Register before resolving the agents, so a /tester-close in the meantime sees this driver.
       driving.add(key)
       try {

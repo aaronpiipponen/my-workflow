@@ -1,5 +1,6 @@
 // Verify the coordinator plugin against a real workspace layout and a mock OpenCode context.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -15,6 +16,16 @@ import { readLinks } from "../state.js"
 import { storyPairs, userTestJobs } from "../user-test.js"
 
 const { check, report } = checker()
+
+// A loopback server answers every request, so the browser user tests in this suite reach a
+// live base URL on a free port.
+const liveServer = createServer((request, response) => {
+  response.writeHead(200, { "content-type": "text/plain" })
+  response.end("ok")
+})
+await new Promise((resolve) => liveServer.listen(0, "127.0.0.1", resolve))
+liveServer.unref()
+const liveBaseUrl = `http://127.0.0.1:${liveServer.address().port}`
 
 // A workspace root with three plans, its settings and one worktree per branch.
 const root = mkdtempSync(path.join(tmpdir(), "coord-"))
@@ -91,7 +102,7 @@ write(
 )
 write(
   "AGENT-INSTRUCTIONS/LOCAL/user-test.json",
-  JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: 0.0001, locks: ["site", "fleet"] }),
+  JSON.stringify({ base_url: liveBaseUrl, max_pairs: 2, min_free_gib: 0.0001, locks: ["site", "fleet"] }),
 )
 // The workspace lock store the direct fixtures below read and write.
 const workspaceLockStore = workspaceStore(root)
@@ -980,7 +991,7 @@ check(
 )
 check(
   "the A and B prompts carry their own story text, the base URL, their report path and their uploadable files",
-  firstPrompts.some((prompt) => prompt.text.includes("Goal: find a course by name.") && prompt.text.includes("Base URL: http://127.0.0.1:8026") && prompt.text.includes("report-A.md")) &&
+  firstPrompts.some((prompt) => prompt.text.includes("Goal: find a course by name.") && prompt.text.includes(`Base URL: ${liveBaseUrl}`) && prompt.text.includes("report-A.md")) &&
     firstPrompts.some((prompt) => prompt.text.includes("Run search ai and expect a result.") && prompt.text.includes("report-B.md")) &&
     firstPrompts
       .filter((prompt) => prompt.text.includes("search/find-teacher"))
@@ -1261,7 +1272,7 @@ check("cancel refuses when no run is active", !existsSync(stateFile))
 
 const configFile = "AGENT-INSTRUCTIONS/LOCAL/user-test.json"
 const writeConfig = (floor) =>
-  write(configFile, JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: floor, locks: ["site", "fleet"] }))
+  write(configFile, JSON.stringify({ base_url: liveBaseUrl, max_pairs: 2, min_free_gib: floor, locks: ["site", "fleet"] }))
 
 // A paused tester holds its slot, so a run with queued testers and no free slot starts nothing and
 // stays paused below the floor. Closing the paused testers frees their slots, so the next continue
@@ -1365,6 +1376,32 @@ check(
   JSON.stringify({ cliPausedRun, locks: cliState.locks }),
 )
 await runUserTest("cancel")
+testerMode = "succeed"
+writeConfig(0.0001)
+
+// An unreachable base URL refuses the run before any state or lock exists, and the reason lands
+// in the plan failure file. The live address then starts a run again, and cancel clears it.
+const deadServer = createServer((request, response) => response.end("ok"))
+await new Promise((resolve) => deadServer.listen(0, "127.0.0.1", resolve))
+const deadBaseUrl = `http://127.0.0.1:${deadServer.address().port}`
+await new Promise((resolve) => deadServer.close(resolve))
+write(configFile, JSON.stringify({ base_url: deadBaseUrl, max_pairs: 2, min_free_gib: 0.0001, locks: ["site", "fleet"] }))
+await runUserTest("1")
+const refusalMessage = existsSync(failureFile) ? JSON.parse(readFileSync(failureFile, "utf8")).message : ""
+check(
+  "an unreachable base URL refuses the user test with no run state, no run lock and the reason in the failure file",
+  !existsSync(stateFile) && runLocks().length === 0 && refusalMessage.includes("does not answer") && refusalMessage.includes(deadBaseUrl),
+  refusalMessage,
+)
+writeConfig(0.0001)
+testerMode = "usage"
+await runUserTest("1")
+const restartedState = existsSync(stateFile)
+await runUserTest("cancel")
+check(
+  "the live base URL starts a run again after the refusal, and cancel clears it",
+  restartedState && !existsSync(stateFile) && runLocks().length === 0,
+)
 testerMode = "succeed"
 writeConfig(0.0001)
 
