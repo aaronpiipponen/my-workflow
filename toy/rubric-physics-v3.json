@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "toy": "physics",
+  "weights": {"requirements": 50, "headroom": 20, "code": 10, "tests": 8, "docs": 12, "hygiene": 0},
+  "requirements": {"judged": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "70", "71"], "denominator": 142},
+  "headroom": {"measures": ["settle_penetration", "replay_identity", "step_time_2000"], "denominator": 6},
+  "code": {"judged": ["single_paths", "fail_loudly", "modules"], "denominator": 10},
+  "tests": {"behaviours": ["deterministic_trace", "cloth_settle_constraints", "stack_settles", "replay_identical_positions", "preset_rebuild_identical", "reset_reproduces_opening", "import_rejects_bad_shape", "save_load_round_trip", "sleep_and_wake", "spatial_hash_candidates"]},
+  "docs": {"facts": ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10"], "topics": ["overview", "simulation_core", "rigid_bodies", "interaction", "scenarios_and_replay", "running_and_checks"], "visuals": ["logo", "diagram"], "facts_weight": 4, "topics_weight": 2, "assets_weight": 3, "visuals_weight": 3},
+  "hygiene": {"denominator": 6}
+}
