@@ -28,8 +28,8 @@ The pair shares one stop signal and one clock. A session counts its automatic re
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
 and no session below it is running: a background subagent's completion resumes its parent, so the
 driver answers the parent only after that work ends. A plan the coordinator holds before an
-overlapping phase is not answered either; the coordinator or the partner orchestrator resumes it
-with the settlement. When a session in either half reaches the
+overlapping phase, or that the coordinator stopped at a status change, is not answered either; the
+coordinator or the partner orchestrator resumes it with the settlement. When a session in either half reaches the
 limit, the whole run stops: the driver starts no new work in either half, interrupts every running
 session in both halves and ends the clock at that moment. A failing reply counts the same way.
 
@@ -435,12 +435,21 @@ class Run:
         return plan in (data.get("linked") or {}).values()
 
     def held(self, plan):
-        """Report whether the coordinator holds this plan before an overlapping phase."""
+        """Report whether the coordinator has this plan stopped or waiting to stop before a phase.
+
+        A plan with no coding phase left (a side without a phase) still works until the coordinator
+        stops it at its next status change, and its approvals are what flip that status, so it
+        counts as held only once it was stopped.
+        """
         file = self.root / ".opencode" / "coordinator" / "holds.json"
         if not file.exists():
             return False
         pairs = json.loads(file.read_text(encoding="utf-8"))["pairs"]
-        return any(side["plan"] == plan for record in pairs for side in record["sides"])
+        return any(
+            side["plan"] == plan and (side["phase"] is not None or side["reached"])
+            for record in pairs
+            for side in record["sides"]
+        )
 
     def project_lock_entries(self):
         """Return the lock entries for the project configuration names in the half workspace lock store."""
