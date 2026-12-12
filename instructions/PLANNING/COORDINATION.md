@@ -11,6 +11,14 @@ partner orchestrator resumes you. A hold stops only the held phase's implementer
 started for a resolution or a re-detail may still work on the held phase. A hold never grants
 decision authority; my own messages do.
 
+Some pairs name no phase for your plan. If every coding phase of your plan is done or not
+applicable, the coordinator force-stops your session at your next status change - a row in your
+plan's status table changing value after the hold was armed; a row appearing for the first time is
+not a status change, but its later changes are - and sends you a message telling you to stop work
+until the channel-open message arrives. A phase start before that is refused with a `COORDINATOR
+HOLD` error, and you follow it as above. You do no further plan work until then, and when the
+channel opens you lead the settlement.
+
 **Parallel plans.** Other orchestrators may run other plans in this workspace at the same time.
 When I link this session to the coordinator with `/coordinator-link`, the coordinator watches your
 rounds and may hold you as above; until then, and in serial work, nothing here applies. You never
