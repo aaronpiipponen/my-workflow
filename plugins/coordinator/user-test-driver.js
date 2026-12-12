@@ -15,6 +15,7 @@ import { readLocks, releaseLock, resolveStore, takeLocks } from "./locks.js"
 import {
   availableMemoryGiB,
   clearUserTest,
+  clearUserTestFailure,
   freeTesterSlot,
   readUserTest,
   storyPairs,
@@ -22,6 +23,7 @@ import {
   updateUserTest,
   userTestJobs,
   writeUserTest,
+  writeUserTestFailure,
 } from "./user-test.js"
 import { readUserTestConfig } from "../shared/settings.js"
 
@@ -482,6 +484,7 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
     // The /user-test command has no tool message context, so it resolves its child agents directly.
     const startUserTest = async (argument, context) => {
       const { root, directory, plan } = await jobWorktree(context.sessionID)
+      clearUserTestFailure(root, plan)
       const active = readUserTest(root, plan)
       if (active) {
         throw new Error(
@@ -699,5 +702,12 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
       return advanced ? `${closed}. ${advanced}` : `${closed}; the run continues.`
     }
 
-  return { startUserTest, continueUserTest, cancelUserTest, closeTester }
+    // A command's failure reaches the person only as a notice, so its reason is kept for a reader
+    // that has no terminal. A session outside a plan worktree has no run to record it for.
+    const recordFailure = async (sessionID, message) => {
+      const { root, plan } = await workspaceOf(sessionID)
+      if (plan) writeUserTestFailure(root, plan, message)
+    }
+
+  return { startUserTest, continueUserTest, cancelUserTest, closeTester, recordFailure }
 }

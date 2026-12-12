@@ -88,6 +88,13 @@ allow = ["cat *", "ls *", "grep *", "git --git-dir=project.git merge-tree *",
 [shell.full]
 allow = ["*"]
 
+# Judge verdict files a product judge writes itself, stamped with its model.
+[write.verdicts]
+allow = ["/tmp/opencode/judge-verdicts*/*"]
+
 # Directories outside the workspace that a writer may write into.
 [external.renders]
 allow = ["/tmp/opencode/renders/*"]
+
+[external.verdicts]
+allow = ["/tmp/opencode/judge-verdicts*/*"]
