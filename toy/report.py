@@ -37,7 +37,22 @@ import score
 from record import parse_run_branch, top_session
 from settings import HALVES, projects, rates_off_peak, settings
 
-PARTS = ["requirements", "code", "tests", "docs", "hygiene"]
+# Chart labels of the rubric parts, by part name.
+PART_LABELS = {
+    "requirements": "Requirements",
+    "headroom": "Headroom",
+    "code": "Code",
+    "tests": "Tests",
+    "docs": "Documentation",
+    "hygiene": "Hygiene",
+}
+# Rubric parts in chart order.
+PART_ORDER = ("requirements", "headroom", "code", "tests", "docs", "hygiene")
+
+
+def parts_for_rubric(rubric):
+    """Return the weighted rubric parts in chart order, each with a weight above 0."""
+    return [name for name in PART_ORDER if rubric["weights"].get(name, 0) > 0]
 
 
 def branch_names(seed):
@@ -178,8 +193,10 @@ def charts(folder, measured_path, judged_path, project):
             raise SystemExit(f"{branch} is not among the seed's recorded runs")
         scored.append((labels[branch], parts))
     scored.sort(key=lambda item: -sum(item[1].values()))
+    part_names = parts_for_rubric(rubric)
+    part_labels = [PART_LABELS[name] for name in part_names]
     lost = [
-        {"label": label, "values": [round(maximum[part] - parts[part], 2) for part in PARTS]}
+        {"label": label, "values": [round(maximum[part] - parts[part], 2) for part in part_names]}
         for label, parts in scored
     ]
     lost_step = 2
@@ -226,8 +243,12 @@ def charts(folder, measured_path, judged_path, project):
         "points-lost": {
             "type": "bars",
             "title": "Points lost by rubric part",
-            "desc": "For each scored product, the points it lost on requirements, code, tests, documentation and hygiene.",
-            "series": ["Requirements", "Code", "Tests", "Documentation", "Hygiene"],
+            "desc": (
+                "For each scored product, the points it lost on "
+                + ", ".join(label.lower() for label in part_labels[:-1])
+                + f" and {part_labels[-1].lower()}."
+            ),
+            "series": part_labels,
             "axis": {"label": "Points lost out of 100", "max": lost_max, "step": lost_step, "decimals": 1},
             "rows": lost,
         },

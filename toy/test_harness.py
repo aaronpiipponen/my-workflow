@@ -1442,6 +1442,21 @@ class HarnessTest(unittest.TestCase):
         self.assertNotIn("machine_locks", physics)
         self.assertIsNone(raytracer["ports"])
         self.assertNotIn("machine_locks", raytracer)
+        self.assertEqual(raw_projects["projects"]["physics"]["rubric"], "toy/rubric-physics-v3.json")
+        self.assertEqual(raw_projects["projects"]["physics"]["judge_prompt"], "toy/judge-prompt-physics-v3.md")
+        self.assertEqual(raw_projects["projects"]["raytracer"]["rubric"], "toy/rubric-raytracer-v2.json")
+        self.assertEqual(raw_projects["projects"]["raytracer"]["judge_prompt"], "toy/judge-prompt-raytracer-v2.md")
+        physics_v3 = score.load_rubric(toy_dir / "rubric-physics-v3.json")
+        self.assertEqual(physics_v3["version"], 3)
+        self.assertEqual(
+            physics_v3["headroom"]["measures"],
+            ["settle_penetration", "replay_identity", "step_time_2000"],
+        )
+        raytracer_v2 = score.load_rubric(toy_dir / "rubric-raytracer-v2.json")
+        self.assertEqual(raytracer_v2["version"], 2)
+        self.assertEqual(raytracer_v2["headroom"]["measures"], ["image_difference"])
+        self.assertEqual(score.load_rubric(toy_dir / "rubric-physics.json")["version"], 2)
+        self.assertEqual(score.load_rubric(toy_dir / "rubric-raytracer.json")["version"], 1)
         broken = copy.deepcopy(raw_projects)
         broken["projects"]["physics"]["gate"] = "bogus"
         with self.assertRaises(SystemExit) as raised:
@@ -1527,6 +1542,62 @@ class HarnessTest(unittest.TestCase):
         text = score.total(entries, judged, PHYSICS_RUBRIC, anchor)
         self.assertIn(f"Delta against anchor {anchor}", text)
         self.assertIn("+0.0", text)
+
+    def test_rubric_v3_scores_every_requirement_and_headroom(self):
+        """Assert a full physics v3 pass scores every requirement and headroom measure at the v3 weights."""
+        rubric = score.load_rubric(Path(__file__).resolve().parent / "rubric-physics-v3.json")
+        branch = "px-muse-ember-1.1-099/main"
+        entry = {
+            "branch": branch,
+            "toy": "physics",
+            "gate_kind": "browser",
+            "gate": {"serve": True, "trace": True, "page": True},
+            "static": {
+                "forbidden": {
+                    "math_random": False,
+                    "external_assets": False,
+                    "absolute_asset_paths": False,
+                },
+                "module_headers": [1, 1],
+                "stray_files": [],
+                "requirements_diff": "",
+                "plan_ids": [],
+                "broken_links": [],
+                "svg_text_fit": {},
+                "pages": [],
+            },
+            "probes": {
+                "trace": {"status": 0, "stdout": "ok"},
+                "page_desktop": {"status": 0, "clean": True, "tick": 120, "bodies": 7, "console_lines": []},
+                "page_phone": {"status": 0, "clean": True, "tick": 120, "bodies": 7, "console_lines": []},
+                "default_image": None,
+                "screenshots": {},
+            },
+        }
+        verdict = {
+            "requirements": {name: 2 for name in rubric["requirements"]["judged"]},
+            "headroom": {name: 2 for name in rubric["headroom"]["measures"]},
+            "code": {name: 2 for name in rubric["code"]["judged"]},
+            "tests": {name: True for name in rubric["tests"]["behaviours"]},
+            "facts": {name: 1 for name in rubric["docs"]["facts"]},
+            "topics": {name: 1 for name in rubric["docs"]["topics"]},
+            "visuals": {name: 2 for name in rubric["docs"]["visuals"]},
+            "wording_tests": 0,
+        }
+        items = []
+        for section in ("requirements", "headroom", "code", "tests", "facts", "topics", "visuals"):
+            items.extend(verdict[section])
+        items.append("wording_tests")
+        verdict["evidence"] = {name: f"evidence for {name}" for name in items}
+        rows = score.scores([entry], {branch: verdict}, rubric)
+        self.assertEqual(
+            rows,
+            [(branch, "scored", {
+                "requirements": 50.0, "headroom": 20.0, "code": 10.0,
+                "tests": 8.0, "docs": 12.0, "hygiene": 0.0,
+            })],
+        )
+        self.assertEqual(sum(rows[0][2].values()), 100.0)
 
 
 if __name__ == "__main__":

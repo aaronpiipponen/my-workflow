@@ -18,17 +18,21 @@ from settings import CATEGORIES, projects, read_json, write_json
 OUTPUT = source.RAW / "analysis"
 
 
-def quality_for(run_id, rows, registry, anchor_branch=None):
+def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None):
     """Return the quality section of one run from score rows, or record the stated absence.
 
     Score rows are branch, outcome and parts triples. A row with no parts records its outcome
     beside a null parts value. Scored branches also carry a details entry with the branch toy,
     condition and model leaf and its one-decimal total. When an anchor branch is given, details
     entries carry the anchor and the plain point delta against its total. An anchor that is
-    absent or unscored stops the build naming the anchor.
+    absent or unscored stops the build naming the anchor. A rubric version given records
+    `rubric_version` in the quality object, and no version records no key.
     """
     if rows is None:
-        return {"available": False, "reason": "no scores files supplied"}
+        quality = {"available": False, "reason": "no scores files supplied"}
+        if rubric_version is not None:
+            quality["rubric_version"] = rubric_version
+        return quality
     branches = {}
     for branch, outcome, parts in rows:
         if not branch.startswith(f"{run_id}/"):
@@ -69,12 +73,20 @@ def quality_for(run_id, rows, registry, anchor_branch=None):
             entry["anchor"] = anchor_branch
             entry["delta_total"] = round(total - anchor_total, 1)
         details[branch] = entry
-    return {"available": True, "branches": branches, "details": details}
+    quality = {"available": True, "branches": branches, "details": details}
+    if rubric_version is not None:
+        quality["rubric_version"] = rubric_version
+    return quality
 
 
-def build_dataset(run_id, rows, registry, anchor=None):
-    """Return the canonical dataset of one run, with quality attached from score rows."""
+def build_dataset(run_id, rows, registry, anchor=None, versions_by_toy=None):
+    """Return the canonical dataset of one run, with quality attached from score rows.
+
+    The run loads first, and the rubric version of its toy in `versions_by_toy` records in the
+    quality section. A run with no version entry records no version key.
+    """
     loaded = source.load_run(run_id, registry)
+    rubric_version = (versions_by_toy or {}).get(loaded["toy"])
     analyzed = analyze.analyze_run(loaded)
     speed = analyzed["reference_speed_tok_per_min"]
     halves = {}
@@ -129,7 +141,7 @@ def build_dataset(run_id, rows, registry, anchor=None):
         },
         "halves": halves,
         "totals": analyzed["totals"],
-        "quality": quality_for(run_id, rows, registry, anchor),
+        "quality": quality_for(run_id, rows, registry, anchor, rubric_version=rubric_version),
     }
 
 
@@ -248,20 +260,24 @@ def validate(registry):
 
 
 def _score_rows(measured, judged, registry, default_toy):
-    """Return score rows grouped by stamped toy, each group scored under its own rubric.
+    """Return score rows and their rubric versions grouped by stamped toy.
 
-    A measured entry with no toy stamp belongs to the default project.
+    Each group scores under its own rubric, and the returned mapping carries the rubric version
+    of each scored toy. A measured entry with no toy stamp belongs to the default project.
     """
     groups = {}
     for entry in measured:
         groups.setdefault(entry.get("toy") or default_toy, []).append(entry)
     rows = []
+    versions_by_toy = {}
     for toy_id, entries in groups.items():
         project = registry.get(toy_id)
         if project is None:
             raise SystemExit(f"measured scores name toy {toy_id!r}, which is not a configured project")
-        rows.extend(score.scores(entries, judged, score.load_rubric(project["rubric"])))
-    return rows
+        rubric = score.load_rubric(project["rubric"])
+        versions_by_toy[toy_id] = rubric["version"]
+        rows.extend(score.scores(entries, judged, rubric))
+    return rows, versions_by_toy
 
 
 def main(argv=None):
@@ -290,12 +306,16 @@ def main(argv=None):
     if args.anchor and not (args.scores and args.judged):
         parser.error("--anchor requires --scores and --judged")
     rows = None
+    versions_by_toy = None
     if args.scores:
-        rows = _score_rows(
+        rows, versions_by_toy = _score_rows(
             read_json(Path(args.scores)), read_json(Path(args.judged)), registry, registry_view["default"]
         )
     run_ids = [args.run] if args.run else sorted(source.archived_runs(registry=registry))
-    datasets = [build_dataset(run_id, rows, registry, anchor=args.anchor) for run_id in run_ids]
+    datasets = [
+        build_dataset(run_id, rows, registry, anchor=args.anchor, versions_by_toy=versions_by_toy)
+        for run_id in run_ids
+    ]
     for dataset in datasets:
         write_json(OUTPUT / f"{dataset['run']}.json", dataset, sort_keys=True)
     write_json(OUTPUT / "index.json", build_index(), sort_keys=True)

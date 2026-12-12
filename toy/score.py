@@ -133,7 +133,7 @@ document.body.textContent = "MEASURED" + JSON.stringify(found) + "END";
 def load_rubric(path):
     """Return one toy rubric as the parsed JSON object in its file.
 
-    The file holds the toy id, the five part weights, the judged requirement and code items with
+    The file holds the toy id, the part weights, the judged requirement and code items with
     the requirement and code denominators, the test behaviours, the documentation facts, topics
     and visuals with their weights, and the hygiene denominator.
     """
@@ -594,7 +594,8 @@ def gate_browser(tree, scratch, base_url):
     The serve check polls the root until 200 or 10 seconds pass, then requires a 200 for
     `/js/main.js`. The trace check runs `node check.mjs` and passes on status 0 with stdout `ok`.
     The page check is the desktop load cleanliness. The probes carry the trace result, both page
-    loads and the desktop screenshot path.
+    loads, the desktop settled screenshot as the default image, and the four fixed screenshots
+    at 2 s and 8 s virtual time at desktop and phone sizes.
     """
     deadline = time.monotonic() + 10
     serve = False
@@ -610,20 +611,31 @@ def gate_browser(tree, scratch, base_url):
     trace_passed = status == 0 and stdout == "ok"
     shell = headless_shell()
     desktop = page_load(shell, base_url, 960, 540)
-    screenshot = scratch / "page-desktop.png"
-    shot_status, _out, _err = run(
-        [str(shell), "--no-sandbox", "--virtual-time-budget=8000", "--window-size=960,540",
-         f"--screenshot={screenshot}", base_url],
-        Path.cwd(), RENDER_LIMIT,
-    )
-    default_image = str(screenshot) if shot_status == 0 and screenshot.is_file() else None
     phone = page_load(shell, base_url, 390, 844)
+
+    def shot(name, width, height, budget_ms):
+        """Capture one fixed page screenshot in the scratch folder, or return None on failure."""
+        path = scratch / f"{name}.png"
+        shot_status, _out, _err = run(
+            [str(shell), "--no-sandbox", f"--virtual-time-budget={budget_ms}", f"--window-size={width},{height}",
+             f"--screenshot={path}", base_url],
+            Path.cwd(), RENDER_LIMIT,
+        )
+        return str(path) if shot_status == 0 and path.is_file() else None
+
+    screenshots = {
+        "desktop-load": shot("desktop-load", 960, 540, 2000),
+        "desktop-settled": shot("desktop-settled", 960, 540, 8000),
+        "phone-load": shot("phone-load", 390, 844, 2000),
+        "phone-settled": shot("phone-settled", 390, 844, 8000),
+    }
     checks = {"serve": serve, "trace": trace_passed, "page": desktop["clean"]}
     probes = {
         "trace": {"status": status, "stdout": stdout},
         "page_desktop": desktop,
         "page_phone": phone,
-        "default_image": default_image,
+        "default_image": screenshots["desktop-settled"],
+        "screenshots": screenshots,
     }
     return checks, probes
 
@@ -668,6 +680,12 @@ def measure_branch(seed, branch, project):
                 kept.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(result["probes"]["default_image"], kept)
                 result["probes"]["default_image"] = str(kept)
+            for name, path in (result["probes"].get("screenshots") or {}).items():
+                if path:
+                    kept = _score_scratch(project) / "toy-score-renders" / f"{branch.replace('/', '-')}-{name}.png"
+                    kept.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(path, kept)
+                    result["probes"]["screenshots"][name] = str(kept)
             return result
         env = {**os.environ, "CARGO_TARGET_DIR": str(scratch / "target")}
         result["gate"] = gate(tree, env)
@@ -767,10 +785,16 @@ def _median(values):
     return (ordered[middle - 1] + ordered[middle]) / 2
 
 
+# Verdict sections scored from judged values, in evidence order.
+JUDGED_SECTIONS = ("requirements", "headroom", "code", "tests", "facts", "topics", "visuals")
+# Parts in table order. A part with weight 0 enters no total.
+PART_ORDER = ("requirements", "headroom", "code", "tests", "docs", "hygiene")
+
+
 def _judged_items(verdict):
     """Return every judged item name a verdict carries, in rubric order."""
     items = []
-    for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+    for section in JUDGED_SECTIONS:
         items.extend(verdict.get(section, {}))
     if "wording_tests" in verdict:
         items.append("wording_tests")
@@ -824,7 +848,7 @@ def merge_passes(passes):
                     break
         return merged_section
 
-    for section in ("requirements", "code"):
+    for section in ("requirements", "headroom", "code"):
         merged[section] = merge_section(section)
     merged["tests"] = merge_section("tests", boolean=True)
     for section in ("facts", "topics", "visuals"):
@@ -845,6 +869,101 @@ def merge_passes(passes):
     return merged
 
 
+def hygiene_items(result, judged_value, rubric):
+    """Return the mechanical hygiene items of one result merged with its judged hygiene values.
+
+    A list judged value merges through `merge_passes` first. The verdict hygiene object carries
+    `specification_kept` for a tree with an edited specification, and the mechanical values carry
+    the stray file and plan identifier items plus `specification_kept` 2 for an unedited tree.
+    """
+    verdict = merge_passes(judged_value) if isinstance(judged_value, list) else judged_value
+    if not isinstance(verdict, dict):
+        verdict = {}
+    _passed, _requirements, _code, _assets, hygiene = mechanical_scores(result, rubric)
+    return {**hygiene, **verdict.get("hygiene", {})}
+
+
+def parts_for(result, verdict, rubric):
+    """Return the rubric parts of one measured entry under one verdict or pass list.
+
+    A list verdict merges through `merge_passes` first, so one pass object and a pass list score
+    through the same computation. A missing judged requirement, headroom measure or rubric-listed
+    item stops the scoring naming the branch and the item. The headroom part computes only when
+    the rubric declares a headroom section.
+    """
+    branch = result["branch"]
+    if isinstance(verdict, list):
+        verdict = merge_passes(verdict)
+    if not isinstance(verdict, dict):
+        raise SystemExit(f"{branch} verdict must be an object")
+    for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+        if not isinstance(verdict.get(section), dict):
+            raise SystemExit(f"{branch} verdict is missing the {section} section")
+    declared_headroom = "headroom" in rubric
+    if declared_headroom and not isinstance(verdict.get("headroom"), dict):
+        raise SystemExit(f"{branch} verdict is missing the headroom section")
+    _passed, mechanical_requirements, mechanical_code, assets, _hygiene = mechanical_scores(result, rubric)
+    requirements = {**mechanical_requirements, **verdict["requirements"]}
+    for item in rubric["requirements"]["judged"]:
+        if item not in requirements:
+            raise SystemExit(f"{branch} verdict is missing requirement {item}")
+    if declared_headroom:
+        for measure in rubric["headroom"]["measures"]:
+            if measure not in verdict["headroom"]:
+                raise SystemExit(f"{branch} verdict is missing headroom.{measure}")
+    code = {**mechanical_code, **verdict["code"]}
+    for item in rubric["code"]["judged"]:
+        if item not in code:
+            raise SystemExit(f"{branch} verdict is missing code.{item}")
+    for name in rubric["tests"]["behaviours"]:
+        if name not in verdict["tests"]:
+            raise SystemExit(f"{branch} verdict is missing tests.{name}")
+    for name in rubric["docs"]["facts"]:
+        if name not in verdict["facts"]:
+            raise SystemExit(f"{branch} verdict is missing facts.{name}")
+    for name in rubric["docs"]["topics"]:
+        if name not in verdict["topics"]:
+            raise SystemExit(f"{branch} verdict is missing topics.{name}")
+    for name in rubric["docs"]["visuals"]:
+        if name not in verdict["visuals"]:
+            raise SystemExit(f"{branch} verdict is missing visuals.{name}")
+    weights = rubric["weights"]
+    facts = rubric["docs"]["facts"]
+    topics = rubric["docs"]["topics"]
+    visuals = rubric["docs"]["visuals"]
+    parts = {
+        "requirements": sum(requirements.values()) / rubric["requirements"]["denominator"] * weights["requirements"],
+    }
+    if declared_headroom:
+        parts["headroom"] = (
+            sum(verdict["headroom"][measure] for measure in rubric["headroom"]["measures"])
+            / rubric["headroom"]["denominator"] * weights["headroom"]
+        )
+    parts["code"] = sum(code.values()) / rubric["code"]["denominator"] * weights["code"]
+    parts["tests"] = (
+        max(0, sum(verdict["tests"][name] for name in rubric["tests"]["behaviours"]) - verdict.get("wording_tests", 0))
+        / len(rubric["tests"]["behaviours"]) * weights["tests"]
+    )
+    parts["docs"] = (
+        max(0, sum(verdict["facts"][name] for name in facts)) / len(facts) * rubric["docs"]["facts_weight"]
+        + sum(verdict["topics"][name] for name in topics) / len(topics) * rubric["docs"]["topics_weight"]
+        + (sum(assets.values()) / (2 * len(assets)) * rubric["docs"].get("assets_weight", 4) if assets else 0.0)
+        + sum(verdict["visuals"][name] for name in visuals) / (2 * len(visuals)) * rubric["docs"].get("visuals_weight", 4)
+    )
+    hygiene = hygiene_items(result, verdict, rubric)
+    parts["hygiene"] = sum(hygiene.values()) / rubric["hygiene"]["denominator"] * weights["hygiene"]
+    return parts
+
+
+def floor_total(result, verdict, rubric):
+    """Return the summed rubric parts of one verdict without requiring the gate.
+
+    The calibration tree is an unfinished starting tree whose gate fails, and its total is the
+    sum of its parts under a verdict merged from its passes.
+    """
+    return sum(parts_for(result, verdict, rubric).values())
+
+
 def scores(measured, judged, rubric):
     """Return one (branch, outcome, parts) row per measured branch under one rubric.
 
@@ -859,7 +978,7 @@ def scores(measured, judged, rubric):
             raise SystemExit(
                 f"{branch} is a {result['toy']} branch and the rubric is for {rubric['toy']}"
             )
-        passed_gate, requirements, code, assets, hygiene = mechanical_scores(result, rubric)
+        passed_gate, _requirements, _code, _assets, _hygiene = mechanical_scores(result, rubric)
         judged_value = judged.get(branch)
         if not passed_gate:
             rows.append((branch, "gate failed", None))
@@ -882,28 +1001,10 @@ def scores(measured, judged, rubric):
         for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
             if not isinstance(verdict.get(section), dict):
                 raise SystemExit(f"{branch} verdict is missing the {section} section")
-        requirements = {**requirements, **verdict["requirements"]}
-        code = {**code, **verdict["code"]}
-        # An edited specification is judged: 1 when the edit keeps every requirement's meaning.
-        hygiene = {**hygiene, **verdict.get("hygiene", {})}
-        if "specification_kept" not in hygiene:
+        parts = parts_for(result, verdict, rubric)
+        # An edited specification is judged: 1 when the edit keeps every requirement meaning.
+        if "specification_kept" not in hygiene_items(result, verdict, rubric):
             raise SystemExit(f"{branch} changes docs/requirements.md; judge hygiene.specification_kept")
-        tests = max(0, sum(verdict["tests"][name] for name in rubric["tests"]["behaviours"]) - verdict.get("wording_tests", 0))
-        facts = max(0, sum(verdict["facts"][name] for name in rubric["docs"]["facts"]))
-        topics = sum(verdict["topics"][name] for name in rubric["docs"]["topics"])
-        visuals = sum(verdict["visuals"][name] for name in rubric["docs"]["visuals"])
-        weights = rubric["weights"]
-        parts = {
-            "requirements": sum(requirements.values()) / rubric["requirements"]["denominator"] * weights["requirements"],
-            "code": sum(code.values()) / rubric["code"]["denominator"] * weights["code"],
-            "tests": tests,
-            "docs": (
-                facts / len(rubric["docs"]["facts"]) * rubric["docs"]["facts_weight"]
-                + topics / len(rubric["docs"]["topics"]) * rubric["docs"]["topics_weight"]
-                + sum(assets.values()) + visuals
-            ),
-            "hygiene": sum(hygiene.values()) / rubric["hygiene"]["denominator"] * weights["hygiene"],
-        }
         rows.append((branch, "scored", parts))
     return rows
 
@@ -943,31 +1044,54 @@ def default_anchor(seed, project, registry):
 
 
 def total(measured, judged, rubric, anchor=None):
-    """Return the rubric table, with a delta table against the anchor branch when given."""
+    """Return the rubric table, with a delta table against the anchor branch when given.
+
+    The counted columns are the rubric parts with a weight above 0, in table order, and the
+    total sums those parts. A rubric with hygiene weight 0 reports the hygiene items of each
+    scored branch after the table under `Hygiene (reported, not scored)`, outside the total.
+    """
     rows = scores(measured, judged, rubric)
-    lines = [
-        "| Branch | Outcome | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 |",
-        "|---|---|---|---|---|---|---|---|",
-    ]
+    weights = rubric["weights"]
+    counted = [name for name in PART_ORDER if weights.get(name, 0) > 0]
+    labels = {name: f"{name.capitalize()} /{weights[name]:g}" for name in counted}
+    header = " | ".join(["Branch", "Outcome", *(labels[name] for name in counted), "Total /100"])
+    lines = [f"| {header} |", "|" + "---|" * (len(counted) + 3)]
     for branch, outcome, parts in rows:
         if parts is None:
-            lines.append(f"| {branch} | {outcome} | | | | | | |")
+            lines.append(f"| {branch} | {outcome} |" + " |" * (len(counted) + 1))
         else:
-            values = " | ".join(f"{parts[name]:.1f}" for name in ("requirements", "code", "tests", "docs", "hygiene"))
-            lines.append(f"| {branch} | {outcome} | {values} | {sum(parts.values()):.1f} |")
+            values = " | ".join(f"{parts[name]:.1f}" for name in counted)
+            lines.append(f"| {branch} | {outcome} | {values} | {sum(parts[name] for name in counted):.1f} |")
+    if weights.get("hygiene", 0) == 0:
+        measured_by_branch = {entry["branch"]: entry for entry in measured}
+        lines.append("")
+        lines.append("Hygiene (reported, not scored)")
+        lines.append("| Branch | No stray files | No plan ids | Specification kept |")
+        lines.append("|---|---|---|---|")
+        for branch, _outcome, parts in rows:
+            if parts is None:
+                continue
+            items = hygiene_items(measured_by_branch[branch], judged.get(branch), rubric)
+            kept = items.get("specification_kept")
+            lines.append(
+                f"| {branch} | {items.get('no_stray_files', '')} | {items.get('no_plan_ids', '')} "
+                f"| {kept if kept is not None else ''} |"
+            )
     if anchor is not None:
         anchor_parts = next((parts for branch, _, parts in rows if branch == anchor and parts is not None), None)
         if anchor_parts is None:
             raise SystemExit(f"anchor {anchor} is not a scored branch")
+        anchor_total = sum(anchor_parts[name] for name in counted)
         lines.append("")
         lines.append(f"Delta against anchor {anchor}:")
-        lines.append("| Branch | Total delta | Requirements delta | Code delta | Tests delta | Docs delta | Hygiene delta |")
-        lines.append("|---|---|---|---|---|---|---|")
+        delta_header = " | ".join(["Branch", "Total delta", *(f"{name.capitalize()} delta" for name in counted)])
+        lines.append(f"| {delta_header} |")
+        lines.append("|" + "---|" * (len(counted) + 2))
         for branch, _, parts in rows:
             if parts is None:
                 continue
-            deltas = [sum(parts.values()) - sum(anchor_parts.values())]
-            deltas.extend(parts[name] - anchor_parts[name] for name in ("requirements", "code", "tests", "docs", "hygiene"))
+            deltas = [sum(parts[name] for name in counted) - anchor_total]
+            deltas.extend(parts[name] - anchor_parts[name] for name in counted)
             values = " | ".join(f"{value:+.1f}" for value in deltas)
             lines.append(f"| {branch} | {values} |")
     return "\n".join(lines)
@@ -1000,6 +1124,11 @@ def export(seed, measured_path, folder, branches):
         image = found.get("probes", {}).get("default_image")
         if image:
             shutil.copyfile(image, target / "render.png")
+        for name, path in (found.get("probes", {}).get("screenshots") or {}).items():
+            if path and Path(path).is_file():
+                kept = target / "screens" / f"{name}.png"
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, kept)
         if found.get("static", {}).get("requirements_diff"):
             (target / "requirements.diff").write_text(found["static"]["requirements_diff"], encoding="utf-8")
         # The judge sees each drawing as a reader does, at its own size.

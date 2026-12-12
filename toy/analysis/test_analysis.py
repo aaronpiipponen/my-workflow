@@ -162,6 +162,15 @@ class AnalysisTest(unittest.TestCase):
             self.assertEqual(pair_details["anchor"], branch)
             self.assertEqual(pair_details["delta_total"], -10.0)
 
+    def test_quality_records_the_rubric_version(self):
+        """Assert the quality section carries the rubric version when given and no version key otherwise."""
+        branch = "px-muse-ember-1.1-001/parallel/main"
+        rows = [(branch, "scored", {"requirements": 50.0, "headroom": 20.0})]
+        versioned = build.quality_for("px-muse-ember-1.1-001", rows, REGISTRY, rubric_version=3)
+        self.assertEqual(versioned["rubric_version"], 3)
+        plain = build.quality_for("px-muse-ember-1.1-001", rows, REGISTRY)
+        self.assertNotIn("rubric_version", plain)
+
 
     def test_archived_runs_excludes_a_run_with_an_invalidated_marker(self):
         """Assert archived_runs omits a run folder holding an invalidated marker and keeps the unmarked run."""

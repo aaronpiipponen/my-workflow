@@ -53,7 +53,7 @@ Totals round to six decimals. Token counts are whole counts.
 
 ## Quality
 
-A quality section records supplied scores for branches of the run. The rubric has five parts with weights 40, 20, 10, 20 and 10, for a total of 100. A branch with no score records an outcome with absent parts. A dataset with no supplied scores records the stated absence reason and holds no branch parts.
+A quality section records supplied scores for branches of the run, and the section carries `rubric_version` when the scores were computed under a rubric version. The raytracer version 1 rubric and the physics version 2 rubric hold five parts with weights 40, 20, 10, 20 and 10, for a total of 100. The raytracer version 2 rubric and the physics version 3 rubric hold requirements, headroom, code, tests and docs with weights 50, 20, 10, 8 and 12, with hygiene reported beside the score at weight 0. Figures computed under different rubric versions are never mixed in one comparison. A branch with no score records an outcome with absent parts. A dataset with no supplied scores records the stated absence reason and holds no branch parts.
 
 Quality enters a dataset only from supplied measured and judged score records. The analysis computes no score.
 
