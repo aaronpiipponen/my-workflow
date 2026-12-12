@@ -48,14 +48,14 @@ allow = ["cat *", "ls *", "head *", "tail *", "wc *", "grep *", "sed -n *", "git
          "git log *", "git show *", "git diff *", "git grep *", "git rev-parse *",
          "git rev-list *", "git blame *", "git ls-files *"]
 
-# The same, plus the documentation checker, the capture scripts and the SVG syntax check. Replace
-# each placeholder with the workspace's own command.
 # A product judge's live evidence: the harness helper that serves or builds the judged tree.
 [shell.judge]
 allow = ["cat *", "ls *", "head *", "tail *", "wc *", "grep *", "sed -n *", "git status *",
          "git log *", "git show *", "git diff *", "git grep *", "git rev-parse *",
          "git rev-list *", "git blame *", "git ls-files *", "python3 toy/judge_live.py *"]
 
+# The same, plus the documentation checker, the capture scripts and the SVG syntax check. Replace
+# each placeholder with the workspace's own command.
 [shell.docs]
 allow = ["cat *", "ls *", "head *", "tail *", "wc *", "grep *", "sed -n *", "git status *",
          "git log *", "git show *", "git diff *", "git grep *",

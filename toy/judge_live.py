@@ -333,8 +333,9 @@ def raytracer(tree, out_dir):
     for width, height in RENDER_SIZES:
         size = f"{width}x{height}"
         pair = [out_dir / f"{size}-{samples}.png" for samples in RENDER_SAMPLES]
-        if not all(path.is_file() for path in pair):
-            differences[size] = {"error": "a render of this size is missing"}
+        statuses = [renders[f"{size}-{samples}"]["status"] for samples in RENDER_SAMPLES]
+        if not all(path.is_file() for path in pair) or any(status != 0 for status in statuses):
+            differences[size] = {"error": "a render of this size failed or is missing"}
             continue
         first, second = (path.read_bytes() for path in pair)
         entry = {"identical": first == second}
