@@ -172,7 +172,7 @@ export function markReached(root, plan) {
 /**
  * Check a coding-done side against its snapshot. A row that was not in the snapshot joins it
  * silently, because a row appearing is no status change, but its subsequent changes are. The first row
- * whose status differs marks the side reached and is returned once as `{ pair, row, from, to }`, then null.
+ * whose status differs marks the side reached and is returned once as `{ pair, leader, row, from, to }`, then null.
  */
 export function statusChange(root, plan) {
   const pairs = readHolds(root)
@@ -186,7 +186,7 @@ export function statusChange(root, plan) {
       self.snapshot[id] = status
       grew = true
     } else if (!change && self.snapshot[id] !== status) {
-      change = { pair: record.pair, row: id, from: self.snapshot[id], to: status }
+      change = { pair: record.pair, leader: record.leading === plan, row: id, from: self.snapshot[id], to: status }
     }
   }
   if (change) self.reached = true
@@ -244,8 +244,8 @@ export function holdMessage(record, plan) {
 }
 
 /** The message that stops a coding-done orchestrator at its first status change. */
-export function stopMessage(record) {
-  return `STOP WORK. You are the leader of conflict pair ${record.pair}. Do no further work on this plan until you receive the channel-open message.`
+export function stopMessage(change) {
+  return `STOP WORK. You are the ${change.leader ? "leader" : "partner"} of conflict pair ${change.pair}. Do no further work on this plan until you receive the channel-open message.`
 }
 
 /** Return a one-line-per-side summary the coordinator reads after each change. */

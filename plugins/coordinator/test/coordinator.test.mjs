@@ -535,7 +535,7 @@ check("refuses a phase that is not planned", (await a.call("hold_arm", { ...done
 const doneArmed = await a.call("hold_arm", doneArm, coordinator)
 const doneSide = readHolds(root)[0]?.sides.find((side) => side.plan === "plan-a")
 check("arms a coding-done side with its status table as the snapshot", doneArmed.startsWith("Armed") && doneSide?.phase === null && doneSide.snapshot.SV === "active" && !doneSide.reached, doneArmed)
-check("the coding-done orchestrator is told it stops at its next status change", prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.includes("next status change or when you start a phase")))
+check("the coding-done orchestrator is told it stops at its next status change", prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.includes("do not stop or wait on your own") && prompt.text.includes("stops you at your next status change or phase start")))
 const stops = interrupted.length
 plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "planned"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
 await new Promise((resolve) => setTimeout(resolve, 200))
