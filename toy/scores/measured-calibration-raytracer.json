@@ -1,0 +1,95 @@
+[
+  {
+    "branch": "seed/main",
+    "toy": "raytracer",
+    "gate_kind": "cargo",
+    "static": {
+      "forbidden": {
+        "unsafe": false,
+        "threads": false,
+        "allow_dead_code": true,
+        "dependencies": false,
+        "build_script": false
+      },
+      "module_headers": [
+        7,
+        7
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "gate": {
+      "build": true,
+      "test": true,
+      "clippy": true,
+      "fmt": true
+    },
+    "probes": {
+      "default_run": {
+        "status": 0,
+        "stdout_empty": false,
+        "render_png": false,
+        "size": null
+      },
+      "default_image": null,
+      "r6_same_bytes": false,
+      "r5_samples_change_image": false,
+      "r5_default_is_16": false,
+      "r11_png_failed": [
+        "no PNG written"
+      ],
+      "r11_pixels_match_ppm": false,
+      "r13_stderr": "",
+      "r13_progress": false,
+      "r12_cases": {
+        "width_and_height": {
+          "passed": false,
+          "status": 0
+        },
+        "ppm_extension": {
+          "passed": false,
+          "status": 0
+        },
+        "format_flag_wins": {
+          "passed": false,
+          "status": 0
+        },
+        "format_png": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_option": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_number": {
+          "passed": false,
+          "status": 0
+        },
+        "missing_value": {
+          "passed": false,
+          "status": 0
+        },
+        "zero_samples": {
+          "passed": false,
+          "status": 0
+        },
+        "bad_format": {
+          "passed": false,
+          "status": 0
+        },
+        "unknown_extension": {
+          "passed": false,
+          "status": 0
+        }
+      }
+    }
+  }
+]

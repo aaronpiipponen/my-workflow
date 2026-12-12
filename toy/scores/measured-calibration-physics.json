@@ -1,0 +1,59 @@
+[
+  {
+    "branch": "seed/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        8,
+        8
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 958,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 956,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/seed-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/seed-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/seed-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/seed-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/seed-main-phone-settled.png"
+      }
+    }
+  }
+]
