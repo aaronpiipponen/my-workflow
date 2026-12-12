@@ -92,6 +92,13 @@ BINDINGS = WORKFLOW / "plugins" / "workflow" / "bindings.json"
 RUN_PLUGINS = ("workflow", "subagent-foreground", "coordinator", "browser")
 # The browser plugin whose Playwright module and Chromium a pair run needs.
 BROWSER_PLUGIN = WORKFLOW / "plugins" / "browser"
+# Tools that spend money or reach the web. A policy denies each of them in every run, so no agent can call one.
+PAID_TOOLS = ("websearch", "webfetch", "generate_*")
+
+
+def paid_tool_policies():
+    """Return the policy statements that hard-deny the paid and web tools."""
+    return [{"action": "tool.use", "resource": f"{tool}:*", "effect": "deny"} for tool in PAID_TOOLS]
 # The seed's start state sits on branches under this prefix, so no run writes it.
 SEED_PREFIX = "seed/"
 # Seconds a discard polls interrupted sessions before it refuses.
@@ -151,6 +158,7 @@ def run_config(run, denied, scratch):
         {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/TOOLS/*", "effect": "deny"},
         {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/PUBLISHING/*", "effect": "deny"},
         {"action": "tool.use", "resource": f"edit:{run}/AGENT-INSTRUCTIONS/README.md", "effect": "deny"},
+        *paid_tool_policies(),
     ]
     return {
         "$schema": "https://opencode.ai/config.json",
@@ -416,7 +424,8 @@ def baseline_run(project, number):
                 "policies": [
                     {"action": "plugin.use", "resource": path, "effect": "deny"}
                     for path in sorted(set(workflow_plugin_paths()) | set(config["denied"]))
-                ],
+                ]
+                + paid_tool_policies(),
                 "permissions": [
                     {"action": "external_directory", "resource": "*", "effect": "deny"},
                     {"action": "external_directory", "resource": f"{run}/*", "effect": "allow"},

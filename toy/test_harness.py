@@ -964,9 +964,13 @@ class HarnessTest(unittest.TestCase):
                 {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/PUBLISHING/*", "effect": "deny"},
                 {"action": "tool.use", "resource": f"edit:{half}/AGENT-INSTRUCTIONS/README.md", "effect": "deny"},
             ]
+            paid = [
+                {"action": "tool.use", "resource": f"{tool}:*", "effect": "deny"}
+                for tool in ("websearch", "webfetch", "generate_*")
+            ]
             self.assertEqual(
                 config["policies"],
-                [{"action": "plugin.use", "resource": path, "effect": "deny"} for path in denied] + fence,
+                [{"action": "plugin.use", "resource": path, "effect": "deny"} for path in denied] + fence + paid,
             )
             for statement in fence:
                 self.assertEqual(statement["action"], "tool.use")
