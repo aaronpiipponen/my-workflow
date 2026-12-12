@@ -3,7 +3,7 @@
 // One record per pair names the pair id, the leading plan, the reason, whether the pair's channel
 // is open, and its two sides: each side's plan, the phase whose implementer may not start yet, and
 // whether its orchestrator has reached the hold. Phases are named by the ids of each plan's status
-// table. A side with no coding phase left at the overlap (`coding-done`) has no phase; it carries the
+// table. A side with no coding phase left at the overlap (`coding-done`) has no phase. It carries the
 // status table as it was at arming instead, and is reached by the first status change after that
 // or by any phase start. Records live in `holds.json` in the coordinator's state directory; the
 // design a pair agrees on is `AGENT-INSTRUCTIONS/PLANS/shared/<pair>.md`.
@@ -171,8 +171,8 @@ export function markReached(root, plan) {
 
 /**
  * Check a coding-done side against its snapshot. A row that was not in the snapshot joins it
- * silently, because a row appearing is no status change, but its later changes are. The first row
- * whose status differs marks the side reached; returns `{ pair, row, from, to }` once, then null.
+ * silently, because a row appearing is no status change, but its subsequent changes are. The first row
+ * whose status differs marks the side reached and is returned once as `{ pair, row, from, to }`, then null.
  */
 export function statusChange(root, plan) {
   const pairs = readHolds(root)

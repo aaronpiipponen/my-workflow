@@ -541,9 +541,11 @@ plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "planned"], ["UT"
 await new Promise((resolve) => setTimeout(resolve, 200))
 check("a row appearing is no status change", !readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops)
 plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "active"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
+sessions.get("orch-a").time = { busy: 20, idle: 10 }
 await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached, "the new row's change", 3000)
 await settle(() => prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK")))
 check("a status change of a row that appeared later force-stops the session and sends the stop message", interrupted.length === stops + 1 && interrupted.at(-1) === "orch-a" && prompts.at(-1).text.includes(`conflict pair ${donePair}`), prompts.at(-1).text)
+delete sessions.get("orch-a").time
 check("the stopped plan's orchestrator is listed as coding-done", (await rpc.captured.handlers.orchestrators({ directory: root })).orchestrators.find((row) => row.plan === "plan-a").hold.startsWith("coding-done"))
 await a.call("hold_release", { pair: donePair }, coordinator)
 await a.call("hold_arm", doneArm, coordinator)

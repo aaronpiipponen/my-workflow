@@ -93,7 +93,7 @@ The server plugin registers the `coordinator-link`, `user-test` and `tester-clos
 
 The coordinator's hold, channel and lock tools and the browser's tester tools and CLI tool are built with `directTool` from `plugins/shared/direct-tool.js`, which sets `codemode: false`, requires every declared property and returns the result as `content`.
 
-`phase_subagent` starts the `phase-implementer` of the phase id it receives. It refuses a phase the status table does not list, a phase that is not `active` and a phase a hold covers; a plan with a `coding-done` side in an armed pair may start no phase. It then creates the child with `metadata.phase`, writes the implementer's prompt itself and records `IMPLEMENTER STARTED` in the feed. A plan session and a release session may call it.
+`phase_subagent` starts the `phase-implementer` of the phase id it receives. It refuses a phase the status table does not list, a phase that is not `active` and a phase a hold covers. A plan with a `coding-done` side in an armed pair may start no phase. It then creates the child with `metadata.phase`, writes the implementer's prompt itself and records `IMPLEMENTER STARTED` in the feed. A plan session and a release session may call it.
 
 A release session starts the merge-resolution implementer through `phase_subagent` with phase `MR`, so the hold check and the active check apply as they do for any phase, and the release session consumes the implementer's verification receipt and the advancer's review verdict.
 
@@ -230,7 +230,7 @@ The coordinator's state lives under `<workspace root>/.opencode/coordinator/`, w
 | File | Shape |
 |---|---|
 | `links.json` | `{ coordinator, linked: { sessionID: plan } }`, one orchestrator session per plan |
-| `holds.json` | `{ pairs: [{ pair, leading, reason, channel, sides: [{ plan, phase, reached }] }] }`; a `coding-done` side has `phase: null` and a `snapshot` of its status table |
+| `holds.json` | `{ pairs: [{ pair, leading, reason, channel, sides: [{ plan, phase, reached }] }] }`. A `coding-done` side has `phase: null` and a `snapshot` of its status table |
 | `refused.json` | `{ <verdict>: { tables, reason } }`, each arming refusal with both plans' status tables |
 | `locks.json` | `{ locks: [{ resource, holder, plan, reason, since, holderSince, reminded, ancestorReminded, userTest, waiters }], yields: [{ holder, resources }] }`, one record per resource. `since` is when the resource was first locked, `holderSince` is when the holder took it, `reminded` is when the holder was last reminded, `ancestorReminded` is when its lowest active ancestor was last reminded after the holder stopped, `userTest` names the run that owns the lock, and `waiters` holds `{ holder, plan, reason, since }` in queue order. `yields` holds a refused session's marker, and its next request including one of `resources` joins that queue at the front |
 | `feed/<plan>.json` | `{ pending, children, lastText }`, the pending feed of one plan |

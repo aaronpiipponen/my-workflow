@@ -466,7 +466,8 @@ export default {
       addPending(`HOLD REACHED: ${locationPlan} was stopped at a status change, row ${change.row} went from ${change.from} to ${change.to} (pair ${change.pair}).`)
       const orchestrator = sessionOfPlan(readLinks(locationRoot), locationPlan)
       if (!orchestrator) return
-      await ctx.session.interrupt({ sessionID: orchestrator })
+      const session = await existing(orchestrator)
+      if ((session?.time?.busy ?? 0) > (session?.time?.idle ?? 0)) await ctx.session.interrupt({ sessionID: orchestrator })
       await tell(orchestrator, stopMessage(change))
     }
     let reminderTimer = null
