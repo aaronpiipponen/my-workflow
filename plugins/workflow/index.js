@@ -110,10 +110,10 @@ const PHASE_FENCE = /```markdown\n([\s\S]*?)```/g
 // instruction tree, and every file of the workflow workspace that Git does not ignore. A shell
 // command that names an instruction file or writes into the workflow checkout's `instructions/`
 // tree is refused. A command that reaches such a file through the tool's workdir without naming it
-// is left to `setup-workspace.py --check`. The plan folders, each holding its plan's scope and
-// handoff, are working state.
-const WORKING_STATE = /^PLANS$/
-const INSTRUCTION_FILE = /AGENT-INSTRUCTIONS\/(?!PLANS\/)[\w.-]|(?:^|[\s"'=/])AGENTS\.md\b/
+// is left to `setup-workspace.py --check`. The plan and user-story folders, each holding its
+// plan's scope and handoff or its test reports, are working state.
+const WORKING_STATE = /^(PLANS|USER-STORIES)$/
+const INSTRUCTION_FILE = /AGENT-INSTRUCTIONS\/(?!PLANS\/|USER-STORIES\/)[\w.-]|(?:^|[\s"'=/])AGENTS\.md\b/
 
 /**
  * Split a rule document into its preamble and level-two sections, keeping the headings.
@@ -307,7 +307,7 @@ export async function isWorkflowPath(file, workspace, workflowRoot, root = works
   if ([workspace, root].some((base) => workspaceMaterial(base, target) || workspaceMaterial(base, real))) return true
   if (!isPathPrefix(pathSegments(workflowRoot), pathSegments(real))) return false
   const relative = path.relative(workflowRoot, real).split(path.sep)
-  if (relative[0] === "AGENT-INSTRUCTIONS" && relative[1] === "PLANS") return false
+  if (relative[0] === "AGENT-INSTRUCTIONS" && (relative[1] === "PLANS" || relative[1] === "USER-STORIES")) return false
   return !(await gitIgnored(real))
 }
 
