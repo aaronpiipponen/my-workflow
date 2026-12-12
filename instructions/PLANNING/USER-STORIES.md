@@ -2,6 +2,8 @@
 
 A plan carries one user story suite when the user asks for one. The suite feeds `/user-test`, and the report a run produces is the approval gate for the plan's user-facing work.
 
+User tests verify what a user sees and does, not what automated tests already prove. Stories target user-visible outcomes: operating controls and seeing their effects and state, layout and readability at real sizes, and the finished feel of the interface. Internal behaviour already covered by headless or unit checks — deterministic traces, solver or serialization internals, exact internal values — belongs to those checks. A story that only restates such a check as browser steps adds nothing and must not be written.
+
 ## The suite
 
 The suite lives under `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/<epic>/<story>/`:
@@ -21,11 +23,11 @@ user-stories/
 - The writer writes only inside the plan's `user-stories/`.
 - At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS/USER-STORIES/archive/<plan>/` before archiving the plan. A writer for another plan reads the archive and copies what applies.
 
-A plan that includes user tests carries the user-test phase as row `UT` after the closing survey and its remediation when needed, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer.
+A plan that includes user tests carries the user-test phase as row `UT` after the closing survey and its remediation when needed, with status `ready`, gate level `-` and no phase file. It has no advancer and no implementer. Its entry in the plan body is scoped like any other phase's: it names the user-visible coverage the stories will exercise — the controls, flows and presentation a user operates and judges — that automated tests do not prove.
 
 ## Writing the suite
 
-When the plan reaches its user-test phase, the plan orchestrator starts one `user-story-writer` child and waits for its completion message. One story covers one user-visible outcome a person can reach and judge. Name the outcome, not the code. Write the story in the product's words and name no file, function, route or test. A CLI story names the exact command and the expected exit code and output in its B version, and the tester runs it with `tester_cli`.
+When the plan reaches its user-test phase, the plan orchestrator starts one `user-story-writer` child and waits for its completion message. One story covers one user-visible outcome a person can reach and judge. Name the outcome, not the code. Write only outcomes the product's automated checks do not already prove, within the coverage the plan's UT entry names. Write the story in the product's words and name no file, function, route or test. A CLI story names the exact command and the expected exit code and output in its B version, and the tester runs it with `tester_cli`.
 
 ## Running a run
 

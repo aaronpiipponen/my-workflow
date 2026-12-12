@@ -181,6 +181,8 @@ A plan's status table ends with two cleanup rows after its last implementation p
 
 The `UT` row is omitted when the plan has no user tests. The rows run in table order: `SV`, then its remediation when needed, then `UT` when present, then its remediation when needed, then `REL`. A remediation row takes the next free normal phase id (`P<n>`), sits directly after its gate, and is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions. `SV` returns to `planned` while a survey remediation phase runs, so the remediation phase is the sole `active` row.
 
+The UT entry is scoped in the plan body like other phases, in a short entry without a phase file: it names the user-visible coverage the stories will exercise — operating controls and seeing their effects and state, layout and readability at real sizes, finished presentation — that automated tests do not prove. A UT entry naming no such coverage is incomplete scoping, however many stories the suite later contains.
+
 The user milestone `ready` marks a cleanup stop point: the user test and the release. `SV` is
 planned orchestrator work the plan orchestrator runs. `ready` is a trigger for that stage, not
 permission for another active implementation phase.
@@ -281,8 +283,8 @@ Use the scoped-phase shape in `plan-templates/shapes.md`.
 
 When this phase is selected for build, it is expanded into its own
 `phases/<id>-<title>.md` per `PLAN-PHASE-DETAILING.md`. The scoped entry here stays as
-the map; exact steps live in the phase file. The user-test phase is the one row written without this
-shape, as the table rules state.
+the map; exact steps live in the phase file. The user-test phase is the one row written as a short
+scoped entry (coverage areas and move-on gate) without a phase file, as the table rules state.
 
 Good scoped TODO:
 
@@ -377,5 +379,7 @@ Before handing over a scoped plan, check:
 - [ ] The plan status table ends with the cleanup rows: `SV` always, `UT` when the plan includes user tests, and `REL` always, with a remediation row after the survey or the user test when needed; the `cleanup` skill holds the survey and user-test instructions.
 - [ ] A plan that includes user tests carries the `UT` row after the closing survey, and closure waits
       for its report approval and remediation too.
+- [ ] The UT entry scopes user-visible coverage automated tests do not prove, and no UT coverage
+      area merely restates a headless or unit check.
 - [ ] Open questions are explicit.
 - [ ] Later detailed expansion is delegated to `PLAN-PHASE-DETAILING.md`.
