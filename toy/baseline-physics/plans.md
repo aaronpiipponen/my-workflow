@@ -24,7 +24,8 @@ bodies. `js/cloth.js` holds `makeClothPatch(world, origin, columns, rows, spacin
 `solveClothConstraints(world, iterations)`. `js/bodies.js` holds `makeFallingCircle(world, position,
 radius)` and `stepFallingBodies(world, dt)`. `js/render.js` holds `drawWorld(ctx, world, width,
 height)`. `js/app.js` holds `mountApp(document, hooks)`. `js/main.js` owns the fixed-step frame
-loop. `serve.py` serves the root on `127.0.0.1` with `--port` default 8911. `check.mjs` builds the
+loop. `serve.py` serves the root on `127.0.0.1` with `--port`. The baseline port written into
+`AGENTS.md` names the port for a browser check. `check.mjs` builds the
 opening state twice, steps 600 ticks, and prints `ok`.
 
 Keep these rules throughout:

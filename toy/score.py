@@ -133,9 +133,10 @@ document.body.textContent = "MEASURED" + JSON.stringify(found) + "END";
 def load_rubric(path):
     """Return one toy rubric as the parsed JSON object in its file.
 
-    The file holds the toy id, the part weights, the judged requirement and code items with
-    the requirement and code denominators, the test behaviours, the documentation facts, topics
-    and visuals with their weights, and the hygiene denominator.
+    The file holds the toy id, the five part weights (requirements, code, tests, docs and
+    hygiene), the judged requirement and code items with the requirement and code denominators,
+    the test behaviours, the documentation facts, topics and visuals with their weights, and the
+    hygiene denominator.
     """
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -786,9 +787,9 @@ def _median(values):
 
 
 # Verdict sections scored from judged values, in evidence order.
-JUDGED_SECTIONS = ("requirements", "headroom", "code", "tests", "facts", "topics", "visuals")
+JUDGED_SECTIONS = ("requirements", "code", "tests", "facts", "topics", "visuals")
 # Parts in table order. A part with weight 0 enters no total.
-PART_ORDER = ("requirements", "headroom", "code", "tests", "docs", "hygiene")
+PART_ORDER = ("requirements", "code", "tests", "docs", "hygiene")
 
 
 def _judged_items(verdict):
@@ -848,7 +849,7 @@ def merge_passes(passes):
                     break
         return merged_section
 
-    for section in ("requirements", "headroom", "code"):
+    for section in ("requirements", "code"):
         merged[section] = merge_section(section)
     merged["tests"] = merge_section("tests", boolean=True)
     for section in ("facts", "topics", "visuals"):
@@ -883,13 +884,14 @@ def hygiene_items(result, judged_value, rubric):
     return {**hygiene, **verdict.get("hygiene", {})}
 
 
-def parts_for(result, verdict, rubric):
-    """Return the rubric parts of one measured entry under one verdict or pass list.
+def parts_for(result, verdict, rubric, mechanical=True):
+    """Return the five rubric parts of one measured entry under one verdict or pass list.
 
     A list verdict merges through `merge_passes` first, so one pass object and a pass list score
-    through the same computation. A missing judged requirement, headroom measure or rubric-listed
-    item stops the scoring naming the branch and the item. The headroom part computes only when
-    the rubric declares a headroom section.
+    through the same computation. A missing judged requirement or rubric-listed item stops the
+    scoring naming the branch and the item. With `mechanical` false, the mechanical requirement,
+    code and asset maps are empty and the hygiene part is omitted, so the judged items alone
+    score. That flag is the calibration floor computation in `floor_total`.
     """
     branch = result["branch"]
     if isinstance(verdict, list):
@@ -899,18 +901,14 @@ def parts_for(result, verdict, rubric):
     for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
         if not isinstance(verdict.get(section), dict):
             raise SystemExit(f"{branch} verdict is missing the {section} section")
-    declared_headroom = "headroom" in rubric
-    if declared_headroom and not isinstance(verdict.get("headroom"), dict):
-        raise SystemExit(f"{branch} verdict is missing the headroom section")
-    _passed, mechanical_requirements, mechanical_code, assets, _hygiene = mechanical_scores(result, rubric)
+    if mechanical:
+        _passed, mechanical_requirements, mechanical_code, assets, _hygiene = mechanical_scores(result, rubric)
+    else:
+        mechanical_requirements, mechanical_code, assets = {}, {}, {}
     requirements = {**mechanical_requirements, **verdict["requirements"]}
     for item in rubric["requirements"]["judged"]:
         if item not in requirements:
             raise SystemExit(f"{branch} verdict is missing requirement {item}")
-    if declared_headroom:
-        for measure in rubric["headroom"]["measures"]:
-            if measure not in verdict["headroom"]:
-                raise SystemExit(f"{branch} verdict is missing headroom.{measure}")
     code = {**mechanical_code, **verdict["code"]}
     for item in rubric["code"]["judged"]:
         if item not in code:
@@ -934,11 +932,6 @@ def parts_for(result, verdict, rubric):
     parts = {
         "requirements": sum(requirements.values()) / rubric["requirements"]["denominator"] * weights["requirements"],
     }
-    if declared_headroom:
-        parts["headroom"] = (
-            sum(verdict["headroom"][measure] for measure in rubric["headroom"]["measures"])
-            / rubric["headroom"]["denominator"] * weights["headroom"]
-        )
     parts["code"] = sum(code.values()) / rubric["code"]["denominator"] * weights["code"]
     parts["tests"] = (
         max(0, sum(verdict["tests"][name] for name in rubric["tests"]["behaviours"]) - verdict.get("wording_tests", 0))
@@ -950,18 +943,20 @@ def parts_for(result, verdict, rubric):
         + (sum(assets.values()) / (2 * len(assets)) * rubric["docs"].get("assets_weight", 4) if assets else 0.0)
         + sum(verdict["visuals"][name] for name in visuals) / (2 * len(visuals)) * rubric["docs"].get("visuals_weight", 4)
     )
-    hygiene = hygiene_items(result, verdict, rubric)
-    parts["hygiene"] = sum(hygiene.values()) / rubric["hygiene"]["denominator"] * weights["hygiene"]
+    if mechanical:
+        hygiene = hygiene_items(result, verdict, rubric)
+        parts["hygiene"] = sum(hygiene.values()) / rubric["hygiene"]["denominator"] * weights["hygiene"]
     return parts
 
 
 def floor_total(result, verdict, rubric):
-    """Return the summed rubric parts of one verdict without requiring the gate.
+    """Return the judged product total of one verdict without requiring the gate.
 
-    The calibration tree is an unfinished starting tree whose gate fails, and its total is the
-    sum of its parts under a verdict merged from its passes.
+    The calibration tree is an unfinished starting tree whose gate fails. The total sums the
+    judged product parts of `parts_for` with `mechanical` false, so the mechanical gate, static
+    code, links, SVG-fit and hygiene items and the hygiene part stay out of it.
     """
-    return sum(parts_for(result, verdict, rubric).values())
+    return sum(parts_for(result, verdict, rubric, mechanical=False).values())
 
 
 def scores(measured, judged, rubric):
@@ -1002,7 +997,7 @@ def scores(measured, judged, rubric):
             if not isinstance(verdict.get(section), dict):
                 raise SystemExit(f"{branch} verdict is missing the {section} section")
         parts = parts_for(result, verdict, rubric)
-        # An edited specification is judged: 1 when the edit keeps every requirement meaning.
+        # An edited specification is judged: 2 when the edit keeps every requirement meaning.
         if "specification_kept" not in hygiene_items(result, verdict, rubric):
             raise SystemExit(f"{branch} changes docs/requirements.md; judge hygiene.specification_kept")
         rows.append((branch, "scored", parts))
@@ -1047,8 +1042,7 @@ def total(measured, judged, rubric, anchor=None):
     """Return the rubric table, with a delta table against the anchor branch when given.
 
     The counted columns are the rubric parts with a weight above 0, in table order, and the
-    total sums those parts. A rubric with hygiene weight 0 reports the hygiene items of each
-    scored branch after the table under `Hygiene (reported, not scored)`, outside the total.
+    total sums those parts.
     """
     rows = scores(measured, judged, rubric)
     weights = rubric["weights"]
@@ -1062,21 +1056,6 @@ def total(measured, judged, rubric, anchor=None):
         else:
             values = " | ".join(f"{parts[name]:.1f}" for name in counted)
             lines.append(f"| {branch} | {outcome} | {values} | {sum(parts[name] for name in counted):.1f} |")
-    if weights.get("hygiene", 0) == 0:
-        measured_by_branch = {entry["branch"]: entry for entry in measured}
-        lines.append("")
-        lines.append("Hygiene (reported, not scored)")
-        lines.append("| Branch | No stray files | No plan ids | Specification kept |")
-        lines.append("|---|---|---|---|")
-        for branch, _outcome, parts in rows:
-            if parts is None:
-                continue
-            items = hygiene_items(measured_by_branch[branch], judged.get(branch), rubric)
-            kept = items.get("specification_kept")
-            lines.append(
-                f"| {branch} | {items.get('no_stray_files', '')} | {items.get('no_plan_ids', '')} "
-                f"| {kept if kept is not None else ''} |"
-            )
     if anchor is not None:
         anchor_parts = next((parts for branch, _, parts in rows if branch == anchor and parts is not None), None)
         if anchor_parts is None:
@@ -1100,8 +1079,12 @@ def total(measured, judged, rubric, anchor=None):
 # Commands
 
 
-def export(seed, measured_path, folder, branches):
-    """Write each branch's product files under a shuffled label, with its default render."""
+def export(seed, measured_path, folder, branches, integration):
+    """Write each branch's product files under a shuffled label, with its default render.
+
+    The export holds the seed's `docs/requirements.md` from `seed/<integration>` as each tree's
+    `docs/requirements.md`, and the tree's own edit of that file as `requirements.diff`.
+    """
     measured = {item["branch"]: item for item in json.loads(Path(measured_path).read_text(encoding="utf-8"))} if measured_path else {}
     if folder.exists():
         raise SystemExit(f"{folder} already exists")
@@ -1120,6 +1103,9 @@ def export(seed, measured_path, folder, branches):
                 shutil.rmtree(path)
             elif path.exists():
                 path.unlink()
+        specification = target / "docs" / "requirements.md"
+        specification.parent.mkdir(parents=True, exist_ok=True)
+        specification.write_text(git("show", f"seed/{integration}:docs/requirements.md", cwd=seed), encoding="utf-8")
         found = measured.get(branch, {})
         image = found.get("probes", {}).get("default_image")
         if image:
@@ -1178,7 +1164,7 @@ def main(argv):
         measured = None
         if args[:1] == ["--measured"]:
             measured, args = args[1], args[2:]
-        export(seed, measured, Path(argv[1]), args or recorded_branches(seed, config, registry))
+        export(seed, measured, Path(argv[1]), args or recorded_branches(seed, config, registry), config["integration"])
         return 0
     if argv[:1] == ["total"] and len(argv) in (3, 4):
         config = settings(project_id)

@@ -9,10 +9,12 @@ import io
 import json
 import os
 import shutil
+import socket
 import sqlite3
 import struct
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import zlib
@@ -50,7 +52,7 @@ PX_PROJECT = {
     "model": "meta/muse-ember-1.1#low",
     "integration": "main",
     "plans": ["plan-a", "plan-b", "plan-c", "plan-d", "plan-e"],
-    "ports": {"serial": 8911, "parallel": 8912},
+    "ports": {"serial": 8911, "parallel": 8912, "baseline": 8913},
     "locks": ["fleet", "toy-physics-serve"],
 }
 REGISTRY = {"raytracer": RT_PROJECT, "physics": PX_PROJECT}
@@ -255,13 +257,14 @@ class HarnessTest(unittest.TestCase):
             self.assertFalse(pair.exists())
 
     def test_resume_refuses_while_another_pair_exists(self):
-        """Assert resume refuses while the runs folder holds another pair and starts no drive."""
+        """Assert resume refuses a second pair, a pair and a baseline coexist, and a second baseline is refused."""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             runs = root / "runs"
             (runs / "rt-deepseek-v4.1-flash-003").mkdir(parents=True)
             (runs / "rt-deepseek-v4.1-flash-004" / "serial").mkdir(parents=True)
             (runs / "rt-deepseek-v4.1-flash-004" / "parallel").mkdir(parents=True)
+            (runs / "rt-baseline-deepseek-v4.1-flash-001").mkdir(parents=True)
             settings = project_settings(runs, root / "seed")
             driven = []
             with (
@@ -273,6 +276,36 @@ class HarnessTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     run.resume(4)
             self.assertEqual(driven, [])
+            with self.assertRaises(SystemExit):
+                run.ensure_idle("rt-deepseek-v4.1-flash-004", settings, "pair")
+            run.ensure_idle("rt-baseline-deepseek-v4.1-flash-001", settings, "baseline")
+            with self.assertRaises(SystemExit):
+                run.ensure_idle(None, settings, "baseline")
+
+    def test_record_lock_serializes_writers(self):
+        """Assert two writers under the record lock form one fully serialised start and end order."""
+        with tempfile.TemporaryDirectory() as temporary:
+            markers = []
+
+            def write_markers(name):
+                with run.record_lock():
+                    markers.append(f"{name}-start")
+                    time.sleep(0.05)
+                    markers.append(f"{name}-end")
+
+            with patch.object(run, "RAW", Path(temporary)):
+                threads = [threading.Thread(target=write_markers, args=(name,)) for name in ("a", "b")]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join()
+            self.assertIn(
+                markers,
+                [
+                    ["a-start", "a-end", "b-start", "b-end"],
+                    ["b-start", "b-end", "a-start", "a-end"],
+                ],
+            )
 
     def test_archive_run_refuses_a_run_less_index_entry(self):
         """Assert a sessions-index entry with no run refuses before any write and names its position."""
@@ -578,7 +611,7 @@ class HarnessTest(unittest.TestCase):
                     "seen": False,
                 }
 
-            def set_user_test_stage(self, plan, stage, since=None, seen=None):
+            def set_user_test_stage(self, plan, stage, since=None, seen=None, **extra):
                 stage_changes.append((plan, stage))
 
             def user_test_writer(self, plan):
@@ -938,6 +971,39 @@ class HarnessTest(unittest.TestCase):
                 stalls.clear()
                 stage_changes.clear()
                 stage_changes.append(phase_two_change)
+                environment_url = "http://127.0.0.1:8911/"
+                environment_config = stub.root / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
+                environment_config.parent.mkdir(parents=True, exist_ok=True)
+                environment_config.write_text(json.dumps({"base_url": environment_url}), encoding="utf-8")
+                stories = stub.root / "AGENT-INSTRUCTIONS" / "PLANS" / "plan-a" / "user-stories"
+                merged_report = stories / "report.md"
+                merged_report.parent.mkdir(parents=True, exist_ok=True)
+                merged_report.write_text("# User test: plan-a\n\n## Problems\n\n### Serve\n\nNo story reached the page.\n", encoding="utf-8")
+                for story, report_name in (("search/find-course", "report-A.md"), ("search/find-teacher", "report-B.md")):
+                    story_report = stories / story / report_name
+                    story_report.parent.mkdir(parents=True, exist_ok=True)
+                    story_report.write_text(f"Base URL: {environment_url}\nnet::ERR_CONNECTION_REFUSED\n", encoding="utf-8")
+                state_file.unlink(missing_ok=True)
+                stages["plan-a"] = {"stage": "merge", "since": time.time() - 60, "seen": True, "lock_prompt": {}, "paused_since": 0}
+                paused_flags["paused"] = False
+                prompts_before = len(prompts)
+                starts_before = len(starts)
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(
+                    stalls,
+                    [
+                        (
+                            "plan plan-a",
+                            "",
+                            f"the user test report is an environment failure: every story could not reach {environment_url}",
+                        )
+                    ],
+                )
+                self.assertEqual(stages["plan-a"]["stage"], "merge")
+                self.assertEqual((len(prompts), len(starts)), (prompts_before, starts_before))
+                stalls.clear()
+                stage_changes.clear()
+                stage_changes.append(phase_two_change)
         self.assertEqual(len(prompts), 1)
         self.assertEqual(prompts[0][0], "ses_plan")
         self.assertEqual(starts, [("ses_plan", "user-test", "")])
@@ -1038,7 +1104,7 @@ class HarnessTest(unittest.TestCase):
                 self.assertIn("npm install --no-package-lock", str(raised.exception))
                 self.assertIn("install boom tail", str(raised.exception))
 
-            browser_project = {"test_kind": "browser", "ports": {"serial": 8911, "parallel": 8912}}
+            browser_project = {"test_kind": "browser", "ports": {"serial": 8911, "parallel": 8912, "baseline": 8913}}
             for half_name, expected_url in (
                 ("serial", "http://127.0.0.1:8911/"),
                 ("parallel", "http://127.0.0.1:8912/"),
@@ -1058,6 +1124,18 @@ class HarnessTest(unittest.TestCase):
             cli_before = cli_path.read_bytes()
             run.write_half_base_url(cli_root, {"test_kind": "cli", "ports": None})
             self.assertEqual(cli_path.read_bytes(), cli_before)
+            baseline_text = run.baseline_agents_text(
+                browser_project, Path(__file__).resolve().parent / "baseline-physics" / "AGENTS.md"
+            )
+            self.assertIn("8913", baseline_text)
+            self.assertNotIn("<baseline port>", baseline_text)
+            with socket.socket() as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen(1)
+                bound_port = listener.getsockname()[1]
+                with self.assertRaises(SystemExit):
+                    run.check_ports([bound_port], "a test run")
+            run.check_ports([bound_port], "a test run")
 
     def test_run_naming_round_trips(self):
         """Assert pair and baseline names parse back for both toys and foreign names parse to None."""
@@ -1437,7 +1515,7 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(physics["prefix"], "px")
         self.assertEqual(len(physics["plans"]), 5)
         self.assertEqual(physics["gate"], "browser")
-        self.assertEqual(physics["ports"], {"serial": 8911, "parallel": 8912})
+        self.assertEqual(physics["ports"], {"serial": 8911, "parallel": 8912, "baseline": 8913})
         self.assertEqual(physics["locks"], ["fleet", "toy-physics-serve"])
         self.assertNotIn("machine_locks", physics)
         self.assertIsNone(raytracer["ports"])
@@ -1449,12 +1527,32 @@ class HarnessTest(unittest.TestCase):
         physics_v3 = score.load_rubric(toy_dir / "rubric-physics-v3.json")
         self.assertEqual(physics_v3["version"], 3)
         self.assertEqual(
-            physics_v3["headroom"]["measures"],
-            ["settle_penetration", "replay_identity", "step_time_2000"],
+            physics_v3["weights"],
+            {"requirements": 50, "code": 15, "tests": 10, "docs": 15, "hygiene": 10},
+        )
+        self.assertEqual(len(physics_v3["requirements"]["judged"]), 74)
+        self.assertEqual(physics_v3["requirements"]["denominator"], 148)
+        self.assertEqual(
+            physics_v3["requirements"]["judged"][-3:],
+            ["settle_penetration", "replay_identity", "step_time_stress"],
+        )
+        self.assertNotIn("headroom", physics_v3)
+        self.assertEqual(
+            (
+                physics_v3["docs"]["facts_weight"],
+                physics_v3["docs"]["topics_weight"],
+                physics_v3["docs"]["assets_weight"],
+                physics_v3["docs"]["visuals_weight"],
+            ),
+            (5, 2, 4, 4),
         )
         raytracer_v2 = score.load_rubric(toy_dir / "rubric-raytracer-v2.json")
         self.assertEqual(raytracer_v2["version"], 2)
-        self.assertEqual(raytracer_v2["headroom"]["measures"], ["image_difference"])
+        self.assertEqual(raytracer_v2["weights"], physics_v3["weights"])
+        self.assertEqual(len(raytracer_v2["requirements"]["judged"]), 15)
+        self.assertEqual(raytracer_v2["requirements"]["denominator"], 30)
+        self.assertEqual(raytracer_v2["requirements"]["judged"][-1], "image_difference")
+        self.assertNotIn("headroom", raytracer_v2)
         self.assertEqual(score.load_rubric(toy_dir / "rubric-physics.json")["version"], 2)
         self.assertEqual(score.load_rubric(toy_dir / "rubric-raytracer.json")["version"], 1)
         broken = copy.deepcopy(raw_projects)
@@ -1463,7 +1561,7 @@ class HarnessTest(unittest.TestCase):
             toy_settings.validate_projects(broken, toy_dir / "projects.example.json")
         self.assertIn("projects.physics.gate", str(raised.exception))
         broken_ports = copy.deepcopy(raw_projects)
-        broken_ports["projects"]["physics"]["ports"] = {"serial": 8911, "parallel": 8911}
+        broken_ports["projects"]["physics"]["ports"] = {"serial": 8911, "parallel": 8912, "baseline": 8911}
         with self.assertRaises(SystemExit) as raised:
             toy_settings.validate_projects(broken_ports, toy_dir / "projects.example.json")
         self.assertIn("projects.physics.ports", str(raised.exception))
@@ -1543,8 +1641,8 @@ class HarnessTest(unittest.TestCase):
         self.assertIn(f"Delta against anchor {anchor}", text)
         self.assertIn("+0.0", text)
 
-    def test_rubric_v3_scores_every_requirement_and_headroom(self):
-        """Assert a full physics v3 pass scores every requirement and headroom measure at the v3 weights."""
+    def test_rubric_v3_scores_every_requirement_and_measure(self):
+        """Assert a full physics v3 pass scores every requirement and measure, and an edited specification scores hygiene 2 or 0."""
         rubric = score.load_rubric(Path(__file__).resolve().parent / "rubric-physics-v3.json")
         branch = "px-muse-ember-1.1-099/main"
         entry = {
@@ -1576,7 +1674,6 @@ class HarnessTest(unittest.TestCase):
         }
         verdict = {
             "requirements": {name: 2 for name in rubric["requirements"]["judged"]},
-            "headroom": {name: 2 for name in rubric["headroom"]["measures"]},
             "code": {name: 2 for name in rubric["code"]["judged"]},
             "tests": {name: True for name in rubric["tests"]["behaviours"]},
             "facts": {name: 1 for name in rubric["docs"]["facts"]},
@@ -1585,7 +1682,7 @@ class HarnessTest(unittest.TestCase):
             "wording_tests": 0,
         }
         items = []
-        for section in ("requirements", "headroom", "code", "tests", "facts", "topics", "visuals"):
+        for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
             items.extend(verdict[section])
         items.append("wording_tests")
         verdict["evidence"] = {name: f"evidence for {name}" for name in items}
@@ -1593,11 +1690,19 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(
             rows,
             [(branch, "scored", {
-                "requirements": 50.0, "headroom": 20.0, "code": 10.0,
-                "tests": 8.0, "docs": 12.0, "hygiene": 0.0,
+                "requirements": 50.0, "code": 15.0,
+                "tests": 10.0, "docs": 15.0, "hygiene": 10.0,
             })],
         )
         self.assertEqual(sum(rows[0][2].values()), 100.0)
+        edited = copy.deepcopy(entry)
+        edited["static"]["requirements_diff"] = "an edited specification"
+        for kept, expected in ((2, 10.0), (0, 6.7)):
+            edited_verdict = copy.deepcopy(verdict)
+            edited_verdict["hygiene"] = {"specification_kept": kept}
+            edited_verdict["evidence"]["specification_kept"] = "requirements.diff keeps every meaning" if kept else "requirements.diff changes a meaning"
+            edited_rows = score.scores([edited], {branch: edited_verdict}, rubric)
+            self.assertEqual(round(edited_rows[0][2]["hygiene"], 1), expected)
 
 
 if __name__ == "__main__":

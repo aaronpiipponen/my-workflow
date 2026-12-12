@@ -1,5 +1,5 @@
 {
-  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, publishing mode, test kind, ports, and locks. ports names the per-half serve ports for a browser test. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
+  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, publishing mode, test kind, ports, and locks. ports names the pair halves' and the baseline's serve ports for a browser test. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
   "default": "raytracer",
   "projects": {
     "raytracer": {
@@ -53,7 +53,7 @@
       "published_half": "parallel",
       "public_readme": null,
       "test_kind": "browser",
-      "ports": {"serial": 8911, "parallel": 8912},
+      "ports": {"serial": 8911, "parallel": 8912, "baseline": 8913},
       "locks": ["fleet", "toy-physics-serve"]
     }
   }

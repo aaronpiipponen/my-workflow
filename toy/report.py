@@ -40,14 +40,13 @@ from settings import HALVES, projects, rates_off_peak, settings
 # Chart labels of the rubric parts, by part name.
 PART_LABELS = {
     "requirements": "Requirements",
-    "headroom": "Headroom",
     "code": "Code",
     "tests": "Tests",
     "docs": "Documentation",
     "hygiene": "Hygiene",
 }
 # Rubric parts in chart order.
-PART_ORDER = ("requirements", "headroom", "code", "tests", "docs", "hygiene")
+PART_ORDER = ("requirements", "code", "tests", "docs", "hygiene")
 
 
 def parts_for_rubric(rubric):

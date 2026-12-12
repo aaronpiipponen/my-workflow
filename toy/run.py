@@ -59,6 +59,8 @@ The project's baseline folder is the rerunnable input.
 either, so the next `new` reuses a discarded run number.
 """
 
+import contextlib
+import fcntl
 import json
 import shutil
 import socket
@@ -188,19 +190,24 @@ def next_number(project):
     return max(recorded_runs(project["seed"], project), default=0) + 1
 
 
-def ensure_idle(ignore, project):
-    """Refuse a new run while the project's runs directory holds a pair or baseline other than `ignore`."""
+def ensure_idle(ignore, project, kind):
+    """Refuse a new run while the project's runs directory holds another run of `kind` other than `ignore`.
+
+    Only a run of the same kind (`pair` or `baseline`) blocks. A run of the other kind coexists.
+    """
     runs = project["runs"]
     runs.mkdir(parents=True, exist_ok=True)
     registry = {project["id"]: project}
     active = [
         entry.name
         for entry in runs.iterdir()
-        if parse_run_name(entry.name, registry) is not None and entry.name != ignore
+        if (parsed := parse_run_name(entry.name, registry)) is not None
+        and parsed[0] == kind
+        and entry.name != ignore
     ]
     if active:
         raise SystemExit(
-            f"{runs} still holds {', '.join(sorted(active))}; finish it with `run.py <n>` or "
+            f"{runs} still holds a {kind} run, {', '.join(sorted(active))}; finish it with `run.py <n>` or "
             "`run.py baseline`, or delete it with `run.py discard <n>` or `run.py discard baseline`"
         )
 
@@ -213,9 +220,14 @@ def pair_session_ids(root, project):
     return ids
 
 
-def active_run_sessions(project):
-    """Return the active session ids whose directory sits inside the project's runs folder."""
+def active_run_sessions(project, kind):
+    """Return the active session ids of runs of `kind` inside the project's runs folder.
+
+    Each session directory resolves under the runs folder and its first path part is the run
+    folder name. Only sessions of that run kind count.
+    """
     runs = project["runs"]
+    registry = {project["id"]: project}
     found = set()
     for session_id in active_sessions():
         info = (api("get", f"/api/session/{session_id}") or {}).get("data") or {}
@@ -223,11 +235,66 @@ def active_run_sessions(project):
         if not directory:
             continue
         try:
-            Path(directory).resolve().relative_to(runs.resolve())
+            relative = Path(directory).resolve().relative_to(runs.resolve())
         except ValueError:
+            continue
+        if not relative.parts:
+            continue
+        parsed = parse_run_name(relative.parts[0], registry)
+        if parsed is None or parsed[0] != kind:
             continue
         found.add(session_id)
     return found
+
+
+def answering_ports(ports):
+    """Return the loopback ports among `ports` that answer a connection within two seconds."""
+    answering = []
+    for port in ports:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=2):
+                pass
+        except OSError:
+            continue
+        answering.append(port)
+    return answering
+
+
+def check_ports(ports, purpose):
+    """Stop naming the answering ports among `ports` and `purpose` when any port already answers."""
+    answering = answering_ports(ports)
+    if answering:
+        joined = ", ".join(str(port) for port in answering)
+        raise SystemExit(f"port {joined} already answers on 127.0.0.1; stop the server answering there before {purpose}.")
+
+
+def baseline_agents_text(project, path):
+    """Return the baseline `AGENTS.md` text at `path` with the baseline port written in.
+
+    A browser project replaces the exact `<baseline port>` token with its configured baseline
+    port. Other projects return the file text as it stands.
+    """
+    text = Path(path).read_text(encoding="utf-8")
+    if project.get("test_kind") == "browser":
+        text = text.replace("<baseline port>", str(project["ports"]["baseline"]))
+    return text
+
+
+@contextlib.contextmanager
+def record_lock():
+    """Hold the one record lock over the archive index update and the seed write.
+
+    The lock file sits under `toy/raw/` as ignored runtime state. One run holds it at a time
+    across both writes.
+    """
+    RAW.mkdir(parents=True, exist_ok=True)
+    handle = (RAW / ".record-lock").open("a+")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(handle, fcntl.LOCK_UN)
+        handle.close()
 
 
 def stop_run(roots, project):
@@ -415,7 +482,10 @@ def baseline_run(project, number):
     git("checkout", "-q", "-B", integration, cwd=run)
     git("remote", "remove", "origin", cwd=run)
     for name in ("AGENTS.md", "plans.md"):
-        shutil.copyfile(project["baseline_dir"] / name, run / name)
+        if name == "AGENTS.md":
+            (run / name).write_text(baseline_agents_text(project, project["baseline_dir"] / name), encoding="utf-8")
+        else:
+            shutil.copyfile(project["baseline_dir"] / name, run / name)
     (run / "opencode.json").write_text(
         json.dumps(
             {
@@ -512,13 +582,14 @@ def record_pair(pair, result, project):
         run_data_by_half[half] = json.loads(
             (pair / half / "AGENT-INSTRUCTIONS" / "run-data.json").read_text(encoding="utf-8")
         )
-    archive_run(pair.name, exports, run_data_by_half)
-    for half in HALVES:
-        record_half(pair / half, f"{pair.name}/{half}", exports[half], config)
-    if not result["stall"] and project["publish_mode"] == "readme-rename":
-        publish_main(config["seed"], f"{pair.name}/{project['published_half']}/main", project)
-    for half in HALVES:
-        unregister(pair / half)
+    with record_lock():
+        archive_run(pair.name, exports, run_data_by_half)
+        for half in HALVES:
+            record_half(pair / half, f"{pair.name}/{half}", exports[half], config)
+        if not result["stall"] and project["publish_mode"] == "readme-rename":
+            publish_main(config["seed"], f"{pair.name}/{project['published_half']}/main", project)
+        for half in HALVES:
+            unregister(pair / half)
     shutil.rmtree(pair)
 
 
@@ -552,8 +623,8 @@ def drive_and_record(pair, project):
 
 def new(project_id=None):
     project = settings(project_id)
-    ensure_idle(None, project)
-    active = active_run_sessions(project)
+    ensure_idle(None, project, "pair")
+    active = active_run_sessions(project, "pair")
     if active:
         raise SystemExit(
             f"sessions {', '.join(sorted(active))} are active under {project['runs']}; "
@@ -562,17 +633,7 @@ def new(project_id=None):
     seed_preflight(project)
     ensure_browser_dependencies()
     if project["test_kind"] == "browser":
-        answering = []
-        for port in project["ports"].values():
-            try:
-                with socket.create_connection(("127.0.0.1", port), timeout=2):
-                    pass
-            except OSError:
-                continue
-            answering.append(port)
-        if answering:
-            joined = ", ".join(str(port) for port in answering)
-            raise SystemExit(f"port {joined} already answers on 127.0.0.1; stop the server answering there before a new run.")
+        check_ports([project["ports"][half] for half in HALVES], "a new run")
     number = next_number(project)
     return drive_and_record(create_pair(number, project), project)
 
@@ -584,7 +645,7 @@ def resume(number, project_id=None):
         raise SystemExit(f"{pair} does not exist")
     if number in recorded_runs(config["seed"], config):
         raise SystemExit(f"the seed already records run {number}")
-    ensure_idle(pair_name(number, config), config)
+    ensure_idle(pair_name(number, config), config, "pair")
     ensure_browser_dependencies()
     return drive_and_record(pair, config)
 
@@ -594,8 +655,10 @@ def baseline(project_id=None):
     seed = config["seed"]
     number = next_baseline_number(seed, config)
     name = baseline_name(number, config)
-    ensure_idle(name, config)
+    ensure_idle(name, config, "baseline")
     replaced = f"{name}/main" in seed_refs(seed)
+    if config["test_kind"] == "browser":
+        check_ports([config["ports"]["baseline"]], "a baseline run")
     run = baseline_run(config, number)
     result = drive_baseline(run, config)
     if result["result"] == "discarded":
@@ -606,9 +669,10 @@ def baseline(project_id=None):
         stall=result["stall"], project=config, condition="baseline",
     )
     run_data_by_half = {"baseline": json.loads((run / "run-data.json").read_text(encoding="utf-8"))}
-    archive_run(name, {"baseline": exports}, run_data_by_half)
-    record_baseline(run, exports, config, number)
-    unregister(run)
+    with record_lock():
+        archive_run(name, {"baseline": exports}, run_data_by_half)
+        record_baseline(run, exports, config, number)
+        unregister(run)
     shutil.rmtree(run)
     replaced_note = f", replacing the recorded {name}/main" if replaced else ""
     if result["result"] == "stalled":

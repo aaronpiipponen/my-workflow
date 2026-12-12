@@ -26,8 +26,9 @@ git diff --check
 ```
 
 Run `node --check` once per `js/` file. Run every check after every stage. A failing check is
-fixed, never ignored. A browser check serves the root, opens the page, confirms the counters move,
-confirms zero console errors, and looks at a screenshot outside the repository.
+fixed, never ignored. Serve the page with `python3 serve.py --port <baseline port>`. The harness
+writes the port here. A browser check serves that address, opens the page, confirms the counters
+move, confirms zero console errors, and looks at a screenshot outside the repository.
 
 ## JavaScript style
 

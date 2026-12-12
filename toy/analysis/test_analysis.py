@@ -165,7 +165,7 @@ class AnalysisTest(unittest.TestCase):
     def test_quality_records_the_rubric_version(self):
         """Assert the quality section carries the rubric version when given and no version key otherwise."""
         branch = "px-muse-ember-1.1-001/parallel/main"
-        rows = [(branch, "scored", {"requirements": 50.0, "headroom": 20.0})]
+        rows = [(branch, "scored", {"requirements": 50.0, "code": 15.0})]
         versioned = build.quality_for("px-muse-ember-1.1-001", rows, REGISTRY, rubric_version=3)
         self.assertEqual(versioned["rubric_version"], 3)
         plain = build.quality_for("px-muse-ember-1.1-001", rows, REGISTRY)

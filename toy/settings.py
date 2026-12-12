@@ -159,16 +159,18 @@ def validate_projects(raw, path=PROJECTS):
             raise SystemExit(f"projects.{project_id}.test_kind must be cli or browser")
         ports = entry.get("ports")
         if test_kind == "browser":
+            port_keys = {*HALVES, "baseline"}
             if (
                 not isinstance(ports, dict)
-                or set(ports) != set(HALVES)
+                or set(ports) != port_keys
                 or any(not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 65535 for value in ports.values())
-                or len(set(ports.values())) != len(HALVES)
+                or len(set(ports.values())) != len(port_keys)
             ):
                 raise SystemExit(
-                    f"projects.{project_id}.ports must name one distinct whole-number port from 1 to 65535 for each half"
+                    f"projects.{project_id}.ports must name one distinct whole-number port from 1 to 65535 "
+                    "for each of serial, parallel and baseline"
                 )
-            ports = {half: ports[half] for half in HALVES}
+            ports = {key: ports[key] for key in ("serial", "parallel", "baseline")}
         elif ports is not None:
             raise SystemExit(f"projects.{project_id}.ports must be null for a cli test kind")
         locks = entry.get("locks")

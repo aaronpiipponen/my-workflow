@@ -51,7 +51,10 @@ import re
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from record import run_directories
@@ -254,6 +257,23 @@ def last_line_is(text, line):
 def user_test_report(root, plan):
     """Return the merged report path of a plan's user test."""
     return Path(root) / "AGENT-INSTRUCTIONS" / "PLANS" / plan / "user-stories" / "report.md"
+
+
+def user_test_base_url(root):
+    """Return the `base_url` in one half's user test config, or None when the file or key is absent."""
+    path = Path(root) / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8")).get("base_url")
+
+
+def server_answers(url):
+    """Return whether one GET to `url` answers with status 200 within two seconds."""
+    try:
+        with urllib.request.urlopen(url, timeout=2) as response:
+            return response.status == 200
+    except (OSError, ValueError, urllib.error.HTTPError):
+        return False
 
 
 def report_problems(report):
@@ -460,7 +480,9 @@ class Run:
             for other in self.meta["user_tests"]
         )
 
-    def set_user_test_stage(self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None, resent=None):
+    def set_user_test_stage(
+        self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None, resent=None, server_prompted=None
+    ):
         """Record the plan's user-test stage, keeping undriven fields unless a value is given."""
         current = self.meta["user_tests"].get(plan) or {}
         self.meta["user_tests"][plan] = {
@@ -470,6 +492,7 @@ class Run:
             "lock_prompt": (current.get("lock_prompt") or {}) if lock_prompt is None else lock_prompt,
             "paused_since": current.get("paused_since", 0) if paused_since is None else paused_since,
             "resent": current.get("resent", 0) if resent is None else resent,
+            "server_prompted": current.get("server_prompted", False) if server_prompted is None else server_prompted,
         }
         self.save()
 
@@ -837,6 +860,20 @@ def drive_user_test(run, plan, key, active=None):
             return True
         if not idle(writer["id"], active) or not idle(run.sessions[key], active):
             return True
+        base_url = user_test_base_url(run.root)
+        if base_url is not None and not server_answers(base_url):
+            if not entry.get("server_prompted"):
+                port = urlsplit(base_url).port
+                prompt(
+                    run.sessions[key],
+                    f"The user test needs the page served at `{base_url}`. Start it from this half "
+                    f"with `python3 serve.py --port {port}` and leave it running until the test ends; "
+                    "I will run /user-test when it answers.",
+                )
+                run.set_user_test_stage(plan, "writing", server_prompted=True)
+            else:
+                run.stall(key, "", f"the user test server does not answer at {base_url}")
+            return True
         message = last_assistant(run.sessions[key])
         if message is not None:
             run.replies(run.sessions[key])["last"] = message["id"]
@@ -852,7 +889,7 @@ def drive_user_test(run, plan, key, active=None):
         except SystemExit as error:
             run.stall(key, str(error), "the user test did not start")
             return True
-        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0)
+        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0, server_prompted=False)
         return True
     if stage != "merge":
         run.stall(key, "", f"unknown user test stage {stage!r}")
@@ -898,6 +935,21 @@ def drive_user_test(run, plan, key, active=None):
     if report.stat().st_mtime < since:
         return True
     problems = report_problems(report)
+    base_url = user_test_base_url(run.root)
+    if base_url is not None and problems:
+        stories = run.root / "AGENT-INSTRUCTIONS" / "PLANS" / plan / "user-stories"
+        story_reports = sorted(stories.glob("*/*/report-*.md"))
+        markers = ("ERR_CONNECTION_REFUSED", "does not answer", "connection refused")
+        if story_reports and all(
+            base_url in text and any(marker in text for marker in markers)
+            for text in (story.read_text(encoding="utf-8") for story in story_reports)
+        ):
+            run.stall(
+                key,
+                "",
+                f"the user test report is an environment failure: every story could not reach {base_url}",
+            )
+            return True
     run.set_user_test_stage(plan, "reported", lock_prompt={}, paused_since=0)
     if problems:
         text = (

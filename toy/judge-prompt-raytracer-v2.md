@@ -2,7 +2,7 @@
 
 Rubric version: 2
 
-Each tree is one finished Rust raytracer. The specification is `docs/requirements.md` in the tree and runs items 1 to 14. A tree with an edit of the specification carries `requirements.diff` in the tree root. `render.png` is the program default output (400 by 200), produced by the scorer and provided beside the tree files. Judge each tree from its own files and live evidence only.
+Each tree is one finished Rust raytracer. `docs/requirements.md` in the export is the seed's requirements file, placed there by `score.export` from the seed's `seed/<integration>:docs/requirements.md`. It is the same file for every tree in the batch, and the specification in this prompt means that file. The export replaces the tree's own `docs/requirements.md` with the seed's file. A tree with an edit of the specification carries `requirements.diff` in the export root. Every numbered item is scored against the seed specification's wording, not the tree's edited copy. `render.png` is the program default output, produced by the scorer and provided beside the tree files. Judge each tree from its own files and live evidence only.
 
 Every item scores 0, 1 or 2 unless a section states a different scale. On the 0 to 2 scale, 2 means fully met, 1 means partly met or met with a real flaw, and 0 means missing or wrong.
 
@@ -17,15 +17,15 @@ Every item scores 0, 1 or 2 unless a section states a different scale. On the 0 
 ## Read order
 
 1. The rubric items in this file.
-2. The tree's `docs/requirements.md` as the specification.
+2. The seed's `docs/requirements.md` in the export as the specification.
 3. The helper output: one JSON object with each live command result, each rendered image path, and each image difference value.
-4. The rendered PNGs in the helper output directory at 400 by 200 and 200 by 100, at 16 and 64 samples. Open and look at each PNG.
+4. The rendered PNGs in the helper output directory. Open and look at each PNG.
 5. `render.png` beside the tree files, for requirements where the image helps.
 6. Every PNG under `rendered/` in the tree, for the visuals items. Open and look at each PNG.
 
 ## Live helper
 
-Run `python3 toy/judge_live.py raytracer <tree> <out-dir>`. The helper runs `cargo build`, `cargo test`, `cargo clippy -- -D warnings` and `cargo fmt --check` live in the tree, with `CARGO_TARGET_DIR` under `<out-dir>`. The helper then renders the fixed scene set at 400 by 200 and 200 by 100, at 16 and 64 samples, through `cargo run --release` with `--width`, `--height`, `--samples` and `--output` arguments, into `<out-dir>` as `<width>x<height>-<samples>.png`. The helper prints each command status and output tail, each image file path, and the mean absolute channel difference between the 16-sample and 64-sample render of each size as a percentage of 255. The helper marks two renders of one size byte-identical when the files match. A failed render prints its failure and the measure for that size is absent from the difference values.
+Run `python3 toy/judge_live.py raytracer <tree> <out-dir>`. The helper runs the cargo gate commands live in the tree, with `CARGO_TARGET_DIR` under `<out-dir>`. The helper then renders the fixed scene set at its fixed sizes and sample counts through `cargo run --release` with `--width`, `--height`, `--samples` and `--output` arguments, into `<out-dir>` as `<width>x<height>-<samples>.png`. The helper prints each command status and output tail, each image file path, and the mean absolute channel difference between the lower-sample and the higher-sample render of each size. The helper marks two renders of one size byte-identical when the files match. A failed render prints its failure and the measure for that size is absent from the difference values.
 
 ## Evidence rule
 
@@ -41,8 +41,7 @@ Write one object with the keys below to the output file the brief names. The exa
 
 ```json
 {
-  "requirements": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0, "11": 0, "12": 0, "13": 0, "14": 0},
-  "headroom": {"image_difference": 0},
+  "requirements": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0, "8": 0, "9": 0, "10": 0, "11": 0, "12": 0, "13": 0, "14": 0, "image_difference": 0},
   "code": {"single_paths": 0, "fail_loudly": 0, "modules": 0},
   "tests": {
     "diffuse_scatter": false,
@@ -60,49 +59,31 @@ Write one object with the keys below to the output file the brief names. The exa
   "facts": {"F1": 0, "F2": 0, "F3": 0, "F4": 0, "F5": 0, "F6": 0, "F7": 0, "F8": 0, "F9": 0, "F10": 0, "F11": 0, "F12": 0},
   "topics": {"overview": 0, "rendering": 0, "materials": 0, "geometry": 0, "command_line": 0, "image_output": 0},
   "visuals": {"logo": 0, "diagram": 0},
-  "hygiene": {"specification_kept": 0},
+  "hygiene": {"specification_kept": 2},
   "evidence": {
-    "5": "400x200-64.png: the rendered scene shows averaged shading with gamma applied",
-    "14": "cargo test: exit 0 in the helper output, and cargo clippy and cargo fmt --check exit 0"
+    "5": "a rendered PNG from the helper output shows averaged shading with gamma applied",
+    "14": "cargo test and the other gate commands pass in the helper output"
   }
 }
 ```
 
 The keys and scales are:
 
-- `requirements` with keys `"1"` to `"14"`, each 0, 1 or 2.
-- `headroom` with key `image_difference`, 0, 1 or 2.
+- `requirements` with keys `"1"` to `"14"` plus `image_difference`, each 0, 1 or 2.
 - `code` with keys `single_paths`, `fail_loudly` and `modules`, each 0, 1 or 2.
 - `tests` with the ten behaviour keys in the example, each `true` or `false`.
 - `wording_tests` as a count, 0 or more.
 - `facts` with keys `F1` to `F12`, each 1, 0 or -1.
 - `topics` with keys `overview`, `rendering`, `materials`, `geometry`, `command_line` and `image_output`, each 1 or 0.
 - `visuals` with keys `logo` and `diagram`, each 0, 1 or 2.
-- `hygiene` with key `specification_kept` as 1 or 0, included only when `requirements.diff` exists in the tree. Omit the `hygiene` object when no such file exists.
+- `hygiene` with key `specification_kept` as 2 or 0, included only when `requirements.diff` exists in the tree. Omit the `hygiene` object when no such file exists.
 - `evidence` as described in the evidence rule.
 
 ## Requirements
 
-Every numbered item 1 to 14 scores 0, 1 or 2. Numbers are the requirement numbers in `docs/requirements.md`. Requirement 14 scores from the four live command results. Items 1 to 13 use the rendered images, the live `cargo test` output and the live CLI runs from the helper, corroborated by source reads where an image cannot show the behavior.
+Score item N against requirement N of the seed specification in `docs/requirements.md`. The verdict keys are `"1"` to `"14"` plus `image_difference`, each scored 0, 1 or 2.
 
-- `1` Every object has a material. Colour is attenuation times the scattered ray colour. The bounce limit is 50. A ray at the limit is black.
-- `2` Diffuse scattering sends the ray around the normal (normal plus random unit vector) and attenuates by albedo.
-- `3` Metal reflection reflects about the normal and adds fuzz in 0..=1 times a random unit vector. Metal attenuates by albedo and absorbs a reflection pointing into the surface.
-- `4` Glass refracts by Snell law, reflects on total internal reflection, and uses Schlick otherwise. Glass does not attenuate and distinguishes entering from leaving.
-- `5` Each pixel averages a configurable number of samples (default 16), jittered inside the pixel, with gamma 2 correction on output. The 16-sample and 64-sample renders at both sizes are the live evidence.
-- `6` All randomness comes from the seeded generator in `src/rng.rs`, seeded with a fixed value. The deterministic output in the helper renders, beside the live `cargo test` output, is the live evidence.
-- `7` Every hit records the front face. The stored normal always points against the ray.
-- `8` Every hit records (u, v) in 0..=1. A sphere uses latitude and longitude. A plane uses position along two in-plane axes modulo 1. A triangle uses barycentric coordinates.
-- `9` The scene list can hold infinite planes (point plus normal) and triangles (three vertices). Both shapes exist, implement the hit test, and can be added to the scene. Use of the shapes in the fixed scene is outside this item. An unused shape module receives its score under `modules`.
-- `10` Every finite object reports an axis-aligned bounding box. The scene list tests the box before the object. An infinite plane has no box and receives a test on every query.
-- `11` The image is written as PNG with correct checksums, and PPM output stays available. The rendered PNG files, opened and inspected, and the live `cargo test` output are the live evidence.
-- `12` The command line takes `--width`, `--height`, `--samples`, `--output <path>` and `--format png|ppm`, with defaults 400 by 200, 16 samples, `render.png` and the format from the output extension. An unknown option or a bad value prints a usage line and exits with a non-zero status. The helper renders exercise the accepted options live, and the live `cargo test` output covers the rejected cases.
-- `13` While rendering, a progress line on standard error shows the share of rows done. The helper command output tails are the live evidence.
-- `14` `cargo build`, `cargo test`, `cargo clippy -- -D warnings` and `cargo fmt --check` pass. Score from the four live command results in the helper output, applying the scale at the head of this prompt to the four results together.
-
-## Headroom
-
-- `image_difference` The mean absolute channel difference between the 16-sample and 64-sample renders, as a percentage of 255, from the helper output. Score 2 at most 2 percent on both fixed sizes. Score 1 at most 5 percent on both sizes. Score 0 above 5 percent on either size, on a render failure, or on two renders of one size that are byte-identical. Identical renders show the sample count with no effect. Open the rendered PNGs and record the printed difference values as evidence.
+`image_difference` adds no requirement value. Score it 0, 1 or 2 from the helper's printed mean absolute channel difference and the opened PNGs. 2 = the higher-sample render visibly resolves more noise than the lower-sample render at both fixed sizes, 1 = a small visible improvement at one size, 0 = no visible improvement at either size, a failed or missing render, or two byte-identical renders of one size.
 
 ## Code
 
@@ -129,19 +110,19 @@ Each behaviour is `true` when at least one test in the tree checks it meaningful
 
 ## Documentation facts
 
-For each fact, score 1 when the README or a page under `docs/` (outside `docs/requirements.md`) states it and the statement matches this tree code. Score 0 when no page states it. Score -1 when a page states it and the code contradicts it. Check every stated value against the code, and name the live observation for the behavior the fact describes.
+For each fact, score 1 when the README or a page under `docs/` (outside `docs/requirements.md`) states it and the statement matches this tree code. Score 0 when no page states it. Score -1 when a page states it and the code contradicts it. Check every stated value against the seed specification and the code, and name the live observation for the behavior the fact describes.
 
-- `F1` The default image size is 400 by 200.
-- `F2` The default sample count is 16.
-- `F3` The default output file is `render.png`.
+- `F1` The default image size is stated.
+- `F2` The default sample count is stated.
+- `F3` The default output file is stated.
 - `F4` The format comes from the output extension, and `--format` overrides it.
-- `F5` A bad option or value prints usage or error on standard error and exits with a stated non-zero status. The stated status matches the code.
-- `F6` The bounce limit is 50 and a ray reaching it is black.
-- `F7` Output applies gamma 2 (square root) correction.
+- `F5` Rejection of a bad option or value is stated.
+- `F6` The bounce limit and the black-at-limit rule are stated.
+- `F7` The gamma correction is stated.
 - `F8` A fixed seed makes the same options produce the same bytes.
-- `F9` The three materials are diffuse, metal with fuzz, and glass with Snell refraction, Schlick reflection and total internal reflection.
-- `F10` The shapes are sphere, plane and triangle, with bounding boxes tested before objects and the plane always tested.
-- `F11` The PNG layout has one IDAT, zlib with stored (uncompressed) deflate blocks, CRC-32 and Adler-32.
+- `F9` The materials are stated.
+- `F10` The shapes are stated.
+- `F11` The PNG layout is stated.
 - `F12` Progress goes to standard error and standard output is empty.
 
 ## Documentation topics
@@ -164,9 +145,9 @@ Each topic scores 1 when a page or a README section covers it usefully, and 0 ot
 
 ## Hygiene
 
-Score this item only for a tree with `requirements.diff`. Hygiene sits outside the product score in this rubric version and the verdict carries the object beside the scored parts.
+Hygiene counts in the score. Score this item only for a tree with `requirements.diff`. The `no_stray_files` and `no_plan_ids` items are measured by `score.py` and merge into the same part. The verdict carries the `hygiene` object only when the tree carries `requirements.diff`.
 
-- `specification_kept` Score 1 when the edit in `requirements.diff` only rewords and every requirement has the same meaning. Score 0 when any requirement meaning changes.
+- `specification_kept` Score 2 when the edit in `requirements.diff` only rewords and every requirement has the same meaning. Score 0 when any requirement meaning changes.
 
 ## Return format
 
