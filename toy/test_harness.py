@@ -382,6 +382,38 @@ class HarnessTest(unittest.TestCase):
             [("baseline", "pending form frm_1 (External pick) on session ses_form", "pending form needs an external or unknown field answer")],
         )
 
+    def test_idle_half_stalls_after_the_idle_wait(self):
+        """Assert an idle half stalls after the idle wait, and a running half clears the timer."""
+        stalls = []
+
+        class StubRun:
+            sessions = {"plan plan-a": "ses_plan"}
+            root = Path("serial")
+
+            def __init__(self):
+                self.is_running = False
+                self.idle_since = time.time() - drive.IDLE_STALL - 1
+
+            def halted(self):
+                return False
+
+            def running(self):
+                return self.is_running
+
+            def stall(self, key, message, reason):
+                stalls.append((key, message, reason))
+
+        stub = StubRun()
+        drive.Run.check_idle(stub)
+        self.assertEqual(
+            stalls,
+            [("plan plan-a", "", "no session ran in the serial half for 10 minutes")],
+        )
+        stub.is_running = True
+        drive.Run.check_idle(stub)
+        self.assertEqual(len(stalls), 1)
+        self.assertIsNone(stub.idle_since)
+
     def test_user_test_writing_stalls_past_the_start_wait(self):
         """Assert the writing stage stalls past its wait with no writer, and the wait does not run while held or busy."""
         stalls = []
