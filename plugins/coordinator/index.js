@@ -26,6 +26,7 @@ import { assertSubagentAllowed, assistantText, errorText, lastRound, resolveAgen
 import { planChanges, planSnapshot, reportSummary, unlistedFiles } from "./feed.js"
 import {
   armPair,
+  CODING_DONE,
   describeHolds,
   HELD_AGENT,
   holdFor,
@@ -38,7 +39,10 @@ import {
   releasePair,
   removedHolds,
   sharedDesign,
+  sideText,
   sidesOf,
+  statusChange,
+  stopMessage,
 } from "./holds.js"
 import { readInbox, writeInbox } from "./inbox.js"
 import {
@@ -453,7 +457,20 @@ export default {
         await flush(locationRoot, locationPlan)
       }
     }
+    // A plan with no coding phase left at an overlap is stopped at its first status change. Its
+    // orchestrator may be in the middle of something that would not stop otherwise, so the session
+    // is interrupted before the stop message is sent.
+    const watchHold = async () => {
+      const change = statusChange(locationRoot, locationPlan)
+      if (!change) return
+      addPending(`HOLD REACHED: ${locationPlan} was stopped at a status change, row ${change.row} went from ${change.from} to ${change.to} (pair ${change.pair}).`)
+      const orchestrator = sessionOfPlan(readLinks(locationRoot), locationPlan)
+      if (!orchestrator) return
+      await ctx.session.interrupt({ sessionID: orchestrator })
+      await tell(orchestrator, stopMessage(change))
+    }
     let reminderTimer = null
+    let holdTimer = null
     if (locationRoot) {
       const reminders = new LockReminders({
         stores: () => Object.values(lockStores(locationRoot)),
@@ -466,6 +483,12 @@ export default {
         reminders.tick().catch((error) => console.error(`coordinator: lock reminder failed: ${error.message}`))
       }, REMINDER_CHECK_MS)
       reminderTimer.unref?.()
+      if (locationPlan) {
+        holdTimer = setInterval(() => {
+          watchHold().catch((error) => console.error(`coordinator: hold watch failed: ${error.message}`))
+        }, ctx.options?.holdWatchMs ?? REMINDER_CHECK_MS)
+        holdTimer.unref?.()
+      }
     }
     // A worktree whose plan was archived while no round of its orchestrator ended still holds the
     // link; its instance, which no longer finds the plan, closes it when it loads.
@@ -510,7 +533,7 @@ export default {
           title: session ? (session.title ?? "") : "(deleted session)",
           // A session is busy when its last round started after its last idle moment.
           running: (session?.time?.busy ?? 0) > (session?.time?.idle ?? 0),
-          hold: side ? `held before ${side.phase} in ${pair.pair}${side.reached ? ", reached" : ""}` : "no hold",
+          hold: side ? `${side.phase === null ? "coding-done" : `held before ${side.phase}`} in ${pair.pair}${side.reached ? ", reached" : ""}` : "no hold",
         })
       }
       return { message: rows.length ? `${rows.length} linked orchestrators` : "No orchestrator is linked.", orchestrators: rows }
@@ -633,7 +656,10 @@ export default {
       type: "object",
       properties: {
         plan: { type: "string", description: "Plan name: its branch and its folder under AGENT-INSTRUCTIONS/PLANS/." },
-        phase: { type: "string", description: "Id of the phase, from the plan's status table, whose implementer may not start yet." },
+        phase: {
+          type: "string",
+          description: "Id of the phase, from the plan's status table, whose implementer may not start yet; `coding-done` when the plan has no such phase left at the overlap.",
+        },
       },
       required: ["plan", "phase"],
       additionalProperties: false,
@@ -647,7 +673,9 @@ export default {
         throw new Error(`${PHASE_TOOL} is for a plan or release orchestrator; start one with /plan or /release`)
       }
       const pairs = readHolds(root)
-      const held = holdFor(pairs, plan, phase)
+      // A plan with no coding phase left at an overlap may start no phase while its pair is armed.
+      const own = pairOfPlan(pairs, plan)
+      const held = own && sidesOf(own, plan).self.phase === null ? own : holdFor(pairs, plan, phase)
       if (held) {
         if (markReached(root, plan)) addPending(`HOLD REACHED: ${plan} stopped before phase ${phase} (pair ${held.pair}).`)
         throw new Error(holdMessage(held, plan))
@@ -698,7 +726,7 @@ export default {
       editor.add(
         directTool(
           "hold_arm",
-          "Coordinator only. Arm a hold pair from a HOOK SET verdict: both plans stop before their named phase's implementer starts. Both plans must be linked, each phase must be in its status table and not done, and a plan whose overlapping work is already implemented leads. Returns every armed hold.",
+          "Coordinator only. Arm a hold pair from a HOOK SET verdict: each plan stops before its named phase's implementer starts, or, named `coding-done`, at its next status change or phase start. Both plans must be linked; a named phase must be planned, in the status table, no cleanup row and without a started implementer; coding-done needs a row other than the release still planned or active. A plan whose overlapping work is already implemented leads. A refusal says why and is not retried unchanged. Returns every armed hold.",
           {
             first: side,
             second: side,
@@ -726,11 +754,14 @@ export default {
               if (!orchestrator) continue
               await tell(
                 orchestrator,
-                `HOLD ARMED (pair ${pair}): phase ${side.phase} of ${side.plan} overlaps phase ${partner.phase} of ` +
-                  `${partner.plan}: ${input.reason.trim()} ${input.leading === side.plan ? "You lead" : `${partner.plan} leads`} ` +
-                  "the settlement. Continue your loop as usual up to the implementer start of your held phase and " +
-                  "make that phase_subagent call even though you know it is held: its refusal records that you " +
-                  "stopped, and the channel opens only once both plans did. Then follow the COORDINATOR HOLD message. " +
+                `HOLD ARMED (pair ${pair}): ${side.phase === CODING_DONE ? `your plan has no coding phase left, and its work` : `phase ${side.phase} of ${side.plan}`} overlaps ` +
+                  `${partner.phase === CODING_DONE ? `the finished work of ${partner.plan}` : `phase ${partner.phase} of ${partner.plan}`}: ${input.reason.trim()} ` +
+                  `${input.leading === side.plan ? "You lead" : `${partner.plan} leads`} the settlement. ` +
+                  (side.phase === CODING_DONE
+                    ? "You are stopped at your next status change or when you start a phase; then wait for the channel-open message. "
+                    : "Continue your loop as usual up to the implementer start of your held phase and make that phase_subagent call " +
+                      "even though you know it is held: its refusal records that you stopped, and the channel opens only once both " +
+                      "plans did. Then follow the COORDINATOR HOLD message. ") +
                   "This grants no decision authority.",
               )
             }
@@ -755,7 +786,7 @@ export default {
             for (const side of record.sides) {
               const orchestrator = sessionOfPlan(links, side.plan)
               if (orchestrator) {
-                await tell(orchestrator, `HOLD RELEASED (pair ${pair}): phase ${side.phase} of ${side.plan} is no longer held. Continue your loop.`)
+                await tell(orchestrator, `HOLD RELEASED (pair ${pair}): ${side.phase === null ? side.plan : `phase ${side.phase} of ${side.plan}`} is no longer held. Continue your loop.`)
               }
             }
             return `Released ${pair}; both orchestrators are told.\n${describeHolds(readHolds(root))}`
@@ -775,8 +806,8 @@ export default {
             if (!leaderSession) throw new Error(`no session is linked for ${leader.plan}`)
             await tell(
               leaderSession,
-              `CHANNEL OPEN (pair ${pair}): you lead the overlap between phase ${leader.phase} of ${leader.plan} and ` +
-                `phase ${partner.phase} of ${partner.plan}: ${record.reason}. Settle it with the ${partner.plan} ` +
+              `CHANNEL OPEN (pair ${pair}): you lead the overlap between ${sideText(leader)} and ` +
+                `${sideText(partner)}: ${record.reason}. Settle it with the ${partner.plan} ` +
                 `orchestrator through channel_send, write the agreed design to ${path.relative(root, sharedDesign(root, pair))}, ` +
                 "follow the /plan resolution steps, and finish with channel_close.",
             )
@@ -837,7 +868,7 @@ export default {
             // The leader's one advancer writes both resolution phases. Refuse to settle a pair that
             // only has one of them, so a leader cannot close while waiting on a partner that never
             // writes its own file.
-            for (const side of led.sides) {
+            for (const side of led.sides.filter((side) => side.phase !== null)) {
               const resolution = `${side.phase}r`
               const status = phaseStatuses(root, side.plan)[resolution]
               if (status !== "active" && status !== "done") {
@@ -990,6 +1021,7 @@ export default {
     return () => {
       controller.abort()
       if (reminderTimer) clearInterval(reminderTimer)
+      if (holdTimer) clearInterval(holdTimer)
     }
   },
 }

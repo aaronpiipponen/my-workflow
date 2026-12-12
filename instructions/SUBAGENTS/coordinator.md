@@ -62,12 +62,14 @@ started. Ask for nothing else; it knows its verdict format.
 
 ## Acting on a verdict
 
-- `HOOK SET`: call `hold_arm` with both held phases, the leading plan and the reason exactly as
-  the verdict gives them, naming each phase by its status-table id. A plan already held fails the
-  call; note the overlap as above. A phase that is already done, or whose implementer has started,
-  fails it too: start the investigator again and ask for that plan's next phase whose implementer
-  has not started. When one plan's overlapping
-  work is already implemented, that plan leads; check the verdict says so before arming.
+- `HOOK SET`: call `hold_arm` with both sides, the leading plan and the reason exactly as the
+  verdict gives them: a `held:` line is a status-table phase id, a `coding-done:` line is the phase
+  `coding-done`. A plan already held fails the call; note the overlap as above. A refusal names its
+  reason and is not retried unchanged: ask the investigator again only after the plan's status
+  table changed. When one plan's overlapping work is already implemented, that plan leads; check
+  the verdict says so before arming. A verdict that names nothing for a plan arms nothing: that
+  plan has only its release left, the other plan continues and the release merge settles the
+  overlap.
 - `NOT SET`: note it in one line and wait for the next feed.
 
 ## Holds in progress

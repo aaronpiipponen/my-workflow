@@ -41,12 +41,13 @@ writeFileSync(
     lock_reminder_short_minutes: 15,
   }),
 )
-// A full plan with a phase status table of [phase id, status] rows.
+// A full plan with a phase status table of [phase id, status, gate level] rows; the gate level is
+// `standard` unless a row names one, and the cleanup rows name `-`.
 const plan = (name, rows) =>
   write(
     `AGENT-INSTRUCTIONS/PLANS/${name}/full-plan.md`,
-    `# ${name}\n\n## Phase status\n\n| Phase | Title | Status | Phase file |\n|---|---|---|---|\n` +
-      rows.map(([phase, status]) => `| ${phase} | Work | ${status} | - |`).join("\n") +
+    `# ${name}\n\n## Phase status\n\n| Phase | Title | Status | Gate level | Phase file |\n|---|---|---|---|---|\n` +
+      rows.map(([phase, status, gate = "standard"]) => `| ${phase} | Work | ${status} | ${gate} | - |`).join("\n") +
       "\n\n## Binding design rules\n\n- One rule.\n",
   )
 plan("plan-a", [["A1", "active"], ["A2", "planned"], ["A3", "planned"], ["A4", "planned"], ["A5", "not applicable"]])
@@ -276,7 +277,7 @@ session("plain-a", "plan-a")
 session("rel-a", "plan-a", { metadata: { workflowRole: "release" } })
 session("shadow-a", "plan-a", { metadata: { shadowOrchestrator: true } })
 session("release", "main")
-const a = await setup("plan-a")
+const a = await setup("plan-a", { holdWatchMs: 50 })
 const b = await setup("plan-b")
 // The checks read the permission requests the actions on `a`'s context raise.
 const permissions = a.permission.asserted
@@ -358,8 +359,8 @@ const feed = feeds[0]?.text ?? ""
 check("the feed carries the child's report and the orchestrator's message", feed.includes("DETAIL READY for A3") && feed.includes("starting its implementer"))
 check(
   "the feed carries the plan diff and only the new touched-files block, not the whole plan",
-  feed.includes("-| A1 | Work | active | - |") &&
-    feed.includes("+| A1 | Work | done | - |") &&
+  feed.includes("-| A1 | Work | active | standard | - |") &&
+    feed.includes("+| A1 | Work | done | standard | - |") &&
     feed.includes("`render.py` - changed: scatter") &&
     !feed.includes("`hit.py`") &&
     !feed.includes("Full plan of"),
@@ -446,7 +447,8 @@ check("refuses to link a shadow orchestrator session", (await a.commands["coordi
 check("refuses a phase the status table does not list", (await a.call("phase_subagent", { phase: "A9" }, "orch-a")).startsWith("ERROR"))
 check("refuses a phase that is not active", (await a.call("phase_subagent", { phase: "A3" }, "orch-a")).startsWith("ERROR"))
 
-// Holds and the channel.
+// Holds and the channel. A hold names a planned phase, so plan-b has not activated B1 yet.
+plan("plan-b", [["B1", "planned"], ["B2", "planned"]])
 const arm = { first: { plan: "plan-a", phase: "A3" }, second: { plan: "plan-b", phase: "B1" }, leading: "plan-a", reason: "both change the hit record" }
 check("an orchestrator cannot arm a hold", (await a.call("hold_arm", arm, "orch-a")).startsWith("ERROR") && readHolds(root).length === 0)
 check("refuses a plan that is not linked", (await a.call("hold_arm", { ...arm, second: { plan: "plan-c", phase: "C1" } }, coordinator)).startsWith("ERROR"))
@@ -497,6 +499,8 @@ check("the coordinator hears the pair resolved", prompts.at(-1).sessionID === co
 check("the channel is gone afterwards", (await a.call("channel_send", { text: "hi" }, "orch-a")).startsWith("ERROR"))
 check("a released hold lets the phase start", (await a.call("phase_subagent", { phase: "A3" }, "orch-a")).startsWith("Started the phase-implementer"))
 
+plan("plan-a", [["A1", "done"], ["A2", "done"], ["A3", "planned"], ["A4", "planned"], ["A5", "not applicable"]])
+plan("plan-b", [["B1", "planned"], ["B2", "planned"]])
 await a.commands["coordinator-link"].execute({ sessionID: "orch-c" })
 await a.call("hold_arm", arm, coordinator)
 check("refuses a second pair for a held plan", (await a.call("hold_arm", { ...arm, second: { plan: "plan-c", phase: "C1" } }, coordinator)).startsWith("ERROR"))
@@ -517,6 +521,41 @@ write("AGENT-INSTRUCTIONS/PLANS/shared/plan-a-A3+plan-b-B1.md", "design\n")
 check("a settled pair cannot be armed again", (await a.call("hold_arm", arm, coordinator)).startsWith("ERROR"))
 check("holds a nested split phase", !(await a.call("hold_arm", { ...arm, first: { plan: "plan-a", phase: "A3.2.1" } }, coordinator)).startsWith("ERROR") && readHolds(root)[0]?.sides.some((side) => side.phase === "A3.2.1"))
 await a.call("hold_release", { pair: "plan-a-A3.2.1+plan-b-B1" }, coordinator)
+
+// A side with no coding phase left: plan-a only has its cleanup rows, plan-b holds B1.
+const doneArm = { first: { plan: "plan-a", phase: "coding-done" }, second: { plan: "plan-b", phase: "B1" }, leading: "plan-a", reason: "both change the hit record" }
+const donePair = "plan-a-coding-done+plan-b-B1"
+plan("plan-a", [["A1", "done"], ["REL", "planned", "-"]])
+const relOnly = await a.call("hold_arm", doneArm, coordinator)
+check("refuses coding-done when only the release is left, naming why", relOnly.startsWith("ERROR") && relOnly.includes("no row left except the release") && readHolds(root).length === 0, relOnly)
+check("a refused verdict is not retried while no status table changed", (await a.call("hold_arm", doneArm, coordinator)).includes("refused before"))
+plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
+check("refuses a cleanup row as the named phase", (await a.call("hold_arm", { ...doneArm, first: { plan: "plan-a", phase: "SV" } }, coordinator)).includes("cleanup row"))
+check("refuses a phase that is not planned", (await a.call("hold_arm", { ...doneArm, second: { plan: "plan-b", phase: "at-release" } }, coordinator)).includes("has no phase at-release"))
+const doneArmed = await a.call("hold_arm", doneArm, coordinator)
+const doneSide = readHolds(root)[0]?.sides.find((side) => side.plan === "plan-a")
+check("arms a coding-done side with its status table as the snapshot", doneArmed.startsWith("Armed") && doneSide?.phase === null && doneSide.snapshot.SV === "active" && !doneSide.reached, doneArmed)
+check("the coding-done orchestrator is told it stops at its next status change", prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.includes("next status change or when you start a phase")))
+const stops = interrupted.length
+plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "planned"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
+await new Promise((resolve) => setTimeout(resolve, 200))
+check("a row appearing is no status change", !readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops)
+plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "active"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
+await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached, "the new row's change", 3000)
+await settle(() => prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK")))
+check("a status change of a row that appeared later force-stops the session and sends the stop message", interrupted.length === stops + 1 && interrupted.at(-1) === "orch-a" && prompts.at(-1).text.includes(`conflict pair ${donePair}`), prompts.at(-1).text)
+check("the stopped plan's orchestrator is listed as coding-done", (await rpc.captured.handlers.orchestrators({ directory: root })).orchestrators.find((row) => row.plan === "plan-a").hold.startsWith("coding-done"))
+await a.call("hold_release", { pair: donePair }, coordinator)
+await a.call("hold_arm", doneArm, coordinator)
+const refusedStart = await a.call("phase_subagent", { phase: "SVr" }, "orch-a")
+check("a phase start is refused as a normal hold, records the hold and interrupts nothing", refusedStart.startsWith("ERROR COORDINATOR HOLD") && readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops + 1, refusedStart)
+await b.call("phase_subagent", { phase: "B1" }, "orch-b")
+const doneOpened = await a.call("channel_open", { pair: donePair }, coordinator)
+check("the channel opens once both sides reached and the leader is told the finished work", readHolds(root)[0].channel && prompts.at(-1).sessionID === "orch-a" && prompts.at(-1).text.includes("the finished work of plan-a"), doneOpened)
+plan("plan-b", [["B1", "active"], ["B1r", "active"], ["B2", "planned"]])
+check("closing needs no resolution phase for the coding-done side", !(await a.call("channel_close", { message: "Implement B1r." }, "orch-a")).startsWith("ERROR") && readHolds(root).length === 0)
+plan("plan-a", [["A1", "done"], ["A3", "active"], ["A3.2.1", "planned"], ["A4", "planned"], ["A5", "not applicable"]])
+plan("plan-b", [["B1", "planned"], ["B2", "planned"]])
 
 // Locks.
 session("impl-a", "plan-a", { parentID: "orch-a", agent: "phase-implementer" })
@@ -1318,7 +1357,7 @@ await settle()
 const refreshes = notes.slice(notesBefore).filter((entry) => entry.sessionID === coordinator && entry.text.startsWith("REFRESH after compaction"))
 check("each linked plan's worktree refreshes the compacted coordinator", refreshes.map((entry) => entry.text.split("\n")[0].split(": ")[1].split(" ")[0]).sort().join() === "plan-a,plan-b")
 const refreshA = refreshes.find((entry) => entry.text.includes("REFRESH after compaction: plan-a"))?.text ?? ""
-check("a refresh carries the whole full plan", refreshA.includes("Full plan of plan-a") && refreshA.includes("| A3 | Work | active | - |"))
+check("a refresh carries the whole full plan", refreshA.includes("Full plan of plan-a") && refreshA.includes("| A3 | Work | active | standard | - |"))
 check("a refresh carries the last 20 text messages and no tool result", refreshA.includes("The orchestrator's last 20 messages:\n\nUser: question 2\n\nOrchestrator: answer 2") && refreshA.includes("Orchestrator: answer 11") && !refreshA.includes("question 1\n"))
 emit({ type: "session.compaction.ended", data: { sessionID: "orch-a" } })
 await settle()

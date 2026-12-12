@@ -3,18 +3,22 @@
 // One record per pair names the pair id, the leading plan, the reason, whether the pair's channel
 // is open, and its two sides: each side's plan, the phase whose implementer may not start yet, and
 // whether its orchestrator has reached the hold. Phases are named by the ids of each plan's status
-// table. Records live in `holds.json` in the coordinator's state directory; the design a pair agrees
-// on is `AGENT-INSTRUCTIONS/PLANS/shared/<pair>.md`.
+// table. A side with no coding phase left at the overlap (`coding-done`) has no phase; it carries the
+// status table as it was at arming instead, and is reached by the first status change after that
+// or by any phase start. Records live in `holds.json` in the coordinator's state directory; the
+// design a pair agrees on is `AGENT-INSTRUCTIONS/PLANS/shared/<pair>.md`.
 
 import { existsSync } from "node:fs"
 import path from "node:path"
 
-import { phaseStatuses } from "./plans.js"
+import { phaseStatuses, phaseTable } from "./plans.js"
 import { readState, stateDir, writeState } from "./state.js"
 
 export const HELD_AGENT = "phase-implementer"
-// A phase in one of these statuses is never implemented again, so a hold on it would stop nothing.
-const UNHELD_STATUSES = new Set(["done", "not applicable"])
+// The side a verdict names for a plan with no coding phase left at the overlap.
+export const CODING_DONE = "coding-done"
+// The release row has no future status change for a hold to wait on, so it never counts as work left.
+const RELEASE_ROW = "REL"
 
 export function holdsFile(root) {
   return path.join(stateDir(root), "holds.json")
@@ -40,8 +44,9 @@ export function readHolds(root) {
     if (typeof record.channel !== "boolean") throw new Error(`${where}.channel must be true or false`)
     if (!Array.isArray(record.sides) || record.sides.length !== 2) throw new Error(`${where}.sides must hold two sides`)
     for (const side of record.sides) {
-      if (!nonEmpty(side?.plan) || !nonEmpty(side?.phase) || typeof side.reached !== "boolean") {
-        throw new Error(`${where}.sides: each side needs a plan, a phase and reached true or false`)
+      const codingDone = side?.phase === null && typeof side.snapshot === "object" && side.snapshot !== null
+      if (!nonEmpty(side?.plan) || !(nonEmpty(side?.phase) || codingDone) || typeof side.reached !== "boolean") {
+        throw new Error(`${where}.sides: each side needs a plan, a phase (or null with a snapshot) and reached true or false`)
       }
     }
   }
@@ -63,33 +68,66 @@ export function pairOfPlan(pairs, plan) {
   return pairs.find((record) => record.sides.some((side) => side.plan === plan))
 }
 
+export function refusedFile(root) {
+  return path.join(stateDir(root), "refused.json")
+}
+
+/** Return the specific reason a side cannot be held, or null when it can. */
+function sideRefusal(table, side, startedPhases) {
+  if (side.phase === CODING_DONE) {
+    const left = Object.entries(table).some(([id, { status }]) => id !== RELEASE_ROW && (status === "planned" || status === "active"))
+    return left
+      ? null
+      : `${side.plan} has no row left except the release, so no hold can be made on it; its overlap is settled by the release merge and the other plan continues`
+  }
+  const row = table[side.phase]
+  if (!row) return `${side.plan}'s status table has no phase ${side.phase}; name a phase from the table, or ${CODING_DONE} when no coding phase is left`
+  if (row.gate === "-") {
+    return `phase ${side.phase} of ${side.plan} is a cleanup row with no implementer to hold; name the plan's next planned implementer phase, or ${CODING_DONE}`
+  }
+  if (row.status !== "planned") {
+    return `phase ${side.phase} of ${side.plan} is ${row.status}, not planned; name the plan's next planned implementer phase, or ${CODING_DONE}`
+  }
+  if (startedPhases(side.plan).has(side.phase)) {
+    return `the implementer of phase ${side.phase} of ${side.plan} has already started; name the plan's next planned implementer phase, or ${CODING_DONE}`
+  }
+  return null
+}
+
 /**
- * Arm one hold pair: both plans stop before their named phase, one of them leading.
+ * Arm one hold pair: both plans stop, one of them leading.
  *
- * Both plans must be linked, and each phase must be in its plan's status table, not yet done or
- * dropped, and without a started implementer (`startedPhases(plan)` lists those), because a hold
- * stops a plan only before an implementer starts. A plan takes part in at most one armed pair; a
- * second overlap waits until the first is released.
+ * Both plans must be linked. A side names a phase of its plan's status table that is planned, is no
+ * cleanup row and has no started implementer (`startedPhases(plan)` lists those), or names
+ * `coding-done` when the plan has a row other than the release left to do. A refusal from the
+ * status tables is recorded with both tables, so the same verdict is refused at once until the
+ * verdict or a table changes. A plan takes part in at most one armed pair; a second overlap waits
+ * until the first is released.
  */
 export function armPair(root, { first, second, leading, reason }, linkedPlans, startedPhases) {
   for (const side of [first, second]) {
     if (!side?.plan || !side?.phase) throw new Error("each side needs a plan and a phase")
     if (!linkedPlans.includes(side.plan)) throw new Error(`${side.plan} is not linked to the coordinator`)
-    const status = phaseStatuses(root, side.plan)[side.phase]
-    if (status === undefined) throw new Error(`${side.plan}'s status table has no phase ${side.phase}`)
-    if (UNHELD_STATUSES.has(status)) {
-      throw new Error(`phase ${side.phase} of ${side.plan} is ${status}; hold that plan's next phase that is not yet done`)
-    }
-    if (startedPhases(side.plan).has(side.phase)) {
-      throw new Error(
-        `the implementer of phase ${side.phase} of ${side.plan} has already started; hold that plan's next phase ` +
-          `whose implementer has not started, with ${side.plan} leading`,
-      )
-    }
   }
   if (first.plan === second.plan) throw new Error("a hold pair needs two different plans")
   if (leading !== first.plan && leading !== second.plan) throw new Error(`leading must be ${first.plan} or ${second.plan}`)
   if (!reason?.trim()) throw new Error("a hold pair needs a reason")
+  const tables = [first, second].map((side) => phaseTable(root, side.plan))
+  const verdict = JSON.stringify([[first.plan, first.phase], [second.plan, second.phase]].sort().concat([leading]))
+  const tablesNow = JSON.stringify(tables)
+  const refusals = readState(refusedFile(root), {})
+  if (refusals[verdict]?.tables === tablesNow) {
+    throw new Error(`this verdict was refused before and no status table changed: ${refusals[verdict].reason}. Name a different verdict.`)
+  }
+  for (const [index, side] of [first, second].entries()) {
+    const refusal = sideRefusal(tables[index], side, startedPhases)
+    if (refusal) {
+      writeState(refusedFile(root), { ...refusals, [verdict]: { tables: tablesNow, reason: refusal } })
+      throw new Error(refusal)
+    }
+  }
+  const { [verdict]: settled, ...rest } = refusals
+  if (settled) writeState(refusedFile(root), rest)
   const pairs = readHolds(root)
   for (const side of [first, second]) {
     const busy = pairOfPlan(pairs, side.plan)
@@ -99,8 +137,11 @@ export function armPair(root, { first, second, leading, reason }, linkedPlans, s
   // shared design.
   const pair = `${first.plan}-${first.phase}+${second.plan}-${second.phase}`
   if (existsSync(sharedDesign(root, pair))) throw new Error(`pair ${pair} was already settled; a new overlap needs different held phases`)
-  const side = ({ plan, phase }) => ({ plan, phase, reached: false })
-  writeHolds(root, [...pairs, { pair, leading, reason: reason.trim(), channel: false, sides: [side(first), side(second)] }])
+  const side = ({ plan, phase }, table) =>
+    phase === CODING_DONE
+      ? { plan, phase: null, reached: false, snapshot: Object.fromEntries(Object.entries(table).map(([id, row]) => [id, row.status])) }
+      : { plan, phase, reached: false }
+  writeHolds(root, [...pairs, { pair, leading, reason: reason.trim(), channel: false, sides: [side(first, tables[0]), side(second, tables[1])] }])
   return pair
 }
 
@@ -126,6 +167,36 @@ export function markReached(root, plan) {
   self.reached = true
   writeHolds(root, pairs)
   return true
+}
+
+/**
+ * Check a coding-done side against its snapshot. A row that was not in the snapshot joins it
+ * silently, because a row appearing is no status change, but its later changes are. The first row
+ * whose status differs marks the side reached; returns `{ pair, row, from, to }` once, then null.
+ */
+export function statusChange(root, plan) {
+  const pairs = readHolds(root)
+  const record = pairOfPlan(pairs, plan)
+  const { self } = record ? sidesOf(record, plan) : {}
+  if (!self?.snapshot || self.reached) return null
+  let change = null
+  let grew = false
+  for (const [id, status] of Object.entries(phaseStatuses(root, plan))) {
+    if (!(id in self.snapshot)) {
+      self.snapshot[id] = status
+      grew = true
+    } else if (!change && self.snapshot[id] !== status) {
+      change = { pair: record.pair, row: id, from: self.snapshot[id], to: status }
+    }
+  }
+  if (change) self.reached = true
+  if (change || grew) writeHolds(root, pairs)
+  return change
+}
+
+/** Describe one side for a message: its held phase, or the finished work of a coding-done plan. */
+export function sideText(side) {
+  return side.phase === null ? `the finished work of ${side.plan}` : `phase ${side.phase} of ${side.plan}`
 }
 
 /** Open a pair's channel once both orchestrators reached their holds; returns the pair. */
@@ -160,13 +231,21 @@ export function removedHolds(root, pairs, plan) {
 /** Return the refusal the held orchestrator reads as the tool's error. */
 export function holdMessage(record, plan) {
   const { self, partner } = sidesOf(record, plan)
+  const start =
+    self.phase === null
+      ? `${plan} has no coding phase left at the overlap, so no phase may start. Its work overlaps ${sideText(partner)}`
+      : `phase ${self.phase} of ${plan} may not start yet. It overlaps ${sideText(partner)}`
   return (
-    `COORDINATOR HOLD: phase ${self.phase} of ${plan} may not start yet. It overlaps phase ` +
-    `${partner.phase} of ${partner.plan}: ${record.reason}. Stop here: start no other phase and ` +
+    `COORDINATOR HOLD: ${start}: ${record.reason}. Stop here: start no other phase and ` +
     "no other implementer, and do not retry this call. Tell the user in one line that the plan is " +
     "held and why, then end your turn. The coordinator or the partner orchestrator will message you " +
     "when the overlap is settled."
   )
+}
+
+/** The message that stops a coding-done orchestrator at its first status change. */
+export function stopMessage(record) {
+  return `STOP WORK. You are the leader of conflict pair ${record.pair}. Do no further work on this plan until you receive the channel-open message.`
 }
 
 /** Return a one-line-per-side summary the coordinator reads after each change. */
@@ -176,7 +255,8 @@ export function describeHolds(pairs) {
     .flatMap((record) =>
       record.sides.map((side) => {
         const notes = [record.leading === side.plan && "leading", side.reached && "reached", record.channel && "channel open"].filter(Boolean)
-        return `${record.pair}: ${side.plan} held before phase ${side.phase}${notes.length ? ` (${notes.join(", ")})` : ""}`
+        const where = side.phase === null ? "coding-done (stops at its next status change or phase start)" : `held before phase ${side.phase}`
+        return `${record.pair}: ${side.plan} ${where}${notes.length ? ` (${notes.join(", ")})` : ""}`
       }),
     )
     .join("\n")

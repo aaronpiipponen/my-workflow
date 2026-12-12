@@ -20,22 +20,30 @@ export function readPlan(root, plan) {
 const cells = (row) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim())
 
 /**
- * Return each phase's status, `{ phase id: status }`, in table order, from the status table: the
- * first Markdown table whose header starts with `Phase` and has a `Status` column.
+ * Return each row of the status table, `{ phase id: { status, gate } }`, in table order: the first
+ * Markdown table whose header starts with `Phase` and has a `Status` column. `gate` is the `Gate
+ * level` cell, `-` for a cleanup row, or undefined when the table has no such column.
  */
-export function phaseStatuses(root, plan) {
+export function phaseTable(root, plan) {
   const rows = readPlan(root, plan).split("\n")
   const header = rows.findIndex((row) => {
     const names = row.trim().startsWith("|") ? cells(row) : []
     return names[0] === "Phase" && names.includes("Status")
   })
   if (header === -1) throw new Error(`${plan}'s full-plan.md has no phase status table (a table whose header starts with | Phase | and has a Status column)`)
-  const status = cells(rows[header]).indexOf("Status")
+  const names = cells(rows[header])
+  const status = names.indexOf("Status")
+  const gate = names.indexOf("Gate level")
   const phases = {}
   for (const row of rows.slice(header + 2)) {
     if (!row.trim().startsWith("|")) break
     const values = cells(row)
-    if (values[0]) phases[values[0]] = values[status]
+    if (values[0]) phases[values[0]] = { status: values[status], gate: gate === -1 ? undefined : values[gate] }
   }
   return phases
+}
+
+/** Return each phase's status, `{ phase id: status }`, in table order. */
+export function phaseStatuses(root, plan) {
+  return Object.fromEntries(Object.entries(phaseTable(root, plan)).map(([id, row]) => [id, row.status]))
 }

@@ -58,12 +58,14 @@ phase documents and the code their overlapping files hold, then judge whether th
 
 When unsure whether a merge would need a design choice, it does: return `HOOK SET`.
 
-A trigger point is the phase of each plan whose implementer must not start yet: the first phase
-whose implementer has not started and whose touched files or planned work include the overlap. A
-phase whose implementer has started counts as implemented: the caller names those phases, and a
-`done` row is one too. For a plan whose overlapping work is already implemented, the trigger point
-is that plan's next phase whose implementer has not started. Name phases by the ids in each plan's
-status table.
+A trigger point is the first phase of each plan whose implementer has not started and whose
+touched files or planned work include the overlap. Only a phase with an implementer can be a
+trigger point: a row whose gate level is `-` (the survey, user test and release rows) can never be
+one. A phase whose implementer has started counts as implemented, and so does a `done` row. If a
+side has no currently planned implementer phase touching the overlap, mark it `coding-done` in the
+verdict and name no phase for it, but only when at least one row other than `REL` is planned or
+active on that side. If `REL` is the only planned or active row left, name nothing at all for that
+side: no hold is made on it. Name phases by the ids in each plan's status table.
 
 The leading side is the plan whose overlapping work is further along: already implemented beats
 detailed, and detailed beats only planned. A plan whose overlapping work is already implemented,
@@ -77,7 +79,7 @@ Return only the verdict block, no preamble.
 ```
 HOOK SET
 held: <plan> phase <id>
-held: <plan> phase <id>
+coding-done: <plan>
 leading: <plan>
 reason: <one to three sentences naming the shared files and symbols and why the merge needs a choice>
 ```

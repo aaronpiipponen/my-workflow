@@ -54,15 +54,25 @@ A hold is armed ahead of time at a fixed phase in each plan, so an orchestrator 
 
 - An unlinked plan.
 - A phase its status table does not list.
-- A phase that is `done`, `not applicable` or already started.
+- A phase that is not `planned` (a `done`, `active` or `not applicable` row), a cleanup row whose gate level is `-`, or a phase whose implementer already started.
+- `coding-done` for a plan whose only `planned` or `active` row is the release row `REL`.
 - A plan already in an armed pair.
 - A leading plan that is not one of the two.
 - An empty reason.
 - A pair whose shared design file already exists.
 
+Each refusal names the failed check and what to name instead. The coordinator records a refusal in `.opencode/coordinator/refused.json` with both plans' status tables, and refuses the same verdict at once, without re-checking, until the verdict or one of the tables changes. A plan with only its release left takes no part in a hold: the other plan continues, and the release merge settles the overlap.
+
 A phase that is done or whose implementer has started cannot be held. The coordinator's rules tell it to arm that plan's next phase whose implementer has not started, and to let the plan whose overlapping work is implemented lead, because its done contract fixes the shared shape the other plan adapts to. Two phases that are both done cannot be held, because neither plan has a held phase left to stop, so their conflict is merge work for the release.
 
 Both orchestrators receive `HOLD ARMED`, naming the partner phase, the reason and the leader. Each continues its normal loop up to the held phase and then makes its `phase_subagent` call anyway. The plugin refuses only the start of that exact phase id, with `COORDINATOR HOLD`, and the refusal is what records that the plan reached its hold.
+
+A side can also be named `coding-done`, for a plan with no coding phase left at the overlap but with survey or user-test rows still ahead. No phase is held for it. The record keeps the plan's status table as it was at arming, and the plan is reached by whichever comes first:
+
+- The first status change in its table. A watcher in the plan's worktree compares the table with the snapshot every 30 seconds. A row that appears for the first time joins the snapshot silently and is no change, and its later changes are. On a change the coordinator interrupts the orchestrator's session, in case it is in the middle of something that would not stop otherwise, and sends it `STOP WORK` until the channel-open message arrives.
+- Any `phase_subagent` call by the plan, which is refused with the normal `COORDINATOR HOLD` error and interrupts nothing.
+
+The channel then opens like any other once both sides reached, and the leader is told the finished work of the coding-done plan as its side. `channel_close` needs a resolution phase only for a side that has a held phase.
 
 The refusal message tells the orchestrator to start no other phase and no other implementer, not to retry the call, and to tell the user in one line that the plan is held. That instruction is not enforced: any other phase whose status is active starts normally.
 
@@ -184,7 +194,7 @@ The hook guards only the commands declared in `locked_commands`. A command no en
 
 | Tool | Input | Who may call it | Effect |
 |---|---|---|---|
-| `hold_arm` | `first` and `second`, each `{plan, phase}`, plus `leading` and `reason` | the coordinator | Arms a pair and tells both orchestrators |
+| `hold_arm` | `first` and `second`, each `{plan, phase}` where `phase` is a status-table id or `coding-done`, plus `leading` and `reason` | the coordinator | Arms a pair and tells both orchestrators |
 | `hold_release` | `{pair}` | the coordinator | Releases a pair whose channel is not open and tells both orchestrators |
 | `channel_open` | `{pair}` | the coordinator | Opens a pair's channel once both sides reached their holds and tells the leader |
 | `channel_send` | `{text}` | the leading orchestrator of an open pair | Sends one message to the partner and returns its reply |
