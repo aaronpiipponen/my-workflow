@@ -478,7 +478,7 @@ class Run:
     def held(self, plan):
         """Report whether the coordinator has this plan stopped or waiting to stop before a phase.
 
-        A plan with no coding phase left (a side without a phase) still works until the coordinator
+        A plan with no coding phase left (a side without a phase) works until the coordinator
         stops it at its next status change, and its approvals are what flip that status, so it
         counts as held only once it was stopped.
         """
