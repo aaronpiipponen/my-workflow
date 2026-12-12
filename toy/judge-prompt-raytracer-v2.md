@@ -11,7 +11,7 @@ Every item scores 0, 1 or 2 unless a section states a different scale. On the 0 
 - Judge the one tree named in the brief, from that tree, this prompt file and live evidence from the helper named below.
 - Never look for a label key, branch names, run names, model names, or provenance.
 - Never read another exported tree.
-- Run `python3 toy/judge_live.py raytracer <tree> <out-dir>` as the live helper section states. The helper builds the tree and writes evidence under `<out-dir>`. Writing under `<out-dir>` is outside the tree.
+- Run `python3 toy/judge_live.py raytracer <tree> <out-dir>` as the live helper section states. Run it as the only command of its shell call: no pipe, redirect, `;`, `&&` or other command beside it, or the shell refuses the call. Read the files it writes under `<out-dir>` afterwards. The helper builds the tree and writes evidence under `<out-dir>`. Writing under `<out-dir>` is outside the tree.
 - Never edit a tree file or merge passes. Writing the one verdict output file the brief names is not editing a tree file. Merging passes is the work of `toy/score.py`.
 
 ## Read order

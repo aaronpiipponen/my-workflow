@@ -14,6 +14,7 @@ writes only under `<out-dir>` and edits no tree file.
 
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -304,10 +305,22 @@ def physics(tree, out_dir, clicks):
             server.kill()
 
 
+def cargo_directory():
+    """Return the folder holding `cargo`: the one on PATH, else the standard rustup folder in the home."""
+    found = shutil.which("cargo")
+    if found:
+        return str(Path(found).parent)
+    rustup = Path.home() / ".cargo" / "bin"
+    if (rustup / "cargo").is_file():
+        return str(rustup)
+    raise SystemExit("cargo is on neither PATH nor ~/.cargo/bin")
+
+
 def raytracer(tree, out_dir):
     """Run the four Cargo checks and the fixed renders in one raytracer tree, and print the evidence JSON."""
     out_dir.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "CARGO_TARGET_DIR": str(out_dir / "cargo-target")}
+    env["PATH"] = os.pathsep.join([cargo_directory(), env.get("PATH", "")])
     commands = {}
     for name, args in (
         ("build", ["cargo", "build"]),

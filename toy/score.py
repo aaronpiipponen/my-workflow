@@ -884,14 +884,12 @@ def hygiene_items(result, judged_value, rubric):
     return {**hygiene, **verdict.get("hygiene", {})}
 
 
-def parts_for(result, verdict, rubric, mechanical=True):
+def parts_for(result, verdict, rubric):
     """Return the five rubric parts of one measured entry under one verdict or pass list.
 
     A list verdict merges through `merge_passes` first, so one pass object and a pass list score
     through the same computation. A missing judged requirement or rubric-listed item stops the
-    scoring naming the branch and the item. With `mechanical` false, the mechanical requirement,
-    code and asset maps are empty and the hygiene part is omitted, so the judged items alone
-    score. That flag is the calibration floor computation in `floor_total`.
+    scoring naming the branch and the item.
     """
     branch = result["branch"]
     if isinstance(verdict, list):
@@ -901,10 +899,7 @@ def parts_for(result, verdict, rubric, mechanical=True):
     for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
         if not isinstance(verdict.get(section), dict):
             raise SystemExit(f"{branch} verdict is missing the {section} section")
-    if mechanical:
-        _passed, mechanical_requirements, mechanical_code, assets, _hygiene = mechanical_scores(result, rubric)
-    else:
-        mechanical_requirements, mechanical_code, assets = {}, {}, {}
+    _passed, mechanical_requirements, mechanical_code, assets, _hygiene = mechanical_scores(result, rubric)
     requirements = {**mechanical_requirements, **verdict["requirements"]}
     for item in rubric["requirements"]["judged"]:
         if item not in requirements:
@@ -943,20 +938,9 @@ def parts_for(result, verdict, rubric, mechanical=True):
         + (sum(assets.values()) / (2 * len(assets)) * rubric["docs"].get("assets_weight", 4) if assets else 0.0)
         + sum(verdict["visuals"][name] for name in visuals) / (2 * len(visuals)) * rubric["docs"].get("visuals_weight", 4)
     )
-    if mechanical:
-        hygiene = hygiene_items(result, verdict, rubric)
-        parts["hygiene"] = sum(hygiene.values()) / rubric["hygiene"]["denominator"] * weights["hygiene"]
+    hygiene = hygiene_items(result, verdict, rubric)
+    parts["hygiene"] = sum(hygiene.values()) / rubric["hygiene"]["denominator"] * weights["hygiene"]
     return parts
-
-
-def floor_total(result, verdict, rubric):
-    """Return the judged product total of one verdict without requiring the gate.
-
-    The calibration tree is an unfinished starting tree whose gate fails. The total sums the
-    judged product parts of `parts_for` with `mechanical` false, so the mechanical gate, static
-    code, links, SVG-fit and hygiene items and the hygiene part stay out of it.
-    """
-    return sum(parts_for(result, verdict, rubric, mechanical=False).values())
 
 
 def scores(measured, judged, rubric):
