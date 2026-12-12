@@ -24,6 +24,9 @@ waiting plan is unheld with an idle session chain. An idle plan-session lock hol
 release and stalls the pair by name if it still holds after its turn. A paused merge stalls only
 after the run stays paused past `USER_TEST_PAUSE_WAIT`.
 
+A half in which no session runs for `IDLE_STALL` seconds, counted over every session in the half's
+folder including child and user test sessions, stalls the pair.
+
 The pair shares one stop signal and one clock. A session counts its automatic replies against the
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
 and no session below it is running: a background subagent's completion resumes its parent, so the
@@ -51,6 +54,7 @@ from pathlib import Path
 from record import run_directories
 from service import (
     active_sessions,
+    api,
     busy,
     command,
     delete,
@@ -65,6 +69,7 @@ from service import (
     prompt,
     reply_form,
     session_created,
+    session_directory,
     sessions_in,
     start_command,
     start_session,
@@ -83,6 +88,8 @@ RELEASE = "REL"
 USER_TEST_START_WAIT = 120
 # Seconds a merge-stage run may stay paused before the pair stalls.
 USER_TEST_PAUSE_WAIT = 600
+# Seconds a half may have no running session before the pair stalls.
+IDLE_STALL = 600
 APPROVE = "Approved, use your recommendation and continue."
 CONTINUE = "Continue until every plan is complete."
 COMPLETE = "ALL PLANS COMPLETE"
@@ -275,6 +282,8 @@ class Run:
         self.meta.setdefault("stalled", None)
         self.meta.setdefault("user_tests", {})
         self.pair = None
+        self.idle_since = None
+        self.locations = {}
 
     def save(self):
         self.record.parent.mkdir(parents=True, exist_ok=True)
@@ -310,6 +319,38 @@ class Run:
             self.pair.stop.wait(POLL)
         else:
             time.sleep(POLL)
+        self.check_idle()
+
+    def running(self):
+        """Report whether any session runs in this half's folder, or below a session the driver started.
+
+        A user test's tester and merger sessions have no parent, so the half is read by folder: the
+        service lists every workspace's running sessions.
+        """
+        active = active_sessions()
+        for session in active:
+            if session not in self.locations:
+                info = (api("get", f"/api/session/{session}") or {}).get("data") or {}
+                where = session_directory(info)
+                if not where:
+                    continue
+                self.locations[session] = Path(where).resolve()
+            if self.locations[session].is_relative_to(self.root.resolve()):
+                return True
+        return any(not idle(session, active) for session in self.sessions.values())
+
+    def check_idle(self):
+        """Stall the pair when no session has run in this half for IDLE_STALL seconds."""
+        if self.halted():
+            return
+        now = time.time()
+        if self.running():
+            self.idle_since = None
+        elif self.idle_since is None:
+            self.idle_since = now
+        elif now - self.idle_since >= IDLE_STALL:
+            key = next(reversed(self.sessions), "half")
+            self.stall(key, "", f"no session ran in the {self.root.name} half for {IDLE_STALL // 60} minutes")
 
     def stall(self, key, message, reason):
         """Record the stalled session and stop the pair."""
