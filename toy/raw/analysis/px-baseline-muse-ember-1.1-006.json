@@ -1,0 +1,261 @@
+{
+  "coverage": "exports",
+  "halves": {
+    "baseline": {
+      "measures": {
+        "boundary_dropped": {
+          "messages": 0,
+          "sessions": 0
+        },
+        "by_group": {
+          "coordination": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "docs": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "implementation": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "other": {
+            "cost": 0.030118,
+            "model_ms": 224204,
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 3145872,
+              "cached_write": 0,
+              "uncached_read": 88224,
+              "uncached_write": 50429
+            }
+          },
+          "planning": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "release": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "review": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          },
+          "user_test": {
+            "cost": 0.0,
+            "model_ms": 0,
+            "sessions": 0,
+            "tokens": {
+              "cached_read": 0,
+              "cached_write": 0,
+              "uncached_read": 0,
+              "uncached_write": 0
+            }
+          }
+        },
+        "by_owner": {
+          "ses_d943d61ffffeD6T9VWiSUcsoFC": {
+            "cost": 0.030118,
+            "model_ms": 224204,
+            "role": null,
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 3145872,
+              "cached_write": 0,
+              "uncached_read": 88224,
+              "uncached_write": 50429
+            }
+          }
+        },
+        "by_role": {
+          "null": {
+            "cost": 0.030118,
+            "model_ms": 224204,
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 3145872,
+              "cached_write": 0,
+              "uncached_read": 88224,
+              "uncached_write": 50429
+            }
+          }
+        },
+        "cache": {
+          "cached_read": {
+            "cost": 0.006292,
+            "tokens": 3145872
+          },
+          "cached_write": {
+            "cost": 0.0,
+            "tokens": 0
+          },
+          "uncached_read": {
+            "cost": 0.006176,
+            "tokens": 88224
+          },
+          "uncached_write": {
+            "cost": 0.01765,
+            "tokens": 50429
+          }
+        },
+        "cost": 0.030118,
+        "critical_path": [
+          "ses_d943d61ffffeD6T9VWiSUcsoFC"
+        ],
+        "ended": 1797104582167,
+        "max_concurrent": 1,
+        "pauses": {
+          "count": 0,
+          "ms": 0
+        },
+        "process": {
+          "coordination_sessions": 0,
+          "docs_sessions": 0,
+          "release_sessions": 0,
+          "review_sessions": 0,
+          "rework_sessions": 0,
+          "user_test_sessions": 0
+        },
+        "segments": [
+          {
+            "at": 1797104246287,
+            "cost": 0.030118,
+            "opened_by": "start",
+            "sessions": 1,
+            "tokens": {
+              "cached_read": 3145872,
+              "cached_write": 0,
+              "uncached_read": 88224,
+              "uncached_write": 50429
+            }
+          }
+        ],
+        "session_ms": 335880,
+        "started": 1797104246287,
+        "time": {
+          "child_wait_ms": 0,
+          "model_ms": 224204,
+          "normalized_ms": 224204,
+          "other_ms": 68204,
+          "tool_ms": 43472,
+          "wall_ms": 335880
+        },
+        "tokens": {
+          "cached_read": 3145872,
+          "cached_write": 0,
+          "uncached_read": 88224,
+          "uncached_write": 50429
+        }
+      },
+      "sessions": [
+        {
+          "child_wait_ms": 0,
+          "cost": 0.030118,
+          "created": 1797104246287,
+          "ended": 1797104582167,
+          "id": "ses_d943d61ffffeD6T9VWiSUcsoFC",
+          "model_ms": 224204,
+          "normalized_ms": 224204,
+          "other_ms": 68204,
+          "owner": "ses_d943d61ffffeD6T9VWiSUcsoFC",
+          "parent": null,
+          "role": null,
+          "tokens": {
+            "cached_read": 3145872,
+            "cached_write": 0,
+            "uncached_read": 88224,
+            "uncached_write": 50429
+          },
+          "tool_ms": 43472,
+          "wall_ms": 335880
+        }
+      ]
+    }
+  },
+  "methodology": {
+    "boundary": "run-data ended per half",
+    "cost_source": "toy/costs.json rates through toy/settings.py",
+    "pause_ms": 60000,
+    "quality_source": "toy/score.py rubric through scores(measured, judged)",
+    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session",
+    "reference_speed": "total write tokens over total generation-active time, per run, tokens per minute"
+  },
+  "model": "muse-ember-1.1",
+  "provenance": {
+    "export_files": 1,
+    "messages_dropped_after_boundary": 0,
+    "sessions_dropped_after_boundary": 0,
+    "sessions_loaded": 1,
+    "sources": [
+      "toy/raw/px-baseline-muse-ember-1.1-006/baseline/run-data.json",
+      "toy/raw/sessions-index.json",
+      "toy/raw/sessions"
+    ]
+  },
+  "quality": {
+    "available": false,
+    "reason": "no scores files supplied"
+  },
+  "reference_speed_tok_per_min": 13495.48,
+  "run": "px-baseline-muse-ember-1.1-006",
+  "schema_version": 1,
+  "totals": {
+    "cost": 0.030118,
+    "ended": 1797104582167,
+    "model_ms": 224204,
+    "sessions": 1,
+    "started": 1797104246287,
+    "tokens": {
+      "cached_read": 3145872,
+      "cached_write": 0,
+      "uncached_read": 88224,
+      "uncached_write": 50429
+    },
+    "wall_ms": 335880
+  },
+  "toy": "physics"
+}
