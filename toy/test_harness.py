@@ -16,6 +16,7 @@ import tempfile
 import time
 import unittest
 import zlib
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -414,43 +415,68 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(len(stalls), 1)
         self.assertIsNone(stub.idle_since)
 
-    def test_idle_lock_holder_is_asked_to_release_then_stalls_the_pair(self):
-        """Assert an idle holder with a waiter is prompted once, then stalls the pair when it still holds the lock."""
-        prompts = []
+    def test_woken_lock_holder_that_stays_idle_stalls_the_pair(self):
+        """Assert a lock the plugin woke its holder about stalls the pair a short interval later, naming the holder."""
         stalls = []
-        entry = {"resource": "toy-physics-serve", "holder": "ses_done", "waiters": [{"holder": "ses_wait"}]}
+        woken = datetime.now(timezone.utc) - timedelta(minutes=11)
+        entries = [
+            {"resource": "toy-physics-serve", "holder": "ses_done", "woken": woken.isoformat()},
+            {"resource": "fleet", "holder": "ses_run", "woken": (woken + timedelta(minutes=5)).isoformat()},
+        ]
 
-        class StubRun:
-            sessions = {"plan plan-a": "ses_plan"}
+        with tempfile.TemporaryDirectory() as folder:
+            local = Path(folder) / "AGENT-INSTRUCTIONS" / "LOCAL"
+            local.mkdir(parents=True)
+            (local / "workspace.json").write_text(json.dumps({"lock_reminder_short_minutes": 10}))
 
-            def __init__(self):
-                self.lock_idle = {}
+            class StubRun:
+                sessions = {"plan plan-a": "ses_plan"}
+                root = Path(folder)
 
-            def halted(self):
-                return False
+                def halted(self):
+                    return False
 
-            def project_lock_entries(self):
-                return [entry]
+                def project_lock_entries(self):
+                    return entries
 
-            def stall(self, key, message, reason):
-                stalls.append(reason)
+                def stall(self, key, message, reason):
+                    stalls.append(reason)
 
-        stub = StubRun()
-        state = {"idle": True}
-        with patch.object(drive, "active_sessions", lambda: set()), patch.object(
-            drive, "idle", lambda session, active=None: state["idle"]
-        ), patch.object(drive, "prompt", lambda session, text: prompts.append(session)):
-            drive.Run.release_idle_lock_holders(stub)
-            self.assertEqual(prompts, [])
-            stub.lock_idle["ses_done"]["since"] -= drive.LOCK_IDLE_WAIT + 1
-            drive.Run.release_idle_lock_holders(stub)
-            self.assertEqual(prompts, ["ses_done"])
-            state["idle"] = False
-            drive.Run.release_idle_lock_holders(stub)
-            state["idle"] = True
-            drive.Run.release_idle_lock_holders(stub)
-        self.assertEqual(prompts, ["ses_done"])
-        self.assertEqual(stalls, ["session ses_done still holds lock toy-physics-serve after the release prompt"])
+            with patch.object(drive, "active_sessions", lambda: set()), patch.object(
+                drive, "idle", lambda session, active=None: session == "ses_done"
+            ):
+                drive.Run.check_stuck_locks(StubRun())
+        self.assertEqual(stalls, ["session ses_done still holds lock toy-physics-serve after the plugin woke it"])
+
+    def test_user_test_that_did_not_start_waits_for_locks_resends_or_stalls_with_the_reason(self):
+        """Assert a refused `/user-test` waits while a lock is held, is sent again once, and stalls with the plugin's reason."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            coordinator = root / ".opencode" / "coordinator"
+            (coordinator / "user-test").mkdir(parents=True)
+            run = drive.Run(root, {"locks": ["toy-physics-serve"], "plans": ["plan-a"]})
+            run.sessions["plan plan-a"] = "ses_plan"
+            run.set_user_test_stage("plan-a", "merge", since=time.time() - 30, seen=False)
+            failure = coordinator / "user-test" / "plan-a.failure.json"
+            failure.write_text(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "message": '"toy-physics-serve" is locked by session x'}))
+            locks = coordinator / "locks.json"
+            locks.write_text(json.dumps({"locks": [{"resource": "toy-physics-serve", "holder": "ses_other"}]}))
+            sent = []
+            patches = (
+                patch.object(drive.Run, "user_test_due", lambda self, plan: True),
+                patch.object(drive, "start_command", lambda session, name, text="": sent.append((name, text))),
+            )
+            with patches[0], patches[1]:
+                drive.drive_user_test(run, "plan-a", "plan plan-a", set())
+                self.assertEqual((sent, run.meta["stalled"]), ([], None))
+                locks.write_text(json.dumps({"locks": []}))
+                drive.drive_user_test(run, "plan-a", "plan plan-a", set())
+                self.assertEqual((sent, run.user_test_stage("plan-a")["resent"], run.meta["stalled"]), ([("user-test", "")], 1, None))
+                failure.write_text(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "message": "no user stories"}))
+                drive.drive_user_test(run, "plan-a", "plan plan-a", set())
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(run.meta["stalled"]["reason"], "the user test did not start: no user stories")
+        self.assertIn("project locks: none", run.meta["stalled"]["last_message"])
 
     def test_user_test_writing_stalls_past_the_start_wait(self):
         """Assert the writing stage stalls past its wait with no writer, and the wait does not run while held or busy."""

@@ -24,8 +24,8 @@ waiting plan is unheld with an idle session chain. An idle plan-session lock hol
 release and stalls the pair by name if it still holds after its turn. A paused merge stalls only
 after the run stays paused past `USER_TEST_PAUSE_WAIT`.
 
-A project lock that an idle session holds while another session waits for it is released by asking that
-session once after `LOCK_IDLE_WAIT` seconds, and stalls the pair by name when it still holds it after its turn.
+A project lock whose idle holder the plugin woke, and that the holder still holds one short reminder
+interval later, stalls the pair by name.
 A half in which no session runs for `IDLE_STALL` seconds, counted over every session in the half's
 folder including child and user test sessions, stalls the pair.
 
@@ -51,6 +51,7 @@ import re
 import subprocess
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 from record import run_directories
@@ -92,12 +93,8 @@ USER_TEST_START_WAIT = 120
 USER_TEST_PAUSE_WAIT = 600
 # Seconds a half may have no running session before the pair stalls.
 IDLE_STALL = 600
-# Seconds an idle session may hold a project lock another session waits for before it is asked to release it.
-LOCK_IDLE_WAIT = 300
-RELEASE_LOCK = (
-    "You are idle and still hold a project lock another session waits for. Stop any server you started "
-    "and release the project locks your session holds with lock_release."
-)
+# How many times the driver sends `/user-test` again after the plugin refused it over a lock.
+START_RESENDS = 3
 APPROVE = "Approved, use your recommendation and continue."
 CONTINUE = "Continue until every plan is complete."
 COMPLETE = "ALL PLANS COMPLETE"
@@ -292,7 +289,6 @@ class Run:
         self.pair = None
         self.idle_since = None
         self.locations = {}
-        self.lock_idle = {}
 
     def save(self):
         self.record.parent.mkdir(parents=True, exist_ok=True)
@@ -329,42 +325,26 @@ class Run:
         else:
             time.sleep(POLL)
         self.check_idle()
-        self.release_idle_lock_holders()
+        self.check_stuck_locks()
 
-    def release_idle_lock_holders(self):
-        """Ask an idle session that holds a project lock another session waits for to release it.
+    def check_stuck_locks(self):
+        """Stall the pair when a lock the plugin woke its holder about is still held by an idle holder.
 
-        A finished session keeps its lock, and nobody else can free it while the session still exists.
-        The driver asks once after `LOCK_IDLE_WAIT` seconds of idleness, and stalls the pair by name
-        when the session is idle again and still holds the lock.
+        The plugin wakes a stopped holder and the root of its session tree once, and records the time
+        on the lock as `woken`. One short reminder interval later the driver stalls by name.
         """
         if self.halted():
             return
+        woken = [entry for entry in self.project_lock_entries() if entry.get("woken") and not entry.get("userTest")]
+        if not woken:
+            return
+        settings_file = self.root / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json"
+        wait = json.loads(settings_file.read_text(encoding="utf-8"))["lock_reminder_short_minutes"] * 60
         active = active_sessions()
-        now = time.time()
-        stuck = {
-            entry["holder"]: entry["resource"]
-            for entry in self.project_lock_entries()
-            if entry.get("waiters") and not entry.get("userTest")
-        }
-        for holder in list(self.lock_idle):
-            if holder not in stuck:
-                del self.lock_idle[holder]
-        for holder, resource in stuck.items():
-            state = self.lock_idle.setdefault(holder, {"since": None, "prompted": False, "ran": False})
-            if not idle(holder, active):
-                state["ran"] = state["prompted"]
-                state["since"] = None
-                continue
-            if state["since"] is None:
-                state["since"] = now
-            if not state["prompted"]:
-                if now - state["since"] >= LOCK_IDLE_WAIT:
-                    prompt(holder, RELEASE_LOCK)
-                    state.update(prompted=True, since=now)
-            elif state["ran"] or now - state["since"] >= LOCK_IDLE_WAIT:
+        for entry in woken:
+            if time.time() - datetime.fromisoformat(entry["woken"]).timestamp() >= wait and idle(entry["holder"], active):
                 key = next(reversed(self.sessions), "half")
-                self.stall(key, "", f"session {holder} still holds lock {resource} after the release prompt")
+                self.stall(key, "", f"session {entry['holder']} still holds lock {entry['resource']} after the plugin woke it")
                 return
 
     def running(self):
@@ -480,7 +460,7 @@ class Run:
             for other in self.meta["user_tests"]
         )
 
-    def set_user_test_stage(self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None):
+    def set_user_test_stage(self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None, resent=None):
         """Record the plan's user-test stage, keeping undriven fields unless a value is given."""
         current = self.meta["user_tests"].get(plan) or {}
         self.meta["user_tests"][plan] = {
@@ -489,6 +469,7 @@ class Run:
             "seen": current.get("seen", False) if seen is None else seen,
             "lock_prompt": (current.get("lock_prompt") or {}) if lock_prompt is None else lock_prompt,
             "paused_since": current.get("paused_since", 0) if paused_since is None else paused_since,
+            "resent": current.get("resent", 0) if resent is None else resent,
         }
         self.save()
 
@@ -548,6 +529,25 @@ class Run:
             return []
         locks = json.loads(file.read_text(encoding="utf-8")).get("locks") or []
         return [entry for entry in locks if entry.get("resource") in names]
+
+    def user_test_failure(self, plan, since):
+        """Return why the plugin refused `/user-test` after `since`, or an empty string."""
+        file = self.root / ".opencode" / "coordinator" / "user-test" / f"{plan}.failure.json"
+        if not file.exists():
+            return ""
+        failure = json.loads(file.read_text(encoding="utf-8"))
+        return failure["message"] if datetime.fromisoformat(failure["at"]).timestamp() >= since - 1 else ""
+
+    def start_diagnostic(self, plan):
+        """Describe the project locks and the user-test files of a half, for a user test that did not start."""
+        locks = [
+            f"{entry['resource']} held by {entry['holder']} (plan {entry.get('plan')}, "
+            f"{'user test' if entry.get('userTest') else 'session'}, {len(entry.get('waiters') or [])} waiting)"
+            for entry in self.project_lock_entries()
+        ]
+        folder = self.root / ".opencode" / "coordinator" / "user-test"
+        files = sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
+        return f"project locks: {'; '.join(locks) or 'none'}. user-test files: {', '.join(files) or 'none'}."
 
 
 class Pair:
@@ -874,10 +874,26 @@ def drive_user_test(run, plan, key, active=None):
     if not report.exists():
         if entry.get("seen"):
             run.stall(key, "", "the user test ended without its report")
-        elif time.time() - since < USER_TEST_START_WAIT:
             return True
-        else:
-            run.stall(key, "", "the user test did not start")
+        failure = run.user_test_failure(plan, since)
+        if failure:
+            held = [lock for lock in run.project_lock_entries() if lock.get("holder") != run.sessions[key]]
+            if held:
+                # The plugin refused the command over a lock that is still held: wait for it.
+                return True
+            if " is locked by " in failure and entry.get("resent", 0) < START_RESENDS:
+                # The lock was freed after the refusal: send the command again.
+                own = any(lock.get("holder") == run.sessions[key] for lock in run.project_lock_entries())
+                try:
+                    start_command(run.sessions[key], "user-test", "force" if own else "")
+                except SystemExit as error:
+                    run.stall(key, str(error), "the user test did not start")
+                    return True
+                run.set_user_test_stage(plan, "merge", since=time.time(), resent=entry.get("resent", 0) + 1)
+                return True
+            run.stall(key, run.start_diagnostic(plan), f"the user test did not start: {failure}")
+        elif time.time() - since >= USER_TEST_START_WAIT:
+            run.stall(key, run.start_diagnostic(plan), "the user test did not start")
         return True
     if report.stat().st_mtime < since:
         return True
