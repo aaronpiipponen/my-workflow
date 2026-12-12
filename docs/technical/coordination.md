@@ -169,6 +169,8 @@ Reminders are time-based, not tied to a session round:
 
 The reminder names the queue size when sessions wait.
 
+A reminder is a background message and starts no turn, so an idle session never reads it. Once the holder's turn has ended and one short interval has passed, the coordinator also wakes two sessions with a message that starts a turn: the holder, and the root of its session tree when the root is another session. The message names the locks and the number of waiting sessions, and the wake is sent when sessions wait or not. The holder is asked to stop anything it started for the lock and release it. The root is asked to check that the work the child started has ended, and then release it. Both are told that a running resource needs a release when it finishes. The wake is recorded on the lock and sent once until the lock changes hands. The coordinator never releases or reassigns a lock itself.
+
 A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. Every name in `LOCAL/user-test.json` `locks` is in `workspace.json` `resources` or in the machine-wide config. The run takes exactly those names, and `fleet` is one of them only when the list names it.
 
 No session can release a user-test lock or hand it to another session. Another session may queue, and only the run's own finish, cancel or failure releases it. A pause leaves the lock in place. The terminal shows the reminder's first line as the note's label.

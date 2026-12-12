@@ -4,7 +4,8 @@
 // `<workspace root>/.opencode/coordinator/user-test/<plan>.json`. Its `jobs` list is the whole
 // queue: every story's A and B tester job, then the merger job. The stories come from
 // `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/<epic>/<story>/`, where each story holds `A.md` and
-// `B.md`.
+// `B.md`. The reason the last `/user-test` command failed is kept beside the run state, in
+// `<plan>.failure.json`, because the command reports a failure only as a notice.
 
 import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs"
 import path from "node:path"
@@ -45,6 +46,22 @@ export function updateUserTest(root, plan, change) {
 /** Delete one plan worktree's run state. */
 export function clearUserTest(root, plan) {
   const file = userTestFile(root, plan)
+  if (existsSync(file)) unlinkSync(file)
+}
+
+/** The file that holds the reason the last `/user-test` command of a plan worktree failed. */
+export function userTestFailureFile(root, plan) {
+  return path.join(stateDir(root), "user-test", `${plan}.failure.json`)
+}
+
+/** Record why a `/user-test` command failed. */
+export function writeUserTestFailure(root, plan, message) {
+  writeState(userTestFailureFile(root, plan), { at: new Date().toISOString(), message })
+}
+
+/** Delete the recorded failure of a plan worktree's last `/user-test` command. */
+export function clearUserTestFailure(root, plan) {
+  const file = userTestFailureFile(root, plan)
   if (existsSync(file)) unlinkSync(file)
 }
 

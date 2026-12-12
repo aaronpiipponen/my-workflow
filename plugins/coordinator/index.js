@@ -479,6 +479,7 @@ export default {
         existing,
         liveWaiters,
         note,
+        wake: tell,
       })
       reminderTimer = setInterval(() => {
         reminders.tick().catch((error) => console.error(`coordinator: lock reminder failed: ${error.message}`))
@@ -634,6 +635,7 @@ export default {
             else text = await userTest.startUserTest(argument, { sessionID })
           } catch (error) {
             text = `The user test failed: ${error.message}`
+            await userTest.recordFailure(sessionID, error.message)
           }
           await notify(sessionID, text)
         },

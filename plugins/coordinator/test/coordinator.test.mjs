@@ -576,12 +576,14 @@ check("a round end sends no lock reminder", reminders().length === beforeRounds)
 
 session("top-a", "plan-a")
 sessions.get("orch-a").parentID = "top-a"
+const wakes = []
 const reminderEngine = new LockReminders({
   stores: () => [workspaceLockStore],
   location: directories["plan-a"],
   existing: async (sessionID) => sessions.get(sessionID) ?? null,
   liveWaiters: async (lock) => (lock.waiters ?? []).filter((waiter) => sessions.has(waiter.holder)),
   note: async (sessionID, text) => notes.push({ sessionID, text, description: `coordinator: ${text.split("\n")[0]}` }),
+  wake: async (sessionID, text) => wakes.push({ sessionID, text }),
 })
 const held = () => readLocks(workspaceLockStore).find((lock) => lock.resource === "private instance")
 const lockBase = new Date(held().since)
@@ -611,7 +613,19 @@ sessions.get("impl-a").time = { busy: stopped - 60_000, idle: stopped }
 sessions.get("orch-a").time = { busy: stopped, idle: stopped - 60_000 }
 await reminderEngine.tick(lockAt(61 + 14))
 check("no ancestor is reminded before the short interval after the stop", !reminders().some((entry) => entry.sessionID === "orch-a" || entry.sessionID === "top-a"))
+await reminderEngine.tick(lockAt(61 + 14))
+check("nobody is woken before the short interval after the stop", wakes.length === 0)
 await reminderEngine.tick(lockAt(61 + 16))
+check(
+  "the stopped holder and the root are woken once, each with its own message",
+  wakes.length === 2 &&
+    wakes[0].sessionID === "impl-a" &&
+    wakes[0].text.startsWith('LOCK WAITING: you still hold "private instance".') &&
+    !wakes[0].text.includes("wait for") &&
+    wakes[1].sessionID === "top-a" &&
+    wakes[1].text.startsWith('LOCK WAITING: your child session impl-a stopped but still holds "private instance".') &&
+    wakes.every((wake) => wake.text.includes("remember to release it then")),
+)
 check(
   "only the lowest active ancestor is reminded after the child stops",
   reminders().some((entry) => entry.sessionID === "orch-a" && entry.text.includes("impl-a") && entry.text.includes("private instance")) &&
@@ -625,6 +639,7 @@ check(
   "the next active ancestor is reminded when the lowest has ended",
   reminders().some((entry) => entry.sessionID === "top-a" && entry.text.includes("impl-a")),
 )
+check("a lock is woken only once", wakes.length === 2)
 
 await b.call("lock_request", { resources: ["private instance"], reason: "wait for the holder" }, "orch-b")
 await reminderEngine.tick(lockAt(61 + 17))
@@ -872,6 +887,7 @@ collided.dispose()
 // The user test: one flat queue, independent A and B jobs, the error pause, continue, cancel and
 // the manual close. The command reports through a toast and never writes a conversation note.
 const stateFile = path.join(root, ".opencode", "coordinator", "user-test", "plan-a.json")
+const failureFile = path.join(root, ".opencode", "coordinator", "user-test", "plan-a.failure.json")
 const reportFile = path.join(root, "AGENT-INSTRUCTIONS", "PLANS", "plan-a", "user-stories", "report.md")
 const runUserTest = async (argument, sessionID = "orch-a") => {
   await a.commands["user-test"].execute({ sessionID, prompt: { text: argument }, delivery: "steer" })
@@ -885,6 +901,10 @@ const runLocks = () => readLocks(workspaceLockStore).filter((lock) => lock.userT
 await a.call("lock_take", { resources: ["site"], reason: "hold the site" }, "orch-b")
 await runUserTest("1")
 check("a held run lock refuses the user test and takes none", !existsSync(stateFile) && runLocks().length === 0)
+check(
+  "the refusal's reason is kept for a reader without a terminal",
+  existsSync(failureFile) && JSON.parse(readFileSync(failureFile, "utf8")).message.includes("site"),
+)
 await a.call("lock_release", { resource: "site" }, "orch-b")
 
 // A plain session in the plan worktree may run it; it needs no workflow role. The first tester's
@@ -972,8 +992,10 @@ check(
 const beforeFour = testers().length
 const twoPairs = await runUserTest("2")
 check("N=2 runs four tester jobs at once and names the finished report", twoPairs.includes("finished") && testers().length === beforeFour + 4)
+check("a started user test clears the earlier failure", !existsSync(failureFile))
 await runUserTest("3")
 check("N above max_pairs fails before any session", emitted.at(-1)?.name === "notice" && testers().length === beforeFour + 4)
+check("that failure is kept too", JSON.parse(readFileSync(failureFile, "utf8")).message.includes("max_pairs"))
 
 testerMode = "usage"
 await runUserTest("1")

@@ -505,6 +505,7 @@ export function releaseLock(store, { resource, caller, byAncestor = false, next 
     holderSince: now.toISOString(),
     reminded: undefined,
     ancestorReminded: undefined,
+    woken: undefined,
     userTest: undefined,
     waiters,
   }
@@ -523,6 +524,13 @@ export function markReminded(store, resource, now = new Date()) {
 export function markAncestorReminded(store, resource, now = new Date()) {
   const registry = readRegistry(store)
   for (const lock of registry.locks) if (lock.resource === resource) lock.ancestorReminded = now.toISOString()
+  writeRegistry(store, registry)
+}
+
+/** Record that a stopped holder and its root were woken about a lock, which happens once per holding. */
+export function markWoken(store, resource, now = new Date()) {
+  const registry = readRegistry(store)
+  for (const lock of registry.locks) if (lock.resource === resource) lock.woken = now.toISOString()
   writeRegistry(store, registry)
 }
 
