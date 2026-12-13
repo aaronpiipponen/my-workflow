@@ -516,7 +516,7 @@ class HarnessTest(unittest.TestCase):
         stalls = []
         lookups = []
         writes = []
-        flags = {"held": False, "plan_idle": True}
+        flags = {"plan_idle": True}
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
@@ -552,7 +552,7 @@ class HarnessTest(unittest.TestCase):
                 return False
 
             def held(self, plan):
-                return flags["held"]
+                return drive.Run.held(self, plan)
 
             def project_lock_entries(self):
                 return []
@@ -560,35 +560,77 @@ class HarnessTest(unittest.TestCase):
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
 
-        stub = StubRun()
-        with patch.object(drive, "idle", lambda session, active=None: flags["plan_idle"]):
-            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-            self.assertEqual(lookups, ["plan-a"])
-            self.assertEqual(stalls, [("plan plan-a", "", "the user test suite writer did not finish")])
-            stalls.clear()
-            lookups.clear()
-            stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
-            flags["held"] = True
-            called_at = time.time()
-            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-            self.assertEqual(lookups, [])
-            self.assertEqual(stalls, [])
-            self.assertEqual(writes[-1][0], "plan-a")
-            self.assertEqual(writes[-1][1], "writing")
-            self.assertGreaterEqual(writes[-1][2], called_at)
-            flags["held"] = False
-            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-            self.assertEqual(stalls, [])
-            stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
-            flags["plan_idle"] = False
-            writes_before = len(writes)
-            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-            self.assertEqual(stalls, [])
-            self.assertEqual(len(writes), writes_before + 1)
-            self.assertEqual(writes[-1][1], "writing")
-            flags["plan_idle"] = True
-            self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-            self.assertEqual(stalls, [])
+        with tempfile.TemporaryDirectory() as folder:
+            stub = StubRun()
+            stub.root = Path(folder)
+            holds_file = stub.root / ".opencode" / "coordinator" / "holds.json"
+            holds_file.parent.mkdir(parents=True)
+
+            def write_holds(channel, leading):
+                holds_file.write_text(
+                    json.dumps(
+                        {
+                            "pairs": [
+                                {
+                                    "pair": "plan-a-coding-done+plan-b-coding-done",
+                                    "leading": leading,
+                                    "reason": "the hold test",
+                                    "channel": channel,
+                                    "sides": [
+                                        {
+                                            "plan": "plan-a",
+                                            "phase": None,
+                                            "reached": True,
+                                            "snapshot": {"P1": "done", "REL": "planned"},
+                                        },
+                                        {
+                                            "plan": "plan-b",
+                                            "phase": None,
+                                            "reached": True,
+                                            "snapshot": {"P1": "done", "REL": "planned"},
+                                        },
+                                    ],
+                                }
+                            ]
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+
+            write_holds(False, "plan-a")
+            self.assertTrue(stub.held("plan-a"))
+            write_holds(True, "plan-b")
+            self.assertTrue(stub.held("plan-a"))
+            write_holds(True, "plan-a")
+            self.assertFalse(stub.held("plan-a"))
+            with patch.object(drive, "idle", lambda session, active=None: flags["plan_idle"]):
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(lookups, ["plan-a"])
+                self.assertEqual(stalls, [("plan plan-a", "", "the user test suite writer did not finish")])
+                stalls.clear()
+                lookups.clear()
+                stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
+                write_holds(True, "plan-b")
+                called_at = time.time()
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(lookups, [])
+                self.assertEqual(stalls, [])
+                self.assertEqual(writes[-1][0], "plan-a")
+                self.assertEqual(writes[-1][1], "writing")
+                self.assertGreaterEqual(writes[-1][2], called_at)
+                write_holds(True, "plan-a")
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
+                stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
+                flags["plan_idle"] = False
+                writes_before = len(writes)
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
+                self.assertEqual(len(writes), writes_before + 1)
+                self.assertEqual(writes[-1][1], "writing")
+                flags["plan_idle"] = True
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
 
     def test_user_test_writing_with_busy_writer_does_not_stall_past_the_start_wait(self):
         """Assert a busy writer past the start wait keeps the writing stage handled with no stall, prompt or start, with the waiting session own lock held."""

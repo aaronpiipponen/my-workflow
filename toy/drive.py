@@ -33,8 +33,10 @@ The pair shares one stop signal and one clock. A session counts its automatic re
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
 and no session below it is running: a background subagent's completion resumes its parent, so the
 driver answers the parent only after that work ends. A plan the coordinator holds before an
-overlapping phase, or that the coordinator stopped at a status change, is not answered either; the
-coordinator or the partner orchestrator resumes it with the settlement. When a session in either half reaches the
+overlapping phase, or that the coordinator stopped at a status change, is not answered either, except the leading
+plan of a channel the coordinator opened. That plan settles the overlap and may ask the user a
+product question, so its message is answered. The coordinator or the partner orchestrator
+resumes a held plan with the settlement. When a session in either half reaches the
 limit, the whole run stops: the driver starts no new work in either half, interrupts every running
 session in both halves and ends the clock at that moment. A failing reply counts the same way.
 
@@ -530,14 +532,17 @@ class Run:
 
         A plan with no coding phase left (a side without a phase) works until the coordinator
         stops it at its next status change, and its approvals are what flip that status, so it
-        counts as held only once it was stopped.
+        counts as held only once it was stopped. The leading plan of a channel the coordinator
+        opened is not held: it settles the overlap and may ask the user a product question.
         """
         file = self.root / ".opencode" / "coordinator" / "holds.json"
         if not file.exists():
             return False
         pairs = json.loads(file.read_text(encoding="utf-8"))["pairs"]
         return any(
-            side["plan"] == plan and (side["phase"] is not None or side["reached"])
+            side["plan"] == plan
+            and not (record["channel"] and record["leading"] == plan)
+            and (side["phase"] is not None or side["reached"])
             for record in pairs
             for side in record["sides"]
         )
