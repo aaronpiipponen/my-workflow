@@ -1704,6 +1704,203 @@ class HarnessTest(unittest.TestCase):
             edited_rows = score.scores([edited], {branch: edited_verdict}, rubric)
             self.assertEqual(round(edited_rows[0][2]["hygiene"], 1), expected)
 
+    def test_paired_passes_score_to_median_part_deltas(self):
+        """Assert paired passes score absolute rows and median in-session part deltas, and refusals name branch, role, part and anchor."""
+        rubric = score.load_rubric(Path(__file__).resolve().parent / "rubric-raytracer-v3.json")
+        anchor_branch = "anchor/main"
+        run_branch = "run/main"
+
+        def verdict(single_paths):
+            result = {
+                "requirements": {name: 2 for name in rubric["requirements"]["judged"]},
+                "code": {"single_paths": single_paths, "fail_loudly": 4, "modules": 4},
+                "tests": {name: 2 for name in rubric["tests"]["behaviours"]},
+                "wording_tests": 0,
+                "facts": {name: 1 for name in rubric["docs"]["facts"]},
+                "topics": {name: 1 for name in rubric["docs"]["topics"]},
+                "visuals": {name: 2 for name in rubric["docs"]["visuals"]},
+            }
+            items = []
+            for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+                items.extend(result[section])
+            items.append("wording_tests")
+            result["evidence"] = {name: f"evidence for {name}" for name in items}
+            return result
+
+        entries = [synthetic_measured(anchor_branch), synthetic_measured(run_branch)]
+        passes = [
+            {"anchor": verdict(0), "run": verdict(0)},
+            {"anchor": verdict(0), "run": verdict(4)},
+            {"anchor": verdict(4), "run": verdict(4)},
+        ]
+        judged = {run_branch: passes}
+        rows = score.scores(entries, judged, rubric, anchor_branch)
+        self.assertEqual(
+            rows,
+            [
+                (anchor_branch, "scored", {"requirements": 40.0, "code": 15.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}),
+                (run_branch, "scored", {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}),
+            ],
+        )
+        deltas = score.paired_deltas(entries, judged, rubric, anchor_branch)
+        self.assertEqual(
+            deltas,
+            {run_branch: {"parts": {"requirements": 0.0, "code": 0.0, "tests": 0.0, "docs": 0.0, "hygiene": 0.0}, "total": 0.0}},
+        )
+        text = score.total(entries, judged, rubric, anchor_branch)
+        self.assertIn(f"| {run_branch} | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 |", text)
+        self.assertIn(f"| {anchor_branch} | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 | +0.0 |", text)
+        missing_part = copy.deepcopy(judged)
+        del missing_part[run_branch][0]["run"]["facts"]
+        with self.assertRaises(SystemExit) as raised:
+            score.paired_deltas(entries, missing_part, rubric, anchor_branch)
+        message = str(raised.exception)
+        self.assertIn(run_branch, message)
+        self.assertIn("run", message)
+        self.assertIn("facts", message)
+        with self.assertRaises(SystemExit) as raised:
+            score.paired_deltas(entries, {run_branch: passes[:2]}, rubric, anchor_branch)
+        self.assertIn(run_branch, str(raised.exception))
+        with self.assertRaises(SystemExit) as raised:
+            score.paired_deltas([entries[1]], judged, rubric, anchor_branch)
+        self.assertIn(anchor_branch, str(raised.exception))
+
+    def test_paired_export_writes_anchor_and_run_trees_with_key(self):
+        """Assert paired export writes anchor and run trees with the seed specification, renders, screens, diff and pair key outside the folder."""
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            seed = root / "seed"
+            seed.mkdir()
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=seed, check=True, capture_output=True, text=True)
+
+            git("init", "-q")
+            git("config", "user.email", "test@example.org")
+            git("config", "user.name", "Synthetic Test")
+            (seed / "docs").mkdir()
+            (seed / "docs" / "requirements.md").write_text("seed specification\n", encoding="utf-8")
+            (seed / "file.txt").write_text("seed\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "seed")
+            git("branch", "seed/main")
+            anchor_branch = "anchor-branch"
+            run_branch = "run-branch"
+            git("checkout", "-q", "-b", anchor_branch)
+            (seed / "docs" / "requirements.md").write_text("anchor edited specification\n", encoding="utf-8")
+            (seed / "file.txt").write_text("anchor\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "anchor")
+            git("checkout", "-q", "seed/main")
+            git("checkout", "-q", "-b", run_branch)
+            (seed / "docs" / "requirements.md").write_text("run edited specification\n", encoding="utf-8")
+            (seed / "file.txt").write_text("run\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "run")
+            image = root / "default.png"
+            image.write_bytes(b"default image")
+            shot = root / "desktop-load.png"
+            shot.write_bytes(b"desktop load image")
+            measured = [
+                {
+                    "branch": anchor_branch,
+                    "probes": {"default_image": str(image), "screenshots": {"desktop-load": str(shot)}},
+                    "static": {"requirements_diff": "anchor diff\n"},
+                },
+                {
+                    "branch": run_branch,
+                    "probes": {"default_image": str(image), "screenshots": {"desktop-load": str(shot)}},
+                    "static": {"requirements_diff": "run diff\n"},
+                },
+            ]
+            measured_path = root / "measured.json"
+            measured_path.write_text(json.dumps(measured), encoding="utf-8")
+            folder = root / "trees"
+            with contextlib.redirect_stdout(io.StringIO()):
+                score.export(seed, measured_path, folder, anchor_branch, [run_branch], "main")
+            anchor_tree = folder / "pair-1" / "A"
+            run_tree = folder / "pair-1" / "B"
+            self.assertEqual((anchor_tree / "docs" / "requirements.md").read_text(encoding="utf-8"), "seed specification\n")
+            self.assertEqual((run_tree / "docs" / "requirements.md").read_text(encoding="utf-8"), "seed specification\n")
+            self.assertEqual((anchor_tree / "file.txt").read_text(encoding="utf-8"), "anchor\n")
+            self.assertEqual((run_tree / "file.txt").read_text(encoding="utf-8"), "run\n")
+            self.assertEqual((anchor_tree / "render.png").read_bytes(), b"default image")
+            self.assertEqual((run_tree / "render.png").read_bytes(), b"default image")
+            self.assertEqual((anchor_tree / "screens" / "desktop-load.png").read_bytes(), b"desktop load image")
+            self.assertEqual((run_tree / "screens" / "desktop-load.png").read_bytes(), b"desktop load image")
+            self.assertEqual((anchor_tree / "requirements.diff").read_text(encoding="utf-8"), "anchor diff\n")
+            self.assertEqual((run_tree / "requirements.diff").read_text(encoding="utf-8"), "run diff\n")
+            key = json.loads((root / "trees-key.json").read_text(encoding="utf-8"))
+            self.assertEqual(key, {"anchor": anchor_branch, "pairs": {"pair-1": run_branch}})
+            self.assertEqual(list(folder.rglob("*-key.json")), [])
+            with self.assertRaises(SystemExit) as raised:
+                score.export(seed, measured_path, folder, anchor_branch, [run_branch], "main")
+            self.assertIn("already exists", str(raised.exception))
+
+    def test_rubric_v4_and_v3_full_passes_score_full_marks(self):
+        """Assert full passes under physics version 4 and raytracer version 3 score 40, 20, 15, 15 and 10 for a total of 100."""
+        toy_dir = Path(__file__).resolve().parent
+        physics_rubric = score.load_rubric(toy_dir / "rubric-physics-v4.json")
+        raytracer_rubric = score.load_rubric(toy_dir / "rubric-raytracer-v3.json")
+        self.assertEqual(physics_rubric["version"], 4)
+        self.assertEqual(raytracer_rubric["version"], 3)
+        expected = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
+
+        def full_pass(rubric):
+            verdict = {
+                "requirements": {name: 2 for name in rubric["requirements"]["judged"]},
+                "code": {name: 4 for name in rubric["code"]["judged"]},
+                "tests": {name: 2 for name in rubric["tests"]["behaviours"]},
+                "wording_tests": 0,
+                "facts": {name: 1 for name in rubric["docs"]["facts"]},
+                "topics": {name: 1 for name in rubric["docs"]["topics"]},
+                "visuals": {name: 2 for name in rubric["docs"]["visuals"]},
+            }
+            items = []
+            for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+                items.extend(verdict[section])
+            items.append("wording_tests")
+            verdict["evidence"] = {name: f"evidence for {name}" for name in items}
+            return verdict
+
+        raytracer_branch = "synthetic/main"
+        rows = score.scores(
+            [synthetic_measured(raytracer_branch)],
+            {raytracer_branch: full_pass(raytracer_rubric)},
+            raytracer_rubric,
+        )
+        self.assertEqual(rows, [(raytracer_branch, "scored", expected)])
+        self.assertEqual(sum(rows[0][2].values()), 100.0)
+        physics_branch = "px-synthetic/main"
+        physics_entry = {
+            "branch": physics_branch,
+            "toy": "physics",
+            "gate_kind": "browser",
+            "gate": {"serve": True, "trace": True, "page": True},
+            "static": {
+                "forbidden": {"math_random": False, "external_assets": False, "absolute_asset_paths": False},
+                "module_headers": [1, 1],
+                "stray_files": [],
+                "requirements_diff": "",
+                "plan_ids": [],
+                "broken_links": [],
+                "svg_text_fit": {},
+                "pages": [],
+            },
+            "probes": {
+                "trace": {"status": 0, "stdout": "ok"},
+                "page_desktop": {"status": 0, "clean": True, "tick": 120, "bodies": 7, "console_lines": []},
+                "page_phone": {"status": 0, "clean": True, "tick": 120, "bodies": 7, "console_lines": []},
+                "default_image": None,
+                "screenshots": {},
+            },
+        }
+        rows = score.scores([physics_entry], {physics_branch: full_pass(physics_rubric)}, physics_rubric)
+        self.assertEqual(rows, [(physics_branch, "scored", expected)])
+        self.assertEqual(sum(rows[0][2].values()), 100.0)
+
 
 if __name__ == "__main__":
     unittest.main()

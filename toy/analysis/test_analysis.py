@@ -162,14 +162,39 @@ class AnalysisTest(unittest.TestCase):
             self.assertEqual(pair_details["anchor"], branch)
             self.assertEqual(pair_details["delta_total"], -10.0)
 
-    def test_quality_records_the_rubric_version(self):
-        """Assert the quality section carries the rubric version when given and no version key otherwise."""
+    def test_quality_records_the_rubric_version_and_paired_deltas(self):
+        """Assert the quality section carries the rubric version when given and paired deltas record rounded values."""
         branch = "px-muse-ember-1.1-001/parallel/main"
         rows = [(branch, "scored", {"requirements": 50.0, "code": 15.0})]
         versioned = build.quality_for("px-muse-ember-1.1-001", rows, REGISTRY, rubric_version=3)
         self.assertEqual(versioned["rubric_version"], 3)
         plain = build.quality_for("px-muse-ember-1.1-001", rows, REGISTRY)
         self.assertNotIn("rubric_version", plain)
+        anchor_branch = "px-baseline-muse-ember-1.1-001/main"
+        anchor_parts = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
+        run_parts = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
+        paired = {
+            branch: {
+                "parts": {"requirements": 10.04, "code": -1.24, "tests": 0.06, "docs": 2.0, "hygiene": 0.0},
+                "total": 10.86,
+            }
+        }
+        paired_quality = build.quality_for(
+            "px-muse-ember-1.1-001",
+            [(branch, "scored", run_parts), (anchor_branch, "scored", anchor_parts)],
+            REGISTRY,
+            anchor_branch=anchor_branch,
+            rubric_version=4,
+            paired=paired,
+        )
+        self.assertEqual(paired_quality["rubric_version"], 4)
+        details = paired_quality["details"][branch]
+        self.assertEqual(details["anchor"], anchor_branch)
+        self.assertEqual(details["delta_total"], 10.9)
+        self.assertEqual(
+            details["delta_parts"],
+            {"requirements": 10.0, "code": -1.2, "tests": 0.1, "docs": 2.0, "hygiene": 0.0},
+        )
 
 
     def test_archived_runs_excludes_a_run_with_an_invalidated_marker(self):
