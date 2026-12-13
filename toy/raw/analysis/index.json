@@ -113,6 +113,20 @@
   },
   {
     "coverage": "exports",
+    "dataset": "toy/raw/analysis/px-baseline-muse-ember-1.1-009.json",
+    "halves": {
+      "baseline": {
+        "cost": 0.046314,
+        "sessions": 1
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "px-baseline-muse-ember-1.1-009",
+    "schema_version": 1,
+    "toy": "physics"
+  },
+  {
+    "coverage": "exports",
     "dataset": "toy/raw/analysis/px-muse-ember-1.1-004.json",
     "halves": {
       "parallel": {
@@ -239,6 +253,24 @@
   },
   {
     "coverage": "exports",
+    "dataset": "toy/raw/analysis/px-muse-ember-1.1-016.json",
+    "halves": {
+      "parallel": {
+        "cost": 2.292802,
+        "sessions": 351
+      },
+      "serial": {
+        "cost": 1.578224,
+        "sessions": 267
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "px-muse-ember-1.1-016",
+    "schema_version": 1,
+    "toy": "physics"
+  },
+  {
+    "coverage": "exports",
     "dataset": "toy/raw/analysis/rt-baseline-muse-ember-1.1-001.json",
     "halves": {
       "baseline": {
@@ -346,6 +378,20 @@
     },
     "model": "muse-ember-1.1",
     "run": "rt-baseline-muse-ember-1.1-008",
+    "schema_version": 1,
+    "toy": "raytracer"
+  },
+  {
+    "coverage": "exports",
+    "dataset": "toy/raw/analysis/rt-baseline-muse-ember-1.1-009.json",
+    "halves": {
+      "baseline": {
+        "cost": 0.019485,
+        "sessions": 1
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "rt-baseline-muse-ember-1.1-009",
     "schema_version": 1,
     "toy": "raytracer"
   },
@@ -526,6 +572,24 @@
     },
     "model": "muse-ember-1.1",
     "run": "rt-muse-ember-1.1-008",
+    "schema_version": 1,
+    "toy": "raytracer"
+  },
+  {
+    "coverage": "exports",
+    "dataset": "toy/raw/analysis/rt-muse-ember-1.1-009.json",
+    "halves": {
+      "parallel": {
+        "cost": 0.517718,
+        "sessions": 86
+      },
+      "serial": {
+        "cost": 0.410293,
+        "sessions": 63
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "rt-muse-ember-1.1-009",
     "schema_version": 1,
     "toy": "raytracer"
   }
