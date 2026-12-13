@@ -2,7 +2,7 @@
 
 Usage:
     python toy/score.py [--project <id>] measure [--out FILE] [branch ...]
-    python toy/score.py [--project <id>] export DIR [--measured FILE] [branch ...]
+    python toy/score.py [--project <id>] export DIR --measured FILE --anchor BRANCH [branch ...]
     python toy/score.py [--project <id>] total MEASURED JUDGED [ANCHOR]
 
 Every verb takes one optional leading `--project <id>` that selects a project from
@@ -25,30 +25,40 @@ The text fit lays each SVG out in the Chromium headless shell that
 or the image, crosses another shape's edge, or overlaps another label. The fonts are the server's,
 so a label close to its box may fit here and overflow in another browser, or the other way round.
 
-`export` writes each branch's scored files to `DIR/T<k>/` under shuffled labels, with the default
-render from the `measure` output `--measured` as `render.png`, every SVG rendered to a PNG under
-`rendered/`, and any edit of the specification as `requirements.diff`, and the label key beside the folder as
-`DIR-key.json`, so a reader judging the remaining items cannot tell which run made a tree. The run's
-harness files (`transcripts/`, `AGENTS.md`, `plans.md`, `run-summary.md` and `run-data.json`) are left out.
+`export` writes one pair folder per run branch at `DIR/pair-<k>/`, with tree A at `A/` as the
+anchor branch named by `--anchor` and tree B at `B/` as the run branch. Each tree holds the
+branch's scored files, with the default render from the `measure` output named by `--measured`
+as `render.png`, every SVG rendered to a PNG under `rendered/`, and any edit of the specification
+as `requirements.diff`. The pair key beside the folder as `DIR-key.json` holds the anchor branch
+and the run branch of each pair. The run's harness files (`transcripts/`, `AGENTS.md`,
+`plans.md`, `run-summary.md` and `run-data.json`) are left out of each tree.
 
 `total` merges the measurements with the judged items, given as JSON keyed by branch, and prints
 the rubric table. A branch that fails the gate gets no score.
 
-A judged value is one verdict object or a list of pass verdicts. One anchor tree for a product
-model is judged in every scoring round with the trees scored in that round. Each tree receives
-three independent passes, and the median pass value per item forms the verdict, with majority for
-boolean items. Each pass verdict carries an `evidence` object with a citation for every judged
-item it scores. A single verdict object scores with an `evidence` object that carries a citation
-for every judged item it scores, or with no `evidence` key at all.
+A judged value is a plain verdict, a plain pass list, or a paired pass list. Each plain tree
+receives three independent passes, and the median pass value per item forms the verdict, with
+majority for boolean test items under a rubric with no tests denominator and the numeric median
+for test items under a rubric with one. Each pass verdict carries an `evidence` object with a
+citation for every judged item it scores. A single plain verdict object scores with an
+`evidence` object that carries a citation for every judged item it scores, or with no `evidence`
+key at all.
 
-A round's judged file holds the anchor branch and the branches scored in that
-round, and branches outside that round keep their stored verdicts. The delta against the anchor
-judged in the same round is the comparable figure across rounds. A rubric change triggers
-re-judging recorded trees, and the anchor bridges the rubric versions. One anchor serves one
-model and one toy for the program, and it is the first completed clean baseline for that pair.
-An explicit anchor argument always wins. With no anchor argument, `total` resolves the anchor to
-the lowest-numbered baseline of the selected project and model whose recorded run data carries
-no incomplete completion. A historical baseline with no completion field counts as complete.
+A paired pass list holds three passes. Each pass holds an `anchor` verdict for tree A and a
+`run` verdict for tree B, and the anchor tree is scored inside every paired pass and takes no
+single pass. The merged run verdict scores the run branch. The merged anchor verdicts pooled
+across the paired values score the anchor branch. The run part delta is the median of the
+per-pass part differences for that part, and the total delta is the sum of the part deltas. A
+plain value scores through the plain path, and a plain row delta is the part difference against
+the anchor row.
+
+A round's plain judged file holds the anchor branch and the branches scored in that round, and
+branches outside that round keep their stored verdicts. A paired judged file holds one paired
+pass list per run branch. One anchor serves one model and one toy for the program. The scoring
+round names the anchor branch, and an explicit anchor argument always wins. With no anchor
+argument, `total` resolves the anchor to the lowest-numbered baseline of the selected project
+and model whose recorded run data carries no incomplete completion. A historical baseline with
+no completion field counts as complete.
 
 Every item comes from the requirements, from an instruction both the workflow runs and the baseline
 received, or is a defect any reader sees (a broken link, clipped text, a wrong statement). A
@@ -59,7 +69,6 @@ scratch directory with a time limit, so a hanging render fails its probe instead
 
 import json
 import os
-import random
 import re
 import shutil
 import struct
@@ -814,12 +823,12 @@ def _require_evidence(branch, verdict):
             raise SystemExit(f"{branch} pass verdict lacks evidence for {item}")
 
 
-def merge_passes(passes):
+def merge_passes(passes, rubric=None):
     """Merge pass verdicts into one verdict by per-item median or majority.
 
-    Numeric items take the median of the values present and boolean test items take the
-    majority value. The merged evidence comes from the first pass whose value for an item
-    equals the merged value.
+    Numeric items take the median of the values present. Test items take the numeric median
+    under a rubric with a tests denominator and the majority value under a rubric without one.
+    The merged evidence comes from the first pass whose value for an item equals the merged value.
     """
     if not passes:
         raise SystemExit("no pass verdicts to merge")
@@ -851,7 +860,9 @@ def merge_passes(passes):
 
     for section in ("requirements", "code"):
         merged[section] = merge_section(section)
-    merged["tests"] = merge_section("tests", boolean=True)
+    merged["tests"] = merge_section(
+        "tests", boolean=not (rubric is not None and "denominator" in rubric.get("tests", {}))
+    )
     for section in ("facts", "topics", "visuals"):
         merged[section] = merge_section(section)
     if any("wording_tests" in verdict for verdict in passes):
@@ -877,7 +888,7 @@ def hygiene_items(result, judged_value, rubric):
     `specification_kept` for a tree with an edited specification, and the mechanical values carry
     the stray file and plan identifier items plus `specification_kept` 2 for an unedited tree.
     """
-    verdict = merge_passes(judged_value) if isinstance(judged_value, list) else judged_value
+    verdict = merge_passes(judged_value, rubric) if isinstance(judged_value, list) else judged_value
     if not isinstance(verdict, dict):
         verdict = {}
     _passed, _requirements, _code, _assets, hygiene = mechanical_scores(result, rubric)
@@ -893,7 +904,7 @@ def parts_for(result, verdict, rubric):
     """
     branch = result["branch"]
     if isinstance(verdict, list):
-        verdict = merge_passes(verdict)
+        verdict = merge_passes(verdict, rubric)
     if not isinstance(verdict, dict):
         raise SystemExit(f"{branch} verdict must be an object")
     for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
@@ -930,7 +941,7 @@ def parts_for(result, verdict, rubric):
     parts["code"] = sum(code.values()) / rubric["code"]["denominator"] * weights["code"]
     parts["tests"] = (
         max(0, sum(verdict["tests"][name] for name in rubric["tests"]["behaviours"]) - verdict.get("wording_tests", 0))
-        / len(rubric["tests"]["behaviours"]) * weights["tests"]
+        / rubric["tests"].get("denominator", len(rubric["tests"]["behaviours"])) * weights["tests"]
     )
     parts["docs"] = (
         max(0, sum(verdict["facts"][name] for name in facts)) / len(facts) * rubric["docs"]["facts_weight"]
@@ -943,13 +954,91 @@ def parts_for(result, verdict, rubric):
     return parts
 
 
-def scores(measured, judged, rubric):
+def paired_passes(value):
+    """Return the pass list when a judged value holds anchor or run verdicts, and None for a plain value."""
+    if not isinstance(value, list) or not value:
+        return None
+    if any(isinstance(item, dict) and ("anchor" in item or "run" in item) for item in value):
+        return value
+    return None
+
+
+def _require_paired_passes(branch, passes):
+    """Stop naming the branch, role and part when a paired pass list is incomplete."""
+    if len(passes) != 3:
+        raise SystemExit(f"{branch} paired judging requires three passes and holds {len(passes)}")
+    for one_pass in passes:
+        for role in ("anchor", "run"):
+            if not isinstance(one_pass, dict) or role not in one_pass:
+                raise SystemExit(f"{branch} paired pass is missing the {role} verdict")
+            verdict = one_pass[role]
+            if not isinstance(verdict, dict):
+                raise SystemExit(f"{branch} {role} verdict must be an object")
+            for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
+                if not isinstance(verdict.get(section), dict):
+                    raise SystemExit(f"{branch} {role} verdict is missing the {section} section")
+            _require_evidence(f"{branch} {role}", verdict)
+
+
+def paired_deltas(measured, judged, rubric, anchor):
+    """Return the median paired part deltas of each paired run branch against the anchor entry.
+
+    Each of the three passes contributes one in-session difference per part. The part delta is
+    the median of those three differences and the total is the sum of the part deltas. A plain
+    judged value contributes no entry. A missing anchor measured entry stops naming the anchor.
+    """
+    entries = {item["branch"]: item for item in measured}
+    if anchor not in entries:
+        raise SystemExit(f"anchor {anchor} has no measured entry")
+    anchor_entry = entries[anchor]
+    deltas = {}
+    for result in measured:
+        branch = result["branch"]
+        passes = paired_passes(judged.get(branch))
+        if passes is None:
+            continue
+        _require_paired_passes(branch, passes)
+        per_pass = []
+        for one_pass in passes:
+            if "specification_kept" not in hygiene_items(result, one_pass["run"], rubric):
+                raise SystemExit(
+                    f"{branch} run changes docs/requirements.md; judge hygiene.specification_kept"
+                )
+            if "specification_kept" not in hygiene_items(anchor_entry, one_pass["anchor"], rubric):
+                raise SystemExit(
+                    f"{anchor} anchor changes docs/requirements.md; judge hygiene.specification_kept"
+                )
+            run_parts = parts_for(result, one_pass["run"], rubric)
+            anchor_parts = parts_for(anchor_entry, one_pass["anchor"], rubric)
+            per_pass.append({name: run_parts[name] - anchor_parts[name] for name in PART_ORDER})
+        parts = {name: _median([difference[name] for difference in per_pass]) for name in PART_ORDER}
+        deltas[branch] = {"parts": parts, "total": sum(parts.values())}
+    return deltas
+
+
+def scores(measured, judged, rubric, anchor=None):
     """Return one (branch, outcome, parts) row per measured branch under one rubric.
 
     Parts is None without a score. A measured entry stamped with a toy other than the rubric toy
     stops the scoring naming the branch and both toys. An entry with no toy stamp, from a
-    historical measured file, scores under the caller's rubric.
+    historical measured file, scores under the caller's rubric. A paired value scores its run
+    branch from the merged run verdicts. With an anchor, the anchor row scores from the merged
+    anchor verdicts pooled across the paired values and the anchor measured entry.
     """
+    entries = {item["branch"]: item for item in measured}
+    paired_branches = []
+    for result in measured:
+        passes = paired_passes(judged.get(result["branch"]))
+        if passes is not None:
+            paired_branches.append((result["branch"], passes))
+    for branch, passes in paired_branches:
+        _require_paired_passes(branch, passes)
+    merged_anchor = None
+    if paired_branches and anchor is not None:
+        if anchor not in entries:
+            raise SystemExit(f"anchor {anchor} has no measured entry")
+        pooled = [one_pass["anchor"] for _branch, passes in paired_branches for one_pass in passes]
+        merged_anchor = merge_passes(pooled, rubric) if pooled else None
     rows = []
     for result in measured:
         branch = result["branch"]
@@ -958,23 +1047,29 @@ def scores(measured, judged, rubric):
                 f"{branch} is a {result['toy']} branch and the rubric is for {rubric['toy']}"
             )
         passed_gate, _requirements, _code, _assets, _hygiene = mechanical_scores(result, rubric)
-        judged_value = judged.get(branch)
         if not passed_gate:
             rows.append((branch, "gate failed", None))
             continue
-        if judged_value is None:
-            rows.append((branch, "not judged", None))
-            continue
-        if isinstance(judged_value, list):
-            if not judged_value:
-                raise SystemExit(f"{branch} has no pass verdicts to merge")
-            for one_pass in judged_value:
-                _require_evidence(branch, one_pass)
-            verdict = merge_passes(judged_value)
+        if merged_anchor is not None and branch == anchor:
+            verdict = merged_anchor
         else:
-            if "evidence" in judged_value:
-                _require_evidence(branch, judged_value)
-            verdict = judged_value
+            judged_value = judged.get(branch)
+            if judged_value is None:
+                rows.append((branch, "not judged", None))
+                continue
+            passes = paired_passes(judged_value)
+            if passes is not None:
+                verdict = merge_passes([one_pass["run"] for one_pass in passes], rubric)
+            elif isinstance(judged_value, list):
+                if not judged_value:
+                    raise SystemExit(f"{branch} has no pass verdicts to merge")
+                for one_pass in judged_value:
+                    _require_evidence(branch, one_pass)
+                verdict = merge_passes(judged_value, rubric)
+            else:
+                if "evidence" in judged_value:
+                    _require_evidence(branch, judged_value)
+                verdict = judged_value
         if not isinstance(verdict, dict):
             raise SystemExit(f"{branch} verdict must be an object")
         for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
@@ -1026,9 +1121,17 @@ def total(measured, judged, rubric, anchor=None):
     """Return the rubric table, with a delta table against the anchor branch when given.
 
     The counted columns are the rubric parts with a weight above 0, in table order, and the
-    total sums those parts.
+    total sums those parts. A paired row prints the median part deltas from `paired_deltas`
+    and the total as their sum. A plain row prints the difference of its parts against the
+    anchor row. The anchor row carries zero deltas.
     """
-    rows = scores(measured, judged, rubric)
+    paired_branch = next(
+        (item["branch"] for item in measured if paired_passes(judged.get(item["branch"])) is not None),
+        None,
+    )
+    if paired_branch is not None and anchor is None:
+        raise SystemExit(f"paired judging for {paired_branch} requires an anchor branch")
+    rows = scores(measured, judged, rubric, anchor)
     weights = rubric["weights"]
     counted = [name for name in PART_ORDER if weights.get(name, 0) > 0]
     labels = {name: f"{name.capitalize()} /{weights[name]:g}" for name in counted}
@@ -1045,6 +1148,7 @@ def total(measured, judged, rubric, anchor=None):
         if anchor_parts is None:
             raise SystemExit(f"anchor {anchor} is not a scored branch")
         anchor_total = sum(anchor_parts[name] for name in counted)
+        deltas_by_branch = paired_deltas(measured, judged, rubric, anchor) if paired_branch is not None else {}
         lines.append("")
         lines.append(f"Delta against anchor {anchor}:")
         delta_header = " | ".join(["Branch", "Total delta", *(f"{name.capitalize()} delta" for name in counted)])
@@ -1053,8 +1157,14 @@ def total(measured, judged, rubric, anchor=None):
         for branch, _, parts in rows:
             if parts is None:
                 continue
-            deltas = [sum(parts[name] for name in counted) - anchor_total]
-            deltas.extend(parts[name] - anchor_parts[name] for name in counted)
+            if branch == anchor:
+                deltas = [0.0] * (len(counted) + 1)
+            elif branch in deltas_by_branch:
+                paired = deltas_by_branch[branch]
+                deltas = [paired["total"], *(paired["parts"][name] for name in counted)]
+            else:
+                deltas = [sum(parts[name] for name in counted) - anchor_total]
+                deltas.extend(parts[name] - anchor_parts[name] for name in counted)
             values = " | ".join(f"{value:+.1f}" for value in deltas)
             lines.append(f"| {branch} | {values} |")
     return "\n".join(lines)
@@ -1063,54 +1173,64 @@ def total(measured, judged, rubric, anchor=None):
 # Commands
 
 
-def export(seed, measured_path, folder, branches, integration):
-    """Write each branch's product files under a shuffled label, with its default render.
+def write_tree(seed, branch, target, measured_entry, integration):
+    """Write one branch's product files at one export target, with its default render.
 
-    The export holds the seed's `docs/requirements.md` from `seed/<integration>` as each tree's
-    `docs/requirements.md`, and the tree's own edit of that file as `requirements.diff`.
+    The tree holds the seed's `docs/requirements.md` from `seed/<integration>` as its
+    `docs/requirements.md`, and the branch's own edit of that file as `requirements.diff`.
+    """
+    target.parent.mkdir(parents=True, exist_ok=True)
+    archive = subprocess.run(["git", "archive", branch], cwd=seed, check=True, capture_output=True).stdout
+    target.mkdir()
+    subprocess.run(["tar", "-x", "-C", str(target)], input=archive, check=True)
+    for name in HARNESS:
+        path = target / name.rstrip("/")
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
+    specification = target / "docs" / "requirements.md"
+    specification.parent.mkdir(parents=True, exist_ok=True)
+    specification.write_text(git("show", f"seed/{integration}:docs/requirements.md", cwd=seed), encoding="utf-8")
+    found = measured_entry or {}
+    image = (found.get("probes") or {}).get("default_image")
+    if image:
+        shutil.copyfile(image, target / "render.png")
+    for name, path in ((found.get("probes") or {}).get("screenshots") or {}).items():
+        if path and Path(path).is_file():
+            kept = target / "screens" / f"{name}.png"
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, kept)
+    if (found.get("static") or {}).get("requirements_diff"):
+        (target / "requirements.diff").write_text(found["static"]["requirements_diff"], encoding="utf-8")
+    # The judge sees each drawing as a reader does, at its own size.
+    for svg in sorted(target.rglob("*.svg")):
+        png = target / "rendered" / svg.relative_to(target).with_suffix(".png")
+        png.parent.mkdir(parents=True, exist_ok=True)
+        width, height = svg_size(svg.read_text(encoding="utf-8"))
+        subprocess.run([str(TOOLS / "render-svg"), str(svg), str(png), str(width), str(height)], check=True, capture_output=True)
+
+
+def export(seed, measured_path, folder, anchor, branches, integration):
+    """Write one anchor and run pair per run branch, and the pair key beside the folder.
+
+    Each pair holds the anchor branch at `A/` and one run branch at `B/` under `pair-<k>/`.
     """
     measured = {item["branch"]: item for item in json.loads(Path(measured_path).read_text(encoding="utf-8"))} if measured_path else {}
     if folder.exists():
         raise SystemExit(f"{folder} already exists")
     folder.mkdir(parents=True)
-    labels = [f"T{n}" for n in range(1, len(branches) + 1)]
-    random.shuffle(labels)
-    key = dict(zip(labels, branches))
-    for label, branch in key.items():
-        target = folder / label
-        archive = subprocess.run(["git", "archive", branch], cwd=seed, check=True, capture_output=True).stdout
-        target.mkdir()
-        subprocess.run(["tar", "-x", "-C", str(target)], input=archive, check=True)
-        for name in HARNESS:
-            path = target / name.rstrip("/")
-            if path.is_dir():
-                shutil.rmtree(path)
-            elif path.exists():
-                path.unlink()
-        specification = target / "docs" / "requirements.md"
-        specification.parent.mkdir(parents=True, exist_ok=True)
-        specification.write_text(git("show", f"seed/{integration}:docs/requirements.md", cwd=seed), encoding="utf-8")
-        found = measured.get(branch, {})
-        image = found.get("probes", {}).get("default_image")
-        if image:
-            shutil.copyfile(image, target / "render.png")
-        for name, path in (found.get("probes", {}).get("screenshots") or {}).items():
-            if path and Path(path).is_file():
-                kept = target / "screens" / f"{name}.png"
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, kept)
-        if found.get("static", {}).get("requirements_diff"):
-            (target / "requirements.diff").write_text(found["static"]["requirements_diff"], encoding="utf-8")
-        # The judge sees each drawing as a reader does, at its own size.
-        for svg in sorted(target.rglob("*.svg")):
-            png = target / "rendered" / svg.relative_to(target).with_suffix(".png")
-            png.parent.mkdir(parents=True, exist_ok=True)
-            width, height = svg_size(svg.read_text(encoding="utf-8"))
-            subprocess.run([str(TOOLS / "render-svg"), str(svg), str(png), str(width), str(height)], check=True, capture_output=True)
+    pairs = {}
+    for index, branch in enumerate(branches, 1):
+        label = f"pair-{index}"
+        pairs[label] = branch
+        write_tree(seed, anchor, folder / label / "A", measured.get(anchor, {}), integration)
+        write_tree(seed, branch, folder / label / "B", measured.get(branch, {}), integration)
     # The key stays outside the exported folder, so a judge reading the folder never sees it.
     key_file = folder.parent / f"{folder.name}-key.json"
-    key_file.write_text(json.dumps(dict(sorted(key.items())), indent=2) + "\n", encoding="utf-8")
-    print(f"Exported {len(key)} trees to {folder}; the label key is {key_file}.")
+    key = {"anchor": anchor, "pairs": pairs}
+    key_file.write_text(json.dumps(key, indent=2) + "\n", encoding="utf-8")
+    print(f"Exported {len(pairs)} pairs to {folder}; the pair key is {key_file}.")
 
 
 def main(argv):
@@ -1146,9 +1266,25 @@ def main(argv):
         seed = config["seed"]
         args = argv[2:]
         measured = None
-        if args[:1] == ["--measured"]:
-            measured, args = args[1], args[2:]
-        export(seed, measured, Path(argv[1]), args or recorded_branches(seed, config, registry), config["integration"])
+        anchor = None
+        branches = []
+        while args:
+            if args[:1] == ["--measured"] and len(args) >= 2:
+                measured, args = args[1], args[2:]
+            elif args[:1] == ["--anchor"] and len(args) >= 2:
+                anchor, args = args[1], args[2:]
+            elif args[0].startswith("--"):
+                print(__doc__.split("\n\n")[1], file=sys.stderr)
+                return 2
+            else:
+                branches.append(args[0])
+                args = args[1:]
+        if measured is None or anchor is None:
+            print(__doc__.split("\n\n")[1], file=sys.stderr)
+            return 2
+        if not branches:
+            branches = [branch for branch in recorded_branches(seed, config, registry) if branch != anchor]
+        export(seed, measured, Path(argv[1]), anchor, branches, config["integration"])
         return 0
     if argv[:1] == ["total"] and len(argv) in (3, 4):
         config = settings(project_id)

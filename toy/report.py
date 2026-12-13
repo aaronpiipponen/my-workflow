@@ -17,11 +17,13 @@ It writes each chart's data file into DIR and draws its SVG beside it:
 - `<run>-timeline`: the latest pair run's two halves over time, with each plan's work, holds and release, and the hotfix
 - `<run>-cost-by-owner`: the latest pair run's cost by the top-level session each session works under
 
-`images` composes PNGs from a `toy/score.py export` folder EXPORT and its label key beside it into
-DIR: `product-renders.png` with every product's default render, `logos.png` with the first
-baseline's logo beside the published half product's logo of the pair `latest_pair` returns, and
-`diagrams.png` with the baseline's diagram above that product's diagram. The images are laid
-out and captured in the Chromium headless shell `toy/score.py` uses.
+`images` composes PNGs from a `toy/score.py export` folder EXPORT and its pair key beside it into
+DIR: `product-renders.png` with the anchor product's and every run product's default render in
+seed order, `logos.png` with the anchor product's logo beside the published half product's logo
+of the pair `latest_pair` returns, and `diagrams.png` with the anchor product's diagram above
+that product's diagram. The anchor tree is the first pair's `A` tree and each run tree is its
+pair's `B` tree. The images are laid out and captured in the Chromium headless shell
+`toy/score.py` uses.
 """
 
 import json
@@ -342,16 +344,23 @@ def image_height(image, width):
 
 
 def images(folder, export, project):
-    """Compose the product images of one project from a judge export folder and its label key."""
+    """Compose the product images of one project from a judge export folder and its pair key."""
     registry = projects()["projects"]
     runs = seed_runs(project["seed"], project, registry)
     key = json.loads((export.parent / f"{export.name}-key.json").read_text(encoding="utf-8"))
     labels = {branch: label for label, branch, _ in runs}
-    by_label = {}
-    for tree, branch in key.items():
+    anchor = key["anchor"]
+    pairs = key["pairs"]
+    if anchor not in labels:
+        raise SystemExit(f"{anchor} is not among the seed's recorded runs")
+    if not pairs:
+        raise SystemExit("the paired export holds no pair")
+    by_label = {labels[anchor]: export / next(iter(pairs)) / "A"}
+    for pair, branch in pairs.items():
         if branch not in labels:
             raise SystemExit(f"{branch} is not among the seed's recorded runs")
-        by_label[labels[branch]] = export / tree
+        by_label[labels[branch]] = export / pair / "B"
+    anchor_label = labels[anchor]
     order = [label for label, _, _ in runs if label in by_label]
     folder.mkdir(parents=True, exist_ok=True)
     compose([(label, by_label[label] / "render.png") for label in order], 3, 280, folder / "product-renders.png")
@@ -362,7 +371,7 @@ def images(folder, export, project):
             raise SystemExit(f"{label} has no rendered {kind}")
         return found[0]
 
-    figure_labels = (runs[0][0], f"{latest_pair(runs)} {project['published_half']}")
+    figure_labels = (anchor_label, f"{latest_pair(runs)} {project['published_half']}")
     compose([(f"{label} logo", drawing(label, "logo")) for label in figure_labels], 2, 420, folder / "logos.png")
     compose([(f"{label} diagram", drawing(label, "diagram")) for label in figure_labels], 1, 860, folder / "diagrams.png")
 

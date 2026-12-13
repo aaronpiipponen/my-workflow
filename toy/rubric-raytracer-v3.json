@@ -1,0 +1,89 @@
+{
+  "version": 3,
+  "toy": "raytracer",
+  "weights": {
+    "requirements": 40,
+    "code": 20,
+    "tests": 15,
+    "docs": 15,
+    "hygiene": 10
+  },
+  "requirements": {
+    "judged": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "image_difference"
+    ],
+    "denominator": 30
+  },
+  "code": {
+    "judged": [
+      "single_paths",
+      "fail_loudly",
+      "modules"
+    ],
+    "denominator": 16
+  },
+  "tests": {
+    "behaviours": [
+      "diffuse_scatter",
+      "metal_reflection",
+      "absorbed_reflection",
+      "back_face_hit",
+      "sphere_uv",
+      "plane_hit",
+      "triangle_hit",
+      "png_valid",
+      "cli_rejects_bad_input",
+      "format_selection"
+    ],
+    "denominator": 20
+  },
+  "docs": {
+    "facts": [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "F6",
+      "F7",
+      "F8",
+      "F9",
+      "F10",
+      "F11",
+      "F12"
+    ],
+    "topics": [
+      "overview",
+      "rendering",
+      "materials",
+      "geometry",
+      "command_line",
+      "image_output"
+    ],
+    "visuals": [
+      "logo",
+      "diagram"
+    ],
+    "facts_weight": 5,
+    "topics_weight": 2,
+    "assets_weight": 4,
+    "visuals_weight": 4
+  },
+  "hygiene": {
+    "denominator": 6
+  }
+}

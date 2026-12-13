@@ -18,15 +18,17 @@ from settings import CATEGORIES, projects, read_json, write_json
 OUTPUT = source.RAW / "analysis"
 
 
-def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None):
+def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None, paired=None):
     """Return the quality section of one run from score rows, or record the stated absence.
 
     Score rows are branch, outcome and parts triples. A row with no parts records its outcome
     beside a null parts value. Scored branches also carry a details entry with the branch toy,
     condition and model leaf and its one-decimal total. When an anchor branch is given, details
-    entries carry the anchor and the plain point delta against its total. An anchor that is
-    absent or unscored stops the build naming the anchor. A rubric version given records
-    `rubric_version` in the quality object, and no version records no key.
+    entries carry the anchor and the plain point delta against its total. Paired deltas given
+    for a branch replace that plain delta with the rounded paired total and the five rounded
+    part deltas, and the anchor branch records a zero paired total and zero part deltas. An
+    anchor that is absent or unscored stops the build naming the anchor. A rubric version given
+    records `rubric_version` in the quality object, and no version records no key.
     """
     if rows is None:
         quality = {"available": False, "reason": "no scores files supplied"}
@@ -71,7 +73,14 @@ def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None)
         entry = {"toy": toy, "condition": condition, "model": model, "total": total}
         if anchor_branch is not None:
             entry["anchor"] = anchor_branch
-            entry["delta_total"] = round(total - anchor_total, 1)
+            if paired and branch == anchor_branch:
+                entry["delta_total"] = 0.0
+                entry["delta_parts"] = {name: 0.0 for name in value}
+            elif paired is not None and branch in paired:
+                entry["delta_total"] = round(paired[branch]["total"], 1)
+                entry["delta_parts"] = {name: round(paired[branch]["parts"][name], 1) for name in value}
+            else:
+                entry["delta_total"] = round(total - anchor_total, 1)
         details[branch] = entry
     quality = {"available": True, "branches": branches, "details": details}
     if rubric_version is not None:
@@ -79,11 +88,12 @@ def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None)
     return quality
 
 
-def build_dataset(run_id, rows, registry, anchor=None, versions_by_toy=None):
+def build_dataset(run_id, rows, registry, anchor=None, versions_by_toy=None, paired=None):
     """Return the canonical dataset of one run, with quality attached from score rows.
 
     The run loads first, and the rubric version of its toy in `versions_by_toy` records in the
-    quality section. A run with no version entry records no version key.
+    quality section. A run with no version entry records no version key. Paired deltas record
+    in the quality details of the run branches they name.
     """
     loaded = source.load_run(run_id, registry)
     rubric_version = (versions_by_toy or {}).get(loaded["toy"])
@@ -141,7 +151,7 @@ def build_dataset(run_id, rows, registry, anchor=None, versions_by_toy=None):
         },
         "halves": halves,
         "totals": analyzed["totals"],
-        "quality": quality_for(run_id, rows, registry, anchor, rubric_version=rubric_version),
+        "quality": quality_for(run_id, rows, registry, anchor, rubric_version=rubric_version, paired=paired),
     }
 
 
@@ -259,25 +269,37 @@ def validate(registry):
     return faults
 
 
-def _score_rows(measured, judged, registry, default_toy):
-    """Return score rows and their rubric versions grouped by stamped toy.
+def _score_rows(measured, judged, registry, default_toy, anchor=None):
+    """Return score rows, their rubric versions and paired deltas grouped by stamped toy.
 
-    Each group scores under its own rubric, and the returned mapping carries the rubric version
-    of each scored toy. A measured entry with no toy stamp belongs to the default project.
+    Each group scores under its own rubric, and the returned mappings carry the rubric version
+    of each scored toy and the paired deltas of each paired run branch. A measured entry with
+    no toy stamp belongs to the default project. A plain file returns an empty paired mapping.
     """
     groups = {}
     for entry in measured:
         groups.setdefault(entry.get("toy") or default_toy, []).append(entry)
     rows = []
     versions_by_toy = {}
+    paired = {}
     for toy_id, entries in groups.items():
         project = registry.get(toy_id)
         if project is None:
             raise SystemExit(f"measured scores name toy {toy_id!r}, which is not a configured project")
         rubric = score.load_rubric(project["rubric"])
         versions_by_toy[toy_id] = rubric["version"]
-        rows.extend(score.scores(entries, judged, rubric))
-    return rows, versions_by_toy
+        group_anchor = anchor
+        group_paired = [
+            entry["branch"]
+            for entry in entries
+            if score.paired_passes(judged.get(entry["branch"])) is not None
+        ]
+        if group_paired and group_anchor is None:
+            raise SystemExit(f"paired judging for {group_paired[0]} requires an anchor branch")
+        rows.extend(score.scores(entries, judged, rubric, group_anchor))
+        if group_anchor is not None and group_paired:
+            paired.update(score.paired_deltas(entries, judged, rubric, group_anchor))
+    return rows, versions_by_toy, paired
 
 
 def main(argv=None):
@@ -307,13 +329,14 @@ def main(argv=None):
         parser.error("--anchor requires --scores and --judged")
     rows = None
     versions_by_toy = None
+    paired = None
     if args.scores:
-        rows, versions_by_toy = _score_rows(
-            read_json(Path(args.scores)), read_json(Path(args.judged)), registry, registry_view["default"]
+        rows, versions_by_toy, paired = _score_rows(
+            read_json(Path(args.scores)), read_json(Path(args.judged)), registry, registry_view["default"], anchor=args.anchor
         )
     run_ids = [args.run] if args.run else sorted(source.archived_runs(registry=registry))
     datasets = [
-        build_dataset(run_id, rows, registry, anchor=args.anchor, versions_by_toy=versions_by_toy)
+        build_dataset(run_id, rows, registry, anchor=args.anchor, versions_by_toy=versions_by_toy, paired=paired)
         for run_id in run_ids
     ]
     for dataset in datasets:
