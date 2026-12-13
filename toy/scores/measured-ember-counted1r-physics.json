@@ -1,0 +1,176 @@
+[
+  {
+    "branch": "px-baseline-muse-ember-1.1-007/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        10,
+        10
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 4,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 4,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-007-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-007-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-007-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-007-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-007-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-muse-ember-1.1-013/serial/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        8,
+        8
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-serial-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-serial-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-serial-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-serial-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-serial-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-muse-ember-1.1-013/parallel/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        8,
+        8
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/requirements.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 954,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-parallel-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-parallel-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-parallel-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-parallel-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-013-parallel-main-phone-settled.png"
+      }
+    }
+  }
+]
