@@ -1,7 +1,7 @@
 """Build the toy reports' charts and product images from the seed's recorded runs and the scores.
 
 Usage:
-    python toy/report.py [--project <id>] charts DIR MEASURED JUDGED
+    python toy/report.py [--project <id>] charts DIR MEASURED JUDGED [ANCHOR]
     python toy/report.py [--project <id>] images DIR EXPORT
 
 Every verb takes one optional leading `--project <id>` that selects a project from
@@ -176,7 +176,7 @@ def half_lanes(data, plans):
     return lanes
 
 
-def charts(folder, measured_path, judged_path, project):
+def charts(folder, measured_path, judged_path, project, anchor=None):
     """Write the report charts of one project from its seed runs and score files."""
     registry = projects()["projects"]
     runs = seed_runs(project["seed"], project, registry)
@@ -187,7 +187,7 @@ def charts(folder, measured_path, judged_path, project):
     maximum = rubric["weights"]
     labels = {branch: label for label, branch, _ in runs}
     scored = []
-    for branch, _, parts in score.scores(measured, judged, rubric):
+    for branch, _, parts in score.scores(measured, judged, rubric, anchor):
         if not parts:
             continue
         if branch not in labels:
@@ -384,8 +384,8 @@ def main(argv):
             return 2
         project_id, argv = argv[1], argv[2:]
     project = settings(project_id)
-    if argv[:1] == ["charts"] and len(argv) == 4:
-        charts(Path(argv[1]), argv[2], argv[3], project)
+    if argv[:1] == ["charts"] and len(argv) in (4, 5):
+        charts(Path(argv[1]), argv[2], argv[3], project, argv[4] if len(argv) == 5 else None)
         return 0
     if argv[:1] == ["images"] and len(argv) == 3:
         images(Path(argv[1]), Path(argv[2]), project)

@@ -269,10 +269,12 @@ With no anchor argument, `total` resolves the default anchor itself. The default
 1. Build the charts.
 
    ```bash
-   python toy/report.py charts docs/assets/charts scores/measured.json scores/judged.json
+   python toy/report.py charts docs/assets/charts scores/measured.json scores/judged.json <anchor-branch>
    ```
 
    The command reads each recorded run's `run-data.json` from the selected project seed, and the product scores from the measured and judged files named as arguments. It writes each chart's data as JSON into the directory and draws its SVG beside it. `run-costs` holds the cost of every recorded run and half. `cost-and-quality` holds each scored product's cost against its quality score. `points-lost` holds the points each scored product lost by rubric part. `<run>-timeline` holds one pair's two halves over time, with each plan's work, holds and release, and the hotfix. `<run>-cost-by-owner` holds that pair's cost by the top-level session each session works under.
+
+   The optional anchor branch argument passes the anchor branch to `score.scores`. The anchor branch scored row then appears in `cost-and-quality` and `points-lost`, mirroring `total`.
 
    The `<run>` prefix in the timeline and cost-by-owner names is the run name of the last pair in sorted order that records both halves, returned by `latest_pair` in `toy/report.py`. A name such as `rt-deepseek-v4.1-flash-009-timeline` follows that form. The command writes the two files for that pair and leaves files for other pair runs in place, so only the files with that prefix match the seed's data. The `run-costs`, `cost-and-quality` and `points-lost` row and point labels are the run names from the seed runs. A pair half label adds the half name after the run name, as in `<run> serial`.
 
