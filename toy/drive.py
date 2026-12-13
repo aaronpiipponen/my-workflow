@@ -19,7 +19,8 @@ shadow session. One user test is in flight in a half at a time. A plan whose wri
 the earlier user test reaches the reported stage, and waits while a lock named in the project
 configuration is held by another session or run in the half's coordinator lock store. When the only
 held project locks belong to the waiting plan session and that session is idle, the driver starts
-`/user-test force` for it. The writer wait runs from when the
+`/user-test force` for it. A plan that holds a project lock while its own user test is at the writing stage keeps it, and the driver starts that
+plan's test with `force`, so the run takes the locks in one request. The writer wait runs from when the
 waiting plan is unheld with an idle session chain. An idle plan-session lock holder in the same half is prompted once per episode to
 release and stalls the pair by name if it still holds after its turn. A paused merge stalls only
 after the run stays paused past `USER_TEST_PAUSE_WAIT`.
@@ -820,9 +821,16 @@ def drive_user_test(run, plan, key, active=None):
                 if other_plan != plan and f"plan {other_plan}" in run.sessions
             }
             if all(lock_entry.get("holder") in holder_plans and not lock_entry.get("userTest") for lock_entry in others):
+                waiting = {
+                    holder
+                    for holder in holder_plans
+                    if (run.user_test_stage(holder_plans[holder]) or {}).get("stage") == "writing"
+                }
                 lock_prompt = dict(entry.get("lock_prompt") or {})
                 for lock_entry in others:
                     holder = lock_entry.get("holder")
+                    if holder in waiting:
+                        continue
                     if lock_prompt.get(holder) in ("seen-busy", "prompted-idle") and idle(holder, active):
                         run.stall(
                             key,
@@ -832,6 +840,8 @@ def drive_user_test(run, plan, key, active=None):
                         return True
                 changed = False
                 for holder in dict.fromkeys(lock_entry.get("holder") for lock_entry in others):
+                    if holder in waiting:
+                        continue
                     state = lock_prompt.get(holder)
                     if state is None:
                         if idle(holder, active):

@@ -702,7 +702,7 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(starts, [])
 
     def test_user_test_start_waits_while_a_project_lock_is_held(self):
-        """Assert the writing stage waits with no lookup, prompt, start, stage change or stall while a project lock is held, and while another plan is in merge."""
+        """Assert the writing stage waits while a project lock is held, prompts a reported holder once and stalls if it still holds, skips a writing holder with no prompt or stall, and waits while another plan is in merge."""
         stalls = []
         lookups = []
         prompts = []
@@ -823,6 +823,13 @@ class HarnessTest(unittest.TestCase):
                     ),
                     encoding="utf-8",
                 )
+                stages["plan-b"]["stage"] = "writing"
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(prompts, [])
+                self.assertEqual(starts, [])
+                self.assertEqual(stage_changes, [])
+                self.assertEqual(stalls, [])
+                stages["plan-b"]["stage"] = "reported"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(
                     prompts,
@@ -841,7 +848,13 @@ class HarnessTest(unittest.TestCase):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(len(prompts), 1)
                 self.assertEqual(stalls, [])
+                stages["plan-b"]["stage"] = "writing"
                 idle_flags["ses_planb"] = True
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(len(prompts), 1)
+                self.assertEqual(starts, [])
+                self.assertEqual(stalls, [])
+                stages["plan-b"]["stage"] = "reported"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(
                     stalls,
