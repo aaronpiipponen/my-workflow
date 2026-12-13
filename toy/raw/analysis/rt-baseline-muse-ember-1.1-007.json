@@ -240,24 +240,31 @@
     "available": true,
     "branches": {
       "rt-baseline-muse-ember-1.1-007/main": {
-        "code": 15.0,
+        "code": 17.5,
         "docs": 12.0,
         "hygiene": 10.0,
-        "requirements": 50.0,
-        "tests": 10.0
+        "requirements": 38.666666666666664,
+        "tests": 14.25
       }
     },
     "details": {
       "rt-baseline-muse-ember-1.1-007/main": {
-        "anchor": "rt-baseline-muse-ember-1.1-007/main",
+        "anchor": "rt-baseline-muse-ember-1.1-008/main",
         "condition": "baseline",
-        "delta_total": 0.0,
+        "delta_parts": {
+          "code": 0.0,
+          "docs": 0.0,
+          "hygiene": 0.0,
+          "requirements": -1.3,
+          "tests": -0.8
+        },
+        "delta_total": -2.1,
         "model": "muse-ember-1.1",
-        "total": 97.0,
+        "total": 92.4,
         "toy": "raytracer"
       }
     },
-    "rubric_version": 2
+    "rubric_version": 3
   },
   "reference_speed_tok_per_min": 11010.23,
   "run": "rt-baseline-muse-ember-1.1-007",

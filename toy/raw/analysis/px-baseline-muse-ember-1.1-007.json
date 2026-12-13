@@ -240,24 +240,31 @@
     "available": true,
     "branches": {
       "px-baseline-muse-ember-1.1-007/main": {
-        "code": 10.5,
+        "code": 16.25,
         "docs": 10.666666666666668,
         "hygiene": 10.0,
-        "requirements": 39.86486486486486,
-        "tests": 8.0
+        "requirements": 36.21621621621622,
+        "tests": 11.25
       }
     },
     "details": {
       "px-baseline-muse-ember-1.1-007/main": {
-        "anchor": "px-baseline-muse-ember-1.1-007/main",
+        "anchor": "px-baseline-muse-ember-1.1-008/main",
         "condition": "baseline",
-        "delta_total": 0.0,
+        "delta_parts": {
+          "code": 0.0,
+          "docs": 0.0,
+          "hygiene": 0.0,
+          "requirements": 0.0,
+          "tests": -2.2
+        },
+        "delta_total": -2.2,
         "model": "muse-ember-1.1",
-        "total": 79.0,
+        "total": 84.4,
         "toy": "physics"
       }
     },
-    "rubric_version": 3
+    "rubric_version": 4
   },
   "reference_speed_tok_per_min": 9113.69,
   "run": "px-baseline-muse-ember-1.1-007",

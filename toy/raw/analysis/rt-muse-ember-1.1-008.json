@@ -4158,39 +4158,53 @@
     "available": true,
     "branches": {
       "rt-muse-ember-1.1-008/parallel/main": {
-        "code": 10.5,
+        "code": 15.0,
         "docs": 14.583333333333332,
         "hygiene": 10.0,
-        "requirements": 50.0,
-        "tests": 10.0
+        "requirements": 40.0,
+        "tests": 15.0
       },
       "rt-muse-ember-1.1-008/serial/main": {
-        "code": 10.5,
+        "code": 15.0,
         "docs": 14.583333333333332,
         "hygiene": 10.0,
-        "requirements": 50.0,
-        "tests": 10.0
+        "requirements": 38.666666666666664,
+        "tests": 15.0
       }
     },
     "details": {
       "rt-muse-ember-1.1-008/parallel/main": {
-        "anchor": "rt-baseline-muse-ember-1.1-007/main",
+        "anchor": "rt-baseline-muse-ember-1.1-008/main",
         "condition": "parallel",
-        "delta_total": -1.9,
+        "delta_parts": {
+          "code": -2.5,
+          "docs": 2.6,
+          "hygiene": 0.0,
+          "requirements": 0.0,
+          "tests": 0.0
+        },
+        "delta_total": 0.1,
         "model": "muse-ember-1.1",
-        "total": 95.1,
+        "total": 94.6,
         "toy": "raytracer"
       },
       "rt-muse-ember-1.1-008/serial/main": {
-        "anchor": "rt-baseline-muse-ember-1.1-007/main",
+        "anchor": "rt-baseline-muse-ember-1.1-008/main",
         "condition": "serial",
-        "delta_total": -1.9,
+        "delta_parts": {
+          "code": -2.5,
+          "docs": 2.6,
+          "hygiene": 0.0,
+          "requirements": -1.3,
+          "tests": 0.0
+        },
+        "delta_total": -1.3,
         "model": "muse-ember-1.1",
-        "total": 95.1,
+        "total": 93.2,
         "toy": "raytracer"
       }
     },
-    "rubric_version": 2
+    "rubric_version": 3
   },
   "reference_speed_tok_per_min": 10911.69,
   "run": "rt-muse-ember-1.1-008",
