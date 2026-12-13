@@ -16,7 +16,15 @@ Requirements score 0, 1 or 2. Code items score 0 to 4, and test behaviours score
 
 ## Work rule
 
-Score one part for both trees, then write the whole output file with the parts finished so far. Repeat in the order requirements, code, tests, docs (facts, topics and visuals) and hygiene. Do not score one tree fully and then score the other tree. Every write rewrites the whole file. A final file missing any part for either tree is invalid, and `toy/score.py` refuses it.
+Follow the five steps in order. Make five write calls in total, one at the end of each step. Each write call rewrites the whole output file with the parts finished so far. Do not start the next step before the write call of the current step has returned.
+
+1. Score the requirements part for tree A and tree B together, then make one write call containing only the requirements part for both trees.
+2. Score the code part for both trees, then write the file again with the requirements part and the code part.
+3. Score the tests part for both trees, then write the file again with the requirements, code and tests parts.
+4. Score the docs part for both trees (facts, topics and visuals), then write the file again with the requirements, code, tests and docs parts.
+5. Score the hygiene part for both trees, then write the file again with all five parts.
+
+Never score a whole tree before the other tree. A file written in one go is rejected. A final file missing any part for either tree is invalid, and `toy/score.py` refuses it.
 
 ## Read order
 
