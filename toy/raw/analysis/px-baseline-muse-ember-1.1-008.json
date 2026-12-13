@@ -243,7 +243,7 @@
         "code": 16.25,
         "docs": 10.666666666666668,
         "hygiene": 10.0,
-        "requirements": 35.13513513513514,
+        "requirements": 34.05405405405405,
         "tests": 13.5
       }
     },
@@ -260,7 +260,7 @@
         },
         "delta_total": 0.0,
         "model": "muse-ember-1.1",
-        "total": 85.6,
+        "total": 84.5,
         "toy": "physics"
       }
     },
