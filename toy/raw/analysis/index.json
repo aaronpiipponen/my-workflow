@@ -85,6 +85,20 @@
   },
   {
     "coverage": "exports",
+    "dataset": "toy/raw/analysis/px-baseline-muse-ember-1.1-007.json",
+    "halves": {
+      "baseline": {
+        "cost": 0.034151,
+        "sessions": 1
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "px-baseline-muse-ember-1.1-007",
+    "schema_version": 1,
+    "toy": "physics"
+  },
+  {
+    "coverage": "exports",
     "dataset": "toy/raw/analysis/px-muse-ember-1.1-004.json",
     "halves": {
       "parallel": {
@@ -276,6 +290,20 @@
     "toy": "raytracer"
   },
   {
+    "coverage": "exports",
+    "dataset": "toy/raw/analysis/rt-baseline-muse-ember-1.1-007.json",
+    "halves": {
+      "baseline": {
+        "cost": 0.019912,
+        "sessions": 1
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "rt-baseline-muse-ember-1.1-007",
+    "schema_version": 1,
+    "toy": "raytracer"
+  },
+  {
     "coverage": "run-data",
     "dataset": "toy/raw/analysis/rt-deepseek-v4.1-flash-007.json",
     "halves": {
@@ -434,6 +462,24 @@
     },
     "model": "muse-ember-1.1",
     "run": "rt-muse-ember-1.1-007",
+    "schema_version": 1,
+    "toy": "raytracer"
+  },
+  {
+    "coverage": "exports",
+    "dataset": "toy/raw/analysis/rt-muse-ember-1.1-008.json",
+    "halves": {
+      "parallel": {
+        "cost": 0.517296,
+        "sessions": 90
+      },
+      "serial": {
+        "cost": 0.404176,
+        "sessions": 71
+      }
+    },
+    "model": "muse-ember-1.1",
+    "run": "rt-muse-ember-1.1-008",
     "schema_version": 1,
     "toy": "raytracer"
   }
