@@ -20,7 +20,9 @@ the earlier user test reaches the reported stage, and waits while a lock named i
 configuration is held by another session or run in the half's coordinator lock store. When the only
 held project locks belong to the waiting plan session and that session is idle, the driver starts
 `/user-test force` for it. A plan that holds a project lock while its own user test is at the writing stage keeps it, and the driver starts that
-plan's test with `force`, so the run takes the locks in one request. The writer wait runs from when the
+plan's test with `force`, so the run takes the locks in one request. When the half's `base_url` does not answer, the
+driver prompts the plan to start the server, one prompt per pass after the plan is idle again, up to three times, and
+stalls the pair by name when the address still does not answer after the third prompt. The writer wait runs from when the
 waiting plan is unheld with an idle session chain. An idle plan-session lock holder in the same half is prompted once per episode to
 release and stalls the pair by name if it still holds after its turn. The driver sends
 `/user-test continue` when a merge-stage run pauses, after `PROVIDER_RETRY_WAIT` seconds and
@@ -100,6 +102,8 @@ USER_TEST = "UT"
 RELEASE = "REL"
 # Seconds an accepted /user-test may take to write its run state file.
 USER_TEST_START_WAIT = 120
+# The maximum number of prompts the driver sends the plan to start its user-test server.
+SERVER_PROMPTS = 3
 # Seconds a half may have no running session before the pair stalls.
 IDLE_STALL = 600
 # Seconds from the end of a provider-error turn to the driver's next prompt.
@@ -504,7 +508,7 @@ class Run:
             "lock_prompt": (current.get("lock_prompt") or {}) if lock_prompt is None else lock_prompt,
             "paused_since": current.get("paused_since", 0) if paused_since is None else paused_since,
             "resent": current.get("resent", 0) if resent is None else resent,
-            "server_prompted": current.get("server_prompted", False) if server_prompted is None else server_prompted,
+            "server_prompted": current.get("server_prompted", 0) if server_prompted is None else server_prompted,
         }
         self.save()
 
@@ -932,7 +936,8 @@ def drive_user_test(run, plan, key, active=None):
             return True
         base_url = user_test_base_url(run.root)
         if base_url is not None and not server_answers(base_url):
-            if not entry.get("server_prompted"):
+            prompts = entry.get("server_prompted") or 0
+            if prompts < SERVER_PROMPTS:
                 port = urlsplit(base_url).port
                 prompt(
                     run.sessions[key],
@@ -940,7 +945,7 @@ def drive_user_test(run, plan, key, active=None):
                     f"with `python3 serve.py --port {port}` and leave it running until the test ends; "
                     "I will run /user-test when it answers.",
                 )
-                run.set_user_test_stage(plan, "writing", server_prompted=True)
+                run.set_user_test_stage(plan, "writing", server_prompted=prompts + 1)
             else:
                 run.stall(key, "", f"the user test server does not answer at {base_url}")
             return True
@@ -959,7 +964,7 @@ def drive_user_test(run, plan, key, active=None):
         except SystemExit as error:
             run.stall(key, str(error), "the user test did not start")
             return True
-        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0, resent=0, server_prompted=False)
+        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0, resent=0, server_prompted=0)
         return True
     if stage != "merge":
         run.stall(key, "", f"unknown user test stage {stage!r}")

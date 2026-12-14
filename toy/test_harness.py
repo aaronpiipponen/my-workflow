@@ -966,7 +966,7 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(stalls, [])
 
     def test_user_test_start_proceeds_with_own_locks_and_a_paused_run_continues(self):
-        """Assert the writing stage starts with force when only the waiting session locks are held, plain when none are held, and a paused merge run continues after the retry wait."""
+        """Assert the writing stage starts with force when only the waiting session locks are held, plain when none are held, and a paused merge run continues after the retry wait. The writing stage re-prompts the plan to start the server up to three times, sends no prompt while the plan is busy, stalls by name on the fourth unanswered pass, and starts the test with the count reset once the server answers."""
         stalls = []
         prompts = []
         starts = []
@@ -977,6 +977,7 @@ class HarnessTest(unittest.TestCase):
         }
 
         paused_flags = {"paused": False}
+        idle_flags = {}
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
@@ -1042,7 +1043,7 @@ class HarnessTest(unittest.TestCase):
             )
             with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
                 drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
-            ), patch.object(drive, "idle", lambda session, active=None: True), patch.object(
+            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)), patch.object(
                 drive, "last_assistant", lambda session: None
             ):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
@@ -1065,6 +1066,66 @@ class HarnessTest(unittest.TestCase):
                 prompts.clear()
                 starts.clear()
                 phase_two_change = stage_changes[-1]
+                prompts.clear()
+                starts.clear()
+                stalls.clear()
+                stage_changes.clear()
+                server_config = stub.root / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
+                server_config.parent.mkdir(parents=True, exist_ok=True)
+                server_config.write_text(json.dumps({"base_url": "http://127.0.0.1:8912/"}), encoding="utf-8")
+                stages["plan-a"] = {"stage": "writing", "since": time.time(), "seen": False}
+                idle_flags["ses_plan"] = True
+                server_prompt = (
+                    "The user test needs the page served at `http://127.0.0.1:8912/`. Start it from this half "
+                    "with `python3 serve.py --port 8912` and leave it running until the test ends; "
+                    "I will run /user-test when it answers."
+                )
+                with patch.object(drive, "server_answers", lambda url: False):
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(prompts, [("ses_plan", server_prompt)])
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 1)
+                    self.assertEqual(starts, [])
+                    idle_flags["ses_plan"] = False
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(prompts, [("ses_plan", server_prompt)])
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 1)
+                    idle_flags["ses_plan"] = True
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(prompts, [("ses_plan", server_prompt), ("ses_plan", server_prompt)])
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 2)
+                    idle_flags["ses_plan"] = False
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(len(prompts), 2)
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 2)
+                    idle_flags["ses_plan"] = True
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(len(prompts), 3)
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 3)
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(len(prompts), 3)
+                    self.assertEqual(
+                        stalls,
+                        [("plan plan-a", "", "the user test server does not answer at http://127.0.0.1:8912/")],
+                    )
+                    self.assertEqual(starts, [])
+                prompts.clear()
+                starts.clear()
+                stalls.clear()
+                stage_changes.clear()
+                with patch.object(drive, "server_answers", lambda url: True):
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(len(prompts), 1)
+                    self.assertEqual(prompts[0][0], "ses_plan")
+                    self.assertTrue(prompts[0][1].startswith("I started the user test."))
+                    self.assertEqual(starts, [("ses_plan", "user-test", "")])
+                    self.assertEqual(stages["plan-a"]["stage"], "merge")
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 0)
+                    self.assertEqual(stalls, [])
+                prompts.clear()
+                starts.clear()
+                stalls.clear()
+                stage_changes.clear()
+                idle_flags["ses_plan"] = True
                 stages["plan-a"] = {
                     "stage": "merge",
                     "since": time.time(),
