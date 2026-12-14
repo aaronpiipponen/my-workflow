@@ -966,7 +966,7 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(stalls, [])
 
     def test_user_test_start_proceeds_with_own_locks_and_a_paused_run_continues(self):
-        """Assert the writing stage starts with force when only the waiting session locks are held, plain when none are held, and a paused merge run continues after the retry wait. The writing stage re-prompts the plan to start the server up to three times, sends no prompt while the plan is busy, stalls by name on the fourth unanswered pass, and starts the test with the count reset once the server answers."""
+        """Assert the writing stage starts with force when only the waiting session locks are held, plain when none are held, and a paused merge run continues after the retry wait. The writing stage re-prompts the plan to start the server up to three times, sends no prompt while the plan is busy, stalls by name on the fourth unanswered pass, and keeps the prompt count across an accepted start until the run state file exists. A base-URL start failure with prompts left returns to writing, keeps the count and the next pass re-prompts, a base-URL failure at the prompt cap stalls by name, and another failure kind stalls at once."""
         stalls = []
         prompts = []
         starts = []
@@ -978,6 +978,7 @@ class HarnessTest(unittest.TestCase):
 
         paused_flags = {"paused": False}
         idle_flags = {}
+        failure_messages = {}
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
@@ -1016,6 +1017,12 @@ class HarnessTest(unittest.TestCase):
 
             def project_lock_entries(self):
                 return drive.Run.project_lock_entries(self)
+
+            def user_test_failure(self, plan, since):
+                return failure_messages.get(plan, "")
+
+            def start_diagnostic(self, plan):
+                return ""
 
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
@@ -1119,8 +1126,84 @@ class HarnessTest(unittest.TestCase):
                     self.assertTrue(prompts[0][1].startswith("I started the user test."))
                     self.assertEqual(starts, [("ses_plan", "user-test", "")])
                     self.assertEqual(stages["plan-a"]["stage"], "merge")
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 0)
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 3)
                     self.assertEqual(stalls, [])
+                prompts.clear()
+                starts.clear()
+                stalls.clear()
+                stage_changes.clear()
+                base_url_failure = (
+                    "the user test base URL http://127.0.0.1:8912/ does not answer; "
+                    "start the server there before /user-test"
+                )
+                stages["plan-a"] = {
+                    "stage": "merge",
+                    "since": time.time(),
+                    "seen": False,
+                    "paused_since": 0,
+                    "resent": 0,
+                    "server_prompted": 1,
+                }
+                failure_messages["plan-a"] = base_url_failure
+                with patch.object(drive, "server_answers", lambda url: False):
+                    called_at = time.time()
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(stages["plan-a"]["stage"], "writing")
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 1)
+                    self.assertEqual(stages["plan-a"]["seen"], False)
+                    self.assertEqual(stages["plan-a"]["lock_prompt"], {})
+                    self.assertEqual(stages["plan-a"]["paused_since"], 0)
+                    self.assertEqual(stages["plan-a"]["resent"], 0)
+                    self.assertGreaterEqual(stages["plan-a"]["since"], called_at)
+                    self.assertEqual((prompts, starts, stalls), ([], [], []))
+                    idle_flags["ses_plan"] = True
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                    self.assertEqual(prompts, [("ses_plan", server_prompt)])
+                    self.assertEqual(stages["plan-a"]["server_prompted"], 2)
+                    self.assertEqual(starts, [])
+                    self.assertEqual(stalls, [])
+                prompts.clear()
+                starts.clear()
+                stalls.clear()
+                stage_changes.clear()
+                stages["plan-a"] = {
+                    "stage": "merge",
+                    "since": time.time(),
+                    "seen": False,
+                    "lock_prompt": {},
+                    "paused_since": 0,
+                    "resent": 0,
+                    "server_prompted": 3,
+                }
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(
+                    stalls,
+                    [("plan plan-a", "", f"the user test did not start: {base_url_failure}")],
+                )
+                self.assertEqual(stages["plan-a"]["stage"], "merge")
+                self.assertEqual((prompts, starts), ([], []))
+                prompts.clear()
+                starts.clear()
+                stalls.clear()
+                stage_changes.clear()
+                failure_messages["plan-a"] = "no user stories"
+                stages["plan-a"] = {
+                    "stage": "merge",
+                    "since": time.time(),
+                    "seen": False,
+                    "lock_prompt": {},
+                    "paused_since": 0,
+                    "resent": 0,
+                    "server_prompted": 0,
+                }
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(
+                    stalls,
+                    [("plan plan-a", "", "the user test did not start: no user stories")],
+                )
+                self.assertEqual(stages["plan-a"]["stage"], "merge")
+                self.assertEqual((prompts, starts), ([], []))
+                failure_messages.clear()
                 prompts.clear()
                 starts.clear()
                 stalls.clear()
@@ -1132,6 +1215,7 @@ class HarnessTest(unittest.TestCase):
                     "seen": False,
                     "lock_prompt": {},
                     "paused_since": 0,
+                    "server_prompted": 3,
                 }
                 state_file = stub.root / ".opencode" / "coordinator" / "user-test" / "plan-a.json"
                 state_file.parent.mkdir(parents=True)
@@ -1147,6 +1231,7 @@ class HarnessTest(unittest.TestCase):
                 self.assertEqual(starts, [])
                 self.assertGreaterEqual(stages["plan-a"]["paused_since"], called_at)
                 self.assertEqual(stages["plan-a"]["resent"], 0)
+                self.assertEqual(stages["plan-a"]["server_prompted"], 0)
                 stages["plan-a"]["paused_since"] = time.time() - drive.PROVIDER_RETRY_WAIT + 30
                 stages["plan-a"]["resent"] = 0
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))

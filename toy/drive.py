@@ -22,7 +22,10 @@ held project locks belong to the waiting plan session and that session is idle, 
 `/user-test force` for it. A plan that holds a project lock while its own user test is at the writing stage keeps it, and the driver starts that
 plan's test with `force`, so the run takes the locks in one request. When the half's `base_url` does not answer, the
 driver prompts the plan to start the server, one prompt per pass after the plan is idle again, up to three times, and
-stalls the pair by name when the address still does not answer after the third prompt. The writer wait runs from when the
+stalls the pair by name when the address does not answer after the third prompt. A `/user-test` start the plugin
+refuses because the base URL does not answer returns the plan's user test to the writing stage while fewer than three
+server prompts are sent, and the next idle pass probes the address and prompts the plan or starts the test. With
+three prompts sent, the refusal stalls the pair with the start failure. The writer wait runs from when the
 waiting plan is unheld with an idle session chain. An idle plan-session lock holder in the same half is prompted once per episode to
 release and stalls the pair by name if it still holds after its turn. The driver sends
 `/user-test continue` when a merge-stage run pauses, after `PROVIDER_RETRY_WAIT` seconds and
@@ -964,7 +967,7 @@ def drive_user_test(run, plan, key, active=None):
         except SystemExit as error:
             run.stall(key, str(error), "the user test did not start")
             return True
-        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0, resent=0, server_prompted=0)
+        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0, resent=0)
         return True
     if stage != "merge":
         run.stall(key, "", f"unknown user test stage {stage!r}")
@@ -977,7 +980,7 @@ def drive_user_test(run, plan, key, active=None):
             resent = entry.get("resent") or 0
             now = time.time()
             if not paused_since:
-                run.set_user_test_stage(plan, "merge", seen=True, paused_since=now, resent=0)
+                run.set_user_test_stage(plan, "merge", seen=True, paused_since=now, resent=0, server_prompted=0)
             elif now - paused_since >= USER_TEST_PAUSE_STALL:
                 message = last_assistant(run.sessions[key])
                 run.stall(
@@ -994,7 +997,7 @@ def drive_user_test(run, plan, key, active=None):
                     print(f"{key}: /user-test continue was refused: {error}")
                 run.set_user_test_stage(plan, "merge", resent=resent + 1)
             return True
-        run.set_user_test_stage(plan, "merge", seen=True, paused_since=0, resent=0)
+        run.set_user_test_stage(plan, "merge", seen=True, paused_since=0, resent=0, server_prompted=0)
         return True
     since = entry.get("since") or 0
     if not report.exists():
@@ -1003,6 +1006,22 @@ def drive_user_test(run, plan, key, active=None):
             return True
         failure = run.user_test_failure(plan, since)
         if failure:
+            base_url = user_test_base_url(run.root)
+            if (
+                base_url is not None
+                and failure.startswith(f"the user test base URL {base_url} does not answer")
+                and (entry.get("server_prompted") or 0) < SERVER_PROMPTS
+            ):
+                run.set_user_test_stage(
+                    plan,
+                    "writing",
+                    since=time.time(),
+                    seen=False,
+                    lock_prompt={},
+                    paused_since=0,
+                    resent=0,
+                )
+                return True
             held = [lock for lock in run.project_lock_entries() if lock.get("holder") != run.sessions[key]]
             if held:
                 # The plugin refused the command over a lock that is still held: wait for it.
