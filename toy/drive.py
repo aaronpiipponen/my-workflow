@@ -39,7 +39,10 @@ plan of a channel the coordinator opened. That plan settles the overlap and may 
 product question, so its message is answered. The coordinator or the partner orchestrator
 resumes a held plan with the settlement. When a session in either half reaches the
 limit, the whole run stops: the driver starts no new work in either half, interrupts every running
-session in both halves and ends the clock at that moment. A failing reply counts the same way.
+session in both halves and ends the clock at that moment. A failing reply counts the same way. A
+turn whose newest assistant message carries a provider error spends no automatic reply, and the
+driver sends the same reply again after 120 seconds. Provider errors that continue for 90 minutes
+stall the pair.
 
 `drive_baseline` starts one plain session with the text in the project's baseline folder `prompt.txt` and starts
 another turn whenever the session goes idle without `ALL PLANS COMPLETE` as its last line. That
@@ -99,6 +102,10 @@ USER_TEST_START_WAIT = 120
 USER_TEST_PAUSE_WAIT = 600
 # Seconds a half may have no running session before the pair stalls.
 IDLE_STALL = 600
+# Seconds from the end of a provider-error turn to the driver's next prompt.
+PROVIDER_RETRY_WAIT = 120
+# Seconds of consecutive provider errors after which the pair stalls.
+PROVIDER_ERROR_STALL = 5400
 # How many times the driver sends `/user-test` again after the plugin refused it over a lock.
 START_RESENDS = 3
 APPROVE = "Approved, use your recommendation and continue."
@@ -660,6 +667,11 @@ def start_hotfix(run):
     run.remember("hotfix", started[0])
 
 
+def provider_error(message):
+    """Report whether the message is an assistant turn the provider failed to produce."""
+    return str((message.get("error") or {}).get("type", "")).startswith("provider.")
+
+
 def send_counted_reply(run, key, session, stall_message, send, message_id=None):
     """Count and send one automatic reply, stalling the pair when the session's limit is spent.
 
@@ -693,7 +705,8 @@ def new_output(run, key, active=None):
     """Return the session's newest message when it is idle with output the driver has not answered.
 
     A pending form on the session receives its first-option answer before the idle check, counted
-    as one automatic reply. A form with an external or unknown field stalls the pair.
+    as one automatic reply. A form with an external or unknown field stalls the pair. A
+    provider-error message is returned so `answer` can retry it after the wait.
     """
     session = run.sessions[key]
     if key.startswith("plan "):
@@ -719,22 +732,62 @@ def new_output(run, key, active=None):
     if not idle(session, active):
         return None
     message = last_assistant(session)
-    if message is None or message["id"] == run.replies(session)["last"]:
+    state = run.replies(session)
+    if message is None or message["id"] == state["last"]:
         return None
+    if not provider_error(message) and state.pop("provider_since", None) is not None:
+        run.save()
     return message
 
 
 def answer(run, key, text, message):
-    """Send one automatic reply, or stop the pair when the session's limit is spent."""
+    """Send one automatic reply, or stop the pair when the session's limit is spent.
+
+    A provider-error message is retried after `PROVIDER_RETRY_WAIT` seconds without spending an
+    automatic reply, and consecutive provider errors stall after `PROVIDER_ERROR_STALL` seconds.
+    """
     if run.halted():
         return False
     session = run.sessions[key]
+    if provider_error(message):
+        return answer_provider_error(run, key, session, text, message)
     outcome = send_counted_reply(
         run, key, session, message["text"], lambda: prompt(session, text), message["id"]
     )
     if outcome == "stopped":
         return False
     # A failed reply spends one automatic reply and the next poll retries the same message.
+    return True
+
+
+def answer_provider_error(run, key, session, text, message):
+    """Retry one provider-error turn after the wait, without spending an automatic reply.
+
+    `provider_since` in the session's reply state starts at the first error of an episode and
+    ends when a message without a provider error arrives. Past `PROVIDER_ERROR_STALL` seconds the
+    pair stalls with the provider error as its last message.
+    """
+    state = run.replies(session)
+    now = time.time()
+    if "provider_since" not in state:
+        state["provider_since"] = now
+        run.save()
+    if now - state["provider_since"] >= PROVIDER_ERROR_STALL:
+        error = message.get("error") or {}
+        run.stall(
+            key,
+            error.get("message", ""),
+            f"provider errors continued for {PROVIDER_ERROR_STALL // 60} minutes",
+        )
+        return False
+    ended = (message["time"].get("completed") or message["time"].get("created") or 0) / 1000
+    if now - ended < PROVIDER_RETRY_WAIT:
+        return True
+    prompt(session, text)
+    run.idle_since = None
+    state["last"] = message["id"]
+    run.save()
+    print(f"{key}: provider error, retried without spending a reply")
     return True
 
 

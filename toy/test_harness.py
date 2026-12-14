@@ -389,8 +389,8 @@ class HarnessTest(unittest.TestCase):
             )
         self.assertIn("seam-scout.md", str(raised.exception))
 
-    def test_external_form_field_stalls_the_pair(self):
-        """Assert an external-field form stalls through new_output without spending a reply."""
+    def test_special_idle_output_never_spends_a_reply(self):
+        """Assert special idle output spends no reply, a normal turn resumes the count, and the provider episode is bounded."""
         stalls = []
 
         class StubRun:
@@ -415,6 +415,68 @@ class HarnessTest(unittest.TestCase):
             stalls,
             [("baseline", "pending form frm_1 (External pick) on session ses_form", "pending form needs an external or unknown field answer")],
         )
+
+        prompts = []
+        current = {}
+        with tempfile.TemporaryDirectory() as folder:
+            half = Path(folder)
+            run = drive.Run(half, project={"plans": ["plan-a"], "locks": []})
+            run.sessions["baseline"] = "ses_provider"
+            run.save()
+            first_error = {
+                "id": "msg_provider",
+                "text": "",
+                "time": {"completed": time.time() * 1000},
+                "error": {"type": "provider.internal", "message": "backend unavailable"},
+            }
+            current["message"] = first_error
+            with patch.object(drive, "pending_forms", lambda session: []), patch.object(
+                drive, "idle", lambda session, active=None: True
+            ), patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
+                drive, "settings", lambda: {"auto_replies": 10}
+            ), patch.object(drive, "last_assistant", lambda session: current["message"]):
+                message = drive.new_output(run, "baseline")
+                self.assertEqual(message, first_error)
+                self.assertTrue(drive.answer(run, "baseline", drive.CONTINUE, first_error))
+                self.assertEqual(prompts, [])
+                self.assertEqual(run.replies("ses_provider")["count"], 0)
+                self.assertIn("provider_since", run.replies("ses_provider"))
+
+                first_error["time"]["completed"] -= (drive.PROVIDER_RETRY_WAIT + 1) * 1000
+                run.idle_since = time.time()
+                self.assertIsNotNone(run.idle_since)
+                self.assertEqual(drive.new_output(run, "baseline"), first_error)
+                self.assertTrue(drive.answer(run, "baseline", drive.CONTINUE, first_error))
+                self.assertEqual(prompts, [("ses_provider", drive.CONTINUE)])
+                self.assertEqual(run.replies("ses_provider")["count"], 0)
+                self.assertEqual(run.replies("ses_provider")["last"], "msg_provider")
+                self.assertIsNone(run.idle_since)
+                self.assertIsNone(drive.new_output(run, "baseline"))
+
+                normal = {"id": "msg_normal", "text": "done", "time": {"completed": time.time() * 1000}}
+                current["message"] = normal
+                self.assertEqual(drive.new_output(run, "baseline"), normal)
+                self.assertNotIn("provider_since", run.replies("ses_provider"))
+                self.assertTrue(drive.answer(run, "baseline", drive.CONTINUE, normal))
+                self.assertEqual(prompts, [("ses_provider", drive.CONTINUE), ("ses_provider", drive.CONTINUE)])
+                self.assertEqual(run.replies("ses_provider")["count"], 1)
+
+                second_error = {
+                    "id": "msg_provider_2",
+                    "text": "",
+                    "time": {"completed": time.time() * 1000},
+                    "error": {"type": "provider.internal", "message": "backend unavailable"},
+                }
+                current["message"] = second_error
+                self.assertEqual(drive.new_output(run, "baseline"), second_error)
+                self.assertTrue(drive.answer(run, "baseline", drive.CONTINUE, second_error))
+                self.assertEqual(len(prompts), 2)
+                self.assertIn("provider_since", run.replies("ses_provider"))
+                run.replies("ses_provider")["provider_since"] = time.time() - drive.PROVIDER_ERROR_STALL - 1
+                run.save()
+                self.assertFalse(drive.answer(run, "baseline", drive.CONTINUE, second_error))
+                self.assertIn("provider errors continued for 90 minutes", run.meta["stalled"]["reason"])
+                self.assertEqual(run.replies("ses_provider")["count"], 1)
 
     def test_idle_half_stalls_after_the_idle_wait(self):
         """Assert an idle half stalls after the idle wait, and a running half clears the timer."""

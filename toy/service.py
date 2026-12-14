@@ -217,7 +217,10 @@ def sessions_in(directory):
 
 
 def last_assistant(session):
-    """Return the newest assistant message of a session as its id and joined text."""
+    """Return the newest assistant message of a session as its id and joined text.
+
+    A turn the provider failed carries its `error` object, and a completed turn carries an empty one.
+    """
     listed = api("get", f"/api/session/{session}/message", params={
         "type": "assistant",
         "order": "desc",
@@ -228,7 +231,7 @@ def last_assistant(session):
         return None
     message = messages[0]
     text = "\n".join(part.get("text", "") for part in message.get("content", []) if part.get("type") == "text")
-    return {"id": message["id"], "text": text, "time": message.get("time") or {}}
+    return {"id": message["id"], "text": text, "time": message.get("time") or {}, "error": message.get("error") or {}}
 
 
 def export_session(session):

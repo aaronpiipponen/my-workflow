@@ -30,7 +30,7 @@ The keys of `toy/toy.json` are:
 |---|---|
 | `denied_plugins` | The plugin directories the run must deny |
 | `scratch` | The shared scratch directory a run may use |
-| `auto_replies` | How many automatic replies one session may receive before the run stops as stalled |
+| `auto_replies` | How many automatic replies one session may receive before the run stops as stalled. A turn that ends with an error from the model provider is retried after a wait and does not count against this limit |
 
 Each entry of `toy/projects.json` holds these keys:
 
@@ -106,7 +106,7 @@ Both halves run in two threads so their sessions start in the same minute.
 
 After its releases each half starts its documentation hotfix, answers it with the same approval line and waits for its `HOTFIX COMPLETE` line.
 
-Each session counts its automatic replies against `auto_replies`. A pending question form on a session receives a first-option answer through `new_output`, counted as one automatic reply. A form with an external field, or a field type outside the service form union, stalls the pair, naming the session and the form. Hold and user-test stage suppression stands before form handling, so a suppressed session receives no form answer and no stall. The leading plan of a channel the coordinator opened is not held: it settles the overlap and may ask the user a product question, so its message receives an answer.
+Each session counts its automatic replies against `auto_replies`. A turn whose newest assistant message carries an error from the model provider spends no automatic reply: the driver sends the same reply again after 120 seconds, and errors from the model provider that continue for 90 minutes stall the pair and name the error. Every other turn counts as one automatic reply. A pending question form on a session receives a first-option answer through `new_output`, counted as one automatic reply. A form with an external field, or a field type outside the service form union, stalls the pair, naming the session and the form. Hold and user-test stage suppression stands before form handling, so a suppressed session receives no form answer and no stall. The leading plan of a channel the coordinator opened is not held: it settles the overlap and may ask the user a product question, so its message receives an answer.
 
 The raytracer seed plans carry `SV` and `REL` only, and no standing `MR` row, so a raytracer run starts no user test. The physics seed plans carry a `UT` row each. The driver starts a user test only for a plan that carries a `UT` row, as the next section describes.
 
@@ -162,7 +162,7 @@ The command replies to three kinds of idle session:
 
 A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone, except the leading plan of a channel the coordinator opened, which the driver answers because it settles the overlap and may ask the user a product question. The coordinator or the partner orchestrator resumes a held plan with the settlement. A paused user test stalls the pair only after the run stays paused continuously for 600 seconds.
 
-Each session counts those replies, up to `auto_replies` in `toy/toy.json`. When a session in either half reaches the limit, the whole run stops. The command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session, its reason and its last message, and records the run as stalled.
+Each session counts those replies, up to `auto_replies` in `toy/toy.json`. A turn that ends with an error from the model provider spends no reply and is retried after 120 seconds. Errors from the model provider that continue for 90 minutes stop the run. When a session in either half reaches the limit, the whole run stops. The command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session, its reason and its last message, and records the run as stalled.
 
 ### Discard a run
 
