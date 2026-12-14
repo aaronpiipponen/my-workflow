@@ -126,7 +126,7 @@ Before `/user-test` starts, the coordinator plugin probes the configured `base_u
 
 The writer and the merger run on the toy model.
 
-A paused user test stalls the pair only after the run stays paused continuously for 600 seconds; a pause that clears inside the bound stalls nothing, and a resumed pair stalls on a still-paused run again.
+The driver sends `/user-test continue` to the plan session when a paused user test has stayed paused for 120 seconds, and again after each further 120 seconds while the run stays paused. A run that stays paused for 90 minutes stalls the pair with the paused duration as its reason. A pause that clears inside a wait sends nothing and resets the pause state.
 
 ### Recording
 
@@ -160,7 +160,7 @@ The command replies to three kinds of idle session:
 - a release whose plan is not archived yet
 - a hotfix without its completion line
 
-A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone, except the leading plan of a channel the coordinator opened, which the driver answers because it settles the overlap and may ask the user a product question. The coordinator or the partner orchestrator resumes a held plan with the settlement. A paused user test stalls the pair only after the run stays paused continuously for 600 seconds.
+A session is idle for the command only when it and every session below it have stopped, so a background subagent's result wakes its parent before the next reply. A plan the coordinator holds before an overlapping phase is left alone, except the leading plan of a channel the coordinator opened, which the driver answers because it settles the overlap and may ask the user a product question. The coordinator or the partner orchestrator resumes a held plan with the settlement. A paused user test receives `/user-test continue` after 120 seconds and again after each further 120 seconds while it stays paused, and a pause that lasts 90 minutes stalls the pair.
 
 Each session counts those replies, up to `auto_replies` in `toy/toy.json`. A turn that ends with an error from the model provider spends no reply and is retried after 120 seconds. Errors from the model provider that continue for 90 minutes stop the run. When a session in either half reaches the limit, the whole run stops. The command starts no new work, interrupts every running session in both halves, ends the clock at the stall, writes both summaries with the stalled half, its session, its reason and its last message, and records the run as stalled.
 

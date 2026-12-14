@@ -965,8 +965,8 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(stage_changes, [])
             self.assertEqual(stalls, [])
 
-    def test_user_test_start_proceeds_when_only_own_locks_are_held(self):
-        """Assert the writing stage starts with force when only the waiting session locks are held, and plain when none are held."""
+    def test_user_test_start_proceeds_with_own_locks_and_a_paused_run_continues(self):
+        """Assert the writing stage starts with force when only the waiting session locks are held, plain when none are held, and a paused merge run continues after the retry wait."""
         stalls = []
         prompts = []
         starts = []
@@ -1059,6 +1059,11 @@ class HarnessTest(unittest.TestCase):
                 stages["plan-a"] = {"stage": "writing", "since": time.time(), "seen": False}
                 locks_file.unlink()
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(len(prompts), 1)
+                self.assertEqual(prompts[0][0], "ses_plan")
+                self.assertEqual(starts, [("ses_plan", "user-test", "")])
+                prompts.clear()
+                starts.clear()
                 phase_two_change = stage_changes[-1]
                 stages["plan-a"] = {
                     "stage": "merge",
@@ -1073,18 +1078,74 @@ class HarnessTest(unittest.TestCase):
                 stage_changes.clear()
                 stalls.clear()
                 paused_flags["paused"] = True
+                stages["plan-a"]["paused_since"] = 0
+                stages["plan-a"]["resent"] = 0
                 called_at = time.time()
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(stalls, [])
-                self.assertGreaterEqual(stage_changes[-1][4]["paused_since"], called_at)
-                paused_flags["paused"] = False
+                self.assertEqual(starts, [])
+                self.assertGreaterEqual(stages["plan-a"]["paused_since"], called_at)
+                self.assertEqual(stages["plan-a"]["resent"], 0)
+                stages["plan-a"]["paused_since"] = time.time() - drive.PROVIDER_RETRY_WAIT + 30
+                stages["plan-a"]["resent"] = 0
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(stalls, [])
-                self.assertEqual(stage_changes[-1][4]["paused_since"], 0)
-                paused_flags["paused"] = True
-                stages["plan-a"]["paused_since"] = time.time() - drive.USER_TEST_PAUSE_WAIT - 1
+                self.assertEqual(starts, [])
+                stages["plan-a"]["paused_since"] = time.time() - drive.PROVIDER_RETRY_WAIT - 1
+                stages["plan-a"]["resent"] = 0
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [("plan plan-a", "", "the user test paused")])
+                self.assertEqual(stalls, [])
+                self.assertEqual(starts, [("ses_plan", "user-test", "continue")])
+                self.assertEqual(stages["plan-a"]["resent"], 1)
+                stages["plan-a"]["resent"] = 1
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
+                self.assertEqual(starts, [("ses_plan", "user-test", "continue")])
+                stages["plan-a"]["paused_since"] = time.time() - 2 * drive.PROVIDER_RETRY_WAIT - 1
+                stages["plan-a"]["resent"] = 1
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
+                self.assertEqual(
+                    starts,
+                    [("ses_plan", "user-test", "continue"), ("ses_plan", "user-test", "continue")],
+                )
+                self.assertEqual(stages["plan-a"]["resent"], 2)
+                stages["plan-a"]["paused_since"] = time.time() - 3 * drive.PROVIDER_RETRY_WAIT - 1
+                stages["plan-a"]["resent"] = 2
+                attempts = []
+
+                def refused(session, name, text=""):
+                    attempts.append((session, name, text))
+                    raise SystemExit("refused")
+
+                with patch.object(drive, "start_command", refused), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(attempts, [("ses_plan", "user-test", "continue")])
+                self.assertEqual(stalls, [])
+                self.assertEqual(stages["plan-a"]["resent"], 3)
+                self.assertTrue(state_file.exists())
+                self.assertEqual(
+                    starts,
+                    [("ses_plan", "user-test", "continue"), ("ses_plan", "user-test", "continue")],
+                )
+                stages["plan-a"]["paused_since"] = time.time() - drive.USER_TEST_PAUSE_STALL - 1
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(
+                    starts,
+                    [("ses_plan", "user-test", "continue"), ("ses_plan", "user-test", "continue")],
+                )
+                self.assertEqual(
+                    stalls,
+                    [("plan plan-a", "", "the user test stayed paused for 90 minutes")],
+                )
+                stalls.clear()
+                paused_flags["paused"] = False
+                stages["plan-a"]["resent"] = 3
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stalls, [])
+                self.assertEqual(stages["plan-a"]["paused_since"], 0)
+                self.assertEqual(stages["plan-a"]["resent"], 0)
+                paused_flags["paused"] = True
                 stalls.clear()
                 stage_changes.clear()
                 stage_changes.append(phase_two_change)
@@ -1121,9 +1182,11 @@ class HarnessTest(unittest.TestCase):
                 stalls.clear()
                 stage_changes.clear()
                 stage_changes.append(phase_two_change)
-        self.assertEqual(len(prompts), 1)
-        self.assertEqual(prompts[0][0], "ses_plan")
-        self.assertEqual(starts, [("ses_plan", "user-test", "")])
+        self.assertEqual(prompts, [])
+        self.assertEqual(
+            starts,
+            [("ses_plan", "user-test", "continue"), ("ses_plan", "user-test", "continue")],
+        )
         self.assertEqual(len(stage_changes), 1)
         self.assertEqual(stage_changes[0][0], "plan-a")
         self.assertEqual(stage_changes[0][1], "merge")
