@@ -7,8 +7,8 @@
   "protected_worktrees": ["site", "main"],
   "resources": ["fleet", "site"],
   "locked_commands": {},
-  "lock_reminder_minutes": 60,
-  "lock_reminder_short_minutes": 15,
+  "lock_reminder_minutes": 180,
+  "lock_reminder_short_minutes": 60,
   "approval_gate": {
     "words": ["go", "start"],
     "scratch": "/tmp/opencode",

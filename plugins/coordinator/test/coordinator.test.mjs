@@ -644,9 +644,16 @@ check("a lock is woken only once", wakes.length === 2)
 await b.call("lock_request", { resources: ["private instance"], reason: "wait for the holder" }, "orch-b")
 await reminderEngine.tick(lockAt(61 + 17))
 check(
-  "a queued waiter brings the holder's short-interval reminder",
+  "a stopped holder gets no reminder even when a waiter queues",
+  !reminders().some((entry) => entry.sessionID === "impl-a" && entry.text.includes("queued")),
+)
+sessions.get("impl-a").time = { busy: lockAt(61 + 18).getTime(), idle: stopped }
+await reminderEngine.tick(lockAt(61 + 19))
+check(
+  "a queued waiter brings the holder's short-interval reminder once it runs again",
   reminders().some((entry) => entry.sessionID === "impl-a" && entry.text.includes("queued")),
 )
+sessions.get("impl-a").time = { busy: stopped - 60_000, idle: stopped }
 
 const userTest = takeLock(workspaceLockStore, { resource: "worker", holder: "ut-run", plan: "plan-a", reason: "user test", userTest: "ut-run", now: lockBase })
 const userTestRefusal = (await a.start("orch-a", { command: "deploy-private-instance" }, "shell")) ?? ""

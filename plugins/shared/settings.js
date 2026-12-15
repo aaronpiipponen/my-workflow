@@ -120,7 +120,7 @@ export function readSettings(root) {
 export function readLockConfig(file) {
   if (!existsSync(file)) {
     // No resource is named, so no machine-wide lock exists and the intervals never apply.
-    return { resources: [], locked_commands: {}, lock_reminder_minutes: 60, lock_reminder_short_minutes: 15 }
+    return { resources: [], locked_commands: {}, lock_reminder_minutes: 180, lock_reminder_short_minutes: 60 }
   }
   let settings
   try {

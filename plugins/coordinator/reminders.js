@@ -1,11 +1,12 @@
 // Time-based reminders for held resource locks.
 //
 // A lock's holder is reminded after its store's long interval when nobody waits, and after the short
-// interval when a session waits. The store is the workspace or the machine-wide config. Once the
-// holder stops, only the lowest ancestor that is working now gets reminders, every short interval,
-// until the lock is released, and only that ancestor may release for the holder. A session is active
-// while `busy > idle` and inactive when its turn ends. User-test locks carry their own run identity
-// and are never reminded.
+// interval when a session waits, but only while the holder is working: a note sent to a stopped
+// session would queue and reach it all at once at its next turn. The store is the workspace or the
+// machine-wide config. Once the holder stops, only the lowest ancestor that is working now gets
+// reminders, every short interval, until the lock is released, and only that ancestor may release
+// for the holder. A session is active while `busy > idle` and inactive when its turn ends. User-test
+// locks carry their own run identity and are never reminded.
 //
 // A stopped holder's lock also wakes the holder and the root of its session tree once, one short
 // interval after the holder stopped, with a message that starts a turn. The wake is recorded on the
@@ -60,7 +61,8 @@ export class LockReminders {
         const holderSince = Date.parse(lock.holderSince ?? lock.since)
         const lastOwn = Date.parse(lock.reminded ?? lock.holderSince ?? lock.since)
         const ownInterval = waiters.length ? shortMs : longMs
-        if (Number.isFinite(lastOwn) && nowMs - lastOwn >= ownInterval) {
+        const running = (holder.time?.busy ?? 0) > (holder.time?.idle ?? 0)
+        if (running && Number.isFinite(lastOwn) && nowMs - lastOwn >= ownInterval) {
           const entry = holders.get(holder.id) ?? { resources: [], queued: 0 }
           entry.resources.push(lock.resource)
           entry.queued += waiters.length
@@ -68,7 +70,7 @@ export class LockReminders {
           holderLocks.push({ store, resource: lock.resource })
         }
 
-        if ((holder.time?.busy ?? 0) > (holder.time?.idle ?? 0)) continue
+        if (running) continue
         const stoppedAt = Number(holder.time?.idle ?? 0)
         if (!(stoppedAt > holderSince)) continue
         if (!lock.woken && nowMs - stoppedAt >= shortMs) {
