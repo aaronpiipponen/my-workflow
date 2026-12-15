@@ -110,8 +110,8 @@ This excerpt of `workspace.json` names one guarded resource beside its integrati
 {
   "integration": "main",
   "resources": ["shared deployment"],
-  "lock_reminder_minutes": 60,
-  "lock_reminder_short_minutes": 15,
+  "lock_reminder_minutes": 180,
+  "lock_reminder_short_minutes": 60,
   "locked_commands": {
     "shared deployment": {
       "comment_free": "This lock governs the shared deployment. It is free but not held by you. Take it with lock_take, resources [\"shared deployment\"] and a reason, then run the command again.",
@@ -158,8 +158,8 @@ A child session works under a lock its parent or an earlier ancestor holds, so a
 
 Reminders are time-based, not tied to a session round:
 
-- The holder is reminded after the long interval `lock_reminder_minutes` when nobody waits.
-- The holder is reminded every short interval `lock_reminder_short_minutes` when another session waits.
+- The holder is reminded after the long interval `lock_reminder_minutes` when nobody waits, and only while it is working.
+- The holder is reminded every short interval `lock_reminder_short_minutes` when another session waits, and only while it is working. A reminder that falls due while the holder is idle is skipped and sent on the first check after the holder works again.
 - A session is active while it is working (`busy > idle`). It is inactive when its turn ends. An idle parent counts as inactive.
 - While the holder runs, no ancestor is reminded.
 - The ancestor clock starts when the holder's turn ends after it took the lock (`holderSince`). If it has not ended a turn since then, no ancestor is reminded.
@@ -169,7 +169,7 @@ Reminders are time-based, not tied to a session round:
 
 The reminder names the queue size when sessions wait.
 
-A reminder is a background message and starts no turn, so an idle session never reads it. Once the holder's turn has ended and one short interval has passed, the coordinator also wakes two sessions with a message that starts a turn: the holder, and the root of its session tree when the root is another session. The message names the locks and the number of waiting sessions, and the wake is sent when sessions wait or not. The holder is asked to stop anything it started for the lock and release it. The root is asked to check that the work the child started has ended, and then release it. Both are told that a running resource needs a release when it finishes. The wake is recorded on the lock and sent once until the lock changes hands. The coordinator never releases or reassigns a lock itself.
+A reminder is a background message and starts no turn, so it goes only to a working session. Once the holder's turn has ended and one short interval has passed, the coordinator also wakes two sessions with a message that starts a turn: the holder, and the root of its session tree when the root is another session. The message names the locks and the number of waiting sessions, and the wake is sent when sessions wait or not. The holder is asked to stop anything it started for the lock and release it. The root is asked to check that the work the child started has ended, and then release it. Both are told that a running resource needs a release when it finishes. The wake is recorded on the lock and sent once until the lock changes hands. The coordinator never releases or reassigns a lock itself.
 
 A user test holds its locks under its run identity, recorded in the run state's `run`, and marks each lock record `userTest`. Every name in `LOCAL/user-test.json` `locks` is in `workspace.json` `resources` or in the machine-wide config. The run takes exactly those names, and `fleet` is one of them only when the list names it.
 
