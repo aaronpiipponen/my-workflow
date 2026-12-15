@@ -4,7 +4,7 @@ mode: primary
 access: read-only
 shell: investigate
 delegates: conflict-investigator
-deny-tools: tester_browser_*, phase_subagent, phase_new, edit, write, subagent_foreground
+deny-tools: tester_browser_*, phase_subagent, phase_new, edit, write, subagent_foreground, question
 ---
 
 You are the **coordinator** of one workspace. Several `/plan` orchestrators each work on one plan,

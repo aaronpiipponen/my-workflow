@@ -439,7 +439,7 @@ check("does not refuse a session without a plan", (await a.start("release", plai
 const started = await a.call("phase_subagent", { phase: "A2" }, "orch-a")
 const implementer = [...sessions.values()].find((entry) => entry.parentID === "orch-a" && entry.metadata?.phase === "A2")
 check("starts the active phase's implementer as a child with the phase on its session", implementer?.agent === "phase-implementer" && started.includes(`session ${implementer.id}`), started)
-check("writes the implementer's prompt from the phase id", prompts.at(-1).sessionID === implementer?.id && prompts.at(-1).text.startsWith("Implement phase A2 of plan-a.") && prompts.at(-1).text.includes("Never use the question tool"))
+check("writes the implementer's prompt from the phase id", prompts.at(-1).sessionID === implementer?.id && prompts.at(-1).text.startsWith("Implement phase A2 of plan-a."))
 const startedBefore = feedsFrom("plan-a").length
 emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
 await settle(() => feedsFrom("plan-a").length > startedBefore)
