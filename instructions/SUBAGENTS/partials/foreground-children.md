@@ -10,4 +10,3 @@ agent.
 match itself (no `pgrep -f <path>` inside a shell containing that path), never a background shell
 with a sleep loop, and do not hand control back mid-task. A run that is abnormally slow or broken
 is never rerun as-is: fix the cause first. After a cancellation, stop only your own processes.
-Never use the question tool; return `USER DECISION REQUIRED` or `BLOCKED` instead.

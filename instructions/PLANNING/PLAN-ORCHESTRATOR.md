@@ -77,8 +77,7 @@ distinct areas.
 - Use the cheapest capable scout first and do not re-read what is settled. Never condense scout
   findings from memory into a few plan lines: save the complete findings, with file:line evidence,
   as a dated note under the plan folder's `findings/` and point the phase at it.
-- Every child prompt says: never use the question tool; return `USER DECISION REQUIRED` or
-  `BLOCKED` instead. Relay a new constraint of mine to the exact unfinished child before it resumes.
+- Relay a new constraint of mine to the exact unfinished child before it resumes.
   A child that skipped part of its own workflow is unfinished: resume that session to finish it.
 - Commit my own uncommitted project changes (doc edits) whenever useful, by named paths, never a
   child's work in progress. Implementers commit as often as they want; never squash, and never

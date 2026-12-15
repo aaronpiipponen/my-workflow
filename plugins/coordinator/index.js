@@ -693,9 +693,7 @@ export default {
       addPending(`IMPLEMENTER STARTED: ${plan} phase ${phase} (session ${created.id}); a hold can no longer stop this phase.`)
       await ctx.session.prompt({
         sessionID: created.id,
-        text:
-          `Implement phase ${phase} of ${plan}. Read current authoritative files; no inherited context. ` +
-          "Never use the question tool; return USER DECISION REQUIRED or BLOCKED instead.",
+        text: `Implement phase ${phase} of ${plan}. Read current authoritative files; no inherited context.`,
       })
       return {
         content:

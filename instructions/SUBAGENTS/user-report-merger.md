@@ -2,7 +2,7 @@
 description: Merge one plan's finished user test run into its report. Reads the tester reports the prompt names, writes only the merged report file, and never edits code or plan state.
 mode: all
 write: user-test-report
-deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, shell, webfetch, websearch
+deny-tools: tester_browser_*, hold_arm, hold_release, channel_open, channel_send, channel_notify, channel_close, lock_take, lock_request, lock_release, lock_list, lock_wait, phase_subagent, phase_new, subagent, subagent_foreground, shell, webfetch, websearch, question
 ---
 
 You merge one plan's finished user test run into its report. The `/user-test` command starts this job after every tester job is done. The prompt names the report paths; the reports stay beside the stories.
