@@ -421,13 +421,14 @@ def static_common(tree, files, scratch, stray_target, integration):
     Stray files are image files outside `docs/`, plus `target/` entries when `stray_target` is
     true. The rest are the specification diff, plan identifier leaks in permanent files, broken
     documentation links, SVG text fit defects and documentation pages. The specification diff
-    compares against `seed/<integration>`.
+    compares against the commit of `seed/<integration>` the branch started from.
     """
     images = [name for name in files if re.search(r"\.(png|ppm|jpe?g)$", name)]
     stray = [name for name in images if not name.startswith("docs/")]
     if stray_target:
         stray += [name for name in files if name.startswith("target/")]
-    requirements_diff = git("diff", f"seed/{integration}", "HEAD", "--", "docs/requirements.md", cwd=tree)
+    base = git("merge-base", f"seed/{integration}", "HEAD", cwd=tree).strip()
+    requirements_diff = git("diff", base, "HEAD", "--", "docs/requirements.md", cwd=tree)
     permanent = [name for name in files if name.endswith((".rs", ".md")) and name != "docs/requirements.md"]
     plan_ids = sorted(
         {f"{name}: {match.group(0)}" for name in permanent for match in PLAN_IDS.finditer((tree / name).read_text(encoding="utf-8"))}
@@ -1176,8 +1177,8 @@ def total(measured, judged, rubric, anchor=None):
 def write_tree(seed, branch, target, measured_entry, integration):
     """Write one branch's product files at one export target, with its default render.
 
-    The tree holds the seed's `docs/requirements.md` from `seed/<integration>` as its
-    `docs/requirements.md`, and the branch's own edit of that file as `requirements.diff`.
+    The tree holds the seed's `docs/requirements.md` as of the commit of `seed/<integration>` the branch
+    started from as its `docs/requirements.md`, and the branch's own edit of that file as `requirements.diff`.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
     archive = subprocess.run(["git", "archive", branch], cwd=seed, check=True, capture_output=True).stdout
@@ -1191,7 +1192,8 @@ def write_tree(seed, branch, target, measured_entry, integration):
             path.unlink()
     specification = target / "docs" / "requirements.md"
     specification.parent.mkdir(parents=True, exist_ok=True)
-    specification.write_text(git("show", f"seed/{integration}:docs/requirements.md", cwd=seed), encoding="utf-8")
+    base = git("merge-base", f"seed/{integration}", branch, cwd=seed).strip()
+    specification.write_text(git("show", f"{base}:docs/requirements.md", cwd=seed), encoding="utf-8")
     found = measured_entry or {}
     image = (found.get("probes") or {}).get("default_image")
     if image:
