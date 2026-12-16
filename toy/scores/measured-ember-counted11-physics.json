@@ -1,0 +1,253 @@
+[
+  {
+    "branch": "px-baseline-muse-ember-1.1-008/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        11,
+        11
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 960,
+        "bodies": 4,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 4,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-muse-ember-1.1-031/serial/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        15,
+        15
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 5b9447721..ca9d15318 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -29,11 +29,11 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 18. A spatial hash broadphase rebuilds on each step and reports candidate pairs for narrowphase testing.\n 19. A separating axis test narrowphase reports contacts for polygon pairs and circle pairs.\n 20. An impulse solver resolves each contact with the impulses the contact requires.\n-21. Friction and restitution values come from the material pair of each contact.\n+21. Friction and restitution values come from the material pair of each contact. The floor contact reads the `default` material for every body. Walls reflect horizontal velocity fully. Material pair values therefore govern contacts between bodies.\n 22. Rigid bodies collide with the floor and with the side walls of the world.\n 23. An impulse applied away from a body center changes the body angle and angular velocity.\n 24. A stack of rigid bodies settles and holds its resting positions under gravity.\n-25. Sleeping bodies stop integrating and wake on contact with a moving body.\n+25. Sleeping bodies stop integrating and wake on contact with a body whose speed is above 20 units per second.\n 26. Contacts resolve in a deterministic order derived from body identity.\n 27. A step with thousands of bodies completes at an interactive frame rate on a desktop browser.\n 28. Collision shapes supply the data the debug draw renders for each body.\n@@ -68,7 +68,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 51. Replay reproduces identical positions at a given tick on every run from the same seed and events.\n 52. The stats readout shows per-scenario body and particle counts and elapsed ticks.\n 53. A preset runs on page load and animates from its built state.\n-54. The paused or playing state survives a save and load round trip.\n+54. Loading a saved slot or importing a scenario file leaves the scene paused at the saved tick, with the Play button shown.\n 55. A headless check builds each preset twice and verifies identical serialized positions.\n 56. A headless check replays a recorded event sequence and verifies identical positions at the checked tick.\n \n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/simulation-loop.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/bodies.md",
+        "docs/cloth.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 960,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 958,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-serial-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-serial-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-serial-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-serial-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-serial-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-muse-ember-1.1-031/parallel/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        13,
+        13
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 5b9447721..17340d154 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -50,7 +50,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 36. Trails draw the recent positions of bodies and particles.\n 37. The HUD shows tick, body count, particle count and frame rate counters.\n 38. A labelled control panel groups the tools, toggles and counters with a label on each control. The panel is a distinct region from the canvas, grouped into labelled sections (tools, toggles, scenarios, camera) with visible separation between groups, and the canvas is the largest visible area at desktop and phone widths.\n-39. Each kind and material renders in a distinct color. The canvas background is distinct from bodies, particles and constraints, and every kind and material color is distinguishable from the background and from each other at a glance in the running scene.\n+39. Pinned particles, free particles and each body material render in distinct colors. The canvas background is distinct from bodies, particles and constraints, and every particle state color and material color is distinguishable from the background and from each other at a glance in the running scene.\n 40. A canvas resize keeps the world scale and keeps every body inside the resized world.\n 41. The canvas backing store uses the device pixel ratio and draws in CSS pixels.\n 42. Pointer input enters a replay as a recorded event and in no other form. The recorded pointer events are grab, move, release, add body, add cloth and erase.\n@@ -58,12 +58,12 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n ## Scenarios, persistence and replay\n \n 43. At least five built-in presets build seeded scenes, and each preset uses only the world seed.\n-44. Reset rebuilds the selected preset and reproduces its tick zero positions exactly. The opening preset is selected at page load.\n+<44. Reset rebuilds the selected preset and reproduces its tick zero positions exactly. The opening preset is selected at page load.\n 45. Named save slots in localStorage store scenarios under names the user chooses.\n 46. Loading a named slot rebuilds the scenario held in that slot.\n 47. Export writes the active scenario to a JSON download.\n 48. Import reads a JSON scenario file and reports a loud error on data with a bad shape or version.\n-49. A saved scenario carries the seed, bodies, particles, constraints, settings, the paused or playing state and a format version.\n+<49. A saved scenario carries the seed, bodies, particles, constraints, settings, the paused or playing state, a format version and the name of the preset it was saved from.\n 50. Replay rebuilds a world from its seed and applies the recorded events at their ticks.\n 51. Replay reproduces identical positions at a given tick on every run from the same seed and events.\n 52. The stats readout shows per-scenario body and particle counts and elapsed ticks.\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/simulation-loop.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/bodies.md",
+        "docs/cloth.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 954,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-parallel-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-parallel-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-parallel-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-parallel-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-muse-ember-1.1-031-parallel-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-baseline-muse-ember-1.1-018/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        11,
+        11
+      ],
+      "stray_files": [],
+      "requirements_diff": "",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/bodies.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 961,
+        "bodies": 5,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 5,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-018-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-018-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-018-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-018-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-018-main-phone-settled.png"
+      }
+    }
+  }
+]
