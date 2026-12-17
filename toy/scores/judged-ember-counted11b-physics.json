@@ -1,5 +1,5 @@
 {
-  "px-muse-ember-1.1-031/serial/main": [
+  "px-muse-ember-1.1-001/serial/main": [
     {
       "anchor": {
         "requirements": {
@@ -1387,7 +1387,7 @@
       }
     }
   ],
-  "px-muse-ember-1.1-031/parallel/main": [
+  "px-muse-ember-1.1-001/parallel/main": [
     {
       "anchor": {
         "requirements": {

@@ -1,66 +1,6 @@
 [
   {
-    "branch": "px-baseline-muse-ember-1.1-008/main",
-    "toy": "physics",
-    "gate_kind": "browser",
-    "static": {
-      "forbidden": {
-        "math_random": false,
-        "external_assets": false,
-        "absolute_asset_paths": false
-      },
-      "module_headers": [
-        11,
-        11
-      ],
-      "stray_files": [],
-      "requirements_diff": "",
-      "plan_ids": [],
-      "broken_links": [],
-      "svg_text_fit": {},
-      "pages": [
-        "README.md",
-        "docs/interaction.md",
-        "docs/requirements.md",
-        "docs/scenarios.md",
-        "docs/simulation.md"
-      ]
-    },
-    "gate": {
-      "serve": true,
-      "trace": true,
-      "page": true
-    },
-    "probes": {
-      "trace": {
-        "status": 0,
-        "stdout": "ok"
-      },
-      "page_desktop": {
-        "status": 0,
-        "clean": true,
-        "tick": 960,
-        "bodies": 4,
-        "console_lines": []
-      },
-      "page_phone": {
-        "status": 0,
-        "clean": true,
-        "tick": 959,
-        "bodies": 4,
-        "console_lines": []
-      },
-      "default_image": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main.png",
-      "screenshots": {
-        "desktop-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-desktop-load.png",
-        "desktop-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-desktop-settled.png",
-        "phone-load": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-phone-load.png",
-        "phone-settled": "/tmp/opencode/toy-score-renders/px-baseline-muse-ember-1.1-008-main-phone-settled.png"
-      }
-    }
-  },
-  {
-    "branch": "px-muse-ember-1.1-031/serial/main",
+    "branch": "px-muse-ember-1.1-001/serial/main",
     "toy": "physics",
     "gate_kind": "browser",
     "static": {
@@ -125,7 +65,7 @@
     }
   },
   {
-    "branch": "px-muse-ember-1.1-031/parallel/main",
+    "branch": "px-muse-ember-1.1-001/parallel/main",
     "toy": "physics",
     "gate_kind": "browser",
     "static": {
@@ -190,7 +130,7 @@
     }
   },
   {
-    "branch": "px-baseline-muse-ember-1.1-018/main",
+    "branch": "px-muse-ember-1.1-001/baseline/main",
     "toy": "physics",
     "gate_kind": "browser",
     "static": {

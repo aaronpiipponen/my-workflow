@@ -1,6 +1,6 @@
 [
   {
-    "branch": "px-baseline-deepseek-v4.1-flash-001/main",
+    "branch": "px-deepseek-v4.1-flash-001/baseline/main",
     "toy": "physics",
     "gate_kind": "browser",
     "static": {

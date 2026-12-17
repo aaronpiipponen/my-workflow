@@ -1,6 +1,6 @@
 [
   {
-    "branch": "rt-baseline-deepseek-v4.1-flash-001/main",
+    "branch": "rt-deepseek-v4.1-flash-001/baseline/main",
     "gate": {
       "build": true,
       "test": true,
