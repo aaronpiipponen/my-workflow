@@ -1,1 +1,0 @@
-{"run": "px-muse-ember-1.1-003", "reason": "harness bug: the writing stage stalled on the missing suite writer while the coordinator held the waiting plan, before the held-aware writer clock"}

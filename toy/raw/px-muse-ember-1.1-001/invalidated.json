@@ -1,4 +1,0 @@
-{
-  "run": "px-muse-ember-1.1-001",
-  "reason": "harness bug: concurrent plan user tests contended for the user test locks in the parallel half"
-}
