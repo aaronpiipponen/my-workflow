@@ -69,12 +69,12 @@ Both orchestrators receive `HOLD ARMED`, naming the partner phase, the reason an
 
 A side can also be named `coding-done`, for a plan with no coding phase left at the overlap but with survey or user-test rows ahead. No phase is held for it. The record keeps the plan's status table as it was at arming, and the plan is reached by whichever comes first:
 
-- The first status change in its table. A watcher in the plan's worktree compares the table with the snapshot every 30 seconds. A row that appears for the first time joins the snapshot silently and is no change, and its subsequent changes are. On a change the coordinator interrupts the orchestrator's session when it is running, in case it is in the middle of something that would not stop otherwise, and sends it `STOP WORK` until the channel-open message arrives.
+- The first status change in its table. A watcher in the plan's worktree compares the table with the snapshot every 30 seconds. A row that appears for the first time joins the snapshot silently and is no change, and its subsequent changes are. On a change the coordinator interrupts the orchestrator's session when it is running, in case it is in the middle of something that would not stop otherwise, and sends it `STOP WORK` until the coordinator or the other plan's orchestrator messages it about the pair. A failed delivery leaves the side unreached and the watcher retries on its next check.
 - Any `phase_subagent` call by the plan, which is refused with the normal `COORDINATOR HOLD` error and interrupts nothing.
 
 The channel then opens like any other once both sides reached, and the leader is told the finished work of the coding-done plan as its side. `channel_close` needs a resolution phase only for a side that has a held phase.
 
-The refusal message tells the orchestrator to start no other phase and no other implementer, not to retry the call, and to tell the user in one line that the plan is held. That instruction is not enforced: any other phase whose status is active starts normally.
+The refusal message tells the orchestrator to start no other phase and no other implementer, not to retry the call, and to tell the user in one line that the plan is held. That instruction is not enforced for a held-phase side: any other phase whose status is active starts normally. A `coding-done` side in an armed pair has every `phase_subagent` call refused.
 
 Hold state lives in `.opencode/coordinator/holds.json` and is read on every `phase_subagent` call, so arming or releasing a hold needs no reload.
 

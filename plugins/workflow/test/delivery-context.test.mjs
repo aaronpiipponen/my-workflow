@@ -361,7 +361,12 @@ const edit = async (sessionID, file) => {
 const held = await edit("e1", path.join(roots.main, "AGENT-INSTRUCTIONS/BUILDING/REPO-RULES.md"))
 check("holds an instruction edit before the skill is loaded", held.effect === "deny" && /my-workflow/.test(held.message))
 check("leaves plan files editable", (await edit("e1", path.join(roots.main, "AGENT-INSTRUCTIONS/PLANS/x/full-plan.md"))).effect === "allow")
+check("leaves user-story files editable", (await edit("e1", path.join(roots.main, "AGENT-INSTRUCTIONS/USER-STORIES/archive/plan-x/B.md"))).effect === "allow")
 check("holds an edit named through the root's real folder", await isWorkflowPath("/r/AGENT-INSTRUCTIONS/LOCAL/gates.md", "/r/plan-a", "/w", "/r"))
+check(
+  "leaves workspace user-story files editable",
+  !(await isWorkflowPath("/r/AGENT-INSTRUCTIONS/USER-STORIES/archive/plan-x/B.md", "/r/plan-a", "/w", "/r")),
+)
 check("leaves product files editable", (await edit("e1", path.join(roots.main, "src/app.py"))).effect === "allow")
 roled.captured.messages.push({
   type: "assistant",
@@ -380,6 +385,14 @@ const fakeRoot = await workflowWorkspace(path.join(fake.root, "main"))
 check(
   "treats the workflow checkout's instructions as workflow material",
   await isWorkflowPath(path.join(fake.root, "main", "instructions", "README.md"), fake.root, fakeRoot),
+)
+check(
+  "leaves the workflow checkout's user-story files editable",
+  !(await isWorkflowPath(
+    path.join(fake.root, "AGENT-INSTRUCTIONS", "USER-STORIES", "archive", "plan-x", "B.md"),
+    fake.root,
+    fakeRoot,
+  )),
 )
 check(
   "holds a workflow checkout file and spares one its Git ignores",

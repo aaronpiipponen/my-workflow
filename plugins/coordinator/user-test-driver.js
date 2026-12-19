@@ -719,10 +719,17 @@ export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liv
     }
 
     // A command's failure reaches the person only as a notice, so its reason is kept for a reader
-    // that has no terminal. A session outside a plan worktree has no run to record it for.
+    // that has no terminal. A session outside a workspace or a plan worktree has no run to record
+    // it for.
     const recordFailure = async (sessionID, message) => {
-      const { root, plan } = await workspaceOf(sessionID)
-      if (plan) writeUserTestFailure(root, plan, message)
+      let workspace
+      try {
+        workspace = await workspaceOf(sessionID)
+      } catch (error) {
+        if (error.message === "this session is not in a workspace") return
+        throw error
+      }
+      if (workspace.plan) writeUserTestFailure(workspace.root, workspace.plan, message)
     }
 
   return { startUserTest, continueUserTest, cancelUserTest, closeTester, recordFailure }

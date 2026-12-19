@@ -13,9 +13,11 @@ Every verb takes one optional leading `--project <id>` that selects a project fr
 A run is a pair of workspaces, `<prefix>-<model>-<n>/serial` and `<prefix>-<model>-<n>/parallel`,
 laid out as `setup/setup-workspace.py` describes. The project's seed repository holds the
 starting state on `seed/` branches (one per project branch, plus `seed/workflow`), a record of
-every finished run, and `main` as the published view of the latest finished run for a
-readme-rename project. `toy/projects.example.json` shows the projects file with placeholder
-values, and `toy/toy.example.json` shows the global settings file.
+every finished run, and `main` as the published view of the latest finished run. A project with
+a `public_readme` template publishes the template with its runs table as `README.md` beside the
+run's own README as `README-RUN.md`; a project without one publishes the run's own tree.
+`toy/projects.example.json` shows the projects file with placeholder values, and
+`toy/toy.example.json` shows the global settings file.
 
 `new` creates the next numbered pair beside the seed, never from another run. Each half is a
 workspace with its own root, `project.git`, one worktree per project branch and `opencode.json`.
@@ -34,10 +36,11 @@ for their `plan` and `release` commands before starting any session, so a run pa
 discard boots with the workspace registered. It then drives both halves in the same minute, writes
 each half's `run-summary.md` and `run-data.json`, and records the run: the seed fetches each half's
 project branches and its root as `<prefix>-<model>-<n>/<half>/<branch>` and
-`<prefix>-<model>-<n>/<half>/workflow`. A readme-rename project's runs table gets one row linking
-both halves, and its `main` is rebuilt from the project's published half with its public readme as
-`README.md`, the runs table, and that half's README as `README-RUN.md`. A branches-only project
-records the branches alone. The parent folder is deleted. Nothing is pushed. The driving lives in
+`<prefix>-<model>-<n>/<half>/workflow`. A project with a `public_readme` template gets one runs
+table row linking both halves, and its `main` is rebuilt from the project's published half with
+the template as `README.md` and that half's README as `README-RUN.md`. A project without a
+template rebuilds `main` from the published half's tree. The parent folder is deleted. Nothing is
+pushed. The driving lives in
 `toy/drive.py`, which also drives each plan's user-test phase, and the recording in
 `toy/record.py`, internal helpers. A person runs this command.
 
@@ -48,11 +51,10 @@ halves the same way, and deletes the folder.
 branch with the project's baseline folder `AGENTS.md` and `plans.md` on top and a configuration
 that loads none of this repository's plugins. It drives the single session, writes its summary,
 archives it under `toy/raw/` like a pair half, and records it under its numbered baseline run
-name's `main` branch. A readme-rename project lists it first in the seed's runs table on `main`.
-The folder is then deleted. The baseline never becomes the seed's `main` code. `main` keeps the
-code of the run the seed publishes. A baseline session that is already complete is finalized
-without a model turn. Recording a baseline again under the same number replaces only that
-number's branch.
+name's `main` branch. A project with a `public_readme` template lists it first in the seed's runs
+table on `main`. The folder is then deleted. The baseline never becomes the seed's `main` code.
+`main` keeps the code of the run the seed publishes. A baseline session that is already complete
+is finalized without a model turn.
 The project's baseline folder is the rerunnable input.
 
 `discard <n>` deletes a test pair and `discard baseline` a test baseline checkout without recording
@@ -81,7 +83,6 @@ from record import (
     record_half,
     recorded_runs,
     run_directories,
-    seed_refs,
     write_summary,
 )
 from service import active_sessions, api, interrupt, session_directory, sessions_in
@@ -404,6 +405,7 @@ def seed_preflight(project):
         "--seed", str(project["seed"]),
         "--model", project["model"],
         "--test-kind", project["test_kind"],
+        "--integration", project["integration"],
     ]
     if project["test_kind"] == "browser":
         arguments += ["--port", str(project["ports"]["serial"])]
@@ -569,7 +571,7 @@ def archive_run(name, exports_by_half, run_data_by_half, raw=None):
 
 def record_pair(pair, result, project):
     """Write both summaries and run data, record both halves, publish the seed main when the pair
-    did not stall and the project publishes that way, and delete the pair."""
+    did not stall, and delete the pair."""
     config = project
     exports, run_data_by_half = {}, {}
     for half in HALVES:
@@ -586,7 +588,7 @@ def record_pair(pair, result, project):
         archive_run(pair.name, exports, run_data_by_half)
         for half in HALVES:
             record_half(pair / half, f"{pair.name}/{half}", exports[half], config)
-        if not result["stall"] and project["publish_mode"] == "readme-rename":
+        if not result["stall"]:
             publish_main(config["seed"], f"{pair.name}/{project['published_half']}/main", project)
         for half in HALVES:
             unregister(pair / half)
@@ -614,9 +616,7 @@ def drive_and_record(pair, project):
         )
         return 1
     halves = " and ".join(f"{pair.name}/{half}/*" for half in HALVES)
-    published = ""
-    if project["publish_mode"] == "readme-rename":
-        published = f", and `main` is rebuilt from {pair.name}/{project['published_half']}/main"
+    published = f", and `main` is rebuilt from {pair.name}/{project['published_half']}/main"
     print(f"The seed records run {number} as {halves}{published}; {pair} is deleted.")
     return 0
 
@@ -656,7 +656,6 @@ def baseline(project_id=None):
     number = next_baseline_number(seed, config)
     name = baseline_name(number, config)
     ensure_idle(name, config, "baseline")
-    replaced = f"{name}/main" in seed_refs(seed)
     if config["test_kind"] == "browser":
         check_ports([config["ports"]["baseline"]], "a baseline run")
     run = baseline_run(config, number)
@@ -674,15 +673,14 @@ def baseline(project_id=None):
         record_baseline(run, exports, config, number)
         unregister(run)
     shutil.rmtree(run)
-    replaced_note = f", replacing the recorded {name}/main" if replaced else ""
     if result["result"] == "stalled":
         stall = result["stall"]
         print(
-            f"The seed records the baseline as stalled at {stall['key']} session {stall['session']}"
-            f"{replaced_note}; {run} is deleted."
+            f"The seed records the baseline as stalled at {stall['key']} session {stall['session']}; "
+            f"{run} is deleted."
         )
         return 1
-    print(f"The seed records the baseline as {name}/main{replaced_note} and keeps its `main`; {run} is deleted.")
+    print(f"The seed records the baseline as {name}/main and keeps its `main`; {run} is deleted.")
     return 0
 
 

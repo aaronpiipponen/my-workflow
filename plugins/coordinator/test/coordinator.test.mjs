@@ -180,6 +180,9 @@ let steeredID = null
 let createMode = "ok"
 // `fail-tester-once` fails the next tester's first prompt, as a provider refusing the admission.
 let promptMode = "ok"
+// `fail-stop-once` fails the next STOP WORK prompt to orch-a, as a refused message.
+let stopPromptMode = "ok"
+const failedStops = []
 let mergeMode = "succeed"
 let store
 const captured = sessionCapture({
@@ -222,6 +225,11 @@ const captured = sessionCapture({
     if (promptMode === "fail-tester-once" && store.sessions.get(input.sessionID)?.agent === "user-tester") {
       promptMode = "ok"
       throw new Error("the tester prompt was refused")
+    }
+    if (stopPromptMode === "fail-stop-once" && input.sessionID === "orch-a" && input.text.startsWith("STOP WORK")) {
+      stopPromptMode = "ok"
+      failedStops.push(input)
+      throw new Error("the stop message was refused")
     }
     store.calls.prompts.push(input)
     if (store.sessions.get(input.sessionID)?.agent !== "user-report-merger") return
@@ -549,19 +557,46 @@ check("arms a coding-done side with its status table as the snapshot", doneArmed
 check("the coding-done orchestrator is told it stops at its next status change", prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.includes("do not stop or wait on your own") && prompt.text.includes("stops you at your next status change or phase start")))
 const stops = interrupted.length
 plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "planned"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
-await new Promise((resolve) => setTimeout(resolve, 200))
+await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").snapshot.SVr === "planned", "the new row to join the snapshot", 3000)
 check("a row appearing is no status change", !readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops)
-plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "active"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
 sessions.get("orch-a").time = { busy: 20, idle: 10 }
-await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached, "the new row's change", 3000)
+stopPromptMode = "fail-stop-once"
+plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "active"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
+await waitFor(() => failedStops.length === 1, "the failed stop delivery", 3000)
+check(
+  "a failed stop delivery leaves the side unreached and records no reach line",
+  !readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached &&
+    !prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK")) &&
+    !readInbox(root, "plan-a").pending.some((line) => line.startsWith("HOLD REACHED")),
+)
+await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached, "the retried stop delivery", 3000)
 await settle(() => prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK")))
-check("a status change of a row that appeared later force-stops the session and sends the stop message", interrupted.length === stops + 1 && interrupted.at(-1) === "orch-a" && prompts.at(-1).text.includes(`conflict pair ${donePair}`), prompts.at(-1).text)
+const stopPrompts = prompts.filter((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK"))
+const stopFeeds = feedsFrom("plan-a").length
+emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
+await settle(() => feedsFrom("plan-a").length > stopFeeds)
+const stopFeed = feedsFrom("plan-a").at(-1).text
+check(
+  "a status change of a row that appeared later force-stops the session and retries a failed stop message on the next tick",
+  interrupted.length === stops + 2 &&
+    interrupted.slice(-2).every((id) => id === "orch-a") &&
+    stopPrompts.length === 1 &&
+    stopPrompts[0].text.includes(`conflict pair ${donePair}`) &&
+    stopFeed.includes("HOLD REACHED: plan-a was stopped at a status change, row SVr went from planned to active"),
+  stopPrompts[0]?.text,
+)
+check(
+  "the stop message says when to resume without promising a channel-open message to a partner",
+  !stopPrompts[0].text.includes("channel-open message") &&
+    stopPrompts[0].text.includes("until the coordinator or the other plan's orchestrator messages you about this pair"),
+  stopPrompts[0]?.text,
+)
 delete sessions.get("orch-a").time
 check("the stopped plan's orchestrator is listed as coding-done", (await rpc.captured.handlers.orchestrators({ directory: root })).orchestrators.find((row) => row.plan === "plan-a").hold.startsWith("coding-done"))
 await a.call("hold_release", { pair: donePair }, coordinator)
 await a.call("hold_arm", doneArm, coordinator)
 const refusedStart = await a.call("phase_subagent", { phase: "SVr" }, "orch-a")
-check("a phase start is refused as a normal hold, records the hold and interrupts nothing", refusedStart.startsWith("ERROR COORDINATOR HOLD") && readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops + 1, refusedStart)
+check("a phase start is refused as a normal hold, records the hold and interrupts nothing", refusedStart.startsWith("ERROR COORDINATOR HOLD") && readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops + 2, refusedStart)
 await b.call("phase_subagent", { phase: "B1" }, "orch-b")
 const doneOpened = await a.call("channel_open", { pair: donePair }, coordinator)
 check("the channel opens once both sides reached and the leader is told the finished work", readHolds(root)[0].channel && prompts.at(-1).sessionID === "orch-a" && prompts.at(-1).text.includes("the finished work of plan-a"), doneOpened)
@@ -915,6 +950,16 @@ const testers = () => [...sessions.values()].filter((entry) => entry.agent === "
 const mergerSession = () => [...sessions.values()].find((entry) => entry.agent === "user-report-merger")
 const runState = () => JSON.parse(readFileSync(stateFile, "utf8"))
 const runLocks = () => readLocks(workspaceLockStore).filter((lock) => lock.userTest)
+
+// A session outside a workspace still receives the failure notice and writes no failure file.
+const outsideMessage = await runUserTest("", "repo-a")
+check(
+  "a user-test failure outside a workspace still reaches the toast and writes no failure file",
+  outsideMessage.includes("The user test failed: this session is not in a workspace") &&
+    emitted.at(-1)?.name === "notice" &&
+    !existsSync(failureFile),
+  outsideMessage,
+)
 
 await a.call("lock_take", { resources: ["site"], reason: "hold the site" }, "orch-b")
 await runUserTest("1")

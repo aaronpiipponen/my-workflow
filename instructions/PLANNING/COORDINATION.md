@@ -1,6 +1,6 @@
 # COORDINATION.md - Coordinator holds, the pair channel and shared resources
 
-The `coordination` skill delivers this file when `/coordinator-link` links a plan orchestrator's session; `PLAN-ORCHESTRATOR.md` keeps the trigger and the rule that the session never links itself.
+The `coordination` skill delivers this file, and the plan orchestrator loads it after `/coordinator-link` links its session; `PLAN-ORCHESTRATOR.md` keeps the trigger and the rule that the session never links itself.
 
 A coordinator hold refuses a `phase_subagent` start with a `COORDINATOR HOLD` error naming another
 plan's phase. When a `HOLD ARMED` message has told you a phase is held, still make its
@@ -12,12 +12,14 @@ started for a resolution or a re-detail may still work on the held phase. A hold
 decision authority; my own messages do.
 
 Some pairs name no phase for your plan. If every coding phase of your plan is done or not
-applicable, the coordinator force-stops your session at your next status change - a row in your
-plan's status table changing value after the hold was armed; a row appearing for the first time is
-not a status change, but its later changes are - and sends you a message telling you to stop work
-until the channel-open message arrives. A phase start before that is refused with a `COORDINATOR
-HOLD` error, and you follow it as above. You do no further plan work until then, and when the
-channel opens you lead the settlement.
+applicable and a row other than `REL` remains, the coordinator stops you at the first status
+change - a row in your plan's status table changing value after the hold was armed; a row
+appearing for the first time joins the snapshot silently, and its later changes count - or at any
+phase start. A status change interrupts your running session and sends you `STOP WORK` until the
+coordinator or the other plan's orchestrator messages you about the pair. A phase start is refused
+with a `COORDINATOR HOLD` error, and while a coding-done side is armed every `phase_subagent` call
+is refused. You follow the error as above. You do no further plan work until then. The pair names
+the leading plan, and the channel leader settles the overlap when the channel opens.
 
 **Parallel plans.** Other orchestrators may run other plans in this workspace at the same time.
 When I link this session to the coordinator with `/coordinator-link`, the coordinator watches your

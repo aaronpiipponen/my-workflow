@@ -14,7 +14,7 @@ At plan closure the release moves the suite with `git mv` to `AGENT-INSTRUCTIONS
 
 ## The user-test phase
 
-A plan that includes user tests carries one extra row in its status table, `UT`, after the closing survey. The row has status `ready`, gate level `-` and no phase file. It has no advancer and no implementer, and it is never detailed.
+A plan that includes user tests carries one extra row in its status table, `UT`, after the closing survey. The row has status `ready`, gate level `-` and no phase file. It has no advancer and no implementer, and its short plan-body entry scopes the user-visible coverage the stories exercise.
 
 When the plan reaches the row, the plan orchestrator starts the suite writer and waits for its completion message. The suite is written at that moment. The user then runs `/user-test`, and the command leaves the merged report at `AGENT-INSTRUCTIONS/PLANS/<plan>/user-stories/report.md`.
 
@@ -22,7 +22,7 @@ The user approves or drops each reported problem and confirms its kind. Every ap
 
 ## Starting a run
 
-The user runs `/user-test [N|force|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast.
+The user runs `/user-test [N|force|force N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast.
 
 A run starts only from the user's `/user-test` command, and no agent starts a tester or a merger.
 

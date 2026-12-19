@@ -10,11 +10,11 @@ The workflow repository owns every shared rule an agent follows. A workspace doe
 
 The root `AGENTS.md` is the workspace's own copy of `AGENTS.template.md`, and a change to the template reaches a workspace only when a person merges it into that copy.
 
-An edit to workflow material waits until the session has loaded the `my-workflow` skill. The hold covers the workspace's `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/`, plus every file of the workflow checkout that Git does not ignore.
+An edit to workflow material waits until the session has loaded the `my-workflow` skill. The hold covers the workspace's `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/` and `USER-STORIES/`, plus every file of the workflow checkout that Git does not ignore.
 
 In the workflow's own workspace the live checkout and every plan worktree lie below the workspace root, so every file Git does not ignore there is held too. Not held:
 
-- `PLANS/`.
+- `PLANS/` and `USER-STORIES/`.
 - Files Git ignores outside the instruction tree.
 - In another workspace, that workspace's product code and documentation.
 
@@ -183,7 +183,7 @@ The release runs `--prune` after its merge and gates on `humanized --check`.
 
 ## The parallel workspace
 
-Several plan orchestrators run side by side, one per worktree, and the user works with each of them as with a single plan. Each orchestrator can be linked with `/coordinator-link`, which starts the coordinator in the workspace root. The coordinator runs behind the linked orchestrators: it reads a feed of their rounds, and when two plans would collide it holds both before the overlapping phases and lets their orchestrators settle the overlap. The plan files stay in the root, where the workflow plugin commits them, and each plan's code is committed on its own branch. The user can talk to the coordinator, but the daily work happens in the orchestrators' chats. [Coordination](/docs/technical/coordination.md) describes it.
+Several plan orchestrators run side by side, one per worktree, and the user works with each of them as with a single plan. Each orchestrator can be linked with `/coordinator-link`, which starts the coordinator in the workspace root, and the plan orchestrator loads the `coordination` skill when linked. The coordinator runs behind the linked orchestrators: it reads a feed of their rounds, and when two plans would collide it holds both before the overlapping phases and lets their orchestrators settle the overlap. The plan files stay in the root, where the workflow plugin commits them, and each plan's code is committed on its own branch. The user can talk to the coordinator, but the daily work happens in the orchestrators' chats. [Coordination](/docs/technical/coordination.md) describes it.
 
 ![The user works with the plan orchestrators, one per plan, each in its own worktree, while the coordinator runs behind them, receives a feed from every orchestrator and sends holds back, and the user can also talk to it. The orchestrators write the plan folders in the workspace root, where the workflow plugin commits them to the root repository. Sessions commit code to each plan's branch in the project repository, and a release merges a plan branch in the integration worktree.](/docs/assets/diagrams/parallel-workspace.svg)
 

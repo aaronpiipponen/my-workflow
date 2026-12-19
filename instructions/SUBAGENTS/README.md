@@ -84,7 +84,8 @@ whether the result answers the question.
 
 The read-only agents comprise two scouts (`seam-scout`, `ops-scout`), three bounded reviewers
 (`invariant-reviewer`, `phase-spec-auditor`, `phase-implementation-reviewer`), the
-`conflict-investigator`, the `coordinator` and the `product-judge`.
+`conflict-investigator` and the `coordinator`. The `product-judge` is the blind judge, with
+`write: verdicts` and `external: verdicts`.
 
 `seam-scout` is the discovery scout: its job is discovery, so it is free to explore. Give it an area,
 symbol, or question and let it follow imports, callers, wiring, config, migrations, and tests

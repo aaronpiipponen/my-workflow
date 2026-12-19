@@ -453,7 +453,7 @@
           "ses_da93e3fddffeoBBETiDLBPj70Y",
           "ses_da8f7a374ffeyy4ytsVDZtHoMN"
         ],
-        "ended": 1796756488277.6438,
+        "ended": 1796756499889,
         "max_concurrent": 13,
         "pauses": {
           "count": 0,
@@ -602,14 +602,14 @@
           }
         ],
         "session_ms": 31256221,
-        "started": 1796751867477,
+        "started": 1796751867515,
         "time": {
           "child_wait_ms": 0,
           "model_ms": 0,
           "normalized_ms": null,
           "other_ms": 31256221,
           "tool_ms": 0,
-          "wall_ms": 4620800.643798828
+          "wall_ms": 4632374
         },
         "tokens": {
           "cached_read": 55820544,
@@ -2673,7 +2673,7 @@
           "ses_da8fdee85ffeEBv7DmBXREwPuv",
           "ses_da8fb7ebcffehwcjvws55p3tkB"
         ],
-        "ended": 1796756488277.6438,
+        "ended": 1796756489155,
         "max_concurrent": 5,
         "pauses": {
           "count": 0,
@@ -2709,7 +2709,7 @@
           "normalized_ms": null,
           "other_ms": 9353703,
           "tool_ms": 0,
-          "wall_ms": 4620800.643798828
+          "wall_ms": 4621678
         },
         "tokens": {
           "cached_read": 25112448,
@@ -3582,7 +3582,7 @@
   "schema_version": 1,
   "totals": {
     "cost": 2.070742,
-    "ended": 1796756488277.6438,
+    "ended": 1796756499889,
     "model_ms": 0,
     "sessions": 122,
     "started": 1796751867477,
@@ -3592,7 +3592,7 @@
       "uncached_read": 6079606,
       "uncached_write": 1526675
     },
-    "wall_ms": 4620800.643798828
+    "wall_ms": 4632412
   },
   "toy": "raytracer"
 }

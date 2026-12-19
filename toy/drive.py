@@ -779,7 +779,8 @@ def answer_provider_error(run, key, session, text, message):
 
     `provider_since` in the session's reply state starts at the first error of an episode and
     ends when a message without a provider error arrives. Past `PROVIDER_ERROR_STALL` seconds the
-    pair stalls with the provider error as its last message.
+    pair stalls with the provider error as its last message. A failed retry prompt prints the
+    error and leaves the retry state unchanged, so the next poll retries the same error.
     """
     state = run.replies(session)
     now = time.time()
@@ -797,7 +798,11 @@ def answer_provider_error(run, key, session, text, message):
     ended = (message["time"].get("completed") or message["time"].get("created") or 0) / 1000
     if now - ended < PROVIDER_RETRY_WAIT:
         return True
-    prompt(session, text)
+    try:
+        prompt(session, text)
+    except SystemExit as error:
+        print(f"{key}: the provider-error retry failed: {error}")
+        return True
     run.idle_since = None
     state["last"] = message["id"]
     run.save()

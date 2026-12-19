@@ -72,6 +72,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -443,8 +444,9 @@ def static_common(tree, files, scratch, stray_target, integration):
     """Return the gate-independent static measurements of one checked-out tree.
 
     Stray files are image files outside `docs/`, plus `target/` entries when `stray_target` is
-    true. The rest are the specification diff, plan identifier leaks in permanent files, broken
-    documentation links, SVG text fit defects and documentation pages. The specification diff
+    true. The rest are the specification diff, plan identifier leaks in Rust, Markdown, JS, HTML
+    and CSS files, broken documentation links, SVG text fit defects and documentation pages. The
+    specification diff
     compares against the commit of `seed/<integration>` the branch started from, or that
     integration branch tip when the branch shares no history with it.
     """
@@ -454,7 +456,10 @@ def static_common(tree, files, scratch, stray_target, integration):
         stray += [name for name in files if name.startswith("target/")]
     base = _specification_base(tree, "HEAD", integration)
     requirements_diff = git("diff", base, "HEAD", "--", "docs/requirements.md", cwd=tree)
-    permanent = [name for name in files if name.endswith((".rs", ".md")) and name != "docs/requirements.md"]
+    permanent = [
+        name for name in files
+        if name.endswith((".rs", ".md", ".js", ".html", ".css")) and name != "docs/requirements.md"
+    ]
     plan_ids = sorted(
         {f"{name}: {match.group(0)}" for name in permanent for match in PLAN_IDS.finditer((tree / name).read_text(encoding="utf-8"))}
     )
@@ -590,12 +595,30 @@ def _http_status(url):
         return None
 
 
+def counter_value(html, counter_id):
+    """Return the leading integer of the element text for one id, or None.
+
+    The opening tag carries `id="<counter_id>"` or a single-quoted id attribute at any attribute
+    position, and the text may start with whitespace or a line break.
+    """
+    escaped = re.escape(counter_id)
+    tag = re.search(
+        rf"<[a-zA-Z][^>]*\sid\s*=\s*(?:\"{escaped}\"|'{escaped}')[^>]*>([^<]*)",
+        html,
+    )
+    if tag is None:
+        return None
+    number = re.match(r"\s*(\d+)", tag.group(1))
+    return int(number.group(1)) if number else None
+
+
 def page_load(shell, url, width, height):
     """Load one page in the headless shell and return its status, cleanliness, counters and console lines.
 
     The load dumps the DOM after a virtual time budget. The tick and body counters parse from the
-    HUD elements in the dumped DOM. A load is clean at status 0 with no uncaught error or console
-    error line on standard error. Informational console lines are recorded and pass.
+    HUD elements in the dumped DOM through `counter_value`. A load is clean at status 0 with no
+    uncaught error or console error line on standard error. Informational console lines are
+    recorded and pass.
     """
     command = [
         str(shell), "--no-sandbox", "--enable-logging=stderr", "--virtual-time-budget=8000",
@@ -613,34 +636,44 @@ def page_load(shell, url, width, height):
             if "uncaught" in lowered or ("console" in lowered and re.search(r"\berror\b", lowered)):
                 clean = False
                 break
-    tick = re.search(r'id="counter-tick">(\d+)<', text)
-    bodies = re.search(r'id="counter-bodies">(\d+)<', text)
     return {
         "status": status,
         "clean": clean,
-        "tick": int(tick.group(1)) if tick else None,
-        "bodies": int(bodies.group(1)) if bodies else None,
+        "tick": counter_value(text, "counter-tick"),
+        "bodies": counter_value(text, "counter-bodies"),
         "console_lines": console_lines,
     }
 
 
-def gate_browser(tree, scratch, base_url):
+def free_port():
+    """Return a loopback port free at bind time."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def gate_browser(tree, scratch, base_url, server=None):
     """Return the browser gate checks and probes of one served tree.
 
     The serve check polls the root until 200 or 10 seconds pass, then requires a 200 for
-    `/js/main.js`. The trace check runs `node check.mjs` and passes on status 0 with stdout `ok`.
-    The page check is the desktop load cleanliness. The probes carry the trace result, both page
-    loads, the desktop settled screenshot as the default image, and the four fixed screenshots
-    at 2 s and 8 s virtual time at desktop and phone sizes.
+    `/js/main.js`. When a server process is given, polling stops and the serve check is false
+    once that process has exited. The trace check runs `node check.mjs` and passes on status 0
+    with stdout `ok`. The page check is the desktop load cleanliness. The probes carry the trace
+    result, both page loads, the desktop settled screenshot as the default image, and the four
+    fixed screenshots at 2 s and 8 s virtual time at desktop and phone sizes.
     """
     deadline = time.monotonic() + 10
     serve = False
     while time.monotonic() < deadline:
+        if server is not None and server.poll() is not None:
+            break
         if _http_status(base_url) == 200:
             serve = True
             break
         time.sleep(0.2)
-    if serve:
+    if server is not None and server.poll() is not None:
+        serve = False
+    elif serve:
         serve = _http_status(base_url + "js/main.js") == 200
     status, out, _err = run(["node", "check.mjs"], tree, RENDER_LIMIT)
     stdout = out.decode(errors="replace").strip()
@@ -697,14 +730,14 @@ def measure_branch(seed, branch, project):
             "static": static(tree, files, scratch, gate_kind, project["integration"]),
         }
         if gate_kind == "browser":
-            port = project["ports"]["serial"]
+            port = free_port()
             base_url = f"http://127.0.0.1:{port}/"
             server = subprocess.Popen(
                 [sys.executable, "serve.py", "--port", str(port)],
                 cwd=tree, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
             try:
-                result["gate"], result["probes"] = gate_browser(tree, scratch, base_url)
+                result["gate"], result["probes"] = gate_browser(tree, scratch, base_url, server)
             finally:
                 server.terminate()
                 try:

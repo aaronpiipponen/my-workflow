@@ -56,9 +56,9 @@ A workspace can name shared resources, such as a deployed instance or a worker m
 
 A request that would deadlock is refused, and nothing is queued. The refusal names what the session or its ancestor holds on the cycle. The session releases that lock and requests the whole set again, and then it goes first in the queues it joins. A machine-wide lock can be held by a session in one workspace and queued for by a session in another.
 
-Reminders and cleanup keep a lock from being forgotten. A lock's holder is reminded after the configured long interval while nobody waits, and after the short interval while another session waits.
+Reminders and cleanup keep a lock from being forgotten. A lock's holder is reminded after the configured long interval while nobody waits, and after the short interval while another session waits, and only while it is working.
 
-A session is active while it is working and inactive when its turn ends. After the holder stops, only its lowest active ancestor is reminded, every short interval, until the lock is released, and only that ancestor may release the lock. A user-test lock sends no reminder.
+A session is active while it is working and inactive when its turn ends. After the holder stops, reminders stop and only its lowest active ancestor is reminded, every short interval, until the lock is released, and only that ancestor may release the lock. Once a short interval has passed after the holder stops, the holder and the root of its session tree are each woken once with a message naming the lock and its waiting sessions. The wake is recorded on the lock and sent again only after the lock changes hands. A user-test lock sends no reminder.
 
 The next time a guarded command or a lock tool reads the locks, each lock whose holder session was deleted or archived is released to the first waiting session, in the workspace's own registry and the machine-wide one. A user-test lock belongs to its run, so that cleanup never releases it.
 
@@ -80,6 +80,8 @@ Run `/user-test` from any chat in the plan's worktree when the plan reaches its 
 
 - `/user-test` runs the suite with the default number of pairs in flight.
 - `/user-test N` runs N pairs at a time, so 2N tester chats are live, and the run works through the queue, starting the next tester when a slot frees.
+- `/user-test force` runs with the default pair count, and takes the locks the session running the command holds into the run.
+- `/user-test force N` runs N pairs at a time, and takes the locks the session running the command holds into the run.
 - `/user-test continue` resumes the paused testers and a paused merger, then continues the queue.
 - `/user-test cancel` stops the run and leaves the partial reports on disk.
 

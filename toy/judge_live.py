@@ -15,7 +15,6 @@ writes only under `<out-dir>` and edits no tree file.
 import json
 import os
 import shutil
-import socket
 import struct
 import subprocess
 import sys
@@ -25,7 +24,7 @@ import urllib.request
 import zlib
 from pathlib import Path
 
-from score import read_png
+from score import free_port, read_png
 
 USAGE = (
     "usage: python3 toy/judge_live.py physics <tree> <out-dir> "
@@ -128,13 +127,6 @@ def run_command(command, cwd, timeout, env=None):
         }
     except OSError as error:
         return {"status": None, "error": str(error), "stdout": "", "stderr": ""}
-
-
-def free_port():
-    """Return one loopback port free at bind time."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
 
 
 def root_answers(url):

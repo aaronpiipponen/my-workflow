@@ -1,5 +1,5 @@
 {
-  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, publishing mode, test kind, ports, and locks. ports names the pair halves' and the baseline's serve ports for a browser test. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
+  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, published half, public README template, test kind, ports, and locks. published_half names the pair half that becomes the seed's main branch when a pair records. public_readme names a template whose runs table replaces its placeholder in the published README, or is null to publish the run's own README. ports names the pair halves' and the baseline's serve ports for a browser test. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
   "default": "raytracer",
   "projects": {
     "raytracer": {
@@ -21,7 +21,6 @@
       "judge_prompt": "toy/judge-prompt-raytracer-v3.md",
       "rubric": "toy/rubric-raytracer-v3.json",
       "release_gate": "the rendered-image gate",
-      "publish_mode": "readme-rename",
       "published_half": "parallel",
       "public_readme": "toy/public-readme.md",
       "test_kind": "cli",
@@ -49,7 +48,6 @@
       "judge_prompt": "toy/judge-prompt-physics-v4.md",
       "rubric": "toy/rubric-physics-v4.json",
       "release_gate": "the deterministic trace in check.mjs and the page-load check with zero console errors",
-      "publish_mode": "branches-only",
       "published_half": "parallel",
       "public_readme": null,
       "test_kind": "browser",

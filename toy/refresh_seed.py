@@ -3,7 +3,7 @@
 Usage:
     python toy/refresh_seed.py --seed <seed-repository> --model <provider>/<model>#<variant>
         --test-kind <cli|browser> [--port <n>] [--lock <name>]... --plan <plan-id>...
-        [--apply --scratch <dir>]
+        [--integration <branch>] [--apply --scratch <dir>]
 
 Check mode reads branch `seed/workflow` from the seed repository and writes nothing to the
 seed repository. Apply mode clones that branch into the scratch directory, synchronizes the
@@ -44,6 +44,7 @@ class Expected:
     port: int | None
     locks: tuple
     plans: tuple
+    integration: str
 
     @property
     def model_ref(self):
@@ -97,8 +98,11 @@ def describe_entry(entry):
     return type(entry).__name__
 
 
-def relative_files(root):
-    """Return the files under a root keyed by relative POSIX path, without __pycache__ entries."""
+def relative_files(root, skip_cache=True):
+    """Return the files under a root keyed by relative POSIX path.
+
+    Entries under a `__pycache__` folder are skipped when `skip_cache` is true.
+    """
     root = Path(root)
     if not root.is_dir():
         return {}
@@ -107,7 +111,7 @@ def relative_files(root):
         if not path.is_file():
             continue
         relative = path.relative_to(root)
-        if "__pycache__" in relative.parts:
+        if skip_cache and "__pycache__" in relative.parts:
             continue
         files[relative.as_posix()] = path
     return files
@@ -152,7 +156,7 @@ def is_number(value):
 def instructions_item(root):
     """Compare the instructions snapshot under a tree against the source instructions."""
     source = relative_files(SOURCE_INSTRUCTIONS)
-    destination = relative_files(Path(root) / "instructions")
+    destination = relative_files(Path(root) / "instructions", skip_cache=False)
     differing = sorted(
         name
         for name in source.keys() & destination.keys()
@@ -408,6 +412,47 @@ def plans_item(root, expected):
     return "plans", True, f"{len(expected.plans)} plans present"
 
 
+def branches_item(seed, expected):
+    """Check that every plan branch matches the seed integration branch commit.
+
+    The seed integration branch is `seed/<integration>` and each plan branch is `seed/<plan>`.
+    Missing branches and plan branches at another commit are reported.
+    """
+    result = subprocess.run(
+        [
+            "git", "-C", str(seed), "for-each-ref",
+            "--format=%(refname:short) %(objectname)", "refs/heads/seed/",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return "branches", False, last_output_line(result)
+    commits = {}
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        name, _space, sha = line.partition(" ")
+        commits[name] = sha
+    integration = f"seed/{expected.integration}"
+    if integration not in commits:
+        return "branches", False, f"missing {integration}"
+    missing = [f"seed/{plan}" for plan in expected.plans if f"seed/{plan}" not in commits]
+    stale = [
+        f"seed/{plan}"
+        for plan in expected.plans
+        if f"seed/{plan}" in commits and commits[f"seed/{plan}"] != commits[integration]
+    ]
+    if missing or stale:
+        parts = []
+        if missing:
+            parts.append(f"missing: {', '.join(missing)}")
+        if stale:
+            parts.append(f"stale: {', '.join(stale)}")
+        return "branches", False, "; ".join(parts)
+    return "branches", True, f"{len(expected.plans)} plan branches match {integration}"
+
+
 def last_output_line(result):
     """Return the last non-empty output line of a finished command, truncated to 200 characters."""
     combined = (result.stdout or "") + (result.stderr or "")
@@ -444,8 +489,11 @@ def agents_item(root):
     return "agents", True, "generator stamps agents and the check passes"
 
 
-def check_tree(root, expected):
-    """Check one extracted seed tree, print one line per item, and return the items."""
+def check_tree(root, expected, extra_items=()):
+    """Check one extracted seed tree, print one line per item, and return the items.
+
+    `extra_items` are additional `(name, ok, detail)` items appended after the tree checks.
+    """
     root = Path(root)
     json_slots = {name: load_json_slot(root, name) for name in TOOL_SLOTS}
     items = [
@@ -458,6 +506,7 @@ def check_tree(root, expected):
         selection_item(root),
         plans_item(root, expected),
         agents_item(root),
+        *extra_items,
     ]
     failures = 0
     for name, ok, detail in items:
@@ -492,7 +541,7 @@ def mirror_instructions(scratch):
     """Mirror the source instructions onto the scratch instructions folder."""
     destination = Path(scratch) / "instructions"
     source = relative_files(SOURCE_INSTRUCTIONS)
-    present = relative_files(destination)
+    present = relative_files(destination, skip_cache=False)
     for relative in sorted(set(present) - set(source)):
         present[relative].unlink()
     for relative, source_path in source.items():
@@ -595,6 +644,10 @@ def build_parser():
     parser.add_argument("--port", type=int, default=None, help="port for a browser test")
     parser.add_argument("--lock", action="append", default=[], dest="locks", metavar="NAME", help="expected lock name")
     parser.add_argument("--plan", action="append", required=True, dest="plans", metavar="PLAN-ID", help="expected plan id")
+    parser.add_argument(
+        "--integration", default="main", metavar="BRANCH",
+        help="seed integration branch name; plan branches must match seed/<BRANCH> (default: main)",
+    )
     parser.add_argument("--apply", action="store_true", help="clone into --scratch and synchronize it")
     parser.add_argument("--scratch", default=None, help="scratch clone directory for --apply")
     return parser
@@ -641,7 +694,7 @@ def check_seed(seed, expected):
     with tempfile.TemporaryDirectory() as temporary:
         with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r:") as bundle:
             bundle.extractall(temporary, filter="data")
-        items = check_tree(Path(temporary), expected)
+        items = check_tree(Path(temporary), expected, [branches_item(seed, expected)])
     return 1 if any(not ok for _, ok, _ in items) else 0
 
 
@@ -674,7 +727,7 @@ def apply_seed(seed, scratch, expected):
         sys.stdout.write(diff_stat if diff_stat.endswith("\n") else diff_stat + "\n")
     if not status and not diff_stat:
         print("no changes")
-    items = check_tree(scratch, expected)
+    items = check_tree(scratch, expected, [branches_item(seed, expected)])
     return 1 if any(not ok for _, ok, _ in items) else 0
 
 
@@ -702,6 +755,7 @@ def main(argv):
         port=args.port,
         locks=tuple(args.locks),
         plans=tuple(args.plans),
+        integration=args.integration,
     )
     seed = Path(args.seed).expanduser()
     if not seed_branch_present(seed):

@@ -201,17 +201,17 @@ The role, skill and humanized-run sets are adopted only when `STATE_VERSION` mat
 
 ## Edit holds and the workflow workspace
 
-![A write to workflow material waits for the my-workflow skill, and a write under the documentation root waits for one humanized run and for the documentation-style skill unless the role's injected rules already carry the guide's page-writing section. PLANS/, Git-ignored files and the document-humanizer agent are exempt.](/docs/assets/diagrams/edit-holds.svg)
+![A write to workflow material waits for the my-workflow skill, and a write under the documentation root waits for one humanized run and for the documentation-style skill unless the role's injected rules already carry the guide's page-writing section. PLANS/, USER-STORIES/, Git-ignored files and the document-humanizer agent are exempt.](/docs/assets/diagrams/edit-holds.svg)
 
 `workflowWorkspace` decides whether a checkout runs as the workflow's own workspace. It returns the checkout's parent when that directory holds `project.git` and the checkout's Git common directory is that repository, and the checkout's own path otherwise. The parent holds the workspace root, the bare repository and one worktree per plan.
 
-`isWorkflowPath` decides what counts as workflow material. It covers the workspace's own `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/`, and every file of the workflow workspace that Git does not ignore. `PLANS/` and an ignored file are not held. An edit or a write to a held path waits until the session has loaded the `my-workflow` skill.
+`isWorkflowPath` decides what counts as workflow material. It covers the workspace's own `AGENTS.md` and its `AGENT-INSTRUCTIONS/` outside `PLANS/` and `USER-STORIES/`, and every file of the workflow workspace that Git does not ignore. `PLANS/`, `USER-STORIES/` and an ignored file are not held. An edit or a write to a held path waits until the session has loaded the `my-workflow` skill.
 
 The documentation hold covers every file under `docs_root`. An edit or write there waits until the session has loaded the `documentation-style` skill and has run `AGENT-INSTRUCTIONS/TOOLS/humanized` at least once. The hold accepts the tool run directly and through `node`, `bash` or `sh`.
 
 A role whose injected rules already carry the guide's page-writing section needs only the humanized run. The `document-humanizer` agent is exempt, so its pass can rewrite the pages it was started on.
 
-A shell command that writes an instruction file or a file under the workflow checkout's `instructions/` tree is refused outright. The guard judges the write target rather than any instruction path the command mentions: a redirection, `tee`, or the destination or operand of a writing command, in the command segment that writes. It checks the body of a `$( )` or backtick substitution and an interpreter one-liner that names a writing call too. A command that only mentions an instruction path is allowed, and a write into `PLANS/` is allowed. The documentation hold also covers a shell write under the documentation root.
+A shell command that writes an instruction file or a file under the workflow checkout's `instructions/` tree is refused outright. The guard judges the write target rather than any instruction path the command mentions: a redirection, `tee`, or the destination or operand of a writing command, in the command segment that writes. It checks the body of a `$( )` or backtick substitution and an interpreter one-liner that names a writing call too. A command that only mentions an instruction path is allowed, and a write into `PLANS/` or `USER-STORIES/` is allowed. The documentation hold also covers a shell write under the documentation root.
 
 `setup/setup-workspace.py --check` catches what the guard cannot see, such as a regular file where setup wrote a link. The shell guard covers the instruction tree and the documentation root, and the edit guard covers every write target the tools name.
 
@@ -310,6 +310,6 @@ It also covers the direct `/user-test` command with its toast, the user test's f
 
 `.github/workflows/ci.yml` runs the workflow, coordinator, subagent-foreground, browser and config-reload suites on Node 22 and 24 for every push and pull request, without the submodules. It runs the opencode-keepalive and shadow-orchestrator suites in a separate job on Node 22 and 24 with the submodules checked out.
 
-It compiles `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `setup/sample-workspace.py`, `instructions/SUBAGENTS/gen_agents.py`, `toy/run.py`, `toy/salvage.py`, `toy/drive.py`, `toy/record.py`, `toy/service.py`, `toy/settings.py`, `toy/score.py`, `toy/chart.py`, `toy/report.py`, `toy/profile.py`, `toy/analysis/source.py`, `toy/analysis/normalize.py`, `toy/analysis/analyze.py`, `toy/analysis/build.py` and `.github/scripts/check-links.py` with `python -m py_compile`.
+It compiles `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `setup/sample-workspace.py`, `instructions/SUBAGENTS/gen_agents.py`, `toy/run.py`, `toy/salvage.py`, `toy/drive.py`, `toy/record.py`, `toy/service.py`, `toy/settings.py`, `toy/score.py`, `toy/chart.py`, `toy/report.py`, `toy/profile.py`, `toy/refresh_seed.py`, `toy/judge_live.py`, `toy/analysis/source.py`, `toy/analysis/normalize.py`, `toy/analysis/analyze.py`, `toy/analysis/build.py` and `.github/scripts/check-links.py` with `python -m py_compile`. The Python job also runs `toy/test_refresh_seed.py`, `toy/test_harness.py` and `toy/analysis/test_analysis.py`.
 
 One job installs Node 24 and sets up a sample workspace, where Node reads the sample settings with the plugins' reader, and one checks every link and heading anchor in the tracked Markdown.

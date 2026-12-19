@@ -83,6 +83,12 @@ def analyze_run(loaded):
     for half_name in half_names:
         half = loaded["halves"][half_name]
         sessions = half["sessions"]
+        if loaded["coverage"] == "run-data" and sessions:
+            half_started = min(session["created"] for session in sessions)
+            half_ended = max(session["ended"] for session in sessions)
+        else:
+            half_started = half["started"]
+            half_ended = half["boundary"]
         by_id = {session["id"]: session for session in sessions}
         measures = {session["id"]: normalize.session_measures(session, by_id) for session in sessions}
         owners = {session["id"]: normalize.owner_id(session, by_id) for session in sessions}
@@ -134,14 +140,14 @@ def analyze_run(loaded):
             "tool_ms": sum(measure["tool_ms"] for measure in measures.values()),
             "child_wait_ms": sum(measure["child_wait_ms"] for measure in measures.values()),
             "other_ms": sum(measure["other_ms"] for measure in measures.values()),
-            "wall_ms": half["boundary"] - half["started"],
+            "wall_ms": half_ended - half_started,
             "normalized_ms": normalized_half,
         }
         halves[half_name] = {
             "normalized_by_session": normalized_by_session,
             "measures": {
-                "started": half["started"],
-                "ended": half["boundary"],
+                "started": half_started,
+                "ended": half_ended,
                 "boundary_dropped": dict(half["dropped"]),
                 "tokens": tokens,
                 "cost": round(sum(measure["cost"] for measure in measures.values()), 6),
@@ -168,8 +174,8 @@ def analyze_run(loaded):
 
     run_totals = {
         **totals,
-        "started": min(loaded["halves"][name]["started"] for name in half_names),
-        "ended": max(loaded["halves"][name]["boundary"] for name in half_names),
+        "started": min(halves[name]["measures"]["started"] for name in half_names),
+        "ended": max(halves[name]["measures"]["ended"] for name in half_names),
     }
     run_totals["wall_ms"] = run_totals["ended"] - run_totals["started"]
     return {"halves": halves, "totals": run_totals}

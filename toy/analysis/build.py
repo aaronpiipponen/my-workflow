@@ -27,10 +27,12 @@ def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None,
     parts value. Scored branches also carry a details entry with the branch toy, condition and
     model leaf and its one-decimal total. When an anchor branch is given, details entries carry
     the anchor and the plain point delta against its total. Paired deltas given for a branch
-    replace that plain delta with the rounded paired total and the five rounded part deltas, and
-    the anchor branch records a zero paired total and zero part deltas. An anchor that is absent
-    or unscored stops the build naming the anchor. A rubric version given records
-    `rubric_version` in the quality object, and no version records no key.
+    replace that plain delta with `delta_total` and `delta_parts`, and the anchor branch records
+    `delta_total` 0.0 and zero `delta_parts`. `delta_total` is the rounded sum of the unrounded
+    median part deltas, so the five rounded `delta_parts` can differ from the rounded
+    `delta_total` by 0.1. An anchor that is absent or unscored stops the build naming the anchor.
+    A rubric version given records `rubric_version` in the quality object, and no version
+    records no key.
     """
     if rows is None:
         quality = {"available": False, "reason": "no scores files supplied"}
@@ -182,10 +184,19 @@ def build_index():
     return sorted(entries, key=lambda entry: entry["run"])
 
 
+def _valid_normalized(value):
+    """Report whether a normalized-time value is a non-negative number or null."""
+    return value is None or (
+        isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
+    )
+
+
 def validate_dataset(dataset, run_data):
     """Return one fault string per failed named check of a dataset against archived run data.
 
-    Each fault starts with its check name. An empty list means every check passes.
+    Each fault starts with its check name. An empty list means every check passes. The checks
+    cover schema version, session ids, parent resolution, token and cost totals, the export
+    boundary, normalized time, and the quality section.
     """
     faults = []
     if dataset.get("schema_version") != 1:
@@ -216,6 +227,21 @@ def validate_dataset(dataset, run_data):
         dataset_cost = measures.get("cost")
         if dataset_cost is None or abs(dataset_cost - expected_cost) > 0.000001 * len(sessions):
             faults.append(f"cost-totals: {half_name} dataset holds {dataset_cost} and run-data sums to {expected_cost}")
+        time_measures = measures.get("time") if isinstance(measures.get("time"), dict) else {}
+        if "normalized_ms" not in time_measures:
+            faults.append(f"normalized-time: {half_name} measures hold no normalized_ms")
+        elif dataset.get("coverage") == "exports":
+            if not _valid_normalized(time_measures["normalized_ms"]):
+                faults.append(f"normalized-time: {half_name} normalized_ms must be a non-negative number or null")
+            for session in sessions:
+                if not _valid_normalized(session.get("normalized_ms")):
+                    faults.append(f"normalized-time: {half_name} session {session['id']} normalized_ms must be a non-negative number or null")
+        elif dataset.get("coverage") == "run-data":
+            if time_measures["normalized_ms"] is not None:
+                faults.append(f"normalized-time: {half_name} normalized_ms must be null for run-data coverage")
+            for session in sessions:
+                if session.get("normalized_ms") is not None:
+                    faults.append(f"normalized-time: {half_name} session {session['id']} normalized_ms must be null for run-data coverage")
         if dataset.get("coverage") == "exports":
             if archived.get("ended") is None:
                 faults.append(f"boundary: {half_name} archived run data holds no ended boundary")
@@ -223,6 +249,24 @@ def validate_dataset(dataset, run_data):
                 past = [session["id"] for session in sessions if session["created"] > archived.get("ended")]
                 if past:
                     faults.append(f"boundary: {half_name} holds sessions created after its boundary: {', '.join(sorted(past))}")
+    quality = dataset.get("quality")
+    if not isinstance(quality, dict) or not isinstance(quality.get("available"), bool):
+        faults.append("quality: dataset must carry a quality object with a boolean available field")
+    elif quality["available"]:
+        branches = quality.get("branches")
+        details = quality.get("details")
+        if not isinstance(branches, dict) or not isinstance(details, dict):
+            faults.append("quality: available quality must carry branches and details objects")
+        else:
+            for branch, detail in details.items():
+                if branch not in branches:
+                    faults.append(f"quality: detail for {branch} names no branch in branches")
+                if not isinstance(detail, dict) or any(
+                    key not in detail for key in ("toy", "condition", "model", "total")
+                ):
+                    faults.append(f"quality: detail for {branch} must carry toy, condition, model and total")
+    elif not isinstance(quality.get("reason"), str) or not quality.get("reason"):
+        faults.append("quality: unavailable quality must carry a non-empty reason")
     return faults
 
 
@@ -254,19 +298,23 @@ def _index_faults(datasets):
 
 
 def validate(registry):
-    """Validate every written dataset and the run index, returning fault lines."""
+    """Validate every written dataset, the run index and the archived runs, returning fault lines."""
     paths = [path for path in sorted(OUTPUT.glob("*.json")) if path.name != "index.json"]
     if not paths:
         return ["index-agreement: no datasets under toy/raw/analysis/"]
     datasets = [read_json(path) for path in paths]
     runs = source.archived_runs(registry=registry)
     faults = []
+    written = set()
     for dataset in datasets:
         run_id = dataset.get("run")
+        written.add(run_id)
         if run_id not in runs:
             faults.append(f"index-agreement: unknown run {run_id!r}")
             continue
         faults += validate_dataset(dataset, source.load_run_data(run_id, registry))
+    for run_id in sorted(set(runs) - written):
+        faults.append(f"missing-dataset: archived run {run_id} has no dataset file")
     faults += _index_faults(datasets)
     return faults
 

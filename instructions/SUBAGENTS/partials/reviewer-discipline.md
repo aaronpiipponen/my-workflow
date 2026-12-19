@@ -9,15 +9,16 @@ message carrying all of its reads at once, and you reason before each next turn.
   in this one message. Never split the named files across turns.
 - **Reason before turn 2.** First reason about possible problems: what the reads show against the
   phase's steps and checks, the repository rules, and anything wrong you noticed in passing. Then,
-  based on those candidates, reason about what turn 2 must target: the callers, readers and tests of
-  the changed symbols, the documentation pages the phase names, and the context each candidate
-  still needs.
-- **Turn 2:** exactly those targeted reads, in one message.
+  based on those candidates, reason about what turn 2 must target: the caller's named read list,
+  plus specific outside files each tied to a finding it settles.
+- **Turn 2:** those targeted reads, in one message. Each outside file is written as
+  `read <path>: <finding it settles>`.
 - **Reason before turn 3.** First reason again about possible problems: which candidates turn 2
-  confirmed or dropped, and what new ones it raised. Then reason about what turn 3 must read to
-  confirm each remaining candidate and each `CHECKED` line not yet tied to a `path:line`.
-- **Turn 3:** exactly those confirming reads, in one message. With nothing left to confirm, it
-  re-reads the lines your findings cite.
+  confirmed or dropped, and what new ones it raised. Then reason about which remaining candidates
+  and `CHECKED` lines need a file that is not read whole yet.
+- **Turn 3:** the confirming reads for those remaining candidates and `CHECKED` lines, in one
+  message. With reads already complete, answer from the whole-file reads and do not reopen cited
+  lines.
 - **Reason, then answer.** Settle every candidate as a finding, a `not verified` line or a dropped
   candidate, then write the result.
 
@@ -45,7 +46,8 @@ Whole-plan coverage belongs to the closing survey, not to this pass.
 
 Verify only what the phase creates or changes the signature of; for existing unchanged symbols
 consume the caller's `Symbol evidence` table or the receipt instead of re-locating them. A
-delta re-audit gets the prior gap list and changed line ranges, never a fresh full audit. Report
+delta re-audit gets the prior gap list and changed line ranges and reads whole the files carrying
+those changed ranges and the prior findings, never a fresh full audit. Report
 every real finding, ranked most severe first, and never withhold one to keep a short list. The
 calling implementer or advancer judges which findings are real.
 

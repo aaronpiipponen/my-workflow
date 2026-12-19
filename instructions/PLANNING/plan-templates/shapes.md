@@ -155,3 +155,20 @@ frozen contracts:
 **Exit:** <observable state at phase boundary>.
 **Move-on gate:** <what must pass - automated tests + acceptance test, and user-only test when required - before next phase starts>.
 ```
+
+## User-test phase entry
+
+```markdown
+## Phase UT - User test
+
+**Status:** ready.
+**Scope:** <the user-visible coverage the stories exercise: controls, flows and presentation a user
+operates and judges that automated tests do not prove>.
+**Gate level:** -
+**Depends on:** <closing survey and any remediation phases>.
+**Exit:** <the user-visible outcomes accepted>.
+**Move-on gate:** <the user accepts the merged report and its approved remediation is done>.
+```
+
+The `UT` row sits after the closing survey and its remediation and has no phase file, advancer or
+implementer; its plan-body entry is scoped like any other phase's.

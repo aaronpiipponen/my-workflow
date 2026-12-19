@@ -417,6 +417,7 @@ class HarnessTest(unittest.TestCase):
         )
 
         prompts = []
+        failed_prompts = []
         current = {}
         with tempfile.TemporaryDirectory() as folder:
             half = Path(folder)
@@ -430,9 +431,16 @@ class HarnessTest(unittest.TestCase):
                 "error": {"type": "provider.internal", "message": "backend unavailable"},
             }
             current["message"] = first_error
+
+            def flaky_prompt(session, text):
+                if not failed_prompts:
+                    failed_prompts.append((session, text))
+                    raise SystemExit("the service refused the reply")
+                prompts.append((session, text))
+
             with patch.object(drive, "pending_forms", lambda session: []), patch.object(
                 drive, "idle", lambda session, active=None: True
-            ), patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
+            ), patch.object(drive, "prompt", flaky_prompt), patch.object(
                 drive, "settings", lambda: {"auto_replies": 10}
             ), patch.object(drive, "last_assistant", lambda session: current["message"]):
                 message = drive.new_output(run, "baseline")
@@ -444,6 +452,13 @@ class HarnessTest(unittest.TestCase):
 
                 first_error["time"]["completed"] -= (drive.PROVIDER_RETRY_WAIT + 1) * 1000
                 run.idle_since = time.time()
+                self.assertIsNotNone(run.idle_since)
+                self.assertEqual(drive.new_output(run, "baseline"), first_error)
+                self.assertTrue(drive.answer(run, "baseline", drive.CONTINUE, first_error))
+                self.assertEqual(failed_prompts, [("ses_provider", drive.CONTINUE)])
+                self.assertEqual(prompts, [])
+                self.assertEqual(run.replies("ses_provider")["count"], 0)
+                self.assertEqual(run.replies("ses_provider")["last"], "")
                 self.assertIsNotNone(run.idle_since)
                 self.assertEqual(drive.new_output(run, "baseline"), first_error)
                 self.assertTrue(drive.answer(run, "baseline", drive.CONTINUE, first_error))
@@ -1584,6 +1599,16 @@ class HarnessTest(unittest.TestCase):
             parse_run_name(baseline_name(1, RT_PROJECT, "deepseek-v4.1-flash"), REGISTRY),
             ("baseline", "deepseek-v4.1-flash", 1, "raytracer"),
         )
+        nested = "commandcode/deepseek/deepseek-v4.1-flash#low"
+        self.assertEqual(record.model_name(nested), "deepseek-v4.1-flash")
+        self.assertEqual(
+            parse_run_name(pair_name(3, RT_PROJECT, nested), REGISTRY),
+            ("pair", "deepseek-v4.1-flash", 3, "raytracer"),
+        )
+        self.assertEqual(
+            parse_run_name(baseline_name(1, RT_PROJECT, nested), REGISTRY),
+            ("baseline", "deepseek-v4.1-flash", 1, "raytracer"),
+        )
         self.assertEqual(
             parse_run_name(pair_name(2, PX_PROJECT), REGISTRY),
             ("pair", "muse-ember-1.1", 2, "physics"),
@@ -1708,6 +1733,26 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(loaded["coverage"], "exports")
             self.assertEqual([entry["id"] for entry in loaded["halves"]["serial"]["sessions"]], ["ses_serial"])
             self.assertEqual([entry["id"] for entry in loaded["halves"]["parallel"]["sessions"]], ["ses_parallel"])
+
+            for half in ("serial", "parallel"):
+                (pair / half / "project.git").mkdir(parents=True)
+                (pair / half / "AGENT-INSTRUCTIONS").mkdir(parents=True)
+            recorded_halves = []
+            with (
+                patch.object(salvage, "export_session", lambda session_id: texts[session_id]),
+                patch.object(
+                    salvage,
+                    "record_half",
+                    lambda half_root, prefix, exports, config: recorded_halves.append(prefix),
+                ),
+            ):
+                salvage.salvage_run(4, database=database, raw=raw, config=config)
+            self.assertEqual(len(recorded_halves), 2)
+            for half in ("serial", "parallel"):
+                written = json.loads(
+                    (pair / half / "AGENT-INSTRUCTIONS" / "run-data.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(written["completion"], {"status": "unknown"})
 
     def test_reconstruction_replays_calls_and_recovers_snapshot_bytes(self):
         """Assert reconstruction replays writes, edits and moves and recovers snapshot bytes by hash."""
@@ -1989,6 +2034,10 @@ class HarnessTest(unittest.TestCase):
         self.assertNotIn("machine_locks", physics)
         self.assertIsNone(raytracer["ports"])
         self.assertNotIn("machine_locks", raytracer)
+        self.assertNotIn("publish_mode", physics)
+        self.assertNotIn("publish_mode", raytracer)
+        self.assertIsNone(physics["public_readme"])
+        self.assertEqual(raytracer["public_readme"], toy_dir.parent / "toy" / "public-readme.md")
         self.assertEqual(raw_projects["projects"]["physics"]["rubric"], "toy/rubric-physics-v4.json")
         self.assertEqual(raw_projects["projects"]["physics"]["judge_prompt"], "toy/judge-prompt-physics-v4.md")
         self.assertEqual(raw_projects["projects"]["raytracer"]["rubric"], "toy/rubric-raytracer-v3.json")
@@ -2034,6 +2083,15 @@ class HarnessTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             toy_settings.validate_projects(broken_ports, toy_dir / "projects.example.json")
         self.assertIn("projects.physics.ports", str(raised.exception))
+        for public_readme in (None, ""):
+            broken_readme = copy.deepcopy(raw_projects)
+            if public_readme is None:
+                del broken_readme["projects"]["physics"]["public_readme"]
+            else:
+                broken_readme["projects"]["physics"]["public_readme"] = public_readme
+            with self.assertRaises(SystemExit) as raised:
+                toy_settings.validate_projects(broken_readme, toy_dir / "projects.example.json")
+            self.assertIn("projects.physics.public_readme", str(raised.exception))
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "toy.json").write_text(json.dumps(raw_global), encoding="utf-8")
@@ -2343,6 +2401,127 @@ class HarnessTest(unittest.TestCase):
             score.write_tree(seed, orphan, tree, None, "main")
             self.assertEqual((tree / "docs" / "requirements.md").read_text(encoding="utf-8"), "seed specification\n")
             self.assertEqual((tree / "file.txt").read_text(encoding="utf-8"), "branch\n")
+
+    def test_browser_static_scan_checks_code_files_for_plan_ids(self):
+        """Assert the browser static scan reports plan ids in HTML, JS and CSS files."""
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tree = root / "tree"
+            tree.mkdir()
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=tree, check=True, capture_output=True, text=True)
+
+            git("init", "-q")
+            git("config", "user.email", "test@example.org")
+            git("config", "user.name", "Synthetic Test")
+            (tree / "docs").mkdir()
+            (tree / "docs" / "requirements.md").write_text("spec\n", encoding="utf-8")
+            (tree / "js").mkdir()
+            (tree / "index.html").write_text("<p>phase A1</p>\n", encoding="utf-8")
+            (tree / "style.css").write_text("/* resolution phase */\n", encoding="utf-8")
+            (tree / "js" / "main.js").write_text("// plan-a module\n// header\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "seed")
+            git("branch", "seed/main")
+            static = score.static_browser(tree, score.tracked(tree), root / "scratch", "main")
+            found = tuple(static["plan_ids"])
+            self.assertTrue(any("index.html" in item for item in found), found)
+            self.assertTrue(any("style.css" in item for item in found), found)
+            self.assertTrue(any("js/main.js" in item for item in found), found)
+
+    def test_page_counter_parsing_accepts_attribute_order_and_whitespace(self):
+        """Assert counter_value parses counters with attributes in any order and whitespace around the number."""
+        html = (
+            '<span class="hud" id="counter-tick"> 12 </span>'
+            "<span id='counter-bodies' class=\"hud\" data-x='1'>\n 7</span>"
+        )
+        self.assertEqual(score.counter_value(html, "counter-tick"), 12)
+        self.assertEqual(score.counter_value(html, "counter-bodies"), 7)
+        self.assertIsNone(score.counter_value(html, "counter-missing"))
+
+    def test_report_charts_resolves_the_default_anchor_for_paired_scores(self):
+        """Assert charts resolves the default anchor for paired judged scores and writes every chart file."""
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            seed = root / "seed"
+            seed.mkdir()
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=seed, check=True, capture_output=True, text=True)
+
+            git("init", "-q")
+            git("config", "user.email", "test@example.org")
+            git("config", "user.name", "Synthetic Test")
+            run_data = {
+                "started": 0,
+                "ended": 1000,
+                "sessions": [],
+                "events": [],
+                "completion": {"status": "complete"},
+            }
+            (seed / "run-data.json").write_text(json.dumps(run_data), encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "seed")
+            git("branch", "seed/main")
+            git("branch", "rt-model-001/baseline/main")
+            for half in ("serial", "parallel"):
+                git("checkout", "-q", "seed/main")
+                git("checkout", "-q", "-b", f"rt-model-001/{half}/workflow")
+                instructions = seed / "AGENT-INSTRUCTIONS"
+                instructions.mkdir(exist_ok=True)
+                (instructions / "run-data.json").write_text(json.dumps(run_data), encoding="utf-8")
+                git("add", "-A")
+                git("commit", "-qm", f"{half} workflow")
+                git("branch", f"rt-model-001/{half}/main")
+            toy_dir = Path(__file__).resolve().parent
+            project = {
+                "id": "raytracer",
+                "prefix": "rt",
+                "model": "prov/model#low",
+                "integration": "main",
+                "plans": ["plan-a"],
+                "seed": seed,
+                "rubric": toy_dir / "rubric-raytracer-v3.json",
+            }
+            measured_path = root / "measured.json"
+            measured_path.write_text("[]\n", encoding="utf-8")
+            paired_pass = {"anchor": {"requirements": {"1": 2}}, "run": {"requirements": {"1": 2}}}
+            judged_path = root / "judged.json"
+            judged_path.write_text(
+                json.dumps({"rt-model-001/parallel/main": [paired_pass, paired_pass, paired_pass]}),
+                encoding="utf-8",
+            )
+            captured = {}
+
+            def fake_scores(_measured, _judged, _rubric, anchor=None):
+                captured["anchor"] = anchor
+                parts = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
+                return [
+                    ("rt-model-001/baseline/main", "scored", parts),
+                    ("rt-model-001/parallel/main", "scored", parts),
+                ]
+
+            folder = root / "charts"
+            with (
+                patch.object(report, "projects", lambda: {"projects": {"raytracer": project}}),
+                patch.object(score, "scores", fake_scores),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                report.charts(folder, measured_path, judged_path, project, None)
+            self.assertEqual(captured["anchor"], "rt-model-001/baseline/main")
+            for name in (
+                "points-lost.json",
+                "cost-and-quality.json",
+                "run-costs.json",
+                "rt-model-001-timeline.json",
+                "rt-model-001-cost-by-owner.json",
+            ):
+                self.assertTrue((folder / name).is_file(), name)
 
     def test_rubric_v4_and_v3_full_passes_score_full_marks(self):
         """Assert full passes under physics version 4 and raytracer version 3 score 40, 20, 15, 15 and 10 for a total of 100."""

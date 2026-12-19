@@ -835,6 +835,7 @@ def reconstruct_run(name, exports_by_half, folders, config, out_root, snapshot_r
                         root_dir, {}, started=started, ended=ended,
                         exports=exports_by_half[half], name=half,
                         project=config, condition=half,
+                        completion={"status": "unknown"},
                     )
         verification = verify_trees(out_root, indexes, last_op)
     half_of_session = {}
@@ -1027,7 +1028,7 @@ def salvage_run(number, database=None, raw=None, config=None, reconstruct=False,
                 started, ended = clocks[half]
                 write_summary(
                     pair / half, {}, started=started, ended=ended, exports=exports_by_half[half],
-                    project=config, condition=half,
+                    project=config, condition=half, completion={"status": "unknown"},
                 )
     archive_run(name, exports_by_half, run_data_by_half, raw=raw_root)
     if reconstruct:

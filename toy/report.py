@@ -178,13 +178,24 @@ def half_lanes(data, plans):
 
 
 def charts(folder, measured_path, judged_path, project, anchor=None):
-    """Write the report charts of one project from its seed runs and score files."""
+    """Write the report charts of one project from its seed runs and score files.
+
+    An omitted anchor resolves the project's default anchor the way `score.total` does. Paired
+    judged scores with no resolved anchor stop the command naming the branch.
+    """
     registry = projects()["projects"]
     runs = seed_runs(project["seed"], project, registry)
     data = {label: run_data(ref, project["seed"]) for label, _, ref in runs}
     measured = json.loads(Path(measured_path).read_text(encoding="utf-8"))
     judged = json.loads(Path(judged_path).read_text(encoding="utf-8"))
     rubric = score.load_rubric(project["rubric"])
+    if anchor is None:
+        anchor = score.default_anchor(project["seed"], project, registry)
+    if anchor is None:
+        for entry in measured:
+            paired_branch = entry["branch"]
+            if score.paired_passes(judged.get(paired_branch)) is not None:
+                raise SystemExit(f"paired judging for {paired_branch} requires an anchor branch")
     maximum = rubric["weights"]
     labels = {branch: label for label, branch, _ in runs}
     scored = []

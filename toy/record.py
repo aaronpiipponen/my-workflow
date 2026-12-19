@@ -28,10 +28,13 @@ WORKFLOW = Path(__file__).resolve().parents[1]
 
 
 def model_name(model=None):
-    """Return a toy model name with the provider and variant removed."""
+    """Return a toy model name with the provider and variant removed.
+
+    A model id with several slash-separated parts keeps only its last part.
+    """
     raw = settings()["model"] if model is None else model
     core = raw.split("#", 1)[0]
-    return core.split("/", 1)[1] if "/" in core else core
+    return core.rsplit("/", 1)[-1]
 
 
 def pair_name(number, project, model=None):
@@ -331,13 +334,14 @@ def run_data(exports, started, ended, project, condition, stall=None, completion
     }
 
 
-def write_summary(root, recorded, started=None, ended=None, stall=None, exports=None, name=None, project=None, condition=None):
+def write_summary(root, recorded, started=None, ended=None, stall=None, exports=None, name=None, project=None, condition=None, completion=None):
     """Write a half's `run-summary.md` and `run-data.json` and return its session exports.
 
     `recorded` maps the driver's keys to its sessions. `started` and `ended` are the run's clock in
     milliseconds. The half computes its own when the caller gives none. An `ended` value overrides
     the endpoint-derived end. Without an `ended` value, the summary derives its end from the
-    endpoint session. `stall` names the stalled half, its session and its last message. `exports`
+    endpoint session. `stall` names the stalled half, its session and its last message. `completion`
+    records an explicit completion object in place of the default complete status. `exports`
     optionally supplies the session exports to summarize in place of an export of the half. `name`
     optionally labels the run in the summary in place of the root folder name. `project` and
     `condition` name the toy and the condition the run data records; a missing project reads the
@@ -383,7 +387,7 @@ def write_summary(root, recorded, started=None, ended=None, stall=None, exports=
     target = root / "AGENT-INSTRUCTIONS" if (root / "AGENT-INSTRUCTIONS").is_dir() else root
     target.mkdir(parents=True, exist_ok=True)
     (target / "run-summary.md").write_text(text, encoding="utf-8")
-    data = run_data(exports, started, ended, project, condition, stall=stall)
+    data = run_data(exports, started, ended, project, condition, stall=stall, completion=completion)
     (target / "run-data.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
     print(f"Wrote {target / 'run-summary.md'} and {target / 'run-data.json'}")
     return exports
@@ -530,7 +534,7 @@ def commit_main(seed, source, change, message, target="main"):
 
 
 def public_readme(seed, project):
-    """The project's published README with its runs table in place of the placeholder."""
+    """The project's published README template with its runs table in place of the placeholder."""
     path = project["public_readme"]
     if not path or not Path(path).is_file():
         raise SystemExit(f"{path} is missing")
@@ -541,10 +545,17 @@ def public_readme(seed, project):
 
 
 def publish_main(seed, run_branch, project):
-    """Rebuild the seed's integration branch from a finished run: its code, the public README and README-RUN.md."""
-    readme = public_readme(seed, project)
+    """Rebuild the seed's integration branch from a finished run.
+
+    A project with a `public_readme` template gets its README.md renamed to README-RUN.md and the
+    template with the runs table written as README.md. A project without a template publishes the
+    run's own tree unchanged.
+    """
+    readme = public_readme(seed, project) if project.get("public_readme") else None
 
     def change(worktree):
+        if readme is None:
+            return
         current = worktree / "README.md"
         if not current.is_file():
             raise SystemExit(f"{run_branch} has no README.md to rename")
@@ -589,8 +600,8 @@ def record_baseline(baseline, exports, project, number):
     """Commit the baseline's transcripts, summary and run data and record it under its numbered
     baseline run name's `main` branch.
 
-    A readme-rename project also lists the baseline in the seed's published README. A
-    branches-only project records the branch alone.
+    A project with a `public_readme` template also lists the baseline in the seed's published
+    README. A project without a template records the branch alone.
     """
     seed = project["seed"]
     commit_transcripts(baseline, exports, [])
@@ -601,5 +612,5 @@ def record_baseline(baseline, exports, project, number):
     root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
     name = baseline_name(number, project)
     git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/{name}/main", cwd=seed)
-    if project["publish_mode"] == "readme-rename":
+    if project.get("public_readme"):
         refresh_main_readme(seed, project)

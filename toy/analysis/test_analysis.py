@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import source
 import build
@@ -64,39 +65,99 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(measures["model_ms"], 2000)
         self.assertEqual(measures["child_wait_ms"], 3000)
 
-    def test_validation_rejects_token_mismatch(self):
-        """Assert a token total that disagrees with run data draws a token-totals fault."""
-        session = {
-            "id": "s1", "parent": None, "role": "plan", "owner": "s1",
-            "created": 0, "ended": 10, "wall_ms": 10, "model_ms": 0, "tool_ms": 0,
-            "child_wait_ms": 0, "other_ms": 10, "normalized_ms": None,
-            "tokens": dict(ZERO_TOKENS), "cost": 0.0,
-        }
-        measures = {
-            "tokens": {**ZERO_TOKENS, "uncached_read": 999},
-            "cost": 0.0,
-            "by_owner": {"s1": {"sessions": 1, "tokens": dict(ZERO_TOKENS), "cost": 0.0, "model_ms": 0, "role": "plan"}},
-        }
-        empty_measures = {"tokens": dict(ZERO_TOKENS), "cost": 0.0, "by_owner": {}}
-        dataset = {
-            "schema_version": 1,
-            "run": "rt-deepseek-v4.1-flash-008",
-            "coverage": "exports",
-            "halves": {
-                "serial": {"measures": measures, "sessions": [session]},
-                "parallel": {"measures": empty_measures, "sessions": []},
-            },
-        }
+    def test_validation_rejects_dataset_faults(self):
+        """Assert faults for a token mismatch, missing quality, missing normalized time and a missing archive dataset."""
+        def session(session_id, parent, normalized):
+            return {
+                "id": session_id, "parent": parent, "role": "plan",
+                "owner": session_id if parent is None else parent,
+                "created": 0, "ended": 10, "wall_ms": 10, "model_ms": 0, "tool_ms": 0,
+                "child_wait_ms": 0, "other_ms": 10, "normalized_ms": normalized,
+                "tokens": dict(ZERO_TOKENS), "cost": 0.0,
+            }
+
+        def measures(normalized=0):
+            return {
+                "started": 0,
+                "ended": 10000,
+                "tokens": dict(ZERO_TOKENS),
+                "cost": 0.0,
+                "time": {"normalized_ms": normalized},
+                "by_owner": {
+                    "s1": {"sessions": 1, "tokens": dict(ZERO_TOKENS), "cost": 0.0, "model_ms": 0, "role": "plan"}
+                },
+            }
+
+        def dataset():
+            return {
+                "schema_version": 1,
+                "run": "rt-deepseek-v4.1-flash-008",
+                "coverage": "exports",
+                "halves": {
+                    "serial": {"measures": measures(), "sessions": [session("s1", None, 0)]},
+                    "parallel": {
+                        "measures": {
+                            "started": 0,
+                            "ended": 10,
+                            "tokens": dict(ZERO_TOKENS),
+                            "cost": 0.0,
+                            "time": {"normalized_ms": 0},
+                            "by_owner": {},
+                        },
+                        "sessions": [],
+                    },
+                },
+                "quality": {"available": True, "branches": {}, "details": {}},
+            }
+
         run_data = {
             "serial": {
                 "started": 0, "ended": 10000,
                 "sessions": [{"id": "s1", "parent": None, "created": 0, "ended": 10,
-                              "tokens": {**ZERO_TOKENS, "uncached_read": 1}, "cost": 0.0}],
+                              "tokens": dict(ZERO_TOKENS), "cost": 0.0}],
             },
             "parallel": {"started": 0, "ended": 10, "sessions": []},
         }
-        faults = build.validate_dataset(dataset, run_data)
+        self.assertEqual(build.validate_dataset(dataset(), run_data), [])
+
+        token_fault = dataset()
+        token_fault["halves"]["serial"]["measures"]["tokens"]["uncached_read"] = 999
+        faults = build.validate_dataset(token_fault, run_data)
         self.assertTrue(any(fault.startswith("token-totals") for fault in faults), faults)
+
+        quality_fault = dataset()
+        del quality_fault["quality"]
+        faults = build.validate_dataset(quality_fault, run_data)
+        self.assertTrue(any(fault.startswith("quality:") for fault in faults), faults)
+
+        normalized_fault = dataset()
+        del normalized_fault["halves"]["serial"]["measures"]["time"]["normalized_ms"]
+        faults = build.validate_dataset(normalized_fault, run_data)
+        self.assertTrue(any(fault.startswith("normalized-time:") for fault in faults), faults)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "analysis"
+            output.mkdir(parents=True)
+            (output / "rt-deepseek-v4.1-flash-008.json").write_text(
+                json.dumps(dataset()), encoding="utf-8"
+            )
+            with (
+                patch.object(build, "OUTPUT", output),
+                patch.object(
+                    build.source,
+                    "archived_runs",
+                    lambda registry=None: {
+                        "rt-deepseek-v4.1-flash-008": "exports",
+                        "rt-deepseek-v4.1-flash-009": "exports",
+                    },
+                ),
+                patch.object(build.source, "load_run_data", lambda run_id, registry: run_data),
+            ):
+                faults = build.validate(REGISTRY)
+            self.assertIn(
+                "missing-dataset: archived run rt-deepseek-v4.1-flash-009 has no dataset file",
+                faults,
+            )
 
 
     def test_baseline_run_loads_as_its_own_dataset(self):

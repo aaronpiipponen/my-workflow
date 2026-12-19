@@ -142,18 +142,12 @@ def validate_projects(raw, path=PROJECTS):
         gate = entry.get("gate")
         if gate not in ("cargo", "browser"):
             raise SystemExit(f"projects.{project_id}.gate must be cargo or browser")
-        publish_mode = entry.get("publish_mode")
-        if publish_mode not in ("readme-rename", "branches-only"):
-            raise SystemExit(f"projects.{project_id}.publish_mode must be readme-rename or branches-only")
         published_half = entry.get("published_half")
         if published_half not in HALVES:
             raise SystemExit(f"projects.{project_id}.published_half must be one of {', '.join(HALVES)}")
         public_readme = entry.get("public_readme")
-        if publish_mode == "readme-rename":
-            if not isinstance(public_readme, str) or not public_readme:
-                raise SystemExit(f"projects.{project_id}.public_readme must be a non-empty string")
-        elif public_readme is not None:
-            raise SystemExit(f"projects.{project_id}.public_readme must be null for branches-only publishing")
+        if "public_readme" not in entry or (public_readme is not None and (not isinstance(public_readme, str) or not public_readme)):
+            raise SystemExit(f"projects.{project_id}.public_readme must be a non-empty string or null")
         test_kind = entry.get("test_kind")
         if test_kind not in ("cli", "browser"):
             raise SystemExit(f"projects.{project_id}.test_kind must be cli or browser")
@@ -198,7 +192,6 @@ def validate_projects(raw, path=PROJECTS):
             "rubric": worktree_path(rubric),
             "plan_subjects": dict(subjects),
             "release_gate": release_gate,
-            "publish_mode": publish_mode,
             "published_half": published_half,
             "public_readme": worktree_path(public_readme) if public_readme else None,
             "test_kind": test_kind,

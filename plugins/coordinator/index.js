@@ -463,12 +463,14 @@ export default {
     const watchHold = async () => {
       const change = statusChange(locationRoot, locationPlan)
       if (!change) return
-      addPending(`HOLD REACHED: ${locationPlan} was stopped at a status change, row ${change.row} went from ${change.from} to ${change.to} (pair ${change.pair}).`)
       const orchestrator = sessionOfPlan(readLinks(locationRoot), locationPlan)
-      if (!orchestrator) return
+      if (!orchestrator) throw new Error(`${locationPlan} is stopped at a status change but has no linked orchestrator`)
       const session = await existing(orchestrator)
       if ((session?.time?.busy ?? 0) > (session?.time?.idle ?? 0)) await ctx.session.interrupt({ sessionID: orchestrator })
       await tell(orchestrator, stopMessage(change))
+      if (markReached(locationRoot, locationPlan)) {
+        addPending(`HOLD REACHED: ${locationPlan} was stopped at a status change, row ${change.row} went from ${change.from} to ${change.to} (pair ${change.pair}).`)
+      }
     }
     let reminderTimer = null
     let holdTimer = null
@@ -635,7 +637,11 @@ export default {
             else text = await userTest.startUserTest(argument, { sessionID })
           } catch (error) {
             text = `The user test failed: ${error.message}`
-            await userTest.recordFailure(sessionID, error.message)
+            try {
+              await userTest.recordFailure(sessionID, error.message)
+            } catch (recordError) {
+              console.error(`coordinator: recording the user-test failure failed: ${recordError.message}`)
+            }
           }
           await notify(sessionID, text)
         },

@@ -135,6 +135,8 @@ def build_seed(parent):
     write_json(workspace_path, workspace)
 
     tip = commit_all(repository, "Build the synthetic seed workflow")
+    for branch in ("seed/main", "seed/plan-a", "seed/plan-b", "seed/plan-c"):
+        git(repository, "branch", branch, tip)
     return repository, tip
 
 
@@ -148,12 +150,19 @@ def run_refresh(repository, *extra):
 
 
 def seed_instruction_defects(repository):
-    """Seed the three instruction snapshot defects in one synthetic seed repository."""
+    """Seed the instruction snapshot defects in one synthetic seed repository.
+
+    The defects are a differing instruction file, a missing instruction file, an extra instruction
+    file and an extra bytecode file under a `__pycache__` folder.
+    """
     instructions = repository / "instructions"
     release = instructions / "BUILDING" / "RELEASE-WORKFLOW.md"
     release.write_text(release.read_text(encoding="utf-8") + "\nStale fixture line.\n", encoding="utf-8")
     (instructions / "PLANNING" / "phase-template.md").unlink()
     (instructions / "stale.txt").write_text("stale\n", encoding="utf-8")
+    bytecode = instructions / "SUBAGENTS" / "__pycache__"
+    bytecode.mkdir(parents=True, exist_ok=True)
+    (bytecode / "gen_agents.cpython-314.pyc").write_bytes(b"bytecode\n")
 
 
 class RefreshSeedTest(unittest.TestCase):
@@ -199,11 +208,13 @@ class RefreshSeedTest(unittest.TestCase):
                 raise AssertionError("fixture retains the shell.review section")
             workflow_path.write_text(updated, encoding="utf-8")
 
+            git(repository, "update-ref", "-d", "refs/heads/seed/plan-c")
             seeded_tip = commit_all(repository, "Seed refresh defects")
             result = run_refresh(repository)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            for item in ("instructions", "models", "slots", "locks", "user-test", "agents"):
+            for item in ("instructions", "models", "slots", "locks", "user-test", "agents", "branches"):
                 self.assertIn(f"FAIL {item}:", result.stdout)
+            self.assertIn("gen_agents.cpython-314.pyc", result.stdout)
             self.assertEqual(git(repository, "status", "--porcelain").stdout, "")
             self.assertEqual(git(repository, "rev-parse", "HEAD").stdout.strip(), seeded_tip)
 
@@ -228,8 +239,15 @@ class RefreshSeedTest(unittest.TestCase):
             result = run_refresh(repository, "--apply", "--scratch", str(scratch))
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("result: PASS", result.stdout)
+            self.assertIn("PASS branches:", result.stdout)
             self.assertTrue((scratch / "instructions" / "PLANNING" / "phase-template.md").is_file())
             self.assertFalse((scratch / "instructions" / "stale.txt").exists())
+            self.assertFalse(
+                any(
+                    "__pycache__" in path.parts or path.suffix == ".pyc"
+                    for path in (scratch / "instructions").rglob("*")
+                )
+            )
 
             entry = {"model": "meta/muse-ember-1.1", "variant": "low"}
             models = read_json(scratch / "AGENT-INSTRUCTIONS" / "LOCAL" / "models.json")

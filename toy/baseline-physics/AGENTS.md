@@ -61,7 +61,8 @@ move, confirms zero console errors, and looks at a screenshot outside the reposi
 - Write plain, factual English in short sentences. State what the code does now and check every
   claim against the source.
 - Docs pages use a title, a one-sentence opening line, and H2 sections for the main subjects. Link
-  pages with root-relative paths such as `/docs/scenarios.md`.
+  pages with relative paths: from the root README use `docs/scenarios.md`, and from a docs page
+  use the sibling file name such as `scenarios.md`.
 - A page names the code it describes with inline code. It contains no invented behavior.
 - Update the page a change makes wrong in the same change. Update `README.md` whenever the controls,
   the checks or the features it lists change.
