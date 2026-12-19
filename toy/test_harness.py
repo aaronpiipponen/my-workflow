@@ -2308,6 +2308,42 @@ class HarnessTest(unittest.TestCase):
                 score.export(seed, measured_path, folder, anchor_branch, [run_branch], "main")
             self.assertIn("already exists", str(raised.exception))
 
+    def test_orphan_branch_uses_integration_tip_specification(self):
+        """Assert an orphan branch's requirements diff and exported specification use the seed integration tip as their base."""
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            seed = root / "seed"
+            seed.mkdir()
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=seed, check=True, capture_output=True, text=True)
+
+            git("init", "-q")
+            git("config", "user.email", "test@example.org")
+            git("config", "user.name", "Synthetic Test")
+            (seed / "docs").mkdir()
+            (seed / "docs" / "requirements.md").write_text("seed specification\n", encoding="utf-8")
+            (seed / "file.txt").write_text("seed\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "seed")
+            git("branch", "seed/main")
+            orphan = "orphan-run"
+            git("checkout", "-q", "--orphan", orphan)
+            (seed / "docs" / "requirements.md").write_text("branch edited specification\n", encoding="utf-8")
+            (seed / "file.txt").write_text("branch\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "orphan run")
+            files = ["docs/requirements.md", "file.txt"]
+            static = score.static_common(seed, files, root / "scratch", False, "main")
+            self.assertIn("-seed specification", static["requirements_diff"])
+            self.assertIn("+branch edited specification", static["requirements_diff"])
+            tree = root / "tree"
+            score.write_tree(seed, orphan, tree, None, "main")
+            self.assertEqual((tree / "docs" / "requirements.md").read_text(encoding="utf-8"), "seed specification\n")
+            self.assertEqual((tree / "file.txt").read_text(encoding="utf-8"), "branch\n")
+
     def test_rubric_v4_and_v3_full_passes_score_full_marks(self):
         """Assert full passes under physics version 4 and raytracer version 3 score 40, 20, 15, 15 and 10 for a total of 100."""
         toy_dir = Path(__file__).resolve().parent
