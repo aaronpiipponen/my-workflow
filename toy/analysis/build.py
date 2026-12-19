@@ -21,14 +21,16 @@ OUTPUT = source.RAW / "analysis"
 def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None, paired=None):
     """Return the quality section of one run from score rows, or record the stated absence.
 
-    Score rows are branch, outcome and parts triples. A row with no parts records its outcome
-    beside a null parts value. Scored branches also carry a details entry with the branch toy,
-    condition and model leaf and its one-decimal total. When an anchor branch is given, details
-    entries carry the anchor and the plain point delta against its total. Paired deltas given
-    for a branch replace that plain delta with the rounded paired total and the five rounded
-    part deltas, and the anchor branch records a zero paired total and zero part deltas. An
-    anchor that is absent or unscored stops the build naming the anchor. A rubric version given
-    records `rubric_version` in the quality object, and no version records no key.
+    Score rows are branch, outcome and parts triples, and a row belongs to a run when parsing its
+    branch yields that run name, so a pair dataset excludes its baseline branch and a baseline
+    dataset includes its baseline branch. A row with no parts records its outcome beside a null
+    parts value. Scored branches also carry a details entry with the branch toy, condition and
+    model leaf and its one-decimal total. When an anchor branch is given, details entries carry
+    the anchor and the plain point delta against its total. Paired deltas given for a branch
+    replace that plain delta with the rounded paired total and the five rounded part deltas, and
+    the anchor branch records a zero paired total and zero part deltas. An anchor that is absent
+    or unscored stops the build naming the anchor. A rubric version given records
+    `rubric_version` in the quality object, and no version records no key.
     """
     if rows is None:
         quality = {"available": False, "reason": "no scores files supplied"}
@@ -37,7 +39,8 @@ def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None,
         return quality
     branches = {}
     for branch, outcome, parts in rows:
-        if not branch.startswith(f"{run_id}/"):
+        parsed = parse_run_branch(branch, registry)
+        if parsed is None or parsed[0] != run_id:
             continue
         if parts is None:
             branches[branch] = {"branch": branch, "outcome": outcome, "parts": None}
@@ -93,12 +96,12 @@ def build_dataset(run_id, rows, registry, anchor=None, versions_by_toy=None, pai
 
     The run loads first, and the rubric version of its toy in `versions_by_toy` records in the
     quality section. A run with no version entry records no version key. Paired deltas record
-    in the quality details of the run branches they name.
+    in the quality details of the run branches they name. Each session record and half carries
+    the normalized replay time of its subtree and run half.
     """
     loaded = source.load_run(run_id, registry)
     rubric_version = (versions_by_toy or {}).get(loaded["toy"])
     analyzed = analyze.analyze_run(loaded)
-    speed = analyzed["reference_speed_tok_per_min"]
     halves = {}
     loaded_count = 0
     dropped_sessions = 0
@@ -121,7 +124,7 @@ def build_dataset(run_id, rows, registry, anchor=None, versions_by_toy=None, pai
                 "tool_ms": measure["tool_ms"],
                 "child_wait_ms": measure["child_wait_ms"],
                 "other_ms": measure["other_ms"],
-                "normalized_ms": analyze.normalized_ms(session, speed),
+                "normalized_ms": analyzed["halves"][half_name]["normalized_by_session"].get(session["id"]),
                 "tokens": measure["tokens"],
                 "cost": measure["cost"],
             })
@@ -141,7 +144,6 @@ def build_dataset(run_id, rows, registry, anchor=None, versions_by_toy=None, pai
         "model": loaded["model"],
         "coverage": loaded["coverage"],
         "methodology": source.METHODOLOGY,
-        "reference_speed_tok_per_min": speed,
         "provenance": {
             "sources": sources,
             "sessions_loaded": loaded_count,

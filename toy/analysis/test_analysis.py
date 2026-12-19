@@ -35,7 +35,7 @@ def record(session_id, parent, created, ended, messages):
 
 
 class AnalysisTest(unittest.TestCase):
-    """Hold the three synthetic-fixture checks of the analysis layer."""
+    """Hold the synthetic-fixture checks of the analysis layer."""
 
     def test_boundary_drops_later_messages(self):
         """Assert the boundary drops a whole record and the messages past it in kept records."""
@@ -140,11 +140,12 @@ class AnalysisTest(unittest.TestCase):
                 self.assertEqual(list(loaded["halves"]), ["baseline"])
                 self.assertEqual(loaded["toy"], "physics")
                 parts = {"requirements": 40.0, "code": 20.0, "tests": 10.0, "docs": 20.0, "hygiene": 10.0}
-                branch = f"{run_id}/main"
+                branch = "px-muse-ember-1.1-001/baseline/main"
                 dataset = build.build_dataset(run_id, [(branch, "scored", parts)], REGISTRY)
             finally:
                 source.RAW = original_raw
             self.assertEqual(dataset["toy"], "physics")
+            self.assertEqual(set(dataset["quality"]["branches"]), {branch})
             details = dataset["quality"]["details"][branch]
             self.assertEqual(details["toy"], "physics")
             self.assertEqual(details["condition"], "baseline")
@@ -158,6 +159,8 @@ class AnalysisTest(unittest.TestCase):
                 REGISTRY,
                 anchor_branch=branch,
             )
+            self.assertEqual(set(quality["branches"]), {pair_branch})
+            self.assertEqual(set(quality["details"]), {pair_branch})
             pair_details = quality["details"][pair_branch]
             self.assertEqual(pair_details["anchor"], branch)
             self.assertEqual(pair_details["delta_total"], -10.0)
@@ -170,7 +173,7 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(versioned["rubric_version"], 3)
         plain = build.quality_for("px-muse-ember-1.1-001", rows, REGISTRY)
         self.assertNotIn("rubric_version", plain)
-        anchor_branch = "px-baseline-muse-ember-1.1-001/main"
+        anchor_branch = "px-muse-ember-1.1-001/baseline/main"
         anchor_parts = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
         run_parts = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
         paired = {
@@ -196,6 +199,111 @@ class AnalysisTest(unittest.TestCase):
             {"requirements": 10.0, "code": -1.2, "tests": 0.1, "docs": 2.0, "hygiene": 0.0},
         )
 
+
+    def test_normalized_time_reprices_generation_and_keeps_tool_time(self):
+        """Assert replay prices write tokens at 100 tokens per second, keeps tool time, and drops provider waits and retry gaps."""
+        session = record("ses_timed", None, 0, 100000, [
+            {"type": "user", "time": {"created": 1000}},
+            {
+                "type": "assistant",
+                "time": {"created": 1000, "firstToken": 11000, "completed": 12000},
+                "tokens": {"output": 30, "reasoning": 10},
+                "content": [{
+                    "type": "tool", "name": "shell",
+                    "time": {"created": 12000, "ran": 12000, "completed": 12500},
+                    "state": {"status": "completed", "metadata": {}},
+                }],
+            },
+            {
+                "type": "assistant", "finish": "error", "error": {"type": "provider"},
+                "retry": {"attempt": 1, "at": 60000},
+                "time": {"created": 20000, "completed": 20500}, "content": [],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 70000, "firstToken": 80000, "streamed": 80500, "completed": 81000},
+                "tokens": {"output": 20, "reasoning": 0}, "content": [],
+            },
+        ])
+        half_ms, by_session = normalize.normalized_times([session], "px-timer-001", "serial")
+        expected = round((30 + 10 + 20) * 1000 / 100) + 500
+        self.assertEqual(expected, 1100)
+        self.assertEqual(half_ms, expected)
+        self.assertEqual(by_session, {"ses_timed": expected})
+
+    def test_normalized_time_recurses_children_and_preserves_overlap(self):
+        """Assert replay follows nested children and foreground waits, and keeps overlapping parent and child work parallel."""
+        def tool(name, created, ran, completed, session_id=None):
+            metadata = {"sessionID": session_id} if session_id is not None else {}
+            return {
+                "type": "tool", "name": name,
+                "time": {"created": created, "ran": ran, "completed": completed},
+                "state": {"status": "completed", "metadata": metadata},
+            }
+
+        parent = record("parent", None, 0, 100000, [
+            {
+                "type": "assistant",
+                "time": {"created": 0, "firstToken": 0, "completed": 1000},
+                "tokens": {"output": 10, "reasoning": 0},
+                "content": [tool("subagent", 1000, 1000, 1500, "child")],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 2000, "firstToken": 2000, "completed": 3000},
+                "tokens": {"output": 30, "reasoning": 0}, "content": [],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 10000, "firstToken": 10000, "completed": 11000},
+                "tokens": {"output": 20, "reasoning": 0}, "content": [],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 11000, "firstToken": 11000, "completed": 12000},
+                "tokens": {"output": 5, "reasoning": 0},
+                "content": [tool("subagent_foreground", 12000, 12000, 90000, "fgtask")],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 95000, "firstToken": 95000, "completed": 96000},
+                "tokens": {"output": 10, "reasoning": 0}, "content": [],
+            },
+        ])
+        child = record("child", "parent", 1500, 7000, [
+            {
+                "type": "assistant",
+                "time": {"created": 2000, "firstToken": 2000, "completed": 3000},
+                "tokens": {"output": 20, "reasoning": 0},
+                "content": [tool("phase_subagent", 3000, 3000, 3500, "grand")],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 6000, "firstToken": 6000, "completed": 7000},
+                "tokens": {"output": 10, "reasoning": 0}, "content": [],
+            },
+        ])
+        grand = record("grand", "child", 3500, 4600, [
+            {
+                "type": "assistant",
+                "time": {"created": 4000, "firstToken": 4000, "completed": 4500},
+                "tokens": {"output": 15, "reasoning": 0},
+                "content": [tool("shell", 4500, 4500, 4600)],
+            },
+        ])
+        foreground = record("fgtask", "parent", 12000, 14100, [
+            {
+                "type": "assistant",
+                "time": {"created": 13000, "firstToken": 13000, "completed": 14000},
+                "tokens": {"output": 40, "reasoning": 0},
+                "content": [tool("shell", 14000, 14000, 14100)],
+            },
+        ])
+        half_ms, by_session = normalize.normalized_times(
+            [parent, child, grand, foreground], "px-nested-001", "serial"
+        )
+        self.assertEqual(half_ms, 2600)
+        self.assertEqual(by_session, {"parent": 2600, "child": 1050, "grand": 250, "fgtask": 500})
 
     def test_archived_runs_excludes_a_run_with_an_invalidated_marker(self):
         """Assert archived_runs omits a run folder holding an invalidated marker and keeps the unmarked run."""

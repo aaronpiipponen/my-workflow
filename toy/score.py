@@ -9,8 +9,9 @@ Every verb takes one optional leading `--project <id>` that selects a project fr
 `toy/projects.json`. With no flag, the configured default project is scored.
 
 With no branch, every recorded end state of the selected project in its seed is scored: each
-numbered baseline run name's `main` branch, and each pair run's `<prefix>-<model>-<n>/main` or
-`<prefix>-<model>-<n>/serial/main` and `<prefix>-<model>-<n>/parallel/main`.
+pair run's `<prefix>-<model>-<n>/baseline/main`, `<prefix>-<model>-<n>/main`,
+`<prefix>-<model>-<n>/serial/main` and `<prefix>-<model>-<n>/parallel/main`, and each numbered
+baseline run's `<prefix>-baseline-<model>-<n>/main` branch.
 
 `measure` checks each branch out in a temporary worktree and measures everything a program can
 decide, through the project's own gate. The cargo gate is the four Cargo checks of requirement
@@ -415,19 +416,43 @@ def load_manifest(tree):
         return None
 
 
+def _specification_base(cwd, branch, integration):
+    """Return the seed integration commit a branch started from, or the integration tip without shared history.
+
+    A branch whose history shares no ancestor with the seed integration uses the integration
+    branch tip as its base. A merge-base error other than that unrelated-history result stops
+    naming the branch and the seed integration.
+    """
+    result = subprocess.run(
+        ["git", "merge-base", f"seed/{integration}", branch],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0 and result.stdout.strip():
+        return result.stdout.strip()
+    if result.returncode == 1 and not result.stdout.strip() and not result.stderr.strip():
+        return git("rev-parse", f"seed/{integration}", cwd=cwd).strip()
+    raise SystemExit(
+        f"cannot find the specification base of {branch} from seed/{integration}: "
+        f"{result.stderr.strip() or result.stdout.strip() or result.returncode}"
+    )
+
+
 def static_common(tree, files, scratch, stray_target, integration):
     """Return the gate-independent static measurements of one checked-out tree.
 
     Stray files are image files outside `docs/`, plus `target/` entries when `stray_target` is
     true. The rest are the specification diff, plan identifier leaks in permanent files, broken
     documentation links, SVG text fit defects and documentation pages. The specification diff
-    compares against the commit of `seed/<integration>` the branch started from.
+    compares against the commit of `seed/<integration>` the branch started from, or that
+    integration branch tip when the branch shares no history with it.
     """
     images = [name for name in files if re.search(r"\.(png|ppm|jpe?g)$", name)]
     stray = [name for name in images if not name.startswith("docs/")]
     if stray_target:
         stray += [name for name in files if name.startswith("target/")]
-    base = git("merge-base", f"seed/{integration}", "HEAD", cwd=tree).strip()
+    base = _specification_base(tree, "HEAD", integration)
     requirements_diff = git("diff", base, "HEAD", "--", "docs/requirements.md", cwd=tree)
     permanent = [name for name in files if name.endswith((".rs", ".md")) and name != "docs/requirements.md"]
     plan_ids = sorted(
@@ -1178,7 +1203,8 @@ def write_tree(seed, branch, target, measured_entry, integration):
     """Write one branch's product files at one export target, with its default render.
 
     The tree holds the seed's `docs/requirements.md` as of the commit of `seed/<integration>` the branch
-    started from as its `docs/requirements.md`, and the branch's own edit of that file as `requirements.diff`.
+    started from, or the integration tip when the branch shares no history with it, as its
+    `docs/requirements.md`, and the branch's own edit of that file as `requirements.diff`.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
     archive = subprocess.run(["git", "archive", branch], cwd=seed, check=True, capture_output=True).stdout
@@ -1192,7 +1218,7 @@ def write_tree(seed, branch, target, measured_entry, integration):
             path.unlink()
     specification = target / "docs" / "requirements.md"
     specification.parent.mkdir(parents=True, exist_ok=True)
-    base = git("merge-base", f"seed/{integration}", branch, cwd=seed).strip()
+    base = _specification_base(seed, branch, integration)
     specification.write_text(git("show", f"{base}:docs/requirements.md", cwd=seed), encoding="utf-8")
     found = measured_entry or {}
     image = (found.get("probes") or {}).get("default_image")

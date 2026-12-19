@@ -1897,6 +1897,38 @@ class HarnessTest(unittest.TestCase):
         runs.append(("rt-synthetic-model-1001 serial", "rt-synthetic-model-1001/serial/main", "synthetic-ref"))
         self.assertEqual(report.latest_pair(runs), "rt-synthetic-model-1000")
 
+    def test_seed_runs_keeps_current_baseline_branch_refs(self):
+        """Assert seed runs keep a pair baseline branch for its baseline label while latest_pair counts pair halves only."""
+        with tempfile.TemporaryDirectory() as temporary:
+            seed = Path(temporary) / "seed"
+            seed.mkdir()
+            record.git("init", "-q", cwd=seed)
+            record.git("config", "user.email", "test@example.org", cwd=seed)
+            record.git("config", "user.name", "Synthetic Test", cwd=seed)
+            (seed / "file.txt").write_text("seed\n", encoding="utf-8")
+            record.git("add", "file.txt", cwd=seed)
+            record.git("commit", "-qm", "seed", cwd=seed)
+            commit = record.git("rev-parse", "HEAD", cwd=seed).strip()
+            for branch in (
+                "px-muse-ember-1.1-001/baseline/main",
+                "px-muse-ember-1.1-001/serial/main",
+                "px-muse-ember-1.1-001/parallel/main",
+                "px-muse-ember-1.1-002/baseline/main",
+            ):
+                record.git("update-ref", f"refs/heads/{branch}", commit, cwd=seed)
+            runs = report.seed_runs(seed, PX_PROJECT, REGISTRY)
+        self.assertEqual(runs[:2], [
+            ("px-baseline-muse-ember-1.1-001", "px-muse-ember-1.1-001/baseline/main",
+             "px-muse-ember-1.1-001/baseline/main:run-data.json"),
+            ("px-baseline-muse-ember-1.1-002", "px-muse-ember-1.1-002/baseline/main",
+             "px-muse-ember-1.1-002/baseline/main:run-data.json"),
+        ])
+        self.assertEqual(
+            [label for label, _branch, _ref in runs[2:]],
+            ["px-muse-ember-1.1-001 serial", "px-muse-ember-1.1-001 parallel"],
+        )
+        self.assertEqual(report.latest_pair(runs), "px-muse-ember-1.1-001")
+
     def test_owner_stops_on_a_parent_two_cycle(self):
         """Assert owner returns the starting session title on a parent two-cycle."""
         sessions = [

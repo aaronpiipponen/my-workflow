@@ -63,14 +63,24 @@ def parse_run_name(name, registry):
 def parse_run_branch(branch, registry):
     """Return the run name, kind, model leaf, number, half and toy id of one recorded run product branch.
 
-    The half is `serial`, `parallel` or None for a single run's `main` branch. Return None for
-    another branch name. `registry` maps each toy id to its resolved project entry.
+    The forms are `<run>/main` for a single run or a pair's bare main branch,
+    `<pair>/<serial|parallel>/main` for a pair half, and `<pair>/baseline/main` for a pair's baseline
+    branch, whose run name is that pair's baseline run name. The half is the half name, or None for
+    a bare `main` branch. Return None for another branch name. `registry` maps each toy id to its
+    resolved project entry.
     """
     parts = branch.split("/")
     if len(parts) == 2 and parts[1] == "main":
         half = None
     elif len(parts) == 3 and parts[1] in HALVES and parts[2] == "main":
         half = parts[1]
+    elif len(parts) == 3 and parts[1] == "baseline" and parts[2] == "main":
+        parsed_pair = parse_run_name(parts[0], registry)
+        if parsed_pair is None or parsed_pair[0] != "pair":
+            return None
+        _kind, model, number, toy_id = parsed_pair
+        run_name = f"{registry[toy_id]['prefix']}-baseline-{model}-{number:03d}"
+        return (run_name, "baseline", model, number, "baseline", toy_id)
     else:
         return None
     parsed = parse_run_name(parts[0], registry)

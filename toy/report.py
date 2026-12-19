@@ -82,11 +82,12 @@ def seed_runs(seed, project, registry):
             continue
         run_name, kind, model, number, _half, _toy = parsed
         if kind == "baseline":
-            baselines[run_name] = (model, number)
+            baselines[run_name] = (model, number, name)
         elif kind == "pair":
             pair_names[run_name] = (model, number)
-    for name in sorted(baselines, key=lambda item: baselines[item]):
-        runs.append((name, f"{name}/main", f"{name}/main:run-data.json"))
+    for name in sorted(baselines, key=lambda item: baselines[item][:2]):
+        _model, _number, branch = baselines[name]
+        runs.append((name, branch, f"{branch}:run-data.json"))
     names = sorted(pair_names, key=lambda name: pair_names[name])
     for name in names:
         halves = [half for half in HALVES if f"{name}/{half}/main" in refs]
