@@ -34,10 +34,6 @@
       "parallel": {
         "cost": 7.063446,
         "sessions": 261
-      },
-      "serial": {
-        "cost": 5.536323,
-        "sessions": 232
       }
     },
     "model": "deepseek-v4.1-flash",

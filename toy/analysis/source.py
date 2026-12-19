@@ -36,8 +36,9 @@ def present_halves(path):
 def archived_runs(raw=None, registry=None):
     """Return the archived runs under one raw archive root, by coverage.
 
-    A pair run folder holds both pair halves' `run-data.json` files. A baseline run folder holds
-    its `baseline/run-data.json` file. A run with entries in the sessions index has exports
+    A pair run folder normally holds both pair halves' `run-data.json` files, or only the half
+    that remains after the other was scrapped and archived. A baseline run folder holds its
+    `baseline/run-data.json` file. A run with entries in the sessions index has exports
     coverage, and a run without index entries has run-data coverage. `registry` maps each toy id
     to its resolved project entry. A run folder holding an `invalidated.json` marker returns no
     entry, so build, validate, `load_run` and `load_run_data` all exclude it through this seam.
@@ -61,7 +62,7 @@ def archived_runs(raw=None, registry=None):
         if (path / "invalidated.json").is_file():
             continue
         halves = present_halves(path)
-        if parsed[0] == "pair" and not all(half in halves for half in ("serial", "parallel")):
+        if parsed[0] == "pair" and not halves:
             continue
         if parsed[0] == "baseline" and "baseline" not in halves:
             continue
