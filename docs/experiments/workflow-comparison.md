@@ -64,7 +64,7 @@ Session records divide wall time into four parts:
 - Child-wait time covers waiting for direct child sessions.
 - Other time is the remainder of session wall time.
 
-Normalized time places write tokens at the run reference speed of 5168.28 tokens per minute and covers generation time only.
+Normalized time replays each assistant message generation at 100 tokens per second on its output and reasoning tokens, gives each tool its recorded duration, includes child sessions recursively, preserves overlapping work on the critical path, and gives provider waits and pauses zero time.
 
 A pause is a gap of at least 60 seconds between generation intervals with no overlapping tool interval. Pause totals are compatible with provider rate limits and are not proof of rate limits. [Methodology](/docs/experiments/methodology.md) states the full definitions.
 
@@ -75,10 +75,10 @@ A pause is a gap of at least 60 seconds between generation intervals with no ove
 | Tool time | 27m 5s | 41m 30s |
 | Child-wait time | 1h 56m 56s | 1h 51m 26s |
 | Other time | 16m 21s | 55m 31s |
-| Normalized time | 3h 5m 45s | 3h 10m 31s |
+| Normalized time | 2h 23m 19s | 1h 12m 29s |
 | Pauses | 26 pauses totaling 1h 50m 47s | 40 pauses totaling 2h 11m 17s |
 
-Normalized time differs by 4m 46s between the halves while wall clock differs by 78 minutes. Parallel sessions reached 12 concurrent sessions against 5 concurrent sessions in the serial half. Parallel model time and tool time were larger at the recorded generation rate, and normalization at one reference speed removes that rate difference from the comparison.
+Normalized time differs by 1h 10m 50s between the halves while wall clock differs by 78 minutes. Parallel sessions reached 12 concurrent sessions against 5 concurrent sessions in the serial half. The replay prices generation at 100 tokens per second, keeps tool time real, includes child sessions recursively and preserves overlaps on the critical path.
 
 Other time in the parallel half includes 39m 41s recorded in the coordinator session. Pause totals sum across sessions and sessions overlap in the parallel half, so pause totals compare as recorded session totals and exceed elapsed wall clock.
 

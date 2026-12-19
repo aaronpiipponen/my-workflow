@@ -7,4 +7,4 @@ These reports record what the toy raytracer runs measured, run by run: cost, tim
 - [Workflow comparison](/docs/experiments/workflow-comparison.md) compares the baseline with the serial and parallel halves of the latest pair on time, tokens, cost and quality.
 - [Product quality](/docs/experiments/product-quality.md) gives the score of each finished product and explains how the score is measured.
 - [Injected context cuts](/docs/experiments/context-cuts.md) shows how much text each role receives before and after the workflow's injected context was trimmed. It also compares the full toy run before and after that trimming.
-- [Methodology](/docs/experiments/methodology.md) defines the completion boundary, time parts, reference speed, pause rule, cost basis and quality source, and states the limits of comparing runs.
+- [Methodology](/docs/experiments/methodology.md) defines the completion boundary, time parts, normalized time, pause rule, cost basis and quality source, and states the limits of comparing runs.

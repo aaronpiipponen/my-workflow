@@ -16,7 +16,7 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Workflow end to end](/docs/experiments/workflow-end-to-end.md) | Whether the workflow can build the toy project from start to finish, and where it breaks |
 | [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline set against the serial and parallel halves of the most recent recorded pair, on time, tokens, cost and product quality |
 | [Product quality](/docs/experiments/product-quality.md) | How each finished toy product scores on requirements, code, tests, documentation and hygiene, and how the score is measured |
-| [Methodology](/docs/experiments/methodology.md) | The completion boundary, time parts, reference speed, pause rule, cost basis and quality source, plus the limits on comparing recorded runs |
+| [Methodology](/docs/experiments/methodology.md) | The completion boundary, time parts, normalized time, pause rule, cost basis and quality source, plus the limits on comparing recorded runs |
 | [Injected context cuts](/docs/experiments/context-cuts.md) | How much text each role receives before and after the workflow's injected context was trimmed, and the full toy run before and after, on sessions, tokens, cost, time and quality |
 | [Experiment reports](/docs/experiments/README.md) | The toy run reports as a set: what each one covers and how they relate |
 

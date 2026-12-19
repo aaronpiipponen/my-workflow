@@ -3544,10 +3544,11 @@
   "methodology": {
     "boundary": "run-data ended per half",
     "cost_source": "toy/costs.json rates through toy/settings.py",
+    "normalized_time": "counterfactual replay: each assistant message generation at normalized_tokens_per_second, tool durations from ran to completed, child sessions recursively through recorded overlap order as a dependency graph, provider waits zero",
+    "normalized_tokens_per_second": 100,
     "pause_ms": 60000,
     "quality_source": "toy/score.py rubric through scores(measured, judged)",
-    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session",
-    "reference_speed": "total write tokens over total generation-active time, per run, tokens per minute"
+    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session"
   },
   "model": "deepseek-v4.1-flash",
   "provenance": {
@@ -3561,10 +3562,22 @@
     ]
   },
   "quality": {
-    "available": false,
-    "reason": "no scores files supplied"
+    "available": true,
+    "branches": {
+      "rt-deepseek-v4.1-flash-007/parallel/main": {
+        "branch": "rt-deepseek-v4.1-flash-007/parallel/main",
+        "outcome": "gate failed",
+        "parts": null
+      },
+      "rt-deepseek-v4.1-flash-007/serial/main": {
+        "branch": "rt-deepseek-v4.1-flash-007/serial/main",
+        "outcome": "gate failed",
+        "parts": null
+      }
+    },
+    "details": {},
+    "rubric_version": 3
   },
-  "reference_speed_tok_per_min": null,
   "run": "rt-deepseek-v4.1-flash-007",
   "schema_version": 1,
   "totals": {

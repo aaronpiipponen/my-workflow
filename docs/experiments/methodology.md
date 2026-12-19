@@ -27,13 +27,13 @@ Intervals are clipped to the session wall before a union is taken. Overlapping i
 
 ## Normalized time
 
-A run has one reference speed. The speed is the total write tokens of both halves divided by the total model time of both halves, in tokens per minute, rounded to two decimals. Write tokens are uncached write tokens, and reasoning tokens sit inside the uncached write count.
+Normalized time is a counterfactual replay from the recorded session messages. Each assistant message generation is priced at 100 tokens per second on its output and reasoning tokens, rounded to a whole millisecond. Each tool part takes its recorded duration from the ran time to the completed time.
 
-The normalized time of a session is the session write tokens at the reference speed, converted to milliseconds and rounded to a whole millisecond. The normalization puts sessions and halves of a run on one generation rate.
+Provider waiting contributes zero time. The wait from a message's creation to its first token contributes zero, the gap from a failed step to its retry time contributes zero, and pauses contribute zero. Tool time stays at its recorded duration. A child session enters the replay recursively. A foreground child link carries zero tool weight, and the child's work precedes the parent's next generation. A background child's work overlaps the parent's work wherever their recorded spans overlap, and recorded non-overlap precedence makes resumed parent work wait for the child's replay.
 
-The normalization assigns generation time only. It gives no time to tool work, child waiting, pauses or other time. One average rate covers a whole run, so a rate change inside a run takes no adjustment.
+Transcript order, child spawn links, foreground waits and recorded non-overlap precedence form a dependency graph over the generation and tool event nodes. Overlapping events take no precedence edge, and equal-time zero-length events take one deterministic order by node key. The half's normalized time is the longest path through that graph. A session's normalized time is the longest path restricted to that session and its descendant sessions. A session without messages has no normalized time, and a half whose sessions all lack messages has no normalized time.
 
-A run with no model time has no reference speed and no normalized time.
+A rate-based normalization divides a run's write tokens by its average generation speed. That quotient collapses to summed model time, duplicates token and cost reporting, and ignores overlapping work.
 
 ## Pauses
 
@@ -65,19 +65,19 @@ A scored branch also carries a quality details entry. The entry names the branch
 
 A run has one of two kinds of coverage.
 
-rt-deepseek-v4.1-flash-009 and rt-deepseek-v4.1-flash-008 have exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. The reference speed and normalized time are computable, and pauses are computable.
+rt-deepseek-v4.1-flash-009 and rt-deepseek-v4.1-flash-008 have exports coverage. Session records hold messages, so generation intervals, tool intervals and child-wait time are computable. Normalized time and pauses are computable.
 
 rt-deepseek-v4.1-flash-007 has run-data coverage. Session records hold no messages, so in that coverage:
 
 - Model time, tool time and child-wait time are zero.
 - Other time equals the session wall time.
-- Pauses, the reference speed and normalized time are absent.
+- Pauses and normalized time are absent.
 - Token totals and recorded session costs are computable.
 
 A baseline run archives under its `baseline` half with the same coverage derivation. Its sessions index membership decides exports or run-data coverage for the baseline half, and the completion boundary applies to that half as it applies to a pair half.
 
 ## Limits
 
-One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with rt-baseline-deepseek-v4.1-flash-001, uses normalized measures and carries the limits of one pair per run with no controlled repetition. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading. Cross-toy figures are never pooled, and each toy reports under its own rubric.
+One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with rt-deepseek-v4.1-flash-001/baseline/main, uses normalized measures and carries the limits of one pair per run with no controlled repetition. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading. Cross-toy figures are never pooled, and each toy reports under its own rubric.
 
 One anchor serves one model and one toy. The scoring round names the anchor branch, and the anchor is frozen for the program. A command with no anchor argument resolves the lowest-numbered completed baseline for that model and toy. Raw part scores stay in the measured and judged records and in the dataset. Paired part deltas are medians of in-session differences, and the paired total delta is the sum of the part deltas, with no rescaling. Judge passes run on the run model, and that sharing limits cross-model readings of the deltas.

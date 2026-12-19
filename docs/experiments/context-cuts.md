@@ -86,10 +86,10 @@ rt-deepseek-v4.1-flash-008 ran before the cuts. rt-deepseek-v4.1-flash-009 ran a
 
 | Run | Half | Sessions | Wall time | Normalized time | Pauses | Cost | Quality |
 |---|---|---:|---|---|---|---:|---:|
-| rt-deepseek-v4.1-flash-008 | serial | 99 | 3h 12m 16s | 3h 39m 23s | 34 pauses, 2h 07m 37s | $1.713577 | 80.0 |
-| rt-deepseek-v4.1-flash-008 | parallel | 110 | 1h 55m 49s | 4h 55m 21s | 79 pauses, 4h 44m 17s | $2.318548 | 90.3 |
-| rt-deepseek-v4.1-flash-009 | serial | 57 | 2h 34m 37s | 3h 05m 45s | 26 pauses, 1h 50m 47s | $1.260245 | 94.3 |
-| rt-deepseek-v4.1-flash-009 | parallel | 61 | 1h 16m 38s | 3h 10m 31s | 40 pauses, 2h 11m 17s | $1.272749 | 96.0 |
+| rt-deepseek-v4.1-flash-008 | serial | 99 | 3h 12m 16s | 3h 12m 0s | 34 pauses, 2h 07m 37s | $1.713577 | 80.0 |
+| rt-deepseek-v4.1-flash-008 | parallel | 110 | 1h 55m 49s | 2h 5m 20s | 79 pauses, 4h 44m 17s | $2.318548 | 90.3 |
+| rt-deepseek-v4.1-flash-009 | serial | 57 | 2h 34m 37s | 2h 23m 19s | 26 pauses, 1h 50m 47s | $1.260245 | 94.3 |
+| rt-deepseek-v4.1-flash-009 | parallel | 61 | 1h 16m 38s | 1h 12m 29s | 40 pauses, 2h 11m 17s | $1.272749 | 96.0 |
 
 Tokens by category, with cached write at zero in every half:
 
@@ -100,7 +100,7 @@ Tokens by category, with cached write at zero in every half:
 | rt-deepseek-v4.1-flash-009 | serial | 51,712,640 | 3,527,475 | 959,976 | 0 |
 | rt-deepseek-v4.1-flash-009 | parallel | 57,353,344 | 3,399,362 | 984,634 | 0 |
 
-Reference speed is 5,652.64 tokens per minute for rt-deepseek-v4.1-flash-008 and 5,168.28 tokens per minute for rt-deepseek-v4.1-flash-009. Normalized time puts sessions and halves of one run on one generation rate at the run reference speed. [Methodology](/docs/experiments/methodology.md) states the full method, and the [limits section](/docs/experiments/methodology.md#limits) states the bounds on comparisons between runs.
+Normalized time replays each assistant message generation at 100 tokens per second on its output and reasoning tokens, gives each tool its recorded duration, includes child sessions recursively, preserves overlapping work on the critical path, and gives provider waits and pauses zero time. [Methodology](/docs/experiments/methodology.md) states the full replay definition, and the [limits section](/docs/experiments/methodology.md#limits) states the bounds on comparisons between runs.
 
 ![Bars show cost at off-peak rates for rt-deepseek-v4.1-flash-008. The serial half costs $1.713577 and the parallel half costs $2.318548.](/docs/assets/charts/context-cuts-cost-008.svg)
 

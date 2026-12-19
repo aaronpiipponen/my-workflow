@@ -42,14 +42,14 @@
             }
           },
           "other": {
-            "cost": 0.036476,
-            "model_ms": 789727,
+            "cost": 0.026066,
+            "model_ms": 261349,
             "sessions": 1,
             "tokens": {
-              "cached_read": 4925436,
+              "cached_read": 2919168,
               "cached_write": 0,
-              "uncached_read": 94558,
-              "uncached_write": 57160
+              "uncached_read": 76776,
+              "uncached_write": 42439
             }
           },
           "planning": {
@@ -98,59 +98,59 @@
           }
         },
         "by_owner": {
-          "ses_d8405c5feffefaFP35bob8xxa4": {
-            "cost": 0.036476,
-            "model_ms": 789727,
+          "ses_d8405c5c6ffeozf2u67so4N3RP": {
+            "cost": 0.026066,
+            "model_ms": 261349,
             "role": null,
             "sessions": 1,
             "tokens": {
-              "cached_read": 4925436,
+              "cached_read": 2919168,
               "cached_write": 0,
-              "uncached_read": 94558,
-              "uncached_write": 57160
+              "uncached_read": 76776,
+              "uncached_write": 42439
             }
           }
         },
         "by_role": {
           "null": {
-            "cost": 0.036476,
-            "model_ms": 789727,
+            "cost": 0.026066,
+            "model_ms": 261349,
             "sessions": 1,
             "tokens": {
-              "cached_read": 4925436,
+              "cached_read": 2919168,
               "cached_write": 0,
-              "uncached_read": 94558,
-              "uncached_write": 57160
+              "uncached_read": 76776,
+              "uncached_write": 42439
             }
           }
         },
         "cache": {
           "cached_read": {
-            "cost": 0.009851,
-            "tokens": 4925436
+            "cost": 0.005838,
+            "tokens": 2919168
           },
           "cached_write": {
             "cost": 0.0,
             "tokens": 0
           },
           "uncached_read": {
-            "cost": 0.006619,
-            "tokens": 94558
+            "cost": 0.005374,
+            "tokens": 76776
           },
           "uncached_write": {
-            "cost": 0.020006,
-            "tokens": 57160
+            "cost": 0.014854,
+            "tokens": 42439
           }
         },
-        "cost": 0.036476,
+        "cost": 0.026066,
         "critical_path": [
-          "ses_d8405c5feffefaFP35bob8xxa4"
+          "ses_d8405c5c6ffeozf2u67so4N3RP"
         ],
-        "ended": 1797377383803,
+        "ended": 1797376888393,
         "max_concurrent": 1,
         "pauses": {
-          "count": 2,
-          "ms": 127080
+          "count": 3,
+          "ms": 187306
         },
         "process": {
           "coordination_sessions": 0,
@@ -162,56 +162,56 @@
         },
         "segments": [
           {
-            "at": 1797376326215,
-            "cost": 0.036476,
+            "at": 1797376326282,
+            "cost": 0.026066,
             "opened_by": "start",
             "sessions": 1,
             "tokens": {
-              "cached_read": 4925436,
+              "cached_read": 2919168,
               "cached_write": 0,
-              "uncached_read": 94558,
-              "uncached_write": 57160
+              "uncached_read": 76776,
+              "uncached_write": 42439
             }
           }
         ],
-        "session_ms": 1057588,
-        "started": 1797376326215,
+        "session_ms": 562111,
+        "started": 1797376326282,
         "time": {
           "child_wait_ms": 0,
-          "model_ms": 789727,
-          "normalized_ms": 789726,
-          "other_ms": 0,
-          "tool_ms": 597698,
-          "wall_ms": 1057588
+          "model_ms": 261349,
+          "normalized_ms": 519935,
+          "other_ms": 205023,
+          "tool_ms": 95739,
+          "wall_ms": 562111
         },
         "tokens": {
-          "cached_read": 4925436,
+          "cached_read": 2919168,
           "cached_write": 0,
-          "uncached_read": 94558,
-          "uncached_write": 57160
+          "uncached_read": 76776,
+          "uncached_write": 42439
         }
       },
       "sessions": [
         {
           "child_wait_ms": 0,
-          "cost": 0.036476,
-          "created": 1797376326215,
-          "ended": 1797377383803,
-          "id": "ses_d8405c5feffefaFP35bob8xxa4",
-          "model_ms": 789727,
-          "normalized_ms": 789726,
-          "other_ms": 0,
-          "owner": "ses_d8405c5feffefaFP35bob8xxa4",
+          "cost": 0.026066,
+          "created": 1797376326282,
+          "ended": 1797376888393,
+          "id": "ses_d8405c5c6ffeozf2u67so4N3RP",
+          "model_ms": 261349,
+          "normalized_ms": 519935,
+          "other_ms": 205023,
+          "owner": "ses_d8405c5c6ffeozf2u67so4N3RP",
           "parent": null,
           "role": null,
           "tokens": {
-            "cached_read": 4925436,
+            "cached_read": 2919168,
             "cached_write": 0,
-            "uncached_read": 94558,
-            "uncached_write": 57160
+            "uncached_read": 76776,
+            "uncached_write": 42439
           },
-          "tool_ms": 597698,
-          "wall_ms": 1057588
+          "tool_ms": 95739,
+          "wall_ms": 562111
         }
       ]
     }
@@ -219,10 +219,11 @@
   "methodology": {
     "boundary": "run-data ended per half",
     "cost_source": "toy/costs.json rates through toy/settings.py",
+    "normalized_time": "counterfactual replay: each assistant message generation at normalized_tokens_per_second, tool durations from ran to completed, child sessions recursively through recorded overlap order as a dependency graph, provider waits zero",
+    "normalized_tokens_per_second": 100,
     "pause_ms": 60000,
     "quality_source": "toy/score.py rubric through scores(measured, judged)",
-    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session",
-    "reference_speed": "total write tokens over total generation-active time, per run, tokens per minute"
+    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session"
   },
   "model": "muse-ember-1.1",
   "provenance": {
@@ -231,31 +232,56 @@
     "sessions_dropped_after_boundary": 0,
     "sessions_loaded": 1,
     "sources": [
-      "toy/raw/px-baseline-muse-ember-1.1-018/baseline/run-data.json",
+      "toy/raw/rt-baseline-muse-ember-1.1-001/baseline/run-data.json",
       "toy/raw/sessions-index.json",
       "toy/raw/sessions"
     ]
   },
   "quality": {
-    "available": false,
-    "reason": "no scores files supplied"
+    "available": true,
+    "branches": {
+      "rt-muse-ember-1.1-001/baseline/main": {
+        "code": 17.5,
+        "docs": 13.0,
+        "hygiene": 10.0,
+        "requirements": 40.0,
+        "tests": 15.0
+      }
+    },
+    "details": {
+      "rt-muse-ember-1.1-001/baseline/main": {
+        "anchor": "rt-muse-ember-1.1-001/baseline/main",
+        "condition": "baseline",
+        "delta_parts": {
+          "code": 0.0,
+          "docs": 0.0,
+          "hygiene": 0.0,
+          "requirements": 0.0,
+          "tests": 0.0
+        },
+        "delta_total": 0.0,
+        "model": "muse-ember-1.1",
+        "total": 95.5,
+        "toy": "raytracer"
+      }
+    },
+    "rubric_version": 3
   },
-  "reference_speed_tok_per_min": 4342.77,
-  "run": "px-baseline-muse-ember-1.1-018",
+  "run": "rt-baseline-muse-ember-1.1-001",
   "schema_version": 1,
   "totals": {
-    "cost": 0.036476,
-    "ended": 1797377383803,
-    "model_ms": 789727,
+    "cost": 0.026066,
+    "ended": 1797376888393,
+    "model_ms": 261349,
     "sessions": 1,
-    "started": 1797376326215,
+    "started": 1797376326282,
     "tokens": {
-      "cached_read": 4925436,
+      "cached_read": 2919168,
       "cached_write": 0,
-      "uncached_read": 94558,
-      "uncached_write": 57160
+      "uncached_read": 76776,
+      "uncached_write": 42439
     },
-    "wall_ms": 1057588
+    "wall_ms": 562111
   },
-  "toy": "physics"
+  "toy": "raytracer"
 }
