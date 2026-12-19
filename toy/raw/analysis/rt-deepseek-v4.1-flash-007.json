@@ -469,7 +469,7 @@
         },
         "segments": [
           {
-            "at": 1796751867477,
+            "at": 1796751867515,
             "cost": 0.372226,
             "opened_by": "start",
             "sessions": 9,
@@ -590,14 +590,14 @@
           },
           {
             "at": 1796756414940,
-            "cost": 0.032501,
+            "cost": 0.034789,
             "opened_by": "pair resolved",
-            "sessions": 5,
+            "sessions": 6,
             "tokens": {
               "cached_read": 564480,
               "cached_write": 0,
-              "uncached_read": 152858,
-              "uncached_write": 13133
+              "uncached_read": 167309,
+              "uncached_write": 13333
             }
           }
         ],

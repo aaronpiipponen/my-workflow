@@ -234,13 +234,13 @@ def validate_dataset(dataset, run_data):
             if not _valid_normalized(time_measures["normalized_ms"]):
                 faults.append(f"normalized-time: {half_name} normalized_ms must be a non-negative number or null")
             for session in sessions:
-                if not _valid_normalized(session.get("normalized_ms")):
+                if "normalized_ms" not in session or not _valid_normalized(session["normalized_ms"]):
                     faults.append(f"normalized-time: {half_name} session {session['id']} normalized_ms must be a non-negative number or null")
         elif dataset.get("coverage") == "run-data":
             if time_measures["normalized_ms"] is not None:
                 faults.append(f"normalized-time: {half_name} normalized_ms must be null for run-data coverage")
             for session in sessions:
-                if session.get("normalized_ms") is not None:
+                if "normalized_ms" not in session or session["normalized_ms"] is not None:
                     faults.append(f"normalized-time: {half_name} session {session['id']} normalized_ms must be null for run-data coverage")
         if dataset.get("coverage") == "exports":
             if archived.get("ended") is None:

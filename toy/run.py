@@ -396,8 +396,9 @@ def create_pair(number, project):
 def seed_preflight(project):
     """Check one project's seed workflow side through `toy/refresh_seed.py` and stop on a failure.
 
-    The check runs with the project's model, test kind, serial port when browser, locks and plans. A
-    failure prints the check output and stops naming the seed, before anything is created.
+    The check runs with the project's model, test kind, integration branch, serial port when
+    browser, locks and plans. A failure prints the check output and stops naming the seed, before
+    anything is created.
     """
     arguments = [
         sys.executable,

@@ -42,10 +42,10 @@ def _add(aggregate, measure):
     aggregate["model_ms"] += measure["model_ms"]
 
 
-def _segments(half, sessions, measures_by_id):
+def _segments(half, sessions, measures_by_id, started, boundary):
     """Return the event windows of one half with the sessions created inside each window."""
     events = sorted(half["run_data"].get("events") or [], key=lambda event: event["at"])
-    points = [half["started"], *[event["at"] for event in events], half["boundary"]]
+    points = [started, *[event["at"] for event in events], boundary]
     windows = []
     for position in range(len(points) - 1):
         start = points[position]
@@ -168,7 +168,7 @@ def analyze_run(loaded):
                 "max_concurrent": span["max_concurrent"],
                 "session_ms": span["session_ms"],
                 "critical_path": normalize.critical_path(sessions, by_id),
-                "segments": _segments(half, sessions, measures),
+                "segments": _segments(half, sessions, measures, half_started, half_ended),
             }
         }
 

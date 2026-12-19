@@ -171,4 +171,4 @@ operates and judges that automated tests do not prove>.
 ```
 
 The `UT` row sits after the closing survey and its remediation and has no phase file, advancer or
-implementer; its plan-body entry is scoped like any other phase's.
+implementer. Its plan-body entry is scoped like any other phase's.

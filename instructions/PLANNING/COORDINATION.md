@@ -13,9 +13,9 @@ decision authority; my own messages do.
 
 Some pairs name no phase for your plan. If every coding phase of your plan is done or not
 applicable and a row other than `REL` remains, the coordinator stops you at the first status
-change - a row in your plan's status table changing value after the hold was armed; a row
-appearing for the first time joins the snapshot silently, and its later changes count - or at any
-phase start. A status change interrupts your running session and sends you `STOP WORK` until the
+change - a row in your plan's status table changing value after the hold was armed. A row
+appearing for the first time joins the snapshot silently, and its later changes count. That stop
+also applies at any phase start. A status change interrupts your running session and sends you `STOP WORK` until the
 coordinator or the other plan's orchestrator messages you about the pair. A phase start is refused
 with a `COORDINATOR HOLD` error, and while a coding-done side is armed every `phase_subagent` call
 is refused. You follow the error as above. You do no further plan work until then. The pair names

@@ -765,7 +765,7 @@ export default {
                   `${partner.phase === CODING_DONE ? `the finished work of ${partner.plan}` : `phase ${partner.phase} of ${partner.plan}`}: ${input.reason.trim()} ` +
                   `${input.leading === side.plan ? "You lead" : `${partner.plan} leads`} the settlement. ` +
                   (side.phase === CODING_DONE
-                    ? "Continue your loop as usual and change no status on purpose to stop: do not stop or wait on your own. The coordinator stops you at your next status change or phase start, and only then do you wait for the channel-open message. "
+                    ? "Continue your loop as usual and change no status on purpose to stop: do not stop or wait on your own. The coordinator stops you at your next status change or phase start, and you wait for the coordinator or the other plan's orchestrator to message you about this pair. "
                     : "Continue your loop as usual up to the implementer start of your held phase and make that phase_subagent call " +
                       "even though you know it is held: its refusal records that you stopped, and the channel opens only once both " +
                       "plans did. Then follow the COORDINATOR HOLD message. ") +
