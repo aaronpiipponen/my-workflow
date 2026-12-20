@@ -1448,56 +1448,124 @@ class HarnessTest(unittest.TestCase):
                 self.assertTrue(report.exists())
 
     def test_user_test_state_clears_when_the_row_is_not_due(self):
-        """Assert a recorded writing stage clears when the plan's UT row is not due and the plan's message is answered."""
+        """Assert a stale writing or merge stage clears when the UT row is not due and a due row starts fresh."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            write_plan_table(root, status="not applicable")
             run = drive.Run(root, {"locks": [], "plans": ["plan-a"]})
             run.sessions["plan plan-a"] = "ses_plan"
-            run.set_user_test_stage("plan-a", "writing", since=time.time())
             message = {"id": "msg_ready", "text": "ready", "time": {}, "error": {}}
             with (
                 patch.object(drive, "pending_forms", lambda session: []),
                 patch.object(drive, "idle", lambda session, active=None: True),
                 patch.object(drive, "last_assistant", lambda session: message),
             ):
-                self.assertIsNone(drive.new_output(run, "plan plan-a", set()))
-                self.assertFalse(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
-                self.assertEqual(run.user_test_stage("plan-a")["stage"], "closed")
-                self.assertEqual(drive.new_output(run, "plan plan-a", set()), message)
+                for stage in ("writing", "merge"):
+                    write_plan_table(root, status="not applicable")
+                    run.set_user_test_stage("plan-a", stage, since=time.time(), seen=True, server_prompted=True)
+                    self.assertIsNone(drive.new_output(run, "plan plan-a", set()))
+                    self.assertFalse(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                    self.assertEqual(run.user_test_stage("plan-a")["stage"], "closed")
+                    self.assertEqual(drive.new_output(run, "plan plan-a", set()), message)
+                    write_plan_table(root, status="ready")
+                    self.assertTrue(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                    entry = run.user_test_stage("plan-a")
+                    self.assertEqual(entry["stage"], "writing")
+                    self.assertFalse(entry["seen"])
+                    self.assertFalse(entry["server_prompted"])
 
     def test_due_release_starts_for_an_idle_plan_without_a_message(self):
-        """Assert the serial driver starts a due release for an idle plan when the plan has no new message."""
+        """Assert a due release starts from an idle free plan, and waits while the plan is busy, held or has a pending form."""
+        def unexpected(*args, **kwargs):
+            raise AssertionError("unexpected call")
+
+        def run_driver(driver, idle_ok, held, forms):
+            state = {"starts": [], "halted": False, "outputs": 0}
+
+            class StubRun:
+                project = {"plans": ["plan-a"], "integration": "main", "release_gate": "browser"}
+                sessions = {"plan plan-a": "ses_plan"}
+
+                def halted(self):
+                    return state["halted"]
+
+                def release_due(self, plan):
+                    return True
+
+                def held(self, plan):
+                    return held
+
+                def wait(self):
+                    state["halted"] = True
+
+            def new_output(run, key, active=None):
+                state["outputs"] += 1
+                return None
+
+            with (
+                patch.object(drive, "active_sessions", lambda: set()),
+                patch.object(drive, "completed", lambda run, active=None, baseline=False: False),
+                patch.object(drive, "start_plans", lambda run, plans, link: None),
+                patch.object(drive, "drive_user_test", lambda run, plan, key, active=None: False),
+                patch.object(drive, "idle", lambda session, active=None: idle_ok),
+                patch.object(drive, "pending_forms", lambda session: forms),
+                patch.object(drive, "new_output", new_output),
+                patch.object(drive, "answer", unexpected),
+                patch.object(drive, "start_release", lambda run, plan, brief: state["starts"].append(plan)),
+                patch.object(drive, "answer_releases", lambda run, plans, active=None: None),
+                patch.object(drive, "release_finished", lambda run, plan, active=None: bool(state["starts"])),
+                patch.object(drive, "drive_hotfix", lambda run: "done"),
+            ):
+                result = driver(StubRun())
+            state["result"] = result
+            return state
+
+        serial_idle = run_driver(drive.drive_serial, True, False, [])
+        self.assertEqual(
+            (serial_idle["result"], serial_idle["starts"], serial_idle["outputs"]), ("done", ["plan-a"], 0)
+        )
+        parallel_idle = run_driver(drive.drive_parallel, True, False, [])
+        self.assertEqual(
+            (parallel_idle["result"], parallel_idle["starts"], parallel_idle["outputs"]), ("done", ["plan-a"], 0)
+        )
+        for idle_ok, held, forms in ((False, False, []), (True, True, []), (True, False, [{"id": "form"}])):
+            state = run_driver(drive.drive_serial, idle_ok, held, forms)
+            self.assertEqual((state["result"], state["starts"], state["outputs"]), ("stalled", [], 1))
+
+    def test_parallel_release_order_skips_finished_releases(self):
+        """Assert the parallel driver advances past an already finished release to start the next plan's release."""
+        started = []
 
         class StubRun:
-            project = {"plans": ["plan-a"], "integration": "main", "release_gate": "browser"}
-            sessions = {"plan plan-a": "ses_plan"}
+            project = {"plans": ["plan-a", "plan-b"], "integration": "main", "release_gate": "browser"}
+            sessions = {"plan plan-a": "ses_a", "plan plan-b": "ses_b"}
 
             def halted(self):
                 return False
 
             def release_due(self, plan):
-                return True
+                return plan == "plan-a"
 
-        def unexpected(*args, **kwargs):
-            raise AssertionError("unexpected call")
+            def held(self, plan):
+                return False
 
-        stub = StubRun()
-        started = []
+        def finished(run, plan, active=None):
+            return plan == "plan-b" or plan in started
+
         with (
             patch.object(drive, "active_sessions", lambda: set()),
-            patch.object(drive, "completed", lambda run, active=None: False),
+            patch.object(drive, "completed", lambda run, active=None, baseline=False: False),
             patch.object(drive, "start_plans", lambda run, plans, link: None),
             patch.object(drive, "drive_user_test", lambda run, plan, key, active=None: False),
             patch.object(drive, "idle", lambda session, active=None: True),
-            patch.object(drive, "new_output", unexpected),
-            patch.object(drive, "answer", unexpected),
+            patch.object(drive, "pending_forms", lambda session: []),
+            patch.object(drive, "new_output", lambda *args, **kwargs: None),
+            patch.object(drive, "answer", lambda *args, **kwargs: True),
             patch.object(drive, "start_release", lambda run, plan, brief: started.append(plan)),
             patch.object(drive, "answer_releases", lambda run, plans, active=None: None),
-            patch.object(drive, "release_finished", lambda run, plan, active=None: bool(started)),
+            patch.object(drive, "release_finished", finished),
             patch.object(drive, "drive_hotfix", lambda run: "done"),
         ):
-            self.assertEqual(drive.drive_serial(stub), "done")
+            self.assertEqual(drive.drive_parallel(StubRun()), "done")
         self.assertEqual(started, ["plan-a"])
 
     def test_stop_servers_stops_pair_servers_and_reports_a_remaining_listener(self):

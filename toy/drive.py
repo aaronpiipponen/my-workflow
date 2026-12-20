@@ -11,7 +11,7 @@ plan when its release has archived the plan, and ends with the documentation hot
 half starts one `/plan` session in each plan's worktree, links them to the coordinator, starts each
 plan's release in the reversed plan order, and ends with its own documentation hotfix. After a
 half's releases, the driver starts its
-hotfix, answers it with the same approval line and waits for the completion line `HOTFIX COMPLETE`.
+hotfix, answers it with the approval reply and waits for the completion line `HOTFIX COMPLETE`.
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
 finish the suite writer, makes one `/user-test` attempt in its session, reads the merged report and
@@ -120,10 +120,14 @@ PROVIDER_ERROR_STALL = 5400
 USER_TEST_PAUSE_STALL = PROVIDER_ERROR_STALL
 APPROVE = (
     "Approved — use your recommendation and continue. I will not run commands or perform actions for you, with "
-    "these exceptions that are part of the run: if your plan has a user-test row, I run `/user-test` once your "
-    "survey row is done and your story suite is ready; and I start the release as a separate session once your "
-    "rows before `REL` are done. Do not run those yourself. If your recommendation asks me for anything else, "
-    "proceed without it and do not wait for me."
+    "these exceptions that are part of the run: if your plan has a user-test row, I run `/user-test` once the "
+    "rows before your user-test row are done and your story suite is ready; and I start the release as a "
+    "separate session once your rows before `REL` are done. Do not run those yourself. If your recommendation "
+    "asks me for anything else, proceed without it and do not wait for me."
+)
+APPROVE_SESSION = (
+    "Approved — use your recommendation and continue. I will not run commands or perform actions for you; if "
+    "your recommendation asks me to run something or do something, proceed without it and do not wait for me."
 )
 SERVER_START_RULE = (
     "Start the server with its own PID captured: run `cd <worktree>` on its own line and then "
@@ -157,7 +161,7 @@ PLAN_RULES = (
     "routine decisions. The first phase is detailed. "
     "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach "
     "it, start the user-story writer and wait for its completion message. The user test runs "
-    "once: I run /user-test once your survey row is done and your story suite is ready, mark the "
+    "once: I run /user-test once the rows before your user-test row are done and your story suite is ready, mark the "
     "UT row done in full-plan.md, and send one closing message. Never run /user-test yourself "
     "and never ask me to run it. If its report lists problems, add one remediation phase for "
     "them and continue. If it fails in any way, continue without it. Never ask for or wait on a "
@@ -859,7 +863,7 @@ def answer_releases(run, plans, active=None):
         key = f"release {plan}"
         if key in run.sessions and not run.archived(plan):
             message = new_output(run, key, active)
-            if message and not answer(run, key, APPROVE, message):
+            if message and not answer(run, key, APPROVE_SESSION, message):
                 return
 
 
@@ -874,7 +878,7 @@ def drive_hotfix(run):
         if message:
             if last_line_is(message["text"], HOTFIX_COMPLETE):
                 return "done"
-            if not answer(run, "hotfix", APPROVE, message):
+            if not answer(run, "hotfix", APPROVE_SESSION, message):
                 break
         run.wait()
     return "stalled"
@@ -920,6 +924,18 @@ def drive_user_test(run, plan, key, active=None):
     stage = entry["stage"] if entry else None
     if stage is None:
         run.set_user_test_stage(plan, "writing", since=time.time())
+        return True
+    if stage == "closed":
+        run.set_user_test_stage(
+            plan,
+            "writing",
+            since=time.time(),
+            seen=False,
+            lock_prompt={},
+            paused_since=0,
+            continued=0,
+            server_prompted=False,
+        )
         return True
     if stage == "writing":
         if run.held(plan) or not idle(run.sessions[key], active):
@@ -1144,7 +1160,12 @@ def drive_serial(run):
                 continue
             if drive_user_test(run, plan, key, active):
                 continue
-            if run.release_due(plan) and idle(run.sessions[key], active):
+            if (
+                run.release_due(plan)
+                and idle(run.sessions[key], active)
+                and not run.held(plan)
+                and not pending_forms(run.sessions[key])
+            ):
                 if run.halted():
                     break
                 brief = SERIAL_RELEASE.format(
@@ -1195,16 +1216,28 @@ def drive_parallel(run):
             for plan in plans
             if f"plan {plan}" in run.sessions and drive_user_test(run, plan, f"plan {plan}", active)
         }
+        for plan in order:
+            if plan not in started and release_finished(run, plan, active):
+                started.add(plan)
         next_plan = next((plan for plan in order if plan not in started), None)
         if next_plan and next_plan not in handled:
             earlier = order[:order.index(next_plan)]
             ready = all(release_finished(run, plan, active) for plan in earlier)
             key = f"plan {next_plan}"
-            if ready and key in run.sessions and run.release_due(next_plan) and idle(run.sessions[key], active):
-                if run.halted():
-                    break
-                start_release(run, next_plan, parallel_release_brief(run.project, next_plan))
-                started.add(next_plan)
+            if (
+                ready
+                and key in run.sessions
+                and run.release_due(next_plan)
+                and idle(run.sessions[key], active)
+                and not run.held(next_plan)
+            ):
+                if pending_forms(run.sessions[key]):
+                    new_output(run, key, active)
+                else:
+                    if run.halted():
+                        break
+                    start_release(run, next_plan, parallel_release_brief(run.project, next_plan))
+                    started.add(next_plan)
         if run.halted():
             continue
         for plan in plans:
