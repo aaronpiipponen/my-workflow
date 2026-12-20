@@ -8,9 +8,11 @@ folders. A person uses `toy/run.py`, never this module.
 the same minute. The serial half starts one plan at a time with no coordinator, starts that plan's
 release when the cleanup rows before `REL` are done, the plan session is idle, the plan is not
 held and no question form is pending on it, starts the next plan when its release has archived the
-plan, and ends with the documentation hotfix. The parallel half starts one `/plan` session in each
-plan's worktree, links them to the coordinator, starts each plan's release in the reversed plan
-order, and ends with its own documentation hotfix. After a half's releases, the driver starts its
+plan and its release session is idle, and ends with the documentation hotfix. The parallel half
+starts one `/plan` session in each plan's worktree, links them to the coordinator, starts each
+plan's release in the reversed plan order once every earlier release has merged and archived its
+plan and its release session is idle, and ends with its own documentation hotfix. After a half's
+releases, the driver starts its
 hotfix, answers it with the approval reply and waits for the completion line `HOTFIX COMPLETE`.
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
@@ -342,13 +344,12 @@ def user_test_failure_message(reason):
 
 def close_user_test(run, plan, key, message):
     """Close a plan's user test once: mark its row done, record the closed stage and prompt the plan."""
-    run.mark_user_test_done(plan)
-    run.set_user_test_stage(plan, "closed")
-    prompt(run.sessions[key], message)
     last = last_assistant(run.sessions[key])
     if last is not None:
         run.replies(run.sessions[key])["last"] = last["id"]
-        run.save()
+    run.mark_user_test_done(plan)
+    run.set_user_test_stage(plan, "closed")
+    prompt(run.sessions[key], message)
 
 
 class Run:
@@ -900,6 +901,15 @@ def release_finished(run, plan, active):
     return bool(plan_session and idle(plan_session, active))
 
 
+def release_started_or_finished(run, plan, active):
+    """Report whether a plan's release already started or finished, so its plan session is not answered."""
+    return (
+        release_finished(run, plan, active)
+        or f"release {plan}" in run.sessions
+        or run.archived(plan)
+    )
+
+
 def completed(run, active=None, baseline=False):
     """Report whether the run's closing session is idle with its completion line last.
 
@@ -1156,7 +1166,7 @@ def drive_serial(run):
     while not run.halted():
         active = active_sessions()
         for plan in plans:
-            if plan not in started and release_finished(run, plan, active):
+            if plan not in started and release_started_or_finished(run, plan, active):
                 started.add(plan)
         for plan in plans:
             key = f"plan {plan}"
@@ -1221,7 +1231,7 @@ def drive_parallel(run):
             if f"plan {plan}" in run.sessions and drive_user_test(run, plan, f"plan {plan}", active)
         }
         for plan in order:
-            if plan not in started and release_finished(run, plan, active):
+            if plan not in started and release_started_or_finished(run, plan, active):
                 started.add(plan)
         next_plan = next((plan for plan in order if plan not in started), None)
         if next_plan and next_plan not in handled:
@@ -1234,14 +1244,12 @@ def drive_parallel(run):
                 and run.release_due(next_plan)
                 and idle(run.sessions[key], active)
                 and not run.held(next_plan)
+                and not pending_forms(run.sessions[key])
             ):
-                if pending_forms(run.sessions[key]):
-                    new_output(run, key, active)
-                else:
-                    if run.halted():
-                        break
-                    start_release(run, next_plan, parallel_release_brief(run.project, next_plan))
-                    started.add(next_plan)
+                if run.halted():
+                    break
+                start_release(run, next_plan, parallel_release_brief(run.project, next_plan))
+                started.add(next_plan)
         if run.halted():
             continue
         for plan in plans:
