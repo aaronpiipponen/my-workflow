@@ -1447,6 +1447,59 @@ class HarnessTest(unittest.TestCase):
                 self.assertIsNone(run.meta["stalled"])
                 self.assertTrue(report.exists())
 
+    def test_user_test_state_clears_when_the_row_is_not_due(self):
+        """Assert a recorded writing stage clears when the plan's UT row is not due and the plan's message is answered."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_plan_table(root, status="not applicable")
+            run = drive.Run(root, {"locks": [], "plans": ["plan-a"]})
+            run.sessions["plan plan-a"] = "ses_plan"
+            run.set_user_test_stage("plan-a", "writing", since=time.time())
+            message = {"id": "msg_ready", "text": "ready", "time": {}, "error": {}}
+            with (
+                patch.object(drive, "pending_forms", lambda session: []),
+                patch.object(drive, "idle", lambda session, active=None: True),
+                patch.object(drive, "last_assistant", lambda session: message),
+            ):
+                self.assertIsNone(drive.new_output(run, "plan plan-a", set()))
+                self.assertFalse(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                self.assertEqual(run.user_test_stage("plan-a")["stage"], "closed")
+                self.assertEqual(drive.new_output(run, "plan plan-a", set()), message)
+
+    def test_due_release_starts_for_an_idle_plan_without_a_message(self):
+        """Assert the serial driver starts a due release for an idle plan when the plan has no new message."""
+
+        class StubRun:
+            project = {"plans": ["plan-a"], "integration": "main", "release_gate": "browser"}
+            sessions = {"plan plan-a": "ses_plan"}
+
+            def halted(self):
+                return False
+
+            def release_due(self, plan):
+                return True
+
+        def unexpected(*args, **kwargs):
+            raise AssertionError("unexpected call")
+
+        stub = StubRun()
+        started = []
+        with (
+            patch.object(drive, "active_sessions", lambda: set()),
+            patch.object(drive, "completed", lambda run, active=None: False),
+            patch.object(drive, "start_plans", lambda run, plans, link: None),
+            patch.object(drive, "drive_user_test", lambda run, plan, key, active=None: False),
+            patch.object(drive, "idle", lambda session, active=None: True),
+            patch.object(drive, "new_output", unexpected),
+            patch.object(drive, "answer", unexpected),
+            patch.object(drive, "start_release", lambda run, plan, brief: started.append(plan)),
+            patch.object(drive, "answer_releases", lambda run, plans, active=None: None),
+            patch.object(drive, "release_finished", lambda run, plan, active=None: bool(started)),
+            patch.object(drive, "drive_hotfix", lambda run: "done"),
+        ):
+            self.assertEqual(drive.drive_serial(stub), "done")
+        self.assertEqual(started, ["plan-a"])
+
     def test_stop_servers_stops_pair_servers_and_reports_a_remaining_listener(self):
         """Assert stop_servers stops a serve.py under the run root, keeps an outside server and names its answering port."""
         source = (

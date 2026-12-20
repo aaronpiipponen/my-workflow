@@ -6,10 +6,11 @@ folders. A person uses `toy/run.py`, never this module.
 
 `drive_pair` drives `<prefix>-<model>-<n>/serial` and `<prefix>-<model>-<n>/parallel` in two threads, so their sessions start in
 the same minute. The serial half starts one plan at a time with no coordinator, starts that plan's
-release when the cleanup rows before `REL` are done, starts the next plan when its release has archived the plan,
-and ends with the documentation hotfix. The parallel half starts one `/plan` session in each plan's
-worktree, links them to the coordinator, starts each plan's release in the reversed plan order,
-and ends with its own documentation hotfix. After a half's releases, the driver starts its
+release when the cleanup rows before `REL` are done and the plan session is idle, starts the next
+plan when its release has archived the plan, and ends with the documentation hotfix. The parallel
+half starts one `/plan` session in each plan's worktree, links them to the coordinator, starts each
+plan's release in the reversed plan order, and ends with its own documentation hotfix. After a
+half's releases, the driver starts its
 hotfix, answers it with the same approval line and waits for the completion line `HOTFIX COMPLETE`.
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
@@ -34,7 +35,8 @@ refusal. A merged report whose every story report cannot reach the base URL clos
 failure. The writer wait runs from when the waiting plan is unheld with an idle session chain. The
 driver sends `/user-test continue` when a merge-stage run pauses, after `PROVIDER_RETRY_WAIT` seconds
 and again after each further wait while it is paused, and closes the plan's user test after
-`USER_TEST_PAUSE_STALL` seconds.
+`USER_TEST_PAUSE_STALL` seconds. The driver clears a recorded `writing` or `merge` stage when the
+plan's `UT` row is not due.
 
 A project lock whose idle holder the plugin woke, and that the holder still holds one short reminder
 interval later, stalls the pair by name.
@@ -116,7 +118,13 @@ PROVIDER_RETRY_WAIT = 120
 PROVIDER_ERROR_STALL = 5400
 # Seconds a paused user test may stay paused before the plan's user test closes.
 USER_TEST_PAUSE_STALL = PROVIDER_ERROR_STALL
-APPROVE = "Approved — use your recommendation and continue. I will not run commands or perform actions for you; if your recommendation asks me to run something or do something, proceed without it and do not wait for me."
+APPROVE = (
+    "Approved — use your recommendation and continue. I will not run commands or perform actions for you, with "
+    "these exceptions that are part of the run: if your plan has a user-test row, I run `/user-test` once your "
+    "survey row is done and your story suite is ready; and I start the release as a separate session once your "
+    "rows before `REL` are done. Do not run those yourself. If your recommendation asks me for anything else, "
+    "proceed without it and do not wait for me."
+)
 SERVER_START_RULE = (
     "Start the server with its own PID captured: run `cd <worktree>` on its own line and then "
     "`python3 serve.py --port <port> > <log> 2>&1 & pid=$!`, or run "
@@ -149,10 +157,11 @@ PLAN_RULES = (
     "routine decisions. The first phase is detailed. "
     "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach "
     "it, start the user-story writer and wait for its completion message. The user test runs "
-    "once: I run /user-test and mark the UT row done in full-plan.md, then send one closing "
-    "message. If its report lists problems, add one remediation phase for them and continue. If "
-    "it fails in any way, continue without it. Never ask for or wait on a retry. A plan without "
-    "that row starts no user test. Never start a shadow session. "
+    "once: I run /user-test once your survey row is done and your story suite is ready, mark the "
+    "UT row done in full-plan.md, and send one closing message. Never run /user-test yourself "
+    "and never ask me to run it. If its report lists problems, add one remediation phase for "
+    "them and continue. If it fails in any way, continue without it. Never ask for or wait on a "
+    "retry. A plan without that row starts no user test. Never start a shadow session. "
     f"{AUTONOMOUS}"
 )
 PLAN_LINK = "I link you to the coordinator now."
@@ -903,9 +912,11 @@ def completed(run, active=None, baseline=False):
 
 def drive_user_test(run, plan, key, active=None):
     """Drive one plan's user-test row and return whether it handled the plan this pass."""
-    if not run.user_test_due(plan):
-        return False
     entry = run.user_test_stage(plan)
+    if not run.user_test_due(plan):
+        if entry and entry.get("stage") in ("writing", "merge"):
+            run.set_user_test_stage(plan, "closed")
+        return False
     stage = entry["stage"] if entry else None
     if stage is None:
         run.set_user_test_stage(plan, "writing", since=time.time())
@@ -1133,10 +1144,7 @@ def drive_serial(run):
                 continue
             if drive_user_test(run, plan, key, active):
                 continue
-            message = new_output(run, key, active)
-            if message is None:
-                continue
-            if run.release_due(plan):
+            if run.release_due(plan) and idle(run.sessions[key], active):
                 if run.halted():
                     break
                 brief = SERIAL_RELEASE.format(
@@ -1144,7 +1152,11 @@ def drive_serial(run):
                 )
                 start_release(run, plan, brief)
                 started.add(plan)
-            elif not answer(run, key, APPROVE, message):
+                continue
+            message = new_output(run, key, active)
+            if message is None:
+                continue
+            if not answer(run, key, APPROVE, message):
                 break
         if run.halted():
             continue
@@ -1187,8 +1199,8 @@ def drive_parallel(run):
         if next_plan and next_plan not in handled:
             earlier = order[:order.index(next_plan)]
             ready = all(release_finished(run, plan, active) for plan in earlier)
-            message = new_output(run, f"plan {next_plan}", active)
-            if ready and message and run.release_due(next_plan):
+            key = f"plan {next_plan}"
+            if ready and key in run.sessions and run.release_due(next_plan) and idle(run.sessions[key], active):
                 if run.halted():
                     break
                 start_release(run, next_plan, parallel_release_brief(run.project, next_plan))
