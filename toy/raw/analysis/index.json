@@ -47,6 +47,24 @@
   },
   {
     "coverage": "exports",
+    "dataset": "toy/raw/analysis/px-deepseek-v4.1-flash-002.json",
+    "halves": {
+      "parallel": {
+        "cost": 3.423702,
+        "sessions": 103
+      },
+      "serial": {
+        "cost": 0.78255,
+        "sessions": 22
+      }
+    },
+    "model": "deepseek-v4.1-flash",
+    "run": "px-deepseek-v4.1-flash-002",
+    "schema_version": 1,
+    "toy": "physics"
+  },
+  {
+    "coverage": "exports",
     "dataset": "toy/raw/analysis/px-muse-ember-1.1-001.json",
     "halves": {
       "parallel": {
