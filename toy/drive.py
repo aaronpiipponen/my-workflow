@@ -13,28 +13,27 @@ and ends with its own documentation hotfix. After a half's releases, the driver 
 hotfix, answers it with the same approval line and waits for the completion line `HOTFIX COMPLETE`.
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
-finish the suite writer, tells it that the test started, runs `/user-test` in its session, reads the
-merged report and sends any problems it lists back for one remediation phase. The driver starts no
-shadow session. One user test is in flight in a half at a time. A plan whose writer finished waits until
-the earlier user test reaches the reported stage, and waits while a lock named in the project
-configuration is held by another session or run in the half's coordinator lock store. When the only
-held project locks belong to the waiting plan session and that session is idle, the driver starts
-`/user-test force` for it. A plan that holds a project lock while its own user test is at the writing stage keeps it, and the driver starts that
-plan's test with `force`, so the run takes the locks in one request. When the half's `base_url` does not answer, the
-driver prompts the plan to start the server, one prompt per pass after the plan is idle again, and stalls the pair
-by name when the address does not answer with the server count at three. The server count includes the prompts
-and the environment-failure returns, and a started user test preserves the count. A `/user-test` start the plugin
-refuses because the base URL does not answer returns the plan's user test to the writing stage while the count is
-below three, and the next idle pass probes the address and prompts the plan or starts the test. With the count at
-three, the refusal stalls the pair with the start failure. A merged report whose every story report cannot reach
-the base URL is an environment failure. While the count is below three, the driver removes the merged report and
-returns the plan's user test to the writing stage, adding one to the count, and the next idle pass probes the
-address and prompts the plan or starts the test. With the count at three, the report stalls the pair by the
-environment-failure name. The writer wait runs from when the
-waiting plan is unheld with an idle session chain. An idle plan-session lock holder in the same half is prompted once per episode to
-release and stalls the pair by name if it still holds after its turn. The driver sends
-`/user-test continue` when a merge-stage run pauses, after `PROVIDER_RETRY_WAIT` seconds and
-again after each further wait while it stays paused, and stalls the pair after
+finish the suite writer, makes one `/user-test` attempt in its session, reads the merged report and
+closes the plan's user test once. A close rewrites the plan's `UT` row to `done` in `full-plan.md`,
+records the closed stage and sends the plan one message: the report path and any problems for one
+remediation phase, the report path with a continuing instruction when no problem is listed, or the
+failure reason with an instruction to continue without the test. The driver never retries, never
+resends `/user-test` and starts no shadow session. One user test is in flight in a half at a time, and
+a plan whose writer finished waits until the earlier user test closes. The driver waits while a lock
+named in the project configuration is held by another session or run in the half's coordinator lock
+store. When the only held project locks belong to the waiting plan session and that session is idle,
+the driver starts `/user-test force` for it. A plan that holds a project lock while its own user test
+is at the writing stage keeps it, and the driver starts that plan's test with `force`, so the run
+takes the locks in one request. An idle plan-session lock holder in the same half is prompted once
+per episode to release, and an idle holder that holds the lock after its prompt closes the waiting
+plan's user test with a failure. When the half's `base_url` does not answer, the driver sends the
+plan one prompt to start the server with its own PID captured and to stop it by that PID before
+releasing the lock, and closes the plan's user test when the address does not answer on the next
+idle pass. A `/user-test` start the plugin refuses closes the plan's user test with the plugin's
+refusal. A merged report whose every story report cannot reach the base URL closes as an environment
+failure. The writer wait runs from when the waiting plan is unheld with an idle session chain. The
+driver sends `/user-test continue` when a merge-stage run pauses, after `PROVIDER_RETRY_WAIT` seconds
+and again after each further wait while it is paused, and closes the plan's user test after
 `USER_TEST_PAUSE_STALL` seconds.
 
 A project lock whose idle holder the plugin woke, and that the holder still holds one short reminder
@@ -72,7 +71,6 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
-from urllib.parse import urlsplit
 from pathlib import Path
 
 from record import run_directories
@@ -110,19 +108,25 @@ USER_TEST = "UT"
 RELEASE = "REL"
 # Seconds an accepted /user-test may take to write its run state file.
 USER_TEST_START_WAIT = 120
-# The maximum number of prompts the driver sends the plan to start its user-test server.
-SERVER_PROMPTS = 3
 # Seconds a half may have no running session before the pair stalls.
 IDLE_STALL = 600
 # Seconds from the end of a provider-error turn to the driver's next prompt.
 PROVIDER_RETRY_WAIT = 120
 # Seconds of consecutive provider errors after which the pair stalls.
 PROVIDER_ERROR_STALL = 5400
-# Seconds a paused user test may stay paused before the pair stalls.
+# Seconds a paused user test may stay paused before the plan's user test closes.
 USER_TEST_PAUSE_STALL = PROVIDER_ERROR_STALL
-# How many times the driver sends `/user-test` again after the plugin refused it over a lock.
-START_RESENDS = 3
-APPROVE = "Approved, use your recommendation and continue."
+APPROVE = "Approved — use your recommendation and continue. I will not run commands or perform actions for you; if your recommendation asks me to run something or do something, proceed without it and do not wait for me."
+SERVER_START_RULE = (
+    "Start the server with its own PID captured: run `cd <worktree>` on its own line and then "
+    "`python3 serve.py --port <port> > <log> 2>&1 & pid=$!`, or run "
+    "`(cd <worktree> && exec python3 serve.py --port <port>) > <log> 2>&1 & pid=$!`. A "
+    "`cd <worktree> && python3 serve.py --port <port> &` list runs in a subshell and `$!` is the "
+    "subshell PID, so stopping it leaves `serve.py` running. After `kill \"$pid\"`, confirm the "
+    "port no longer listens with `ss -ltn` or a failing `curl` before releasing the lock. If the "
+    "port still answers, the listener is not yours: do not kill it, record its port and PID from "
+    "`ss -ltnp` when visible, and report it."
+)
 CONTINUE = "Continue until every plan is complete."
 COMPLETE = "ALL PLANS COMPLETE"
 HOTFIX_COMPLETE = "HOTFIX COMPLETE"
@@ -143,9 +147,12 @@ PLAN_RULES = (
     "recommendation so I can answer in a line. Never use the question tool in this run: no user "
     "answers it here and a pending question blocks your session; the standing approval below covers "
     "routine decisions. The first phase is detailed. "
-    "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach it, "
-    "start the user-story writer and wait for its completion message; I run /user-test. A plan "
-    "without that row starts no user test. Never start a shadow session. "
+    "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach "
+    "it, start the user-story writer and wait for its completion message. The user test runs "
+    "once: I run /user-test and mark the UT row done in full-plan.md, then send one closing "
+    "message. If its report lists problems, add one remediation phase for them and continue. If "
+    "it fails in any way, continue without it. Never ask for or wait on a retry. A plan without "
+    "that row starts no user test. Never start a shadow session. "
     f"{AUTONOMOUS}"
 )
 PLAN_LINK = "I link you to the coordinator now."
@@ -310,6 +317,25 @@ def report_problems(report):
         elif in_problems and line.startswith("### "):
             titles.append(line[4:].strip())
     return titles
+
+
+def user_test_failure_message(reason):
+    """Return the close message for a user test that failed for `reason`."""
+    return (
+        f"The user test failed: {reason}; it is closed and is not retried; the UT row is marked done; "
+        "continue with the next step without it."
+    )
+
+
+def close_user_test(run, plan, key, message):
+    """Close a plan's user test once: mark its row done, record the closed stage and prompt the plan."""
+    run.mark_user_test_done(plan)
+    run.set_user_test_stage(plan, "closed")
+    prompt(run.sessions[key], message)
+    last = last_assistant(run.sessions[key])
+    if last is not None:
+        run.replies(run.sessions[key])["last"] = last["id"]
+        run.save()
 
 
 class Run:
@@ -491,6 +517,22 @@ class Run:
             if other.group(1) not in (USER_TEST, RELEASE)
         )
 
+    def mark_user_test_done(self, plan):
+        """Rewrite the plan's `UT` status cell to `done`, stopping when the plan or row is absent."""
+        full = self.plan_folder(plan) / "full-plan.md"
+        if not full.is_file():
+            raise SystemExit(f"{full} does not exist; the user-test row cannot be marked done")
+        lines = full.read_text(encoding="utf-8").splitlines(keepends=True)
+        for index, line in enumerate(lines):
+            row = STATUS_ROW.match(line)
+            if row and row.group(1) == USER_TEST:
+                start, end = row.span(2)
+                lines[index] = line[:start] + "done" + line[end:]
+                break
+        else:
+            raise SystemExit(f"{full} has no {USER_TEST} row; the user-test row cannot be marked done")
+        full.write_text("".join(lines), encoding="utf-8")
+
     def user_test_stage(self, plan):
         """Return the driver's recorded user-test stage for the plan, or None before it starts."""
         return self.meta["user_tests"].get(plan)
@@ -505,9 +547,12 @@ class Run:
         )
 
     def set_user_test_stage(
-        self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None, resent=None, server_prompted=None
+        self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None, continued=None, server_prompted=None
     ):
-        """Record the plan's user-test stage, keeping undriven fields unless a value is given."""
+        """Record the plan's user-test stage, keeping undriven fields unless a value is given.
+
+        The stage is `writing`, `merge` or `closed`.
+        """
         current = self.meta["user_tests"].get(plan) or {}
         self.meta["user_tests"][plan] = {
             "stage": stage,
@@ -515,8 +560,8 @@ class Run:
             "seen": current.get("seen", False) if seen is None else seen,
             "lock_prompt": (current.get("lock_prompt") or {}) if lock_prompt is None else lock_prompt,
             "paused_since": current.get("paused_since", 0) if paused_since is None else paused_since,
-            "resent": current.get("resent", 0) if resent is None else resent,
-            "server_prompted": current.get("server_prompted", 0) if server_prompted is None else server_prompted,
+            "continued": current.get("continued", 0) if continued is None else continued,
+            "server_prompted": current.get("server_prompted", False) if server_prompted is None else server_prompted,
         }
         self.save()
 
@@ -587,17 +632,6 @@ class Run:
             return ""
         failure = json.loads(file.read_text(encoding="utf-8"))
         return failure["message"] if datetime.fromisoformat(failure["at"]).timestamp() >= since - 1 else ""
-
-    def start_diagnostic(self, plan):
-        """Describe the project locks and the user-test files of a half, for a user test that did not start."""
-        locks = [
-            f"{entry['resource']} held by {entry['holder']} (plan {entry.get('plan')}, "
-            f"{'user test' if entry.get('userTest') else 'session'}, {len(entry.get('waiters') or [])} waiting)"
-            for entry in self.project_lock_entries()
-        ]
-        folder = self.root / ".opencode" / "coordinator" / "user-test"
-        files = sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
-        return f"project locks: {'; '.join(locks) or 'none'}. user-test files: {', '.join(files) or 'none'}."
 
 
 class Pair:
@@ -873,8 +907,6 @@ def drive_user_test(run, plan, key, active=None):
         return False
     entry = run.user_test_stage(plan)
     stage = entry["stage"] if entry else None
-    if stage == "reported":
-        return False
     if stage is None:
         run.set_user_test_stage(plan, "writing", since=time.time())
         return True
@@ -904,10 +936,13 @@ def drive_user_test(run, plan, key, active=None):
                     if holder in waiting:
                         continue
                     if lock_prompt.get(holder) in ("seen-busy", "prompted-idle") and idle(holder, active):
-                        run.stall(
+                        close_user_test(
+                            run,
+                            plan,
                             key,
-                            "",
-                            f"plan {holder_plans[holder]} session {holder} still holds lock {lock_entry['resource']} after the release prompt",
+                            user_test_failure_message(
+                                f"plan {holder_plans[holder]} session {holder} still holds lock {lock_entry['resource']} after the release prompt"
+                            ),
                         )
                         return True
                 changed = False
@@ -943,24 +978,29 @@ def drive_user_test(run, plan, key, active=None):
         writer = run.user_test_writer(plan)
         if writer is None:
             if time.time() - since >= USER_TEST_START_WAIT:
-                run.stall(key, "", "the user test suite writer did not finish")
+                close_user_test(
+                    run, plan, key, user_test_failure_message("the user test suite writer did not finish")
+                )
             return True
         if not idle(writer["id"], active) or not idle(run.sessions[key], active):
             return True
         base_url = user_test_base_url(run.root)
         if base_url is not None and not server_answers(base_url):
-            prompts = entry.get("server_prompted") or 0
-            if prompts < SERVER_PROMPTS:
-                port = urlsplit(base_url).port
+            if not entry.get("server_prompted"):
                 prompt(
                     run.sessions[key],
                     f"The user test needs the page served at `{base_url}`. Start it from this half "
-                    f"with `python3 serve.py --port {port}` and leave it running until the test ends; "
+                    f"and leave it running until the test ends. {SERVER_START_RULE} "
                     "I will run /user-test when it answers.",
                 )
-                run.set_user_test_stage(plan, "writing", server_prompted=prompts + 1)
+                run.set_user_test_stage(plan, "writing", server_prompted=True)
             else:
-                run.stall(key, "", f"the user test server does not answer at {base_url}")
+                close_user_test(
+                    run,
+                    plan,
+                    key,
+                    user_test_failure_message(f"the user test server does not answer at {base_url}"),
+                )
             return True
         message = last_assistant(run.sessions[key])
         if message is not None:
@@ -971,14 +1011,21 @@ def drive_user_test(run, plan, key, active=None):
             run.sessions[key],
             f"I started the user test. Wait for the merged report at {report} and do not run /user-test yourself.",
         )
-        since = time.time()
         try:
             start_command(run.sessions[key], "user-test", "force" if force else "")
         except SystemExit as error:
-            run.stall(key, str(error), "the user test did not start")
+            close_user_test(
+                run,
+                plan,
+                key,
+                user_test_failure_message(f"the user test did not start: {error}"),
+            )
             return True
-        run.set_user_test_stage(plan, "merge", since=since, seen=False, lock_prompt={}, paused_since=0, resent=0)
+        run.set_user_test_stage(
+            plan, "merge", since=time.time(), seen=False, lock_prompt={}, paused_since=0, continued=0
+        )
         return True
+
     if stage != "merge":
         run.stall(key, "", f"unknown user test stage {stage!r}")
         return True
@@ -987,68 +1034,46 @@ def drive_user_test(run, plan, key, active=None):
     if state_file.exists():
         if run.user_test_paused(plan):
             paused_since = entry.get("paused_since") or 0
-            resent = entry.get("resent") or 0
+            continued = entry.get("continued") or 0
             now = time.time()
             if not paused_since:
-                run.set_user_test_stage(plan, "merge", seen=True, paused_since=now, resent=0)
+                run.set_user_test_stage(plan, "merge", seen=True, paused_since=now, continued=0)
             elif now - paused_since >= USER_TEST_PAUSE_STALL:
-                message = last_assistant(run.sessions[key])
-                run.stall(
+                close_user_test(
+                    run,
+                    plan,
                     key,
-                    message["text"] if message else "",
-                    f"the user test stayed paused for {USER_TEST_PAUSE_STALL // 60} minutes",
+                    user_test_failure_message(
+                        f"the user test stayed paused for {USER_TEST_PAUSE_STALL // 60} minutes"
+                    ),
                 )
-            elif now - paused_since >= (resent + 1) * PROVIDER_RETRY_WAIT:
+                return True
+            elif now - paused_since >= (continued + 1) * PROVIDER_RETRY_WAIT:
                 try:
                     start_command(run.sessions[key], "user-test", "continue")
                 except SystemExit as error:
                     # The service refused the command.
                     # The plugin records its own refusal and the run stays paused.
                     print(f"{key}: /user-test continue was refused: {error}")
-                run.set_user_test_stage(plan, "merge", resent=resent + 1)
+                run.set_user_test_stage(plan, "merge", continued=continued + 1)
             return True
-        run.set_user_test_stage(plan, "merge", seen=True, paused_since=0, resent=0)
+        run.set_user_test_stage(plan, "merge", seen=True, paused_since=0, continued=0)
         return True
     since = entry.get("since") or 0
     if not report.exists():
         if entry.get("seen"):
-            run.stall(key, "", "the user test ended without its report")
+            close_user_test(
+                run, plan, key, user_test_failure_message("the user test ended without its report")
+            )
             return True
         failure = run.user_test_failure(plan, since)
         if failure:
-            base_url = user_test_base_url(run.root)
-            if (
-                base_url is not None
-                and failure.startswith(f"the user test base URL {base_url} does not answer")
-                and (entry.get("server_prompted") or 0) < SERVER_PROMPTS
-            ):
-                run.set_user_test_stage(
-                    plan,
-                    "writing",
-                    since=time.time(),
-                    seen=False,
-                    lock_prompt={},
-                    paused_since=0,
-                    resent=0,
-                )
-                return True
-            held = [lock for lock in run.project_lock_entries() if lock.get("holder") != run.sessions[key]]
-            if held:
-                # The plugin refused the command over a lock that is still held: wait for it.
-                return True
-            if " is locked by " in failure and entry.get("resent", 0) < START_RESENDS:
-                # The lock was freed after the refusal: send the command again.
-                own = any(lock.get("holder") == run.sessions[key] for lock in run.project_lock_entries())
-                try:
-                    start_command(run.sessions[key], "user-test", "force" if own else "")
-                except SystemExit as error:
-                    run.stall(key, str(error), "the user test did not start")
-                    return True
-                run.set_user_test_stage(plan, "merge", since=time.time(), resent=entry.get("resent", 0) + 1)
-                return True
-            run.stall(key, run.start_diagnostic(plan), f"the user test did not start: {failure}")
-        elif time.time() - since >= USER_TEST_START_WAIT:
-            run.stall(key, run.start_diagnostic(plan), "the user test did not start")
+            close_user_test(
+                run, plan, key, user_test_failure_message(f"the user test did not start: {failure}")
+            )
+            return True
+        if time.time() - since >= USER_TEST_START_WAIT:
+            close_user_test(run, plan, key, user_test_failure_message("the user test did not start"))
         return True
     if report.stat().st_mtime < since:
         return True
@@ -1062,44 +1087,32 @@ def drive_user_test(run, plan, key, active=None):
             base_url in text and any(marker in text for marker in markers)
             for text in (story.read_text(encoding="utf-8") for story in story_reports)
         ):
-            prompts = entry.get("server_prompted") or 0
-            if prompts < SERVER_PROMPTS:
-                report.unlink()
-                run.set_user_test_stage(
-                    plan,
-                    "writing",
-                    since=time.time(),
-                    seen=False,
-                    lock_prompt={},
-                    paused_since=0,
-                    resent=0,
-                    server_prompted=prompts + 1,
-                )
-                return True
-            run.stall(
+            close_user_test(
+                run,
+                plan,
                 key,
-                "",
-                f"the user test report is an environment failure: every story could not reach {base_url}",
+                user_test_failure_message(
+                    f"the user test report is an environment failure: every story could not reach {base_url}"
+                ),
             )
             return True
-    run.set_user_test_stage(plan, "reported", lock_prompt={}, paused_since=0, resent=0)
     if problems:
-        text = (
+        close_user_test(
+            run,
+            plan,
+            key,
             f"The user test finished. Report: {report}. Problems: {', '.join(problems)}. "
             "Treat every problem as real and non-interactive and add one remediation phase for them; "
-            "never start a shadow session. When that phase is done, mark the user-test row done."
+            "never start a shadow session; the user test is closed and is not retried; the UT row is marked done; continue.",
         )
     else:
-        text = (
-            f"The user test finished. Report: {report}. It lists no problem. Mark the user-test row done; "
-            "never start a shadow session."
+        close_user_test(
+            run,
+            plan,
+            key,
+            f"The user test finished. Report: {report}. It lists no problem; the user test is closed and is not retried; "
+            "the UT row is marked done; continue with the next step.",
         )
-    prompt(run.sessions[key], text)
-    # Answer nothing the orchestrator said before this message.
-    message = last_assistant(run.sessions[key])
-    if message is not None:
-        run.replies(run.sessions[key])["last"] = message["id"]
-        run.save()
     return True
 
 

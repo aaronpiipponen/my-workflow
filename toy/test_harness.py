@@ -1,4 +1,4 @@
-"""Test discard stops and the resume refusal on synthetic run folders."""
+"""Test the toy harness, driver, salvage, scoring, reporting, chart and profile helpers."""
 
 import binascii
 import contextlib
@@ -12,6 +12,7 @@ import shutil
 import socket
 import sqlite3
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -147,6 +148,22 @@ def load_profile():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def write_plan_table(root, status="ready"):
+    """Write a synthetic plan status table with the given user-test row status."""
+    plan = Path(root) / "AGENT-INSTRUCTIONS" / "PLANS" / "plan-a"
+    plan.mkdir(parents=True, exist_ok=True)
+    full = plan / "full-plan.md"
+    full.write_text(
+        "| Phase | Title | Status |\n"
+        "|---|---|---|\n"
+        "| P1 | Work | done |\n"
+        f"| UT | User test | {status} |\n"
+        "| REL | Release | planned |\n",
+        encoding="utf-8",
+    )
+    return full
 
 
 class HarnessTest(unittest.TestCase):
@@ -558,39 +575,61 @@ class HarnessTest(unittest.TestCase):
                 drive.Run.check_stuck_locks(StubRun())
         self.assertEqual(stalls, ["session ses_done still holds lock toy-physics-serve after the plugin woke it"])
 
-    def test_user_test_that_did_not_start_waits_for_locks_resends_or_stalls_with_the_reason(self):
-        """Assert a refused `/user-test` waits while a lock is held, is sent again once, and stalls with the plugin's reason."""
+    def test_user_test_start_failure_closes_the_row_and_prompts_the_plan(self):
+        """Assert a merge-stage failure closes the test once, marks the UT row done and sends the failure continuation."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
+            full = write_plan_table(root)
             coordinator = root / ".opencode" / "coordinator"
             (coordinator / "user-test").mkdir(parents=True)
             run = drive.Run(root, {"locks": ["toy-physics-serve"], "plans": ["plan-a"]})
             run.sessions["plan plan-a"] = "ses_plan"
             run.set_user_test_stage("plan-a", "merge", since=time.time() - 30, seen=False)
+            failure_text = '"toy-physics-serve" is locked by session x'
             failure = coordinator / "user-test" / "plan-a.failure.json"
-            failure.write_text(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "message": '"toy-physics-serve" is locked by session x'}))
+            failure.write_text(
+                json.dumps({"at": datetime.now(timezone.utc).isoformat(), "message": failure_text}),
+                encoding="utf-8",
+            )
             locks = coordinator / "locks.json"
             locks.write_text(json.dumps({"locks": [{"resource": "toy-physics-serve", "holder": "ses_other"}]}))
+            prompts = []
             sent = []
-            patches = (
-                patch.object(drive.Run, "user_test_due", lambda self, plan: True),
+            with (
+                patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))),
+                patch.object(drive, "last_assistant", lambda session: None),
                 patch.object(drive, "start_command", lambda session, name, text="": sent.append((name, text))),
+            ):
+                self.assertTrue(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                self.assertFalse(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+            self.assertEqual(
+                prompts,
+                [("ses_plan", drive.user_test_failure_message(f"the user test did not start: {failure_text}"))],
             )
-            with patches[0], patches[1]:
-                drive.drive_user_test(run, "plan-a", "plan plan-a", set())
-                self.assertEqual((sent, run.meta["stalled"]), ([], None))
-                locks.write_text(json.dumps({"locks": []}))
-                drive.drive_user_test(run, "plan-a", "plan plan-a", set())
-                self.assertEqual((sent, run.user_test_stage("plan-a")["resent"], run.meta["stalled"]), ([("user-test", "")], 1, None))
-                failure.write_text(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "message": "no user stories"}))
-                drive.drive_user_test(run, "plan-a", "plan plan-a", set())
-        self.assertEqual(len(sent), 1)
-        self.assertEqual(run.meta["stalled"]["reason"], "the user test did not start: no user stories")
-        self.assertIn("project locks: none", run.meta["stalled"]["last_message"])
+            self.assertEqual(
+                prompts[0][1],
+                f"The user test failed: the user test did not start: {failure_text}; it is closed and is not "
+                "retried; the UT row is marked done; continue with the next step without it.",
+            )
+            self.assertEqual(
+                full.read_text(encoding="utf-8"),
+                "| Phase | Title | Status |\n"
+                "|---|---|---|\n"
+                "| P1 | Work | done |\n"
+                "| UT | User test | done |\n"
+                "| REL | Release | planned |\n",
+            )
+            self.assertEqual(run.user_test_stage("plan-a")["stage"], "closed")
+            self.assertEqual(run.user_test_stage("plan-a")["continued"], 0)
+            self.assertIsNone(run.meta["stalled"])
+            self.assertEqual(sent, [])
+            self.assertTrue(failure.exists())
 
-    def test_user_test_writing_stalls_past_the_start_wait(self):
-        """Assert the writing stage stalls past its wait with no writer, and the wait does not run while held or busy."""
+    def test_user_test_writing_wait_closes_after_the_start_wait(self):
+        """Assert held and busy waits reset since without closing, and no writer past the wait closes the test once."""
         stalls = []
+        marked = []
+        prompts = []
         lookups = []
         writes = []
         flags = {"plan_idle": True}
@@ -620,6 +659,9 @@ class HarnessTest(unittest.TestCase):
                 if seen is not None:
                     self.stage["seen"] = seen
                 self.stage.update(extra)
+
+            def mark_user_test_done(self, plan):
+                marked.append(plan)
 
             def user_test_writer(self, plan):
                 lookups.append(plan)
@@ -674,43 +716,52 @@ class HarnessTest(unittest.TestCase):
                     encoding="utf-8",
                 )
 
-            write_holds(False, "plan-a")
-            self.assertTrue(stub.held("plan-a"))
             write_holds(True, "plan-b")
-            self.assertTrue(stub.held("plan-a"))
-            write_holds(True, "plan-a")
-            self.assertFalse(stub.held("plan-a"))
-            with patch.object(drive, "idle", lambda session, active=None: flags["plan_idle"]):
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(lookups, ["plan-a"])
-                self.assertEqual(stalls, [("plan plan-a", "", "the user test suite writer did not finish")])
-                stalls.clear()
-                lookups.clear()
-                stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
-                write_holds(True, "plan-b")
+            with (
+                patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))),
+                patch.object(drive, "last_assistant", lambda session: None),
+                patch.object(drive, "idle", lambda session, active=None: flags["plan_idle"]),
+            ):
                 called_at = time.time()
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(lookups, [])
-                self.assertEqual(stalls, [])
-                self.assertEqual(writes[-1][0], "plan-a")
+                self.assertEqual((marked, prompts, stalls), ([], [], []))
                 self.assertEqual(writes[-1][1], "writing")
                 self.assertGreaterEqual(writes[-1][2], called_at)
                 write_holds(True, "plan-a")
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
-                stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
                 flags["plan_idle"] = False
+                stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
                 writes_before = len(writes)
+                called_at = time.time()
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
+                self.assertEqual(lookups, [])
+                self.assertEqual((marked, prompts, stalls), ([], [], []))
                 self.assertEqual(len(writes), writes_before + 1)
                 self.assertEqual(writes[-1][1], "writing")
+                self.assertGreaterEqual(writes[-1][2], called_at)
                 flags["plan_idle"] = True
+                stub.stage["since"] = time.time() - drive.USER_TEST_START_WAIT - 1
+                writes_before = len(writes)
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(lookups, ["plan-a"])
+                self.assertEqual(marked, ["plan-a"])
+                self.assertEqual(stub.stage["stage"], "closed")
+                self.assertEqual(
+                    prompts,
+                    [
+                        (
+                            "ses_plan",
+                            "The user test failed: the user test suite writer did not finish; it is closed and is "
+                            "not retried; the UT row is marked done; continue with the next step without it.",
+                        )
+                    ],
+                )
                 self.assertEqual(stalls, [])
+                self.assertEqual(writes[-1][:2], ("plan-a", "closed"))
+                self.assertEqual(len(writes), writes_before + 1)
 
     def test_user_test_writing_with_busy_writer_does_not_stall_past_the_start_wait(self):
-        """Assert a busy writer past the start wait keeps the writing stage handled with no stall, prompt or start, with the waiting session own lock held."""
+        """Assert a busy writer past the start wait keeps the writing stage handled with no stall, close, prompt or start, with the waiting session own lock held."""
         stalls = []
         stage_changes = []
         prompts = []
@@ -732,6 +783,9 @@ class HarnessTest(unittest.TestCase):
 
             def set_user_test_stage(self, plan, stage, since=None, seen=None, **extra):
                 stage_changes.append((plan, stage))
+
+            def mark_user_test_done(self, plan):
+                raise AssertionError("a busy writer closes no user test")
 
             def user_test_writer(self, plan):
                 return {"id": "ses_writer"}
@@ -778,19 +832,23 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(prompts, [])
         self.assertEqual(starts, [])
 
-    def test_user_test_start_waits_while_a_project_lock_is_held(self):
-        """Assert the writing stage waits while a project lock is held, prompts a reported holder once and stalls if it still holds, skips a writing holder with no prompt or stall, and waits while another plan is in merge."""
+    def test_user_test_start_waits_on_project_locks_and_closes_when_a_prompted_holder_stays_idle(self):
+        """Assert the writing stage waits on project locks, prompts an idle holder once, skips a writing holder, waits for another plan in merge and closes when a prompted idle holder keeps the lock."""
         stalls = []
+        marked = []
         lookups = []
         prompts = []
         starts = []
         stage_changes = []
         stages = {
             "plan-a": {"stage": "writing", "since": time.time() - drive.USER_TEST_START_WAIT - 1, "seen": False},
-            "plan-b": {"stage": "reported", "since": time.time(), "seen": False},
+            "plan-b": {"stage": "closed", "since": time.time(), "seen": False},
         }
-
         idle_flags = {}
+        release_prompt = (
+            "Release the project locks your session holds. The server process keeps running after release; "
+            "your user test starts after earlier user tests finish and takes its own locks then."
+        )
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan", "plan plan-b": "ses_planb"}
@@ -811,6 +869,9 @@ class HarnessTest(unittest.TestCase):
                 if seen is not None:
                     entry["seen"] = seen
                 entry.update(extra)
+
+            def mark_user_test_done(self, plan):
+                marked.append(plan)
 
             def user_test_writer(self, plan):
                 lookups.append(plan)
@@ -852,15 +913,14 @@ class HarnessTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
-                drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
-            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)):
+            with (
+                patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))),
+                patch.object(drive, "last_assistant", lambda session: None),
+                patch.object(drive, "start_command", lambda session, name, text="": starts.append((session, name, text))),
+                patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)),
+            ):
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(lookups, [])
-                self.assertEqual(prompts, [])
-                self.assertEqual(starts, [])
-                self.assertEqual(stage_changes, [])
-                self.assertEqual(stalls, [])
+                self.assertEqual((lookups, prompts, starts, stage_changes, stalls, marked), ([], [], [], [], [], []))
                 locks_file.write_text(
                     json.dumps(
                         {
@@ -879,11 +939,7 @@ class HarnessTest(unittest.TestCase):
                     encoding="utf-8",
                 )
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(lookups, [])
-                self.assertEqual(prompts, [])
-                self.assertEqual(starts, [])
-                self.assertEqual(stage_changes, [])
-                self.assertEqual(stalls, [])
+                self.assertEqual((lookups, prompts, starts, stage_changes, stalls, marked), ([], [], [], [], [], []))
                 locks_file.write_text(
                     json.dumps(
                         {
@@ -902,53 +958,50 @@ class HarnessTest(unittest.TestCase):
                 )
                 stages["plan-b"]["stage"] = "writing"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(prompts, [])
-                self.assertEqual(starts, [])
-                self.assertEqual(stage_changes, [])
-                self.assertEqual(stalls, [])
-                stages["plan-b"]["stage"] = "reported"
+                self.assertEqual((prompts, starts, stage_changes, stalls, marked), ([], [], [], [], []))
+                stages["plan-b"]["stage"] = "closed"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(
-                    prompts,
-                    [
-                        (
-                            "ses_planb",
-                            "Release the project locks your session holds. The server process keeps running after release; your user test starts after earlier user tests finish and takes its own locks then.",
-                        )
-                    ],
-                )
-                self.assertEqual(lookups, [])
-                self.assertEqual(starts, [])
+                self.assertEqual(prompts, [("ses_planb", release_prompt)])
                 self.assertEqual(stage_changes, [("plan-a", "writing")])
-                self.assertEqual(stalls, [])
+                self.assertEqual((lookups, starts, stalls, marked), ([], [], [], []))
                 idle_flags["ses_planb"] = False
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(len(prompts), 1)
-                self.assertEqual(stalls, [])
+                self.assertEqual(len(stage_changes), 2)
+                self.assertEqual((lookups, starts, stalls, marked), ([], [], [], []))
                 stages["plan-b"]["stage"] = "writing"
                 idle_flags["ses_planb"] = True
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(len(prompts), 1)
-                self.assertEqual(starts, [])
-                self.assertEqual(stalls, [])
-                stages["plan-b"]["stage"] = "reported"
+                self.assertEqual((lookups, starts, stalls, marked), ([], [], [], []))
+                stages["plan-b"]["stage"] = "closed"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(marked, ["plan-a"])
+                self.assertEqual(stages["plan-a"]["stage"], "closed")
                 self.assertEqual(
-                    stalls,
+                    prompts,
                     [
+                        ("ses_planb", release_prompt),
                         (
-                            "plan plan-a",
-                            "",
-                            "plan plan-b session ses_planb still holds lock toy-physics-serve after the release prompt",
-                        )
+                            "ses_plan",
+                            "The user test failed: plan plan-b session ses_planb still holds lock toy-physics-serve "
+                            "after the release prompt; it is closed and is not retried; the UT row is marked done; "
+                            "continue with the next step without it.",
+                        ),
                     ],
                 )
-                self.assertEqual(len(prompts), 1)
+                self.assertEqual((starts, stalls, lookups), ([], [], []))
                 prompts.clear()
                 starts.clear()
                 stage_changes.clear()
                 stalls.clear()
-                locks_file.unlink()
+                marked.clear()
+                lookups.clear()
+                stages["plan-a"] = {
+                    "stage": "writing",
+                    "since": time.time() - drive.USER_TEST_START_WAIT - 1,
+                    "seen": False,
+                }
                 locks_file.write_text(
                     json.dumps(
                         {
@@ -966,11 +1019,7 @@ class HarnessTest(unittest.TestCase):
                     encoding="utf-8",
                 )
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(lookups, [])
-                self.assertEqual(prompts, [])
-                self.assertEqual(starts, [])
-                self.assertEqual(stage_changes, [])
-                self.assertEqual(stalls, [])
+                self.assertEqual((lookups, prompts, starts, stage_changes, stalls, marked), ([], [], [], [], [], []))
                 locks_file.unlink()
                 stages["plan-b"]["stage"] = "merge"
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
@@ -979,21 +1028,19 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual(starts, [])
             self.assertEqual(stage_changes, [])
             self.assertEqual(stalls, [])
+            self.assertEqual(marked, [])
 
-    def test_user_test_start_proceeds_with_own_locks_and_a_paused_run_continues(self):
-        """Assert the writing stage starts with force when only the waiting session locks are held, plain when none are held, and a paused merge run continues after the retry wait. The writing stage re-prompts the plan to start the server up to three times, sends no prompt while the plan is busy, stalls by name on the fourth unanswered pass, and keeps the server count across an accepted start and a started run. The server count includes the server prompts and the environment-failure returns. An environment-failure report below the count returns to writing and removes the merged report, the next pass re-prompts, a probe-passing retry consumes the count, and a report at the count stalls by the environment-failure name. A base-URL start failure with the count below three returns to writing, keeps the count and the next pass re-prompts, a base-URL failure at the count stalls by name, and another failure kind stalls at once."""
+    def test_user_test_attempt_starts_once_and_closes_on_start_and_pause_failures(self):
+        """Assert the writing stage starts once with force or plain as locks require, prompts once for the server, and closes on start refusal, unanswered server, pause timeout, missing report and start timeout."""
         stalls = []
+        marked = []
         prompts = []
         starts = []
         stage_changes = []
-        stages = {
-            "plan-a": {"stage": "writing", "since": time.time(), "seen": False},
-            "plan-b": {"stage": "reported", "since": time.time(), "seen": False},
-        }
-
         paused_flags = {"paused": False}
         idle_flags = {}
         failure_messages = {}
+        stages = {}
 
         class StubRun:
             sessions = {"plan plan-a": "ses_plan"}
@@ -1015,14 +1062,14 @@ class HarnessTest(unittest.TestCase):
                     entry["seen"] = seen
                 entry.update(extra)
 
+            def mark_user_test_done(self, plan):
+                marked.append(plan)
+
             def user_test_writer(self, plan):
                 return {"id": "ses_writer"}
 
             def user_test_in_flight(self, plan):
-                return any(
-                    other != plan and entry and entry.get("stage") == "merge"
-                    for other, entry in stages.items()
-                )
+                return False
 
             def held(self, plan):
                 return False
@@ -1036,11 +1083,15 @@ class HarnessTest(unittest.TestCase):
             def user_test_failure(self, plan, since):
                 return failure_messages.get(plan, "")
 
-            def start_diagnostic(self, plan):
-                return ""
-
             def stall(self, key, message, reason):
                 stalls.append((key, message, reason))
+
+        def clear():
+            stalls.clear()
+            marked.clear()
+            prompts.clear()
+            starts.clear()
+            stage_changes.clear()
 
         with tempfile.TemporaryDirectory() as temporary:
             stub = StubRun()
@@ -1063,406 +1114,464 @@ class HarnessTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            with patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))), patch.object(
-                drive, "start_command", lambda session, name, text="": starts.append((session, name, text))
-            ), patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)), patch.object(
-                drive, "last_assistant", lambda session: None
+            report = drive.user_test_report(stub.root, "plan-a")
+            started_prompt = (
+                f"I started the user test. Wait for the merged report at {report} and do not run /user-test yourself."
+            )
+            with (
+                patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))),
+                patch.object(drive, "last_assistant", lambda session: None),
+                patch.object(drive, "start_command", lambda session, name, text="": starts.append((session, name, text))),
+                patch.object(drive, "idle", lambda session, active=None: idle_flags.get(session, True)),
             ):
+                stages["plan-a"] = {"stage": "writing", "since": time.time(), "seen": False}
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(len(prompts), 1)
-                self.assertEqual(prompts[0][0], "ses_plan")
+                self.assertEqual(prompts, [("ses_plan", started_prompt)])
                 self.assertEqual(starts, [("ses_plan", "user-test", "force")])
                 self.assertEqual(len(stage_changes), 1)
-                self.assertEqual(stage_changes[0][0], "plan-a")
-                self.assertEqual(stage_changes[0][1], "merge")
-                self.assertEqual(stalls, [])
-                prompts.clear()
-                starts.clear()
-                stage_changes.clear()
+                self.assertEqual(stage_changes[0][:2], ("plan-a", "merge"))
+                self.assertEqual((stalls, marked), ([], []))
+                clear()
                 stages["plan-a"] = {"stage": "writing", "since": time.time(), "seen": False}
                 locks_file.unlink()
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(len(prompts), 1)
-                self.assertEqual(prompts[0][0], "ses_plan")
+                self.assertEqual(prompts, [("ses_plan", started_prompt)])
                 self.assertEqual(starts, [("ses_plan", "user-test", "")])
-                prompts.clear()
-                starts.clear()
-                phase_two_change = stage_changes[-1]
-                prompts.clear()
-                starts.clear()
-                stalls.clear()
-                stage_changes.clear()
+                self.assertEqual(stages["plan-a"]["stage"], "merge")
+                clear()
                 server_config = stub.root / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
                 server_config.parent.mkdir(parents=True, exist_ok=True)
-                server_config.write_text(json.dumps({"base_url": "http://127.0.0.1:8912/"}), encoding="utf-8")
-                stages["plan-a"] = {"stage": "writing", "since": time.time(), "seen": False}
-                idle_flags["ses_plan"] = True
+                base_url = "http://127.0.0.1:8912/"
+                server_config.write_text(json.dumps({"base_url": base_url}), encoding="utf-8")
+                stages["plan-a"] = {
+                    "stage": "writing",
+                    "since": time.time(),
+                    "seen": False,
+                    "server_prompted": False,
+                }
                 server_prompt = (
-                    "The user test needs the page served at `http://127.0.0.1:8912/`. Start it from this half "
-                    "with `python3 serve.py --port 8912` and leave it running until the test ends; "
-                    "I will run /user-test when it answers."
+                    f"The user test needs the page served at `{base_url}`. Start it from this half and leave it "
+                    f"running until the test ends. {drive.SERVER_START_RULE} I will run /user-test when it answers."
                 )
                 with patch.object(drive, "server_answers", lambda url: False):
                     self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                     self.assertEqual(prompts, [("ses_plan", server_prompt)])
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 1)
+                    self.assertIs(stages["plan-a"]["server_prompted"], True)
                     self.assertEqual(starts, [])
                     idle_flags["ses_plan"] = False
                     self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                     self.assertEqual(prompts, [("ses_plan", server_prompt)])
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 1)
                     idle_flags["ses_plan"] = True
                     self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                    self.assertEqual(prompts, [("ses_plan", server_prompt), ("ses_plan", server_prompt)])
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 2)
-                    idle_flags["ses_plan"] = False
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                    self.assertEqual(len(prompts), 2)
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 2)
-                    idle_flags["ses_plan"] = True
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                    self.assertEqual(len(prompts), 3)
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                    self.assertEqual(len(prompts), 3)
-                    self.assertEqual(
-                        stalls,
-                        [("plan plan-a", "", "the user test server does not answer at http://127.0.0.1:8912/")],
-                    )
-                    self.assertEqual(starts, [])
-                prompts.clear()
-                starts.clear()
-                stalls.clear()
-                stage_changes.clear()
+                server_failure = (
+                    f"The user test failed: the user test server does not answer at {base_url}; it is closed "
+                    "and is not retried; the UT row is marked done; continue with the next step without it."
+                )
+                self.assertEqual(prompts, [("ses_plan", server_prompt), ("ses_plan", server_failure)])
+                self.assertEqual(marked, ["plan-a"])
+                self.assertEqual(stages["plan-a"]["stage"], "closed")
+                self.assertEqual(starts, [])
+                self.assertEqual(stalls, [])
+                clear()
+                stages["plan-a"] = {
+                    "stage": "writing",
+                    "since": time.time(),
+                    "seen": False,
+                    "server_prompted": True,
+                }
                 with patch.object(drive, "server_answers", lambda url: True):
                     self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                    self.assertEqual(len(prompts), 1)
-                    self.assertEqual(prompts[0][0], "ses_plan")
-                    self.assertTrue(prompts[0][1].startswith("I started the user test."))
-                    self.assertEqual(starts, [("ses_plan", "user-test", "")])
-                    self.assertEqual(stages["plan-a"]["stage"], "merge")
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                    self.assertEqual(stalls, [])
-                prompts.clear()
-                starts.clear()
-                stalls.clear()
-                stage_changes.clear()
-                base_url_failure = (
-                    "the user test base URL http://127.0.0.1:8912/ does not answer; "
-                    "start the server there before /user-test"
-                )
-                stages["plan-a"] = {
-                    "stage": "merge",
-                    "since": time.time(),
-                    "seen": False,
-                    "paused_since": 0,
-                    "resent": 0,
-                    "server_prompted": 1,
-                }
-                failure_messages["plan-a"] = base_url_failure
-                with patch.object(drive, "server_answers", lambda url: False):
-                    called_at = time.time()
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                    self.assertEqual(stages["plan-a"]["stage"], "writing")
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 1)
-                    self.assertEqual(stages["plan-a"]["seen"], False)
-                    self.assertEqual(stages["plan-a"]["lock_prompt"], {})
-                    self.assertEqual(stages["plan-a"]["paused_since"], 0)
-                    self.assertEqual(stages["plan-a"]["resent"], 0)
-                    self.assertGreaterEqual(stages["plan-a"]["since"], called_at)
-                    self.assertEqual((prompts, starts, stalls), ([], [], []))
-                    idle_flags["ses_plan"] = True
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                    self.assertEqual(prompts, [("ses_plan", server_prompt)])
-                    self.assertEqual(stages["plan-a"]["server_prompted"], 2)
-                    self.assertEqual(starts, [])
-                    self.assertEqual(stalls, [])
-                prompts.clear()
-                starts.clear()
-                stalls.clear()
-                stage_changes.clear()
-                stages["plan-a"] = {
-                    "stage": "merge",
-                    "since": time.time(),
-                    "seen": False,
-                    "lock_prompt": {},
-                    "paused_since": 0,
-                    "resent": 0,
-                    "server_prompted": 3,
-                }
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(
-                    stalls,
-                    [("plan plan-a", "", f"the user test did not start: {base_url_failure}")],
-                )
+                self.assertEqual(prompts, [("ses_plan", started_prompt)])
+                self.assertEqual(starts, [("ses_plan", "user-test", "")])
                 self.assertEqual(stages["plan-a"]["stage"], "merge")
-                self.assertEqual((prompts, starts), ([], []))
-                prompts.clear()
-                starts.clear()
-                stalls.clear()
-                stage_changes.clear()
-                failure_messages["plan-a"] = "no user stories"
-                stages["plan-a"] = {
-                    "stage": "merge",
-                    "since": time.time(),
-                    "seen": False,
-                    "lock_prompt": {},
-                    "paused_since": 0,
-                    "resent": 0,
-                    "server_prompted": 0,
-                }
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(
-                    stalls,
-                    [("plan plan-a", "", "the user test did not start: no user stories")],
-                )
-                self.assertEqual(stages["plan-a"]["stage"], "merge")
-                self.assertEqual((prompts, starts), ([], []))
-                failure_messages.clear()
-                prompts.clear()
-                starts.clear()
-                stalls.clear()
-                stage_changes.clear()
-                idle_flags["ses_plan"] = True
-                stages["plan-a"] = {
-                    "stage": "merge",
-                    "since": time.time(),
-                    "seen": False,
-                    "lock_prompt": {},
-                    "paused_since": 0,
-                    "server_prompted": 3,
-                }
-                state_file = stub.root / ".opencode" / "coordinator" / "user-test" / "plan-a.json"
-                state_file.parent.mkdir(parents=True)
-                state_file.write_text("{}", encoding="utf-8")
-                stage_changes.clear()
-                stalls.clear()
-                paused_flags["paused"] = True
-                stages["plan-a"]["paused_since"] = 0
-                stages["plan-a"]["resent"] = 0
-                called_at = time.time()
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
-                self.assertEqual(starts, [])
-                self.assertGreaterEqual(stages["plan-a"]["paused_since"], called_at)
-                self.assertEqual(stages["plan-a"]["resent"], 0)
-                self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                stages["plan-a"]["paused_since"] = time.time() - drive.PROVIDER_RETRY_WAIT + 30
-                stages["plan-a"]["resent"] = 0
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
-                self.assertEqual(starts, [])
-                stages["plan-a"]["paused_since"] = time.time() - drive.PROVIDER_RETRY_WAIT - 1
-                stages["plan-a"]["resent"] = 0
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
-                self.assertEqual(starts, [("ses_plan", "user-test", "continue")])
-                self.assertEqual(stages["plan-a"]["resent"], 1)
-                stages["plan-a"]["resent"] = 1
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
-                self.assertEqual(starts, [("ses_plan", "user-test", "continue")])
-                stages["plan-a"]["paused_since"] = time.time() - 2 * drive.PROVIDER_RETRY_WAIT - 1
-                stages["plan-a"]["resent"] = 1
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
-                self.assertEqual(
-                    starts,
-                    [("ses_plan", "user-test", "continue"), ("ses_plan", "user-test", "continue")],
-                )
-                self.assertEqual(stages["plan-a"]["resent"], 2)
-                stages["plan-a"]["paused_since"] = time.time() - 3 * drive.PROVIDER_RETRY_WAIT - 1
-                stages["plan-a"]["resent"] = 2
+                self.assertIs(stages["plan-a"]["server_prompted"], True)
+                self.assertEqual((stalls, marked), ([], []))
+                clear()
+                server_config.unlink()
+                stages["plan-a"] = {"stage": "writing", "since": time.time(), "seen": False}
                 attempts = []
 
-                def refused(session, name, text=""):
+                def refused_start(session, name, text=""):
                     attempts.append((session, name, text))
                     raise SystemExit("refused")
 
-                with patch.object(drive, "start_command", refused), contextlib.redirect_stdout(io.StringIO()):
+                with patch.object(drive, "start_command", refused_start):
                     self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(attempts, [("ses_plan", "user-test", "continue")])
-                self.assertEqual(stalls, [])
-                self.assertEqual(stages["plan-a"]["resent"], 3)
-                self.assertTrue(state_file.exists())
+                self.assertEqual(attempts, [("ses_plan", "user-test", "")])
+                self.assertEqual(
+                    prompts,
+                    [
+                        ("ses_plan", started_prompt),
+                        (
+                            "ses_plan",
+                            "The user test failed: the user test did not start: refused; it is closed and is not "
+                            "retried; the UT row is marked done; continue with the next step without it.",
+                        ),
+                    ],
+                )
+                self.assertEqual(marked, ["plan-a"])
+                self.assertEqual(stages["plan-a"]["stage"], "closed")
+                self.assertEqual((starts, stalls), ([], []))
+                clear()
+                state_file = stub.root / ".opencode" / "coordinator" / "user-test" / "plan-a.json"
+                state_file.parent.mkdir(parents=True, exist_ok=True)
+                state_file.write_text("{}", encoding="utf-8")
+                stages["plan-a"] = {
+                    "stage": "merge",
+                    "since": time.time(),
+                    "seen": False,
+                    "lock_prompt": {},
+                    "paused_since": 0,
+                    "continued": 0,
+                    "server_prompted": True,
+                }
+                paused_flags["paused"] = True
+                called_at = time.time()
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual((starts, prompts, marked, stalls), ([], [], [], []))
+                self.assertGreaterEqual(stages["plan-a"]["paused_since"], called_at)
+                self.assertEqual(stages["plan-a"]["continued"], 0)
+                self.assertIs(stages["plan-a"]["server_prompted"], True)
+                stages["plan-a"]["paused_since"] = time.time() - drive.PROVIDER_RETRY_WAIT + 30
+                stages["plan-a"]["continued"] = 0
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual((starts, prompts, marked, stalls), ([], [], [], []))
+                stages["plan-a"]["paused_since"] = time.time() - drive.PROVIDER_RETRY_WAIT - 1
+                stages["plan-a"]["continued"] = 0
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(starts, [("ses_plan", "user-test", "continue")])
+                self.assertEqual(stages["plan-a"]["continued"], 1)
+                self.assertEqual((prompts, marked, stalls), ([], [], []))
+                stages["plan-a"]["paused_since"] = time.time() - 2 * drive.PROVIDER_RETRY_WAIT - 1
+                stages["plan-a"]["continued"] = 1
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(
                     starts,
                     [("ses_plan", "user-test", "continue"), ("ses_plan", "user-test", "continue")],
                 )
+                self.assertEqual(stages["plan-a"]["continued"], 2)
+                stages["plan-a"]["paused_since"] = time.time() - 3 * drive.PROVIDER_RETRY_WAIT - 1
+                stages["plan-a"]["continued"] = 2
+                continue_attempts = []
+
+                def refused_continue(session, name, text=""):
+                    continue_attempts.append((session, name, text))
+                    raise SystemExit("refused")
+
+                with patch.object(drive, "start_command", refused_continue), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(continue_attempts, [("ses_plan", "user-test", "continue")])
+                self.assertEqual(stages["plan-a"]["continued"], 3)
+                self.assertEqual((prompts, marked, stalls), ([], [], []))
+                self.assertTrue(state_file.exists())
                 stages["plan-a"]["paused_since"] = time.time() - drive.USER_TEST_PAUSE_STALL - 1
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
                 self.assertEqual(
-                    starts,
-                    [("ses_plan", "user-test", "continue"), ("ses_plan", "user-test", "continue")],
+                    prompts,
+                    [
+                        (
+                            "ses_plan",
+                            "The user test failed: the user test stayed paused for 90 minutes; it is closed and is "
+                            "not retried; the UT row is marked done; continue with the next step without it.",
+                        )
+                    ],
                 )
-                self.assertEqual(
-                    stalls,
-                    [("plan plan-a", "", "the user test stayed paused for 90 minutes")],
-                )
-                stalls.clear()
-                paused_flags["paused"] = False
-                stages["plan-a"]["resent"] = 3
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(marked, ["plan-a"])
+                self.assertEqual(stages["plan-a"]["stage"], "closed")
                 self.assertEqual(stalls, [])
-                self.assertEqual(stages["plan-a"]["paused_since"], 0)
-                self.assertEqual(stages["plan-a"]["resent"], 0)
-                prompts_before = len(prompts)
-                starts_before = len(starts)
+                clear()
+                paused_flags["paused"] = False
                 stages["plan-a"] = {
                     "stage": "merge",
                     "since": time.time(),
                     "seen": False,
                     "lock_prompt": {},
                     "paused_since": 123,
-                    "resent": 5,
-                    "server_prompted": 2,
+                    "continued": 5,
+                    "server_prompted": True,
+                }
+                prompts_before = len(prompts)
+                starts_before = len(starts)
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(stages["plan-a"]["stage"], "merge")
+                self.assertIs(stages["plan-a"]["seen"], True)
+                self.assertEqual(stages["plan-a"]["paused_since"], 0)
+                self.assertEqual(stages["plan-a"]["continued"], 0)
+                self.assertIs(stages["plan-a"]["server_prompted"], True)
+                self.assertEqual((len(prompts), len(starts)), (prompts_before, starts_before))
+                self.assertEqual((marked, stalls), ([], []))
+                clear()
+                state_file.unlink()
+                stages["plan-a"] = {
+                    "stage": "merge",
+                    "since": time.time() - 30,
+                    "seen": True,
+                    "lock_prompt": {},
+                    "paused_since": 0,
+                    "continued": 0,
+                    "server_prompted": True,
                 }
                 self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [])
-                self.assertEqual(stages["plan-a"]["stage"], "merge")
-                self.assertEqual(stages["plan-a"]["seen"], True)
-                self.assertEqual(stages["plan-a"]["paused_since"], 0)
-                self.assertEqual(stages["plan-a"]["resent"], 0)
-                self.assertEqual(stages["plan-a"]["server_prompted"], 2)
-                self.assertEqual((len(prompts), len(starts)), (prompts_before, starts_before))
-                paused_flags["paused"] = True
-                stalls.clear()
-                stage_changes.clear()
-                stage_changes.append(phase_two_change)
+                self.assertEqual(
+                    prompts,
+                    [
+                        (
+                            "ses_plan",
+                            "The user test failed: the user test ended without its report; it is closed and is not "
+                            "retried; the UT row is marked done; continue with the next step without it.",
+                        )
+                    ],
+                )
+                self.assertEqual(marked, ["plan-a"])
+                self.assertEqual(stages["plan-a"]["stage"], "closed")
+                self.assertEqual((starts, stalls), ([], []))
+                clear()
+                stages["plan-a"] = {
+                    "stage": "merge",
+                    "since": time.time() - drive.USER_TEST_START_WAIT - 1,
+                    "seen": False,
+                    "lock_prompt": {},
+                    "paused_since": 0,
+                    "continued": 0,
+                    "server_prompted": True,
+                }
+                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
+                self.assertEqual(
+                    prompts,
+                    [
+                        (
+                            "ses_plan",
+                            "The user test failed: the user test did not start; it is closed and is not retried; "
+                            "the UT row is marked done; continue with the next step without it.",
+                        )
+                    ],
+                )
+                self.assertEqual(marked, ["plan-a"])
+                self.assertEqual(stages["plan-a"]["stage"], "closed")
+                self.assertEqual((starts, stalls), ([], []))
+
+    def test_user_test_report_closes_the_row_and_prompts_continuation(self):
+        """Assert reports with problems, no problems and an unreachable environment each close once and mark the UT row done."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            full = write_plan_table(root)
+            run = drive.Run(root, {"locks": [], "plans": ["plan-a"]})
+            run.sessions["plan plan-a"] = "ses_plan"
+            stories = root / "AGENT-INSTRUCTIONS" / "PLANS" / "plan-a" / "user-stories"
+            report = stories / "report.md"
+            stories.mkdir(parents=True)
+            prompts = []
+            with (
+                patch.object(drive, "prompt", lambda session, text: prompts.append((session, text))),
+                patch.object(drive, "last_assistant", lambda session: None),
+            ):
+                run.set_user_test_stage("plan-a", "merge", since=time.time() - 60, seen=False)
+                report.write_text(
+                    "# User test: plan-a\n\n## Problems\n\n### First problem\n\nOne story failed.\n\n"
+                    "### Second problem\n\nAnother story failed.\n",
+                    encoding="utf-8",
+                )
+                self.assertTrue(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                self.assertEqual(
+                    prompts,
+                    [
+                        (
+                            "ses_plan",
+                            f"The user test finished. Report: {report}. Problems: First problem, Second problem. "
+                            "Treat every problem as real and non-interactive and add one remediation phase for them; "
+                            "never start a shadow session; the user test is closed and is not retried; the UT row is "
+                            "marked done; continue.",
+                        )
+                    ],
+                )
+                self.assertEqual(run.user_test_row("plan-a").group(2).strip(), "done")
+                self.assertEqual(run.user_test_stage("plan-a")["stage"], "closed")
+                self.assertIsNone(run.meta["stalled"])
+                self.assertIn("| UT | User test | done |", full.read_text(encoding="utf-8"))
+                self.assertIn("| REL | Release | planned |", full.read_text(encoding="utf-8"))
+                self.assertFalse(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                self.assertEqual(len(prompts), 1)
+
+                write_plan_table(root)
+                report.write_text("# User test: plan-a\n\nThe user stories pass.\n", encoding="utf-8")
+                run.set_user_test_stage("plan-a", "merge", since=time.time() - 60, seen=False)
+                prompts.clear()
+                self.assertTrue(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                self.assertEqual(
+                    prompts,
+                    [
+                        (
+                            "ses_plan",
+                            f"The user test finished. Report: {report}. It lists no problem; the user test is closed "
+                            "and is not retried; the UT row is marked done; continue with the next step.",
+                        )
+                    ],
+                )
+                self.assertEqual(run.user_test_row("plan-a").group(2).strip(), "done")
+                self.assertEqual(run.user_test_stage("plan-a")["stage"], "closed")
+                self.assertIsNone(run.meta["stalled"])
+
+                write_plan_table(root)
+                report.write_text(
+                    "# User test: plan-a\n\n## Problems\n\n### Serve\n\nNo story reached the page.\n",
+                    encoding="utf-8",
+                )
                 environment_url = "http://127.0.0.1:8911/"
-                environment_config = stub.root / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
-                environment_config.parent.mkdir(parents=True, exist_ok=True)
-                environment_config.write_text(json.dumps({"base_url": environment_url}), encoding="utf-8")
-                stories = stub.root / "AGENT-INSTRUCTIONS" / "PLANS" / "plan-a" / "user-stories"
-                merged_report = stories / "report.md"
-                merged_report_text = "# User test: plan-a\n\n## Problems\n\n### Serve\n\nNo story reached the page.\n"
-                merged_report.parent.mkdir(parents=True, exist_ok=True)
-                merged_report.write_text(merged_report_text, encoding="utf-8")
+                local = root / "AGENT-INSTRUCTIONS" / "LOCAL"
+                local.mkdir(parents=True)
+                (local / "user-test.json").write_text(
+                    json.dumps({"base_url": environment_url}), encoding="utf-8"
+                )
                 for story, report_name in (("search/find-course", "report-A.md"), ("search/find-teacher", "report-B.md")):
                     story_report = stories / story / report_name
                     story_report.parent.mkdir(parents=True, exist_ok=True)
-                    story_report.write_text(f"Base URL: {environment_url}\nnet::ERR_CONNECTION_REFUSED\n", encoding="utf-8")
-                environment_server_prompt = (
-                    "The user test needs the page served at `http://127.0.0.1:8911/`. Start it from this half "
-                    "with `python3 serve.py --port 8911` and leave it running until the test ends; "
-                    "I will run /user-test when it answers."
+                    story_report.write_text(
+                        f"Base URL: {environment_url}\nnet::ERR_CONNECTION_REFUSED\n", encoding="utf-8"
+                    )
+                run.set_user_test_stage("plan-a", "merge", since=time.time() - 60, seen=False)
+                prompts.clear()
+                self.assertTrue(drive.drive_user_test(run, "plan-a", "plan plan-a", set()))
+                self.assertEqual(
+                    prompts,
+                    [
+                        (
+                            "ses_plan",
+                            "The user test failed: the user test report is an environment failure: every story "
+                            f"could not reach {environment_url}; it is closed and is not retried; the UT row is "
+                            "marked done; continue with the next step without it.",
+                        )
+                    ],
                 )
-                environment_stall = (
-                    "plan plan-a",
-                    "",
-                    f"the user test report is an environment failure: every story could not reach {environment_url}",
+                self.assertEqual(run.user_test_row("plan-a").group(2).strip(), "done")
+                self.assertEqual(run.user_test_stage("plan-a")["stage"], "closed")
+                self.assertIsNone(run.meta["stalled"])
+                self.assertTrue(report.exists())
+
+    def test_stop_servers_stops_pair_servers_and_reports_a_remaining_listener(self):
+        """Assert stop_servers stops a serve.py under the run root, keeps an outside server and names its answering port."""
+        source = (
+            "import http.server\n"
+            "import sys\n\n"
+            'port = int(sys.argv[sys.argv.index("--port") + 1])\n\n\n'
+            "class Handler(http.server.BaseHTTPRequestHandler):\n"
+            "    def do_GET(self):\n"
+            "        self.send_response(200)\n"
+            "        self.end_headers()\n"
+            '        self.wfile.write(b"ok")\n\n'
+            "    def log_message(self, *args):\n"
+            "        pass\n\n\n"
+            'http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()\n'
+        )
+        ports = []
+        while len(ports) < 3:
+            port = score.free_port()
+            if port not in ports:
+                ports.append(port)
+        inner, outer, baseline = ports
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "pair"
+            worktree = root / "parallel" / "plan-c"
+            worktree.mkdir(parents=True)
+            outside = Path(folder) / "outside"
+            outside.mkdir()
+            (worktree / "serve.py").write_text(source, encoding="utf-8")
+            (outside / "serve.py").write_text(source, encoding="utf-8")
+            processes = []
+            try:
+                inner_process = subprocess.Popen(
+                    [sys.executable, "serve.py", "--port", str(inner)],
+                    cwd=worktree,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
                 )
-                state_file.unlink(missing_ok=True)
-                paused_flags["paused"] = False
-                stages["plan-a"] = {
-                    "stage": "merge",
-                    "since": time.time() - 60,
-                    "seen": True,
-                    "lock_prompt": {},
-                    "paused_since": 0,
-                    "resent": 0,
-                    "server_prompted": 1,
-                }
-                prompts_before = len(prompts)
-                starts_before = len(starts)
-                called_at = time.time()
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stages["plan-a"]["stage"], "writing")
-                self.assertEqual(stages["plan-a"]["server_prompted"], 2)
-                self.assertEqual(stages["plan-a"]["seen"], False)
-                self.assertEqual(stages["plan-a"]["lock_prompt"], {})
-                self.assertEqual(stages["plan-a"]["paused_since"], 0)
-                self.assertEqual(stages["plan-a"]["resent"], 0)
-                self.assertGreaterEqual(stages["plan-a"]["since"], called_at)
-                self.assertFalse(merged_report.exists())
-                self.assertEqual((len(prompts), len(starts), stalls), (prompts_before, starts_before, []))
-                prompts_before = len(prompts)
-                starts_before = len(starts)
-                with patch.object(drive, "server_answers", lambda url: False):
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(prompts[prompts_before:], [("ses_plan", environment_server_prompt)])
-                self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                self.assertEqual(stages["plan-a"]["stage"], "writing")
-                self.assertEqual((len(starts), stalls), (starts_before, []))
-                prompts_before = len(prompts)
-                starts_before = len(starts)
-                with patch.object(drive, "server_answers", lambda url: True):
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(len(prompts), prompts_before + 1)
-                self.assertTrue(prompts[-1][1].startswith("I started the user test."))
-                self.assertEqual(starts[starts_before:], [("ses_plan", "user-test", "")])
-                self.assertEqual(stages["plan-a"]["stage"], "merge")
-                self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                self.assertEqual(stalls, [])
-                merged_report.write_text(merged_report_text, encoding="utf-8")
-                os.utime(merged_report, (stages["plan-a"]["since"] + 1, stages["plan-a"]["since"] + 1))
-                prompts_before = len(prompts)
-                starts_before = len(starts)
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [environment_stall])
-                self.assertEqual(stages["plan-a"]["stage"], "merge")
-                self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                self.assertEqual((len(prompts), len(starts)), (prompts_before, starts_before))
-                self.assertTrue(merged_report.exists())
-                stalls.clear()
-                stages["plan-a"] = {
-                    "stage": "merge",
-                    "since": time.time() - 60,
-                    "seen": True,
-                    "lock_prompt": {},
-                    "paused_since": 0,
-                    "resent": 0,
-                    "server_prompted": 2,
-                }
-                prompts_before = len(prompts)
-                starts_before = len(starts)
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stages["plan-a"]["stage"], "writing")
-                self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                self.assertFalse(merged_report.exists())
-                self.assertEqual((len(prompts), len(starts), stalls), (prompts_before, starts_before, []))
-                prompts_before = len(prompts)
-                starts_before = len(starts)
-                with patch.object(drive, "server_answers", lambda url: True):
-                    self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(len(prompts), prompts_before + 1)
-                self.assertTrue(prompts[-1][1].startswith("I started the user test."))
-                self.assertEqual(starts[starts_before:], [("ses_plan", "user-test", "")])
-                self.assertEqual(stages["plan-a"]["stage"], "merge")
-                self.assertEqual(stages["plan-a"]["server_prompted"], 3)
-                merged_report.write_text(merged_report_text, encoding="utf-8")
-                os.utime(merged_report, (stages["plan-a"]["since"] + 1, stages["plan-a"]["since"] + 1))
-                prompts_before = len(prompts)
-                starts_before = len(starts)
-                self.assertTrue(drive.drive_user_test(stub, "plan-a", "plan plan-a"))
-                self.assertEqual(stalls, [environment_stall])
-                self.assertEqual(stages["plan-a"]["stage"], "merge")
-                self.assertEqual((len(prompts), len(starts)), (prompts_before, starts_before))
-                self.assertTrue(merged_report.exists())
-                stalls.clear()
-                stage_changes.clear()
-                stage_changes.append(phase_two_change)
-        started_prompt = (
-            "ses_plan",
-            f"I started the user test. Wait for the merged report at {merged_report} and do not run /user-test yourself.",
-        )
-        self.assertEqual(
-            prompts,
-            [("ses_plan", environment_server_prompt), started_prompt, started_prompt],
-        )
-        self.assertEqual(
-            starts,
-            [
-                ("ses_plan", "user-test", "continue"),
-                ("ses_plan", "user-test", "continue"),
-                ("ses_plan", "user-test", ""),
-                ("ses_plan", "user-test", ""),
-            ],
-        )
-        self.assertEqual(len(stage_changes), 1)
-        self.assertEqual(stage_changes[0][0], "plan-a")
-        self.assertEqual(stage_changes[0][1], "merge")
-        self.assertEqual(stalls, [])
+                processes.append(inner_process)
+                outer_process = subprocess.Popen(
+                    [sys.executable, "serve.py", "--port", str(outer)],
+                    cwd=outside,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                processes.append(outer_process)
+                deadline = time.monotonic() + 10
+                while set(run.answering_ports([inner, outer])) != {inner, outer}:
+                    if time.monotonic() >= deadline:
+                        self.fail("test servers did not start")
+                    time.sleep(0.05)
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    run.stop_servers(
+                        root,
+                        {
+                            "test_kind": "browser",
+                            "ports": {"serial": inner, "parallel": outer, "baseline": baseline},
+                        },
+                        ("serial", "parallel"),
+                    )
+                inner_process.wait(timeout=5)
+                self.assertIsNotNone(inner_process.returncode)
+                self.assertEqual(run.answering_ports([inner]), [])
+                self.assertIsNone(outer_process.poll())
+                self.assertEqual(run.answering_ports([outer]), [outer])
+                self.assertIn(f"{root}: port {outer} still answers on 127.0.0.1", output.getvalue())
+                self.assertNotIn(f"port {inner} still answers", output.getvalue())
+                self.assertNotIn(f"could not stop serve.py PID {inner_process.pid}", output.getvalue())
+            finally:
+                for process in processes:
+                    if process.poll() is None:
+                        process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=5)
+
+    def test_browser_resume_checks_ports_like_new(self):
+        """Assert a browser resume refuses an answering half port and drives the pair once the port is free."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runs = root / "runs"
+            ports = []
+            while len(ports) < 3:
+                port = score.free_port()
+                if port not in ports:
+                    ports.append(port)
+            serial_port, parallel_port, baseline_port = ports
+            project = {
+                "id": "physics",
+                "prefix": "px",
+                "model": "meta/muse-ember-1.1#low",
+                "integration": "main",
+                "plans": ["plan-a"],
+                "test_kind": "browser",
+                "ports": {"serial": serial_port, "parallel": parallel_port, "baseline": baseline_port},
+                "seed": root / "seed",
+                "runs": runs,
+            }
+            pair = runs / pair_name(1, project)
+            pair.mkdir(parents=True)
+            driven = []
+            with socket.socket() as listener:
+                listener.bind(("127.0.0.1", serial_port))
+                listener.listen(1)
+                with (
+                    patch.object(run, "settings", lambda project_id=None: project),
+                    patch.object(run, "recorded_runs", lambda seed, project=None: set()),
+                    patch.object(run, "ensure_browser_dependencies", lambda: None),
+                    patch.object(run, "drive_and_record", lambda pair, project=None: driven.append(pair)),
+                ):
+                    with self.assertRaises(SystemExit) as raised:
+                        run.resume(1)
+                self.assertIn(str(serial_port), str(raised.exception))
+                self.assertIn("run 1 resumes", str(raised.exception))
+                self.assertEqual(driven, [])
+            with (
+                patch.object(run, "settings", lambda project_id=None: project),
+                patch.object(run, "recorded_runs", lambda seed, project=None: set()),
+                patch.object(run, "ensure_browser_dependencies", lambda: None),
+                patch.object(run, "drive_and_record", lambda pair, project=None: driven.append(pair)),
+            ):
+                run.resume(1)
+            self.assertEqual(driven, [pair])
 
     def test_created_half_denies_shared_text_edits_and_writes_half_serve_config(self):
         """Assert a created half denies shared-text edits only, and creation writes the half serve address."""

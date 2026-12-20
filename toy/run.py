@@ -64,7 +64,9 @@ either, so the next `new` reuses a discarded run number.
 import contextlib
 import fcntl
 import json
+import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -267,6 +269,60 @@ def check_ports(ports, purpose):
     if answering:
         joined = ", ".join(str(port) for port in answering)
         raise SystemExit(f"port {joined} already answers on 127.0.0.1; stop the server answering there before {purpose}.")
+
+
+def stop_servers(root, project, names):
+    """Stop `serve.py` listeners started from `root` and report any it cannot stop and any port that answers."""
+    if project.get("test_kind") != "browser":
+        return
+    ports = [project["ports"][name] for name in names]
+    root_path = Path(root).resolve()
+
+    def alive(pid):
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+        closing = stat.rfind(")")
+        return closing != -1 and len(stat) > closing + 2 and stat[closing + 2] not in ("Z", "X")
+
+    matched = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        try:
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+            cwd = Path(os.readlink(f"/proc/{pid}/cwd")).resolve()
+        except OSError:
+            continue
+        arguments = [part for part in raw.split(b"\0") if part]
+        if not any(os.path.basename(part) == b"serve.py" for part in arguments):
+            continue
+        if not any(part == b"--port" or part.startswith(b"--port=") for part in arguments):
+            continue
+        if not cwd.is_relative_to(root_path):
+            continue
+        matched.append(pid)
+    waiting = set()
+    for pid in matched:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            continue
+        except PermissionError:
+            print(f"{root}: could not stop serve.py PID {pid}")
+            continue
+        waiting.add(pid)
+    deadline = time.monotonic() + 5
+    while waiting and time.monotonic() < deadline:
+        waiting = {pid for pid in waiting if alive(pid)}
+        if waiting:
+            time.sleep(0.05)
+    for pid in sorted(waiting):
+        print(f"{root}: could not stop serve.py PID {pid}")
+    for port in answering_ports(ports):
+        print(f"{root}: port {port} still answers on 127.0.0.1")
 
 
 def baseline_agents_text(project, path):
@@ -593,6 +649,7 @@ def record_pair(pair, result, project):
             publish_main(config["seed"], f"{pair.name}/{project['published_half']}/main", project)
         for half in HALVES:
             unregister(pair / half)
+    stop_servers(pair, project, HALVES)
     shutil.rmtree(pair)
 
 
@@ -648,6 +705,8 @@ def resume(number, project_id=None):
         raise SystemExit(f"the seed already records run {number}")
     ensure_idle(pair_name(number, config), config, "pair")
     ensure_browser_dependencies()
+    if config["test_kind"] == "browser":
+        check_ports([config["ports"][half] for half in HALVES], f"run {number} resumes")
     return drive_and_record(pair, config)
 
 
@@ -673,6 +732,7 @@ def baseline(project_id=None):
         archive_run(name, {"baseline": exports}, run_data_by_half)
         record_baseline(run, exports, config, number)
         unregister(run)
+    stop_servers(run, config, ("baseline",))
     shutil.rmtree(run)
     if result["result"] == "stalled":
         stall = result["stall"]
@@ -696,6 +756,7 @@ def discard(number, project_id=None):
     stop_run([pair / half for half in HALVES], config)
     for half in HALVES:
         unregister(pair / half)
+    stop_servers(pair, config, HALVES)
     shutil.rmtree(pair)
     print(f"Discarded {pair}; nothing was recorded, so the next `new` is run {number}.")
 
@@ -716,6 +777,7 @@ def discard_baseline(project_id=None):
     baseline = sorted(found, key=lambda entry: entry.name)[0]
     stop_run([baseline], config)
     unregister(baseline)
+    stop_servers(baseline, config, ("baseline",))
     shutil.rmtree(baseline)
     print(f"Discarded {baseline}; nothing was recorded.")
 
