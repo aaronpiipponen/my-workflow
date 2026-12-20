@@ -449,9 +449,9 @@ def recorded_runs(seed, project, model=None):
     registry = {project["id"]: project}
     numbers = set()
     for name in git("for-each-ref", "--format=%(refname:short)", "refs/heads/", cwd=seed).split():
-        parsed = parse_run_name(name.split("/")[0], registry)
-        if parsed and parsed[0] == "pair" and parsed[1] == wanted:
-            numbers.add(parsed[2])
+        parsed = parse_run_branch(name, registry)
+        if parsed and parsed[1] == "pair" and parsed[2] == wanted:
+            numbers.add(parsed[3])
     return numbers
 
 
