@@ -120,6 +120,18 @@ class AnalysisTest(unittest.TestCase):
         }
         self.assertEqual(build.validate_dataset(dataset(), run_data), [])
 
+        boundary_run_data = {
+            **run_data,
+            "serial": {
+                **run_data["serial"],
+                "sessions": run_data["serial"]["sessions"] + [
+                    {"id": "s2", "parent": None, "created": 20000, "ended": 20010,
+                     "tokens": {**ZERO_TOKENS, "uncached_read": 5}, "cost": 1.0}
+                ],
+            },
+        }
+        self.assertEqual(build.validate_dataset(dataset(), boundary_run_data), [])
+
         token_fault = dataset()
         token_fault["halves"]["serial"]["measures"]["tokens"]["uncached_read"] = 999
         faults = build.validate_dataset(token_fault, run_data)

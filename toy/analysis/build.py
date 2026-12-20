@@ -218,6 +218,9 @@ def validate_dataset(dataset, run_data):
             faults.append(f"parent-resolution: {half_name} root ids and by_owner keys differ")
         archived = run_data.get(half_name, {})
         archived_sessions = archived.get("sessions", [])
+        boundary = archived.get("ended")
+        if dataset.get("coverage") == "exports" and boundary is not None:
+            archived_sessions = [entry for entry in archived_sessions if entry["created"] <= boundary]
         expected_tokens = {
             category: sum(entry["tokens"][category] for entry in archived_sessions) for category in CATEGORIES
         }
