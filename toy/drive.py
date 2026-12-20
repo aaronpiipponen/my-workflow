@@ -6,11 +6,11 @@ folders. A person uses `toy/run.py`, never this module.
 
 `drive_pair` drives `<prefix>-<model>-<n>/serial` and `<prefix>-<model>-<n>/parallel` in two threads, so their sessions start in
 the same minute. The serial half starts one plan at a time with no coordinator, starts that plan's
-release when the cleanup rows before `REL` are done and the plan session is idle, starts the next
-plan when its release has archived the plan, and ends with the documentation hotfix. The parallel
-half starts one `/plan` session in each plan's worktree, links them to the coordinator, starts each
-plan's release in the reversed plan order, and ends with its own documentation hotfix. After a
-half's releases, the driver starts its
+release when the cleanup rows before `REL` are done, the plan session is idle, the plan is not
+held and no question form is pending on it, starts the next plan when its release has archived the
+plan, and ends with the documentation hotfix. The parallel half starts one `/plan` session in each
+plan's worktree, links them to the coordinator, starts each plan's release in the reversed plan
+order, and ends with its own documentation hotfix. After a half's releases, the driver starts its
 hotfix, answers it with the approval reply and waits for the completion line `HOTFIX COMPLETE`.
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
@@ -36,7 +36,7 @@ failure. The writer wait runs from when the waiting plan is unheld with an idle 
 driver sends `/user-test continue` when a merge-stage run pauses, after `PROVIDER_RETRY_WAIT` seconds
 and again after each further wait while it is paused, and closes the plan's user test after
 `USER_TEST_PAUSE_STALL` seconds. The driver clears a recorded `writing` or `merge` stage when the
-plan's `UT` row is not due.
+plan's `UT` row is not due. A due row with a closed stage starts a fresh writing stage.
 
 A project lock whose idle holder the plugin woke, and that the holder still holds one short reminder
 interval later, stalls the pair by name.
@@ -120,8 +120,8 @@ PROVIDER_ERROR_STALL = 5400
 USER_TEST_PAUSE_STALL = PROVIDER_ERROR_STALL
 APPROVE = (
     "Approved — use your recommendation and continue. I will not run commands or perform actions for you, with "
-    "these exceptions that are part of the run: if your plan has a user-test row, I run `/user-test` once the "
-    "rows before your user-test row are done and your story suite is ready; and I start the release as a "
+    "these exceptions that are part of the run: if your plan has a user-test row that is not done, I run "
+    "`/user-test` once the rows before it are done and your story suite is ready; and I start the release as a "
     "separate session once your rows before `REL` are done. Do not run those yourself. If your recommendation "
     "asks me for anything else, proceed without it and do not wait for me."
 )
@@ -161,8 +161,8 @@ PLAN_RULES = (
     "routine decisions. The first phase is detailed. "
     "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach "
     "it, start the user-story writer and wait for its completion message. The user test runs "
-    "once: I run /user-test once the rows before your user-test row are done and your story suite is ready, mark the "
-    "UT row done in full-plan.md, and send one closing message. Never run /user-test yourself "
+    "once: I run /user-test while the UT row is not done, once the rows before it are done and your story "
+    "suite is ready, mark the UT row done in full-plan.md, and send one closing message. Never run /user-test yourself "
     "and never ask me to run it. If its report lists problems, add one remediation phase for "
     "them and continue. If it fails in any way, continue without it. Never ask for or wait on a "
     "retry. A plan without that row starts no user test. Never start a shadow session. "
@@ -887,14 +887,15 @@ def drive_hotfix(run):
 def release_finished(run, plan, active):
     """Report whether the plan's release finished, merged and archived, and is idle.
 
-    The release session is the normal path; a plan session idle after itself merging and
-    archiving also counts, so a self-released plan advances instead of looping approvals.
+    A recorded release session must be idle. With no release session, a plan session idle after
+    itself merging and archiving also counts, so a self-released plan advances instead of looping
+    approvals.
     """
     if not (run.merged(plan) and run.archived(plan)):
         return False
     release = run.sessions.get(f"release {plan}")
-    if release and idle(release, active):
-        return True
+    if release:
+        return idle(release, active)
     plan_session = run.sessions.get(f"plan {plan}")
     return bool(plan_session and idle(plan_session, active))
 
@@ -1155,6 +1156,9 @@ def drive_serial(run):
     while not run.halted():
         active = active_sessions()
         for plan in plans:
+            if plan not in started and release_finished(run, plan, active):
+                started.add(plan)
+        for plan in plans:
             key = f"plan {plan}"
             if plan in started or key not in run.sessions:
                 continue
@@ -1242,10 +1246,15 @@ def drive_parallel(run):
             continue
         for plan in plans:
             key = f"plan {plan}"
-            if key in run.sessions and plan not in started and not run.release_due(plan) and plan not in handled:
-                message = new_output(run, key, active)
-                if message and not answer(run, key, APPROVE, message):
-                    break
+            if key not in run.sessions or plan in started or plan in handled:
+                continue
+            if run.release_due(plan):
+                if not run.held(plan) and pending_forms(run.sessions[key]):
+                    new_output(run, key, active)
+                continue
+            message = new_output(run, key, active)
+            if message and not answer(run, key, APPROVE, message):
+                break
         if run.halted():
             continue
         # A release this pass started is running but missing from the listing taken before it.
