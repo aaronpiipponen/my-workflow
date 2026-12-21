@@ -12,7 +12,7 @@ Related pages:
 - [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) gives the raytracer scores and the re-score group.
 - [Product quality](/docs/experiments/product-quality.md) explains how the quality scores are measured.
 
-The tables hold eleven records: three baselines and eight pair runs. The [toy raytracer repository](https://github.com/aaronpiipponen/toy-raytracer) and the [toy physics repository](https://github.com/aaronpiipponen/toy-physics) list a branch for every recorded run named here. The DeepSeek raytracer re-score group also holds runs 001 to 006 with quality only.
+The tables list 11 toy runs: three baselines and eight runs with two halves, across 19 run-half rows. The [toy raytracer repository](https://github.com/aaronpiipponen/toy-raytracer) and the [toy physics repository](https://github.com/aaronpiipponen/toy-physics) list a branch for every recorded run named here. The DeepSeek raytracer re-score group also has score records for branches of runs 001 to 006, and those score records carry no time, cost or token data.
 
 ## Physics runs
 
@@ -29,14 +29,16 @@ The tables hold eleven records: three baselines and eight pair runs. The [toy ra
 | Run and half | Status | Normalized time | Normalized time, minutes | Sessions | Cost |
 |:---|:---|:---|:---|---:|---:|
 | px-baseline-deepseek-v4.1-flash-001 baseline | Complete | 0h 26m 52s | 26.9 | 1 | $0.1599 |
-| px-deepseek-v4.1-flash-001 serial | Stalled, stopped with the parallel half | 2h 49m 1s | 169.0 | 45 | $1.2770 |
-| px-deepseek-v4.1-flash-001 parallel | Stalled, parallel half, plan plan-e, reply limit | 3h 26m 8s | 206.1 | 179 | $5.6992 |
-| px-deepseek-v4.1-flash-002 serial | Stalled, serial half, plan plan-a, no session ran in the serial half for 10 minutes | 1h 32m 29s | 92.5 | 22 | $0.7826 |
-| px-deepseek-v4.1-flash-002 parallel | Stalled, stopped with the serial half | 2h 15m 2s | 135.0 | 103 | $3.4237 |
+| px-deepseek-v4.1-flash-001 serial | Stalled with the parallel half, plan plan-e, reply limit | 2h 49m 1s | 169.0 | 45 | $1.2770 |
+| px-deepseek-v4.1-flash-001 parallel | Stalled in the parallel half, plan plan-e, reply limit | 3h 26m 8s | 206.1 | 179 | $5.6992 |
+| px-deepseek-v4.1-flash-002 serial | Stalled in the serial half, plan plan-a, no session ran in the serial half for 10 minutes | 1h 32m 29s | 92.5 | 22 | $0.7826 |
+| px-deepseek-v4.1-flash-002 parallel | Stalled with the serial half, plan plan-a, no session ran in the serial half for 10 minutes | 2h 15m 2s | 135.0 | 103 | $3.4237 |
 | px-deepseek-v4.1-flash-003 serial | Complete | 13h 43m 21s | 823.3 | 229 | $7.2372 |
 | px-deepseek-v4.1-flash-003 parallel | Complete | 9h 0m 12s | 540.2 | 352 | $13.4426 |
 
-The parallel half of `px-deepseek-v4.1-flash-001` counts 179 sessions because one recorded session ends after the [completion boundary](/docs/experiments/methodology.md#completion-boundary).
+The parallel half of `px-deepseek-v4.1-flash-001` counts 179 sessions because one recorded session was created after the [completion boundary](/docs/experiments/methodology.md#completion-boundary).
+
+Both DeepSeek physics stalls are harness-caused and recorded as invalid attempts, not counted as workflow results. Each stalled run itself was not retried, and the fresh toy run `px-deepseek-v4.1-flash-003` ran after the harness fixes and is the counted DeepSeek physics run.
 
 Cached write is zero in every record. Uncached write includes reasoning tokens.
 
@@ -69,8 +71,8 @@ Cached write is zero in every record. Uncached write includes reasoning tokens.
 
 | Run and half | Status | Normalized time | Normalized time, minutes | Sessions | Cost |
 |:---|:---|:---|:---|---:|---:|
-| rt-deepseek-v4.1-flash-007 serial | Stalled, stopped with the parallel half | None, run-data coverage | None | 39 | $0.6277 |
-| rt-deepseek-v4.1-flash-007 parallel | Stalled, parallel half, plan plan-c, user test did not start | None, run-data coverage | None | 83 | $1.4430 |
+| rt-deepseek-v4.1-flash-007 serial | Stalled with the parallel half, plan plan-c, user test did not start | None, run-data coverage | None | 39 | $0.6277 |
+| rt-deepseek-v4.1-flash-007 parallel | Stalled in the parallel half, plan plan-c, user test did not start | None, run-data coverage | None | 83 | $1.4430 |
 | rt-deepseek-v4.1-flash-008 serial | Complete | 3h 12m 0s | 192.0 | 99 | $1.7136 |
 | rt-deepseek-v4.1-flash-008 parallel | Complete | 2h 5m 20s | 125.3 | 110 | $2.3185 |
 | rt-deepseek-v4.1-flash-009 serial | Complete | 2h 23m 19s | 143.3 | 57 | $1.2602 |
@@ -96,7 +98,7 @@ Cached write is zero in every record. Uncached write includes reasoning tokens.
 
 ## DeepSeek raytracer runs 001 to 006
 
-The score files hold quality for runs 001 to 006 of the DeepSeek raytracer re-score group against the anchor `rt-deepseek-v4.1-flash-001/baseline/main`. No time, cost or token records exist for these runs. [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) gives the group's rubric parts and limits, and runs 007 to 009 of the group appear in the raytracer table above. The group was judged by `commandcode/deepseek/deepseek-v4.1-flash#low`, and the committed score files carry no judge stamp, so judge identity rests on the run records.
+The score files hold quality for branches of runs 001 to 006 of the DeepSeek raytracer re-score group against the anchor `rt-deepseek-v4.1-flash-001/baseline/main`. The score files carry no time, cost or token data. Run 005 has no scored branch, and run 001 has only its anchor baseline branch scored, because its parallel branch failed the gate. The anchor branch `rt-deepseek-v4.1-flash-001/baseline/main` has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses. [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) gives the group's rubric parts and limits, and runs 007 to 009 of the group appear in the raytracer table above. The group was judged by `commandcode/deepseek/deepseek-v4.1-flash#low`, and the committed score files carry no judge stamp, so judge identity rests on the run records.
 
 | Run branch | Status as recorded | Quality outcome | Total /100 | Delta |
 |:---|:---|:---|---:|---:|
@@ -105,9 +107,9 @@ The score files hold quality for runs 001 to 006 of the DeepSeek raytracer re-sc
 | rt-deepseek-v4.1-flash-002/parallel/main | Complete | Scored | 92.8 | +0.2 |
 | rt-deepseek-v4.1-flash-003/parallel/main | Complete | Scored | 98.8 | +9.0 |
 | rt-deepseek-v4.1-flash-004/parallel/main | Complete | Scored | 97.5 | +5.8 |
-| rt-deepseek-v4.1-flash-005/serial/main | Stalled, stopped with the parallel half | Gate failed | None | None |
-| rt-deepseek-v4.1-flash-005/parallel/main | Stalled, parallel half, plan plan-a, reply limit | Gate failed | None | None |
+| rt-deepseek-v4.1-flash-005/serial/main | Stalled with the parallel half, plan plan-a, reply limit | Gate failed | None | None |
+| rt-deepseek-v4.1-flash-005/parallel/main | Stalled in the parallel half, plan plan-a, reply limit | Gate failed | None | None |
 | rt-deepseek-v4.1-flash-006/serial/main | Complete | Scored | 94.5 | +2.7 |
 | rt-deepseek-v4.1-flash-006/parallel/main | Complete | Scored | 95.8 | +5.1 |
 
-A branch with Gate failed wrote no 400 by 200 PNG on its default run and carries no score. Runs 001 to 004 hold parallel branches, and runs 005 and 006 hold serial and parallel branches.
+A branch with Gate failed wrote no 400 by 200 PNG on its default run and carries no score. Runs 001 to 004 hold parallel run branches, the run 001 anchor baseline branch is also listed, and runs 005 and 006 hold serial and parallel run branches.

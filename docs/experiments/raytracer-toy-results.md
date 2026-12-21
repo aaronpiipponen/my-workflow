@@ -107,5 +107,5 @@ Each of the five branches wrote no 400 by 200 PNG in its default run, which fail
 
 - The re-score group was judged by `commandcode/deepseek/deepseek-v4.1-flash#low`, while Ember round 001 was judged by `opencode-go/deepseek-v4.1-flash#low`. The two groups are separate, and no score comparison crosses them.
 - The judge stamps are not in the committed score files, so judge identity rests on the run records.
-- Runs `rt-deepseek-v4.1-flash-001` to `rt-deepseek-v4.1-flash-006` have scores and no time, cost or token data. Only runs 007, 008 and 009 have datasets.
-- The anchor branch `rt-deepseek-v4.1-flash-001/baseline/main` has no run dataset.
+- The score records cover branches of runs `rt-deepseek-v4.1-flash-001` to `rt-deepseek-v4.1-flash-006` and carry no time, cost or token data. Run 005 has no scored branch, and run 001 has only its anchor baseline branch scored, because its parallel branch failed the gate. Only runs 007, 008 and 009 have datasets.
+- The anchor branch `rt-deepseek-v4.1-flash-001/baseline/main` has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses.

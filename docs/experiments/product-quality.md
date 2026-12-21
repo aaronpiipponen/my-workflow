@@ -44,7 +44,7 @@ Measured items come from the gate, static checks, SVG layout checks and program 
 
 Each group's run branches score in three paired passes against its anchor branch. In each paired pass one judge session scores tree A, the anchor, and tree B, the run branch, under the same rubric and part by part for both trees. Every judged item in a pass carries an evidence entry. The per-item verdict is the median value across the passes.
 
-The anchor branch is scored inside every paired pass, and its absolute row pools its anchor verdicts across the passes. The part delta of a run branch is the median of the three in-session part differences for that part, and the total delta is the sum of the five part deltas. [Methodology](/docs/experiments/methodology.md#quality) states the delta rounding rule.
+The anchor branch is scored inside every paired pass, and its absolute row pools its anchor verdicts across the passes. The part delta of a run branch is the median of the three in-session part differences for that part. The total delta is the rounded sum of the five unrounded median part deltas, so the rounded part deltas can differ from it by up to 0.3. [Methodology](/docs/experiments/methodology.md#quality) states the delta rounding rule.
 
 Part scores and points lost round to one decimal independently, so a part row can sum to 0.1 from the total and a points lost total can differ by 0.1 from 100 minus the score total.
 
@@ -83,7 +83,7 @@ The points lost chart plots the lost values in the next table.
 
 ### DeepSeek raytracer re-score
 
-The DeepSeek raytracer re-score group scores 14 run branches of `rt-deepseek-v4.1-flash-001` to `rt-deepseek-v4.1-flash-009` against anchor `rt-deepseek-v4.1-flash-001/baseline/main` under raytracer rubric version 3. Branches 001 to 004 have a parallel run branch only, and branches 005 to 009 have serial and parallel run branches. The run branches used DeepSeek V4.1 Flash at the low variant. Five run branches fail the measured gate and carry no score: 001 parallel, 005 serial, 005 parallel, 007 serial and 007 parallel. Cost data exist for branches 008 and 009 only.
+The DeepSeek raytracer re-score group scores 14 run branches of `rt-deepseek-v4.1-flash-001` to `rt-deepseek-v4.1-flash-009` against anchor `rt-deepseek-v4.1-flash-001/baseline/main` under raytracer rubric version 3. Branches 001 to 004 have a parallel run branch only, and branches 005 to 009 have serial and parallel run branches. The run branches used DeepSeek V4.1 Flash at the low variant. Five run branches fail the measured gate and carry no score: 001 parallel, 005 serial, 005 parallel, 007 serial and 007 parallel. Among the scored branches, cost data exist for runs 008 and 009 only. Run 007 has cost data, but its branches fail the gate.
 
 | Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Cost |
 |---|---|---|---|---|---|---|---|
@@ -168,7 +168,7 @@ The points lost chart plots the lost values in the next table.
 
 ### DeepSeek physics round 003
 
-The DeepSeek physics round 003 group scores the anchor and the two halves of `px-deepseek-v4.1-flash-003` under physics rubric version 4. The run model was `commandcode/deepseek/deepseek-v4.1-flash#low`.
+The DeepSeek physics round 003 group scores the anchor and the two halves of `px-deepseek-v4.1-flash-003` under physics rubric version 4. The run model of `px-deepseek-v4.1-flash-003` was `commandcode/deepseek/deepseek-v4.1-flash#low`. The anchor baseline run `px-baseline-deepseek-v4.1-flash-001` records `opencode-go/deepseek-v4.1-flash#low`.
 
 | Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Cost |
 |---|---|---|---|---|---|---|---|
@@ -200,7 +200,7 @@ The points lost chart plots the lost values in the next table.
 ## Limits
 
 - The Ember round 001 judges used `opencode-go/deepseek-v4.1-flash#low`, while the DeepSeek raytracer re-score and the DeepSeek physics round 003 used `commandcode/deepseek/deepseek-v4.1-flash#low`. No score comparison crosses the model groups or the two toys.
-- The DeepSeek physics round 003 judge model matches its run model, which limits readings of its deltas across models.
+- The DeepSeek physics round 003 judge model matches the run model of `px-deepseek-v4.1-flash-003`, which limits readings of its paired deltas.
 - The judge stamps are not in the committed score files, so judge identity rests on the run records.
 - Text fit depends on the fonts of the rendering environment. A label near a shape edge can fit in one environment and overflow in another.
 - Cost uses off-peak DeepSeek rates. A reading at other rates changes the cost axis and changes no quality score.

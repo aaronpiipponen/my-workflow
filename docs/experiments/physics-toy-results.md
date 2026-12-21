@@ -12,7 +12,7 @@ Normalized time replays each assistant message generation at 100 tokens per seco
 
 ## Muse Ember round 001
 
-Muse Ember 1.1 ran the baseline `px-baseline-muse-ember-1.1-001` and one pair `px-muse-ember-1.1-001`, with serial and parallel halves, at the low variant. The anchor is `px-muse-ember-1.1-001/baseline/main`, scored from the run `px-baseline-muse-ember-1.1-001`. The paired passes were judged by `opencode-go/deepseek-v4.1-flash#low`, a different model from the run model `meta/muse-ember-1.1#low`.
+Muse Ember 1.1 ran the baseline `px-baseline-muse-ember-1.1-001` and one toy run `px-muse-ember-1.1-001` with serial and parallel halves, at the low variant. The anchor is `px-muse-ember-1.1-001/baseline/main`, scored from the run `px-baseline-muse-ember-1.1-001`. The paired passes were judged by `opencode-go/deepseek-v4.1-flash#low`, a different model from the run model `meta/muse-ember-1.1#low`.
 
 ### Normalized time and cost
 
@@ -47,7 +47,7 @@ Serial has a total score of 87.4 and a total delta of +7.1. Parallel has a total
 
 ## DeepSeek V4.1 Flash round 003
 
-DeepSeek V4.1 Flash ran the anchor baseline `px-baseline-deepseek-v4.1-flash-001` and one pair `px-deepseek-v4.1-flash-003`, with serial and parallel halves. The anchor is `px-deepseek-v4.1-flash-001/baseline/main`, scored from the run `px-baseline-deepseek-v4.1-flash-001`. Both halves completed with no stall.
+DeepSeek V4.1 Flash ran the anchor baseline `px-baseline-deepseek-v4.1-flash-001` and one toy run `px-deepseek-v4.1-flash-003` with serial and parallel halves. The anchor is `px-deepseek-v4.1-flash-001/baseline/main`, scored from the run `px-baseline-deepseek-v4.1-flash-001`. Both halves completed with no stall.
 
 ### Normalized time and cost
 
@@ -80,7 +80,7 @@ The parallel half's normalized time is 4h 43m 9s shorter than the serial half's,
 
 Serial has a total score of 92.5 and a total delta of +8.5. Parallel has a total score of 87.4 and a total delta of +1.5. Serial scores 5.1 above parallel.
 
-The paired passes were judged by `commandcode/deepseek/deepseek-v4.1-flash#low`, the same model as the run model. The committed score files carry no judge stamp, so judge identity rests on the run records. This shared model limits the reading of the paired deltas.
+The paired passes were judged by `commandcode/deepseek/deepseek-v4.1-flash#low`. The run model of `px-deepseek-v4.1-flash-003` was `commandcode/deepseek/deepseek-v4.1-flash#low`, the same as the judge model, while the anchor baseline run `px-baseline-deepseek-v4.1-flash-001` records `opencode-go/deepseek-v4.1-flash#low`. The committed score files carry no judge stamp, so judge identity rests on the run records. The shared model of the judge and the 003 run limits the reading of the paired deltas.
 
 ## DeepSeek stalls
 
@@ -88,12 +88,14 @@ The recorded DeepSeek V4.1 Flash physics stalls are runs `px-deepseek-v4.1-flash
 
 | Run and half | Status | Normalized time | Normalized time, minutes | Sessions | Cost |
 |:---|:---|:---|:---|---:|---:|
-| px-deepseek-v4.1-flash-001 serial | Stalled with the pair | 2h 49m 1s | 169.0 | 45 | $1.2770 |
-| px-deepseek-v4.1-flash-001 parallel | Stalled, parallel half, plan plan-e, reply limit | 3h 26m 8s | 206.1 | 179 | $5.6992 |
-| px-deepseek-v4.1-flash-002 serial | Stalled, serial half, plan plan-a, no session ran in the serial half for 10 minutes | 1h 32m 29s | 92.5 | 22 | $0.7826 |
-| px-deepseek-v4.1-flash-002 parallel | Stalled with the pair | 2h 15m 2s | 135.0 | 103 | $3.4237 |
+| px-deepseek-v4.1-flash-001 serial | Stalled with the parallel half, plan plan-e, reply limit | 2h 49m 1s | 169.0 | 45 | $1.2770 |
+| px-deepseek-v4.1-flash-001 parallel | Stalled in the parallel half, plan plan-e, reply limit | 3h 26m 8s | 206.1 | 179 | $5.6992 |
+| px-deepseek-v4.1-flash-002 serial | Stalled in the serial half, plan plan-a, no session ran in the serial half for 10 minutes | 1h 32m 29s | 92.5 | 22 | $0.7826 |
+| px-deepseek-v4.1-flash-002 parallel | Stalled with the serial half, plan plan-a, no session ran in the serial half for 10 minutes | 2h 15m 2s | 135.0 | 103 | $3.4237 |
 
-The parallel half of `px-deepseek-v4.1-flash-001` counts 179 sessions because one recorded session ends after the [completion boundary](/docs/experiments/methodology.md#completion-boundary).
+The parallel half of `px-deepseek-v4.1-flash-001` counts 179 sessions because one recorded session was created after the [completion boundary](/docs/experiments/methodology.md#completion-boundary).
+
+Both DeepSeek physics stalls are harness-caused. In `px-deepseek-v4.1-flash-001` the driver left a reply limit unanswered around the plan's user test, and in `px-deepseek-v4.1-flash-002` the driver's user-test stage handling left the serial half idle. Both stalls come from the toy harness's driver, not from the agent or the product, so the runs are recorded as invalid attempts and not counted as workflow results. Each stalled run itself was not retried, and the fresh toy run `px-deepseek-v4.1-flash-003` ran after the harness fixes and is the counted DeepSeek physics run.
 
 ## Normalized time and cost by half
 
@@ -105,4 +107,4 @@ Each chart plots values from the tables above. Rows group the Muse Ember round 0
 
 ## Limits
 
-Serial against parallel inside one run is the direct comparison. A comparison of a baseline and a pair crosses runs and carries the limits in [Methodology](/docs/experiments/methodology.md). Each model has one baseline and one pair on the physics toy, with no controlled repetition. The stalled values cover the work recorded before the stall. The committed score files carry no judge stamp, so judge identity rests on the run records.
+Serial against parallel inside one run is the direct comparison. A comparison of a baseline and a toy run crosses runs and carries the limits in [Methodology](/docs/experiments/methodology.md). Each model has one scored baseline and one scored toy run on the physics toy, with no controlled repetition. The two DeepSeek stalls are not scored. The stalled values cover the work recorded before the stall. The committed score files carry no judge stamp, so judge identity rests on the run records.

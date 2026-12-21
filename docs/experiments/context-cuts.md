@@ -114,7 +114,7 @@ Across the two runs:
 
 Serial against parallel inside one run is the direct comparison. In rt-deepseek-v4.1-flash-009 the normalized time is 2h 23m 19s in the serial half against 1h 12m 29s in the parallel half, 1h 10m 50s shorter, and the parallel half costs $0.012504 more. In rt-deepseek-v4.1-flash-008 the normalized time is 3h 12m 0s in the serial half against 2h 5m 20s in the parallel half, 1h 6m 40s shorter, and the parallel half costs $0.604971 more.
 
-Interpretation is bounded by the cross-run limits. One pair per run and no controlled repetition carry provider speed variation and pause composition into any cross-run reading.
+Interpretation is bounded by the cross-run limits. Single recorded runs with no controlled repetition carry provider speed variation and pause composition into any cross-run reading.
 
 The two runs also differ in their session mix. rt-deepseek-v4.1-flash-009 records no user test sessions in either half, and rt-deepseek-v4.1-flash-008 records 21 user test sessions in the serial half and 19 in the parallel half. The cross-run cost and session differences therefore bundle the context cuts with a different session mix, and the measurements do not attribute the full cost fall to the injected token cuts alone.
 
@@ -130,7 +130,7 @@ The pre-plan DeepSeek raytracer re-score judged the baseline anchor and both hal
 | rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.2 | 15.0 | 14.6 | 6.7 | 92.5 | +0.7 |
 | rt-deepseek-v4.1-flash-009 parallel | 40.0 | 17.5 | 15.0 | 15.0 | 10.0 | 97.5 | +6.5 |
 
-In the re-score, the rt-deepseek-v4.1-flash-009 serial half scores 7.3 points above the rt-deepseek-v4.1-flash-008 serial half, and the parallel half scores 7.3 points above the parallel half of rt-deepseek-v4.1-flash-008. Against the anchor at 91.8 points, the gaps are +0.7 points in the serial half and +6.5 points in the parallel half. One pair per run bounds any attribution of that quality difference to the cuts alone.
+In the re-score, the rt-deepseek-v4.1-flash-009 serial half scores 7.3 points above the rt-deepseek-v4.1-flash-008 serial half, and the parallel half scores 7.3 points above the parallel half of rt-deepseek-v4.1-flash-008. Against the anchor at 91.8 points, the gaps are +0.7 points in the serial half and +6.5 points in the parallel half. One recorded run before the cuts and one after bound any attribution of that quality difference to the cuts alone.
 
 The pre-plan DeepSeek raytracer re-score forms a separate group, judged by `commandcode/deepseek/deepseek-v4.1-flash#low`. The Ember round 001 judge model is `opencode-go/deepseek-v4.1-flash#low`, so the re-score carries no quantitative comparison with Ember round 001. The committed score files carry no judge stamps, so judge identity rests on the run records. [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) reports the full re-score group.
 
@@ -155,12 +155,12 @@ The hotfix therefore used somewhat more tokens than the intended writer flow, wi
 
 ## Limits that matter
 
-Serial against parallel inside one run is the direct comparison. A comparison between runs uses normalized measures and carries the limits of one pair per run with no controlled repetition. The rt-deepseek-v4.1-flash-001/baseline/main branch carries quality scores only, with no time, cost or token measures. A pause is compatible with a provider request rate limit and is not proof of a rate limit, and pause totals are an upper bound on rate limit time. Provider speed variation, pause composition, and the absence of repetition bound a cross-run reading.
+Serial against parallel inside one run is the direct comparison. A comparison between runs uses normalized measures and carries the limits of single recorded runs with no controlled repetition. The rt-deepseek-v4.1-flash-001/baseline/main branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses. A pause is compatible with a provider request rate limit and is not proof of a rate limit, and pause totals are an upper bound on rate limit time. Provider speed variation, pause composition, and the absence of repetition bound a cross-run reading.
 
 Profile sums add delivered text across roles, and shared text counts once per unit that receives the text. Quality scores come from the pre-plan DeepSeek raytracer re-score, which carries no quantitative comparison with Ember round 001. The committed score files carry no judge stamps, so judge identity rests on the run records.
 
 ## Open questions
 
 - An untested follow-up is a repeat after run with the toy writer permissions repaired before the documentation hotfix. Such a run would price the hotfix deviation and test whether the cost and quality differences repeat.
-- The share of the session and cost fall that comes from absent user test sessions in rt-deepseek-v4.1-flash-009, against the injected context cuts alone, is untested. A repeat pair with the same plan stages in both runs would separate the two effects.
+- The share of the session and cost fall that comes from absent user test sessions in rt-deepseek-v4.1-flash-009, against the injected context cuts alone, is untested. A repeat toy run with the same plan stages in both runs would separate the two effects.
 

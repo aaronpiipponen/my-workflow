@@ -2,11 +2,11 @@
 
 One plain session and the two halves of rt-deepseek-v4.1-flash-009 built the same toy product, with the parallel half 1h 10m 50s shorter in normalized time at nearly the same cost.
 
-**Evidence status:** Observational, one baseline and one run pair with no controlled repetition. All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the pair rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
+**Evidence status:** Observational, one baseline and one toy run with no controlled repetition. All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the toy run rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
 
 Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. The baseline comparison crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
 
-[Toy runs](/docs/experiments/toy-runs.md) lists every recorded run, and [Workflow end to end](/docs/experiments/workflow-end-to-end.md) narrates the pair.
+[Toy runs](/docs/experiments/toy-runs.md) lists every recorded run, and [Workflow end to end](/docs/experiments/workflow-end-to-end.md) narrates the toy run.
 
 ## Results
 
@@ -31,7 +31,7 @@ Two differences stand out:
 - The parallel half is 1h 10m 50s shorter than the serial half in normalized time and costs $0.0125 more, about 1% more at off-peak rates.
 - The workflow halves cost about 13 times the baseline cost.
 
-No coordinator hold was armed in the parallel half. The section on normalized time states the investigation outcome and the merge reconciliation used when holds do not arm.
+No coordinator hold was armed in the parallel half. The section on where the time goes states the investigation outcome and the merge reconciliation used when holds do not arm.
 
 ## Where the time goes
 
@@ -39,9 +39,9 @@ Normalized time replays each assistant message generation at 100 tokens per seco
 
 The serial half runs plan-a, plan-b and plan-c one after another, each followed by its release, and ends with its documentation hotfix. The parallel half runs the three plans at once under the coordinator, releases in the order plan-c, plan-b and plan-a, and ends with its documentation hotfix. Parallel plan work overlaps, and the replay keeps that overlap on the critical path, so the parallel half's normalized time is 1h 12m 29s against 2h 23m 19s in the serial half, 1h 10m 50s shorter.
 
-No hold was armed in the parallel half. The coordinator ran three conflict investigations, two at the start of the pair and a settlement investigation for the glass phase during the pair. Each investigation returned no hold because the overlapping phases had already started implementation.
+No hold was armed in the parallel half. The coordinator ran three conflict investigations, two at the start of the run and a settlement investigation for the glass phase during the run. Each investigation returned no hold because the overlapping phases had already started implementation.
 
-Plan-a detailed its samples phase before its glass phase and implemented glass last in the parallel half. Shared record and render changes were reconciled when the releases merged the plan branches. The holding window closed before the investigations returned, so this pair measures overlapped plans with release-time reconciliation and with coordinator stopping power unexercised.
+Plan-a detailed its samples phase before its glass phase and implemented glass last in the parallel half. Shared record and render changes were reconciled when the releases merged the plan branches. The holding window closed before the investigations returned, so this run measures overlapped plans with release-time reconciliation and with coordinator stopping power unexercised.
 
 ## Where session time goes
 
@@ -117,11 +117,11 @@ Each branch receives three paired passes against the anchor tree, each pass carr
 
 Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. A comparison with the baseline crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
 
-One baseline and one run pair ran with one model, one variant and one seed, with no controlled repetition. A single pair bounds any generalization from the times, costs and scores.
+One baseline and one toy run ran with one model, one variant and one seed, with no controlled repetition. A single toy run bounds any generalization from the times, costs and scores.
 
 The toy product fits easily in one plain session. The comparison therefore measures workflow shape and overlap overhead on a small job. Effects that need larger work spread over many sessions, including context growth in long sessions and review over a long plan, fall outside this measurement.
 
-No hold was armed in the parallel half, so this pair gives no evidence about hold waiting, settlement channels or resolution phases.
+No hold was armed in the parallel half, so this run gives no evidence about hold waiting, settlement channels or resolution phases.
 
 Costs use off-peak DeepSeek rates. Peak rates are twice the off-peak rates.
 
@@ -131,6 +131,6 @@ The pre-plan DeepSeek raytracer re-score is a separate group, judged by `command
 
 ## Open questions
 
-- A second baseline and run pair, to show whether the 1h 10m 50s normalized-time difference at nearly equal cost repeats.
-- A pair in which holds arm before implementers start, to measure hold waiting and resolution work.
-- A pair on a different model or variant, to separate workflow shape from the generation and pause pattern of DeepSeek V4.1 Flash on the `low` variant.
+- A second baseline and toy run, to show whether the 1h 10m 50s normalized-time difference at nearly equal cost repeats.
+- A toy run in which holds arm before implementers start, to measure hold waiting and resolution work.
+- A toy run on a different model or variant, to separate workflow shape from the generation and pause pattern of DeepSeek V4.1 Flash on the `low` variant.

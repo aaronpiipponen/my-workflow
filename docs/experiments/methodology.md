@@ -61,7 +61,7 @@ In a paired pass, one judge session scores the anchor tree A and one run tree B 
 
 Quality enters a dataset only from supplied measured and judged score records. The analysis computes no score.
 
-A scored branch also carries a quality details entry. The entry names the branch toy, its condition, and its model leaf. The condition is the half name for a half branch, `baseline` for a baseline branch, and `main` for a bare pair branch. The entry holds the branch total at one decimal. When a build supplies an anchor branch scored in the same rows, each entry also names the anchor and holds `delta_total`, the branch total minus the anchor total in plain points at one decimal. A paired entry holds `delta_total` as the rounded sum of the unrounded median part deltas and holds `delta_parts` with the five rounded part deltas. The anchor branch entry in a paired build holds `delta_total` 0.0 and zero `delta_parts`. An anchor that is absent or unscored stops the build.
+A scored branch also carries a quality details entry. The entry names the branch toy, its condition, and its model leaf. The condition is the half name for a half branch, `baseline` for a baseline branch, and `main` for a run branch with no half. The entry holds the branch total at one decimal. When a build supplies an anchor branch scored in the same rows, each entry also names the anchor and holds `delta_total`, the branch total minus the anchor total in plain points at one decimal. A paired entry holds `delta_total` as the rounded sum of the unrounded median part deltas and holds `delta_parts` with the five rounded part deltas. The anchor branch entry in a paired build holds `delta_total` 0.0 and zero `delta_parts`. An anchor that is absent or unscored stops the build.
 
 ## Coverage
 
@@ -78,11 +78,11 @@ rt-deepseek-v4.1-flash-007 has run-data coverage. Session records hold no messag
 
 In run-data coverage, a half's start and end are the earliest creation and the latest end of its session records, and its wall time is their difference. rt-deepseek-v4.1-flash-007 records zero pauses and no normalized time.
 
-A baseline run archives under its `baseline` half with the same coverage derivation. Its sessions index membership decides exports or run-data coverage for the baseline half, and the completion boundary applies to that half as it applies to a pair half.
+A baseline run archives under its `baseline` half with the same coverage derivation. Its sessions index membership decides exports or run-data coverage for the baseline half, and the completion boundary applies to that half as it applies to a serial or parallel half.
 
 ## Limits
 
-One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs, and a comparison with rt-deepseek-v4.1-flash-001/baseline/main, uses normalized measures and carries the limits of one pair per run with no controlled repetition. The rt-deepseek-v4.1-flash-001/baseline/main branch carries quality scores only, with no time, cost or token measures, so only its quality scores enter a comparison. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading. Cross-toy figures are never pooled, and each toy reports under its own rubric.
+One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs uses normalized measures, and a comparison with rt-deepseek-v4.1-flash-001/baseline/main uses quality scores. Both carry the limits of single recorded runs with no controlled repetition. The rt-deepseek-v4.1-flash-001/baseline/main branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading. Cross-toy figures are never pooled, and each toy reports under its own rubric.
 
 One anchor serves one model and one toy. The scoring round names the anchor branch, and the anchor is frozen for the program. A command with no anchor argument resolves the lowest-numbered completed baseline for that model and toy. Raw part scores stay in the measured and judged records and in the dataset. Paired part deltas are medians of in-session differences, and the paired total delta is the rounded sum of the unrounded median part deltas, with no rescaling.
 
