@@ -69,7 +69,7 @@ def branch_names(seed):
 
 
 def seed_runs(seed, project, registry):
-    """One project's recorded runs as label, product branch and run-data ref, in display order.
+    """Return one project's recorded runs as label, product branch and run-data ref, in display order.
 
     Baseline runs sort by model leaf and number and come first. Pair runs sort the same way.
     """
@@ -122,6 +122,10 @@ def latest_pair(runs):
 
 
 def run_data(ref, seed):
+    """Return the parsed run data that `git show` prints for `ref` from `seed`.
+
+    The command stops naming `ref` and the git error when the seed has no such ref.
+    """
     shown = subprocess.run(["git", "show", ref], cwd=seed, capture_output=True, text=True)
     if shown.returncode != 0:
         raise SystemExit(f"the seed has no {ref}: {shown.stderr.strip()}")

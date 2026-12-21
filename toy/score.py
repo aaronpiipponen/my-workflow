@@ -788,7 +788,7 @@ def level(passed, total):
 
 
 def mechanical_scores(result, rubric):
-    """The measured rubric items of one result under its rubric, each 0 to 2, and gate passage.
+    """Return the measured rubric items of one result under its rubric, each 0 to 2, and gate passage.
 
     A result without a gate kind scores through the cargo gate. The browser gate passes when all
     three checks pass and both page loads are clean with tick and bodies above 0. Its measured

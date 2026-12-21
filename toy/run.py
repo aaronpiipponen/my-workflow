@@ -13,9 +13,9 @@ Every verb takes one optional leading `--project <id>` that selects a project fr
 A run is a pair of workspaces, `<prefix>-<model>-<n>/serial` and `<prefix>-<model>-<n>/parallel`,
 laid out as `setup/setup-workspace.py` describes. The project's seed repository holds the
 starting state on `seed/` branches (one per project branch, plus `seed/workflow`), a record of
-every finished run, and `main` as the published view of the latest finished run. Every project
-publishes its `public_readme` template with its runs table as `README.md` beside the run's own
-README as `README-RUN.md`.
+every finished run, and `main` as the published view of a finished pair run's published half.
+Every project publishes its `public_readme` template with its runs table as `README.md` beside
+the run's own README as `README-RUN.md`.
 `toy/projects.example.json` shows the projects file with placeholder values, and
 `toy/toy.example.json` shows the global settings file.
 
@@ -37,7 +37,7 @@ discard boots with the workspace registered. It then drives both halves in the s
 each half's `run-summary.md` and `run-data.json`, and records the run: the seed fetches each half's
 project branches and its root as `<prefix>-<model>-<n>/<half>/<branch>` and
 `<prefix>-<model>-<n>/<half>/workflow`. The run gets one runs table row linking both halves, and
-`main` is rebuilt from the project's published half with the `public_readme` template as
+the seed's integration branch is rebuilt from the project's published half with the `public_readme` template as
 `README.md` and that half's README as `README-RUN.md`. The parent folder is deleted. Nothing is
 pushed. The driving lives in
 `toy/drive.py`, which also drives each plan's user-test phase, and the recording in
@@ -50,10 +50,10 @@ halves the same way, and deletes the folder.
 branch with the project's baseline folder `AGENTS.md` and `plans.md` on top and a configuration
 that loads none of this repository's plugins. It drives the single session, writes its summary,
 archives it under `toy/raw/` like a pair half, and records it under its numbered baseline run
-name's `main` branch. Recording refreshes the seed's published `README.md` on `main` with the baseline rows first in
-the runs table. The folder is then deleted. The baseline never becomes the
-seed's `main` code.
-`main` keeps the code of the run the seed publishes. A baseline session that is already complete
+name's `main` branch. Recording refreshes the seed's published `README.md` on its integration
+branch with the baseline rows first in the runs table. The folder is then deleted. The baseline
+never becomes the code of the seed's integration branch, which keeps the code of the run the seed
+publishes. A baseline session that is already complete
 is finalized without a model turn.
 The project's baseline folder is the rerunnable input.
 
@@ -524,8 +524,8 @@ def baseline_run(project, number):
     """Create the plain baseline checkout from the seed's integration branch and return its folder.
 
     The folder holds the project, the baseline folder's `AGENTS.md` and `plans.md`, and a
-    configuration that loads no plugin from this repository. An existing baseline is returned as it
-    is, so the driver resumes it.
+    configuration that loads no plugin from this repository. A baseline folder that holds
+    `opencode.json` is returned as it is, so the driver resumes it.
     """
     config = project
     runs = config["runs"]
@@ -589,7 +589,7 @@ def archive_run(name, exports_by_half, run_data_by_half, raw=None):
     """Write one run's session exports and run data under `toy/raw/` and rewrite the sessions index.
 
     `exports_by_half` maps each present half, serial, parallel or baseline, to its exports.
-    `run_data_by_half` holds one run-data dict per present half; a half with no dict stops the
+    `run_data_by_half` holds one run-data dict per present half. A half with no dict stops the
     archive naming the half, before anything is written. A second call for the same run replaces
     its index entries and overwrites the same files. `raw` optionally names the archive root in
     place of `toy/raw/`.
@@ -680,6 +680,13 @@ def drive_and_record(pair, project):
 
 
 def new(project_id=None):
+    """Create the next numbered pair run, drive it, record it and return its exit status.
+
+    `project_id` selects a project from `toy/projects.json`, and None selects the default project.
+    The command stops when the runs folder holds another pair run folder, when a pair session is
+    active under the runs folder, when the seed preflight fails, when the browser dependency install
+    or probe fails, or when a browser project's serial or parallel port answers.
+    """
     project = settings(project_id)
     ensure_idle(None, project, "pair")
     active = active_run_sessions(project, "pair")
@@ -697,6 +704,13 @@ def new(project_id=None):
 
 
 def resume(number, project_id=None):
+    """Resume the numbered pair run folder, drive it, record it and return its exit status.
+
+    `project_id` selects a project from `toy/projects.json`, and None selects the default project.
+    The command stops when the run folder is missing, when the seed records the run, when another
+    pair run folder is present, when the browser dependency install or probe fails, or when a
+    browser project's serial or parallel port answers.
+    """
     config = settings(project_id)
     pair = config["runs"] / pair_name(number, config)
     if not pair.is_dir():
@@ -711,6 +725,14 @@ def resume(number, project_id=None):
 
 
 def baseline(project_id=None):
+    """Create or resume the plain baseline checkout, drive it, record it and return its exit status.
+
+    `project_id` selects a project from `toy/projects.json`, and None selects the default project.
+    The command stops when another baseline run folder is present, when a browser project's
+    baseline port answers, or when the run folder exists without an `opencode.json` file. A
+    baseline that stalls records under its numbered baseline branch, the folder is deleted after
+    recording, and the status is 1 for a discard or a stall and 0 for a completed run.
+    """
     config = settings(project_id)
     seed = config["seed"]
     number = next_baseline_number(seed, config)
@@ -746,6 +768,12 @@ def baseline(project_id=None):
 
 
 def discard(number, project_id=None):
+    """Delete one test pair without recording it, so the next `new` reuses its run number.
+
+    `project_id` selects a project from `toy/projects.json`, and None selects the default project.
+    The command stops when the run folder is missing, when the seed records the run, or when
+    interrupted sessions are active after `DISCARD_WAIT_S` seconds.
+    """
     config = settings(project_id)
     seed = config["seed"]
     pair = config["runs"] / pair_name(number, config)
@@ -762,6 +790,12 @@ def discard(number, project_id=None):
 
 
 def discard_baseline(project_id=None):
+    """Delete one baseline test checkout without recording it.
+
+    `project_id` selects a project from `toy/projects.json`, and None selects the default project.
+    The command selects the first baseline folder in name order and stops when the runs folder
+    holds none or when interrupted sessions are active after `DISCARD_WAIT_S` seconds.
+    """
     config = settings(project_id)
     runs = config["runs"]
     registry = {config["id"]: config}

@@ -21,13 +21,13 @@ stage, with the outcome printed for the half.
 With `--reconstruct`, the command continues the same flow from the same exports. It derives the
 seed base trees at the run start, the `seed/workflow` commit for half roots and the
 `seed/<integration>` commit for project worktrees. It replays completed `write`, `edit` and
-`read` calls and simple shell move, copy and delete commands in timestamp order. It recovers exact bytes for snapshot
+`read` calls and shell move, copy and delete commands in timestamp order. It recovers exact bytes for snapshot
 indexed paths from a content store built from snapshot objects, seed base blobs, setup template
 files and recorded writes and reads, and removes replay extras outside the snapshot index. It
 applies the finishing steps to a half root with no snapshot, writes the half summaries into both
 reconstructed roots, and verifies the written trees against the snapshot index hashes with a
 per-half report. It then records the run branches in the seed from the reconstructed trees, with
-the top-level session transcripts on the project branches. The seed `main` branch is left in
+the top-level session transcripts on the project branches. The seed's integration branch is left in
 place by the reconstruction record stage.
 
 Exactness covers a file when a snapshot index names the file and the content store holds bytes
@@ -326,7 +326,7 @@ UNPARSED_ACTIONS = ("git", "checkout", "switch", "reset", "merge", "rebase", "ap
 
 
 def apply_shell(resolve_for, command, base, unparsed, session_id=None):
-    """Apply the simple shell move, copy and delete commands in one shell command string.
+    """Apply the shell move, copy and delete commands in one shell command string.
 
     The command splits on `&&` and `;`, a `cd` sets the path prefix for the rest of the string,
     and a leading `git` word drops off. Return the count of applied changes. Pieces the replay

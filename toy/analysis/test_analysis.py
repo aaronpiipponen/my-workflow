@@ -275,7 +275,7 @@ class AnalysisTest(unittest.TestCase):
 
 
     def test_normalized_time_reprices_generation_and_keeps_tool_time(self):
-        """Assert replay prices write tokens at 100 tokens per second, keeps tool time, and drops provider waits and retry gaps."""
+        """Assert that replay prices write tokens at 100 tokens per second, keeps tool time, and drops provider waits and retry gaps."""
         session = record("ses_timed", None, 0, 100000, [
             {"type": "user", "time": {"created": 1000}},
             {

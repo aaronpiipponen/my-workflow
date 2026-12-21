@@ -66,6 +66,7 @@ def _segments(half, sessions, measures_by_id, started, boundary):
     return windows
 
 
+# Halves in analysis order, with a baseline after the pair halves.
 HALF_ORDER = ("serial", "parallel", "baseline")
 
 

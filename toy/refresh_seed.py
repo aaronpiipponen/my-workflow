@@ -37,11 +37,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
+# Repository root that holds this script.
 WORKFLOW = Path(__file__).resolve().parents[1]
+# Source instruction tree that the seed's `instructions/` folder mirrors.
 SOURCE_INSTRUCTIONS = WORKFLOW / "instructions"
+# Template files for the seed's `AGENT-INSTRUCTIONS/LOCAL` slots.
 TEMPLATES = WORKFLOW / "setup" / "local.example"
+# Seed branch holding the workflow side.
 SEED_BRANCH = "seed/workflow"
+# JSON slot file names under `AGENT-INSTRUCTIONS/LOCAL`.
 TOOL_SLOTS = ("models.json", "workspace.json", "user-test.json")
+# Pattern for a placeholder token inside a string value.
 PLACEHOLDER = re.compile(r"<[A-Za-z][^>\n]*>")
 
 

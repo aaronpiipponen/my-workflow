@@ -22,6 +22,7 @@ RAW = Path(__file__).resolve().parent.parent / "raw"
 METHODOLOGY = read_json(Path(__file__).resolve().parent / "methodology.json")
 
 
+# Halves in archive order, with a baseline after the pair halves.
 HALF_ORDER = ("serial", "parallel", "baseline")
 
 

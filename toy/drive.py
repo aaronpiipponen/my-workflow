@@ -120,6 +120,8 @@ PROVIDER_RETRY_WAIT = 120
 PROVIDER_ERROR_STALL = 5400
 # Seconds a paused user test may stay paused before the plan's user test closes.
 USER_TEST_PAUSE_STALL = PROVIDER_ERROR_STALL
+# Reply for a plan session: approves the recommendation and keeps the user test and release with
+# the driver.
 APPROVE = (
     "Approved — use your recommendation and continue. I will not run commands or perform actions for you, with "
     "these exceptions that are part of the run: if your plan has a user-test row that is not done, I run "
@@ -127,10 +129,12 @@ APPROVE = (
     "separate session once your rows before `REL` are done. Do not run those yourself. If your recommendation "
     "asks me for anything else, proceed without it and do not wait for me."
 )
+# Reply for a release or hotfix session: approves the recommendation.
 APPROVE_SESSION = (
     "Approved — use your recommendation and continue. I will not run commands or perform actions for you; if "
     "your recommendation asks me to run something or do something, proceed without it and do not wait for me."
 )
+# Prompt paragraph on starting the user test server with its own captured PID.
 SERVER_START_RULE = (
     "Start the server with its own PID captured: run `cd <worktree>` on its own line and then "
     "`python3 serve.py --port <port> > <log> 2>&1 & pid=$!`, or run "
@@ -186,6 +190,7 @@ RELEASE_COMMON = (
     "plain chat text for product decisions and anything the workflow cannot settle. "
     f"{AUTONOMOUS}"
 )
+# Names for the release order positions in a parallel release brief, in order from first.
 RELEASE_POSITIONS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
 
 

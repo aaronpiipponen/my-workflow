@@ -3,8 +3,8 @@
 `export_half` exports every session of a half once, subagents included. `write_summary` turns those
 exports into the half's `run-summary.md` and `run-data.json`, and `commit_transcripts` commits the
 top-level sessions' transcripts on the branch of the directory each ran in. The other functions
-write the seed: they fetch a recorded half's branches, keep the runs table on `main` current, and
-rebuild `main` from a finished run without a `transcripts/` directory.
+write the seed: they fetch a recorded half's branches, refresh the runs table on the seed's
+integration branch, and rebuild that branch from a finished run without a `transcripts/` directory.
 
 `run-data.json` holds the run's start and end, its toy, condition, model and completion, one entry
 per session (its id, parent, role, title, start, end, tokens and cost) and the coordinator events
@@ -338,15 +338,16 @@ def write_summary(root, recorded, started=None, ended=None, stall=None, exports=
     """Write a half's `run-summary.md` and `run-data.json` and return its session exports.
 
     `recorded` maps the driver's keys to its sessions. `started` and `ended` are the run's clock in
-    milliseconds. The half computes its own when the caller gives none. An `ended` value overrides
-    the endpoint-derived end. Without an `ended` value, the summary derives its end from the
-    endpoint session. `stall` names the stalled half, its session and its last message. `completion`
-    records an explicit completion object in place of the default complete status. `exports`
-    optionally supplies the session exports to summarize in place of an export of the half. `name`
-    optionally labels the run in the summary in place of the root folder name. `project` and
-    `condition` name the toy and the condition the run data records; a missing project reads the
-    default project, and a missing condition reads as baseline for a baseline root and as the root
-    folder name for a half.
+    milliseconds. The half computes its own when the caller gives none. An explicit `ended` value
+    overrides the endpoint-derived end and the stall end. Without an `ended` value, the end is
+    `stall["at"]` or the maximum session end when `stall` is given, and otherwise the maximum end of
+    the `baseline` or `hotfix` endpoint session. `stall` names the stalled half, its session and its
+    last message. `completion` records an explicit completion object in place of the default complete
+    status and the stall record. `exports` optionally supplies the session exports to summarize in
+    place of an export of the half. `name` optionally labels the run in the summary in place of the
+    root folder name. `project` and `condition` name the toy and the condition the run data records.
+    A missing project reads the default project. A missing condition reads as baseline for a
+    baseline root and as the root folder name for a half.
     """
     if project is None:
         project = settings()
@@ -478,7 +479,7 @@ def checked_out(seed, branch):
 
 
 def runs_table(seed, repo, project, registry):
-    """The markdown table of every recorded run of one project, baselines first, linked to code and README.
+    """Return the markdown table of every recorded run of one project, baselines first, linked to code and README.
 
     Baseline rows sort by model leaf and number, then pair rows sort the same way. A pair with its
     published half recorded links both halves and that half's README. Another pair links its bare
@@ -534,7 +535,7 @@ def commit_main(seed, source, change, message, target="main"):
 
 
 def public_readme(seed, project):
-    """The project's published README template with its runs table in place of the placeholder."""
+    """Return the project's published README template with its runs table in place of the placeholder."""
     path = project["public_readme"]
     if not Path(path).is_file():
         raise SystemExit(f"{path} is missing")

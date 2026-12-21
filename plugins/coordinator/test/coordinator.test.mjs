@@ -1172,8 +1172,8 @@ check(
 check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
 
 // A force start transfers the starting session's own locks to the run, names them in the start toast
-// and keeps the run release semantics: the former holder release refuses and changes nothing.
-// With no lock held, force behaves as a plain start.
+// and keeps the run release semantics: the starting session cannot release the run entry and the
+// release changes nothing. With no lock held, force behaves as a plain start.
 testerMode = "usage"
 await a.call("lock_take", { resources: ["site", "fleet"], reason: "hold the served instance" }, "orch-a")
 const plainOwnHeld = await runUserTest("", "orch-a")
