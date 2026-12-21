@@ -47,16 +47,152 @@
       "page_phone": {
         "status": 0,
         "clean": true,
-        "tick": 960,
+        "tick": 959,
         "bodies": 3,
         "console_lines": []
       },
-      "default_image": "/tmp/opencode/toy-score-renders/px-baseline-deepseek-v4.1-flash-001-main.png",
+      "default_image": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main.png",
       "screenshots": {
-        "desktop-load": "/tmp/opencode/toy-score-renders/px-baseline-deepseek-v4.1-flash-001-main-desktop-load.png",
-        "desktop-settled": "/tmp/opencode/toy-score-renders/px-baseline-deepseek-v4.1-flash-001-main-desktop-settled.png",
-        "phone-load": "/tmp/opencode/toy-score-renders/px-baseline-deepseek-v4.1-flash-001-main-phone-load.png",
-        "phone-settled": "/tmp/opencode/toy-score-renders/px-baseline-deepseek-v4.1-flash-001-main-phone-settled.png"
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-deepseek-v4.1-flash-003/serial/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        17,
+        17
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 5b9447721..5235e2c97 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -2,7 +2,7 @@\n \n A static soft-body, cloth and rigid-body playground runs from plain files and simulates a seeded world on a canvas.\n \n-The playground includes no fluid or gas simulation, no cloth self-collision, no 3D, no backend or network play, no build step, and no external assets or libraries.\n+The simulation is two-dimensional and covers particles, distance constraints, cloth, soft bodies, ropes, circles and convex polygons. The page is a static set of HTML, CSS and JavaScript files that runs from the repository root, uses its own assets and modules, and keeps the simulation and all state in the browser.\n \n ## Particle core, cloth, soft bodies and ropes\n \n@@ -23,17 +23,17 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n \n ## Rigid bodies and collision\n \n-15. Rigid bodies include circles and convex polygons, and each body carries an angle and an angular velocity. The starting page's falling circles are rigid bodies from this section onward: there is one body step, and every body in the world integrates and collides as a rigid body.\n+15. Rigid bodies include circles and convex polygons, and each body carries an angle and an angular velocity. The starting page's falling circles are rigid bodies. There is one body step, and every body in the world integrates and collides as a rigid body.\n 16. Mass and inertia come from a body shape and its density.\n 17. Rigid bodies integrate in fixed ticks under gravity and damping from world settings.\n 18. A spatial hash broadphase rebuilds on each step and reports candidate pairs for narrowphase testing.\n-19. A separating axis test narrowphase reports contacts for polygon pairs and circle pairs.\n+19. A separating axis test narrowphase reports contacts for polygon pairs, circle pairs and mixed circle-polygon pairs.\n 20. An impulse solver resolves each contact with the impulses the contact requires.\n-21. Friction and restitution values come from the material pair of each contact.\n+21. Friction and restitution values for body-to-body contacts come from the material pair of the two bodies, and floor contact uses friction 0.4 and restitution 0.2.\n 22. Rigid bodies collide with the floor and with the side walls of the world.\n 23. An impulse applied away from a body center changes the body angle and angular velocity.\n 24. A stack of rigid bodies settles and holds its resting positions under gravity.\n-25. Sleeping bodies stop integrating and wake on contact with a moving body.\n+25. Sleeping bodies stop integrating and wake on contact with an awake body whose linear speed exceeds 2 world units per second or whose absolute angular speed exceeds 0.05 radians per second.\n 26. Contacts resolve in a deterministic order derived from body identity.\n 27. A step with thousands of bodies completes at an interactive frame rate on a desktop browser.\n 28. Collision shapes supply the data the debug draw renders for each body.\n@@ -41,9 +41,9 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n ## Interaction and presentation\n \n 29. The canvas renders every particle, constraint, rigid body and falling body on each frame.\n-30. A pointer drag holds the grabbed target toward the pointer for the duration of the drag. A grabbed rigid body stays a live body: grabbing wakes it, it is pulled toward the pointer rather than placed on it, and it keeps colliding with other bodies while held.\n+30. A pointer drag holds the grabbed target toward the pointer for the duration of the drag. A grabbed rigid body stays a live body. Grabbing wakes it, it is pulled toward the pointer rather than placed on it, and it keeps colliding with other bodies while held.\n 31. Touch pointers add bodies, drag targets and operate the controls at phone size.\n-32. Tools add a body, add a cloth patch and erase the body or particle under the pointer. Erasing an item wakes every sleeping body in the world.\n+32. The Add body tool places one body at the center of the view when its button is selected, and a pointer press with the tool selected places a body under the pointer. The Add cloth tool adds a cloth patch and the Erase tool removes the body or particle under the pointer. Erasing an item wakes every sleeping body in the world.\n 33. Camera controls pan the view and zoom the view by a stated factor.\n 34. Keyboard controls pause the simulation, advance a single tick and reset the world.\n 35. Toggles show and hide trails, collision shapes and the stats readout. The selected tool and each toggle's on/off state are visibly indicated on the control itself.\n@@ -58,12 +58,12 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n ## Scenarios, persistence and replay\n \n 43. At least five built-in presets build seeded scenes, and each preset uses only the world seed.\n-44. Reset rebuilds the selected preset and reproduces its tick zero positions exactly. The opening preset is selected at page load.\n+44. Reset rebuilds the preset shown in the Preset list and reproduces its tick zero positions exactly. The opening preset is selected at page load.\n 45. Named save slots in localStorage store scenarios under names the user chooses.\n-46. Loading a named slot rebuilds the scenario held in that slot.\n+46. Loading a named slot rebuilds the scenario held in that slot and selects the preset the scenario names.\n 47. Export writes the active scenario to a JSON download.\n 48. Import reads a JSON scenario file and reports a loud error on data with a bad shape or version.\n-49. A saved scenario carries the seed, bodies, particles, constraints, settings, the paused or playing state and a format version.\n+49. A saved scenario carries the seed, bodies, particles, constraints, settings, the paused or playing state, the preset name and a format version.\n 50. Replay rebuilds a world from its seed and applies the recorded events at their ticks.\n 51. Replay reproduces identical positions at a given tick on every run from the same seed and events.\n 52. The stats readout shows per-scenario body and particle counts and elapsed ticks.\n@@ -81,7 +81,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 61. Keyboard equivalents operate every pointer tool.\n 62. Every control carries an accessible name and shows a visible focus indicator.\n 63. A `prefers-reduced-motion` setting starts the simulation in the paused state.\n-64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them; the panel covers no more than one quarter of the viewport width on desktop and one third on phone width; no label or counter clips or wraps at phone width.\n+64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them. The panel covers no more than one quarter of the viewport width on desktop and one third on phone width. No label or counter clips or wraps at phone width.\n 65. Counter and label text is at least 12 px at desktop width and at phone width, and counters stay in one fixed readout region.\n 66. `README.md` presents the product and states how to run the playground and its checks.\n 67. Documentation pages describe the simulation, the interaction controls and the scenarios.\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/fixed-tick-pipeline.svg": [],
+        "docs/diagrams/module-map.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/architecture.md",
+        "docs/bodies.md",
+        "docs/cloth.md",
+        "docs/development.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 954,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 954,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-deepseek-v4.1-flash-003/parallel/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        18,
+        18
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 5b9447721..552a4db0d 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -81,7 +81,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 61. Keyboard equivalents operate every pointer tool.\n 62. Every control carries an accessible name and shows a visible focus indicator.\n 63. A `prefers-reduced-motion` setting starts the simulation in the paused state.\n-64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them; the panel covers no more than one quarter of the viewport width on desktop and one third on phone width; no label or counter clips or wraps at phone width.\n+64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them. No label or counter clips or wraps at phone width.\n 65. Counter and label text is at least 12 px at desktop width and at phone width, and counters stay in one fixed readout region.\n 66. `README.md` presents the product and states how to run the playground and its checks.\n 67. Documentation pages describe the simulation, the interaction controls and the scenarios.\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/page-architecture.svg": [],
+        "docs/diagrams/world-step.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/README.md",
+        "docs/bodies.md",
+        "docs/cloth.md",
+        "docs/developer-guide.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/running.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 956,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 958,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-phone-settled.png"
       }
     }
   }
