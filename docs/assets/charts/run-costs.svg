@@ -1,69 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 708" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
-  <title id="t">Cost of every recorded run</title>
-  <desc id="d">The cost of every recorded run and half, priced at the off-peak rates.</desc>
-  <rect width="960" height="708" rx="12" fill="#232434"/>
-  <line x1="334.0" y1="24" x2="334.0" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="334.0" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$0.00</text>
-  <line x1="399.8" y1="24" x2="399.8" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="399.8" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$0.50</text>
-  <line x1="465.5" y1="24" x2="465.5" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="465.5" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$1.00</text>
-  <line x1="531.2" y1="24" x2="531.2" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="531.2" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$1.50</text>
-  <line x1="597.0" y1="24" x2="597.0" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="597.0" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$2.00</text>
-  <line x1="662.8" y1="24" x2="662.8" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="662.8" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$2.50</text>
-  <line x1="728.5" y1="24" x2="728.5" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="728.5" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$3.00</text>
-  <line x1="794.2" y1="24" x2="794.2" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="794.2" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$3.50</text>
-  <line x1="860.0" y1="24" x2="860.0" y2="632" stroke="#4a4c6b" stroke-width="1"/>
-  <text x="860.0" y="654.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$4.00</text>
-  <text x="597.0" y="682.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Cost at off-peak rates</text>
-  <text x="318.0" y="49.0" font-size="14" fill="#ececf2" text-anchor="end">rt-baseline-deepseek-v4.1-flash-001</text>
-  <rect x="334.0" y="32" width="12.6" height="24" fill="#a98ae0"/>
-  <text x="356.6" y="49.0" font-size="14" fill="#ececf2" text-anchor="start">$0.10</text>
-  <text x="318.0" y="89.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-001</text>
-  <rect x="334.0" y="72" width="91.8" height="24" fill="#a98ae0"/>
-  <text x="435.8" y="89.0" font-size="14" fill="#ececf2" text-anchor="start">$0.70</text>
-  <text x="318.0" y="129.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-002</text>
-  <rect x="334.0" y="112" width="342.3" height="24" fill="#a98ae0"/>
-  <text x="686.3" y="129.0" font-size="14" fill="#ececf2" text-anchor="start">$2.60</text>
-  <text x="318.0" y="169.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-003</text>
-  <rect x="334.0" y="152" width="460.7" height="24" fill="#a98ae0"/>
-  <text x="804.7" y="169.0" font-size="14" fill="#ececf2" text-anchor="start">$3.50</text>
-  <text x="318.0" y="209.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-004</text>
-  <rect x="334.0" y="192" width="382.0" height="24" fill="#a98ae0"/>
-  <text x="726.0" y="209.0" font-size="14" fill="#ececf2" text-anchor="start">$2.90</text>
-  <text x="318.0" y="249.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-005 serial</text>
-  <rect x="334.0" y="232" width="23.6" height="24" fill="#a98ae0"/>
-  <text x="367.6" y="249.0" font-size="14" fill="#ececf2" text-anchor="start">$0.18</text>
-  <text x="318.0" y="289.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-005 parallel</text>
-  <rect x="334.0" y="272" width="63.6" height="24" fill="#a98ae0"/>
-  <text x="407.6" y="289.0" font-size="14" fill="#ececf2" text-anchor="start">$0.48</text>
-  <text x="318.0" y="329.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-006 serial</text>
-  <rect x="334.0" y="312" width="181.4" height="24" fill="#a98ae0"/>
-  <text x="525.4" y="329.0" font-size="14" fill="#ececf2" text-anchor="start">$1.38</text>
-  <text x="318.0" y="369.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-006 parallel</text>
-  <rect x="334.0" y="352" width="264.4" height="24" fill="#a98ae0"/>
-  <text x="608.4" y="369.0" font-size="14" fill="#ececf2" text-anchor="start">$2.01</text>
-  <text x="318.0" y="409.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-007 serial</text>
-  <rect x="334.0" y="392" width="82.5" height="24" fill="#a98ae0"/>
-  <text x="426.5" y="409.0" font-size="14" fill="#ececf2" text-anchor="start">$0.63</text>
-  <text x="318.0" y="449.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-007 parallel</text>
-  <rect x="334.0" y="432" width="189.8" height="24" fill="#a98ae0"/>
-  <text x="533.8" y="449.0" font-size="14" fill="#ececf2" text-anchor="start">$1.44</text>
-  <text x="318.0" y="489.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-008 serial</text>
-  <rect x="334.0" y="472" width="225.3" height="24" fill="#a98ae0"/>
-  <text x="569.3" y="489.0" font-size="14" fill="#ececf2" text-anchor="start">$1.71</text>
-  <text x="318.0" y="529.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-008 parallel</text>
-  <rect x="334.0" y="512" width="304.9" height="24" fill="#a98ae0"/>
-  <text x="648.9" y="529.0" font-size="14" fill="#ececf2" text-anchor="start">$2.32</text>
-  <text x="318.0" y="569.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-009 serial</text>
-  <rect x="334.0" y="552" width="165.7" height="24" fill="#a98ae0"/>
-  <text x="509.7" y="569.0" font-size="14" fill="#ececf2" text-anchor="start">$1.26</text>
-  <text x="318.0" y="609.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-009 parallel</text>
-  <rect x="334.0" y="592" width="167.4" height="24" fill="#a98ae0"/>
-  <text x="511.4" y="609.0" font-size="14" fill="#ececf2" text-anchor="start">$1.27</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 468" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Cost of the recorded raytracer runs</title>
+  <desc id="d">The cost of each recorded raytracer run half, priced at the off-peak configured rates.</desc>
+  <rect width="960" height="468" rx="12" fill="#232434"/>
+  <line x1="334.0" y1="24" x2="334.0" y2="392" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="334.0" y="414.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$0.0</text>
+  <line x1="439.2" y1="24" x2="439.2" y2="392" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="439.2" y="414.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$0.5</text>
+  <line x1="544.4" y1="24" x2="544.4" y2="392" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="544.4" y="414.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$1.0</text>
+  <line x1="649.6" y1="24" x2="649.6" y2="392" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="649.6" y="414.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$1.5</text>
+  <line x1="754.8" y1="24" x2="754.8" y2="392" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="754.8" y="414.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$2.0</text>
+  <line x1="860.0" y1="24" x2="860.0" y2="392" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="860.0" y="414.0" font-size="14" fill="#a3a4b8" text-anchor="middle">$2.5</text>
+  <text x="597.0" y="442.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Cost at off-peak rates</text>
+  <text x="318.0" y="49.0" font-size="14" fill="#ececf2" text-anchor="end">rt-baseline-muse-ember-1.1-001</text>
+  <rect x="334.0" y="32" width="5.5" height="24" fill="#a98ae0"/>
+  <text x="349.5" y="49.0" font-size="14" fill="#ececf2" text-anchor="start">$0.0261</text>
+  <text x="318.0" y="89.0" font-size="14" fill="#ececf2" text-anchor="end">rt-muse-ember-1.1-001 serial</text>
+  <rect x="334.0" y="72" width="72.9" height="24" fill="#a98ae0"/>
+  <text x="416.9" y="89.0" font-size="14" fill="#ececf2" text-anchor="start">$0.3463</text>
+  <text x="318.0" y="129.0" font-size="14" fill="#ececf2" text-anchor="end">rt-muse-ember-1.1-001 parallel</text>
+  <rect x="334.0" y="112" width="106.1" height="24" fill="#a98ae0"/>
+  <text x="450.1" y="129.0" font-size="14" fill="#ececf2" text-anchor="start">$0.5043</text>
+  <text x="318.0" y="169.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-007 serial</text>
+  <rect x="334.0" y="152" width="132.1" height="24" fill="#a98ae0"/>
+  <text x="476.1" y="169.0" font-size="14" fill="#ececf2" text-anchor="start">$0.6277</text>
+  <text x="318.0" y="209.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-007 parallel</text>
+  <rect x="334.0" y="192" width="303.6" height="24" fill="#a98ae0"/>
+  <text x="647.6" y="209.0" font-size="14" fill="#ececf2" text-anchor="start">$1.4430</text>
+  <text x="318.0" y="249.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-008 serial</text>
+  <rect x="334.0" y="232" width="360.5" height="24" fill="#a98ae0"/>
+  <text x="704.5" y="249.0" font-size="14" fill="#ececf2" text-anchor="start">$1.7136</text>
+  <text x="318.0" y="289.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-008 parallel</text>
+  <rect x="334.0" y="272" width="487.8" height="24" fill="#a98ae0"/>
+  <text x="831.8" y="289.0" font-size="14" fill="#ececf2" text-anchor="start">$2.3185</text>
+  <text x="318.0" y="329.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-009 serial</text>
+  <rect x="334.0" y="312" width="265.1" height="24" fill="#a98ae0"/>
+  <text x="609.1" y="329.0" font-size="14" fill="#ececf2" text-anchor="start">$1.2602</text>
+  <text x="318.0" y="369.0" font-size="14" fill="#ececf2" text-anchor="end">rt-deepseek-v4.1-flash-009 parallel</text>
+  <rect x="334.0" y="352" width="267.8" height="24" fill="#a98ae0"/>
+  <text x="611.8" y="369.0" font-size="14" fill="#ececf2" text-anchor="start">$1.2727</text>
 </svg>

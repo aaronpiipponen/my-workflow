@@ -30,7 +30,7 @@ def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None,
     given for a branch replace that plain delta with `delta_total` and `delta_parts`, and the
     anchor branch records `delta_total` 0.0 and zero `delta_parts`. `delta_total` is the rounded
     sum of the unrounded median part deltas, so the five rounded `delta_parts` can differ from
-    the rounded `delta_total` by 0.1. An anchor that is absent or unscored stops the build naming the anchor.
+    the rounded `delta_total` by up to 0.3. An anchor that is absent or unscored stops the build naming the anchor.
     A rubric version given records `rubric_version` in the quality object, and no version
     records no key.
     """

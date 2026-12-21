@@ -1,0 +1,78 @@
+{
+  "type": "bars",
+  "title": "Physics toy run cost by half",
+  "desc": "The cost of each recorded physics run half, priced at the off-peak configured rates.",
+  "series": [
+    "Cost"
+  ],
+  "axis": {
+    "label": "Cost at off-peak rates",
+    "max": 14.0,
+    "step": 2,
+    "prefix": "$",
+    "decimals": 4,
+    "tick_decimals": 0
+  },
+  "rows": [
+    {
+      "label": "px-baseline-muse-ember-1.1-001",
+      "values": [
+        0.0365
+      ]
+    },
+    {
+      "label": "px-muse-ember-1.1-001 serial",
+      "values": [
+        1.4475
+      ]
+    },
+    {
+      "label": "px-muse-ember-1.1-001 parallel",
+      "values": [
+        3.0269
+      ]
+    },
+    {
+      "label": "px-baseline-deepseek-v4.1-flash-001",
+      "values": [
+        0.1599
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-003 serial",
+      "values": [
+        7.2372
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-003 parallel",
+      "values": [
+        13.4426
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-001 serial",
+      "values": [
+        1.277
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-001 parallel",
+      "values": [
+        5.6992
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-002 serial",
+      "values": [
+        0.7826
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-002 parallel",
+      "values": [
+        3.4237
+      ]
+    }
+  ]
+}

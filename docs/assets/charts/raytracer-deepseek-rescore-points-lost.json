@@ -1,0 +1,120 @@
+{
+  "type": "bars",
+  "title": "DeepSeek raytracer re-score points lost by rubric part",
+  "desc": "Points lost by rubric part for the ten scored branches of the DeepSeek raytracer re-score group. The largest loss is 14.8 points on rt-deepseek-v4.1-flash-008 serial.",
+  "series": [
+    "Requirements",
+    "Code",
+    "Tests",
+    "Documentation",
+    "Hygiene"
+  ],
+  "axis": {
+    "label": "Points lost out of 100",
+    "max": 16,
+    "step": 4,
+    "decimals": 1
+  },
+  "rows": [
+    {
+      "label": "rt-deepseek-v4.1-flash-001/baseline/main",
+      "values": [
+        0.0,
+        2.5,
+        0.8,
+        5.0,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-002/parallel/main",
+      "values": [
+        0.0,
+        3.8,
+        1.5,
+        2.0,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-003/parallel/main",
+      "values": [
+        0.0,
+        1.2,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-004/parallel/main",
+      "values": [
+        0.0,
+        2.5,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-006/serial/main",
+      "values": [
+        1.3,
+        3.8,
+        0.0,
+        0.4,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-006/parallel/main",
+      "values": [
+        0.0,
+        3.8,
+        0.0,
+        0.4,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-008/serial/main",
+      "values": [
+        0.0,
+        3.8,
+        0.0,
+        11.0,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-008/parallel/main",
+      "values": [
+        1.3,
+        6.2,
+        0.8,
+        1.4,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-009/serial/main",
+      "values": [
+        0.0,
+        3.8,
+        0.0,
+        0.4,
+        3.3
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-009/parallel/main",
+      "values": [
+        0.0,
+        2.5,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

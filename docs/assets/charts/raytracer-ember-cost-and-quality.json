@@ -1,0 +1,36 @@
+{
+  "type": "scatter",
+  "title": "Ember raytracer round 001 cost against quality",
+  "desc": "Cost against quality score for the three scored branches of rt-muse-ember-1.1-001: baseline anchor at 0.026066 dollars and 95.5 points, serial at 0.346274 dollars and 95.8 points, and parallel at 0.504308 dollars and 93.0 points.",
+  "x": {
+    "label": "Cost at off-peak rates",
+    "min": 0,
+    "max": 0.6,
+    "step": 0.1,
+    "prefix": "$",
+    "decimals": 3
+  },
+  "y": {
+    "label": "Quality score out of 100",
+    "min": 92,
+    "max": 97,
+    "step": 1
+  },
+  "points": [
+    {
+      "label": "baseline",
+      "x": 0.026066,
+      "y": 95.5
+    },
+    {
+      "label": "serial",
+      "x": 0.346274,
+      "y": 95.8
+    },
+    {
+      "label": "parallel",
+      "x": 0.504308,
+      "y": 93.0
+    }
+  ]
+}

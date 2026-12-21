@@ -1,0 +1,50 @@
+{
+  "type": "bars",
+  "title": "DeepSeek physics round 003 points lost by rubric part",
+  "desc": "Points lost by rubric part for the three scored branches of the DeepSeek physics round 003 group: anchor 12.1 points, serial 7.5 points and parallel 12.6 points.",
+  "series": [
+    "Requirements",
+    "Code",
+    "Tests",
+    "Documentation",
+    "Hygiene"
+  ],
+  "axis": {
+    "label": "Points lost out of 100",
+    "max": 16,
+    "step": 4,
+    "decimals": 1
+  },
+  "rows": [
+    {
+      "label": "px-deepseek-v4.1-flash-001/baseline/main",
+      "values": [
+        1.6,
+        2.5,
+        3.8,
+        4.2,
+        0.0
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-003/serial/main",
+      "values": [
+        2.2,
+        1.2,
+        0.8,
+        0.0,
+        3.3
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-003/parallel/main",
+      "values": [
+        3.0,
+        2.5,
+        3.8,
+        0.0,
+        3.3
+      ]
+    }
+  ]
+}

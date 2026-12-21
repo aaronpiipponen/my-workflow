@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">DeepSeek physics round 003 points lost by rubric part</title>
+  <desc id="d">Points lost by rubric part for the three scored branches of the DeepSeek physics round 003 group: anchor 12.1 points, serial 7.5 points and parallel 12.6 points.</desc>
+  <rect width="960" height="260" rx="12" fill="#232434"/>
+  <rect x="376.0" y="28" width="14" height="14" rx="3" fill="#a98ae0" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="398.0" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Requirements</text>
+  <rect x="530.8" y="28" width="14" height="14" rx="3" fill="#5a1e9c" stroke="#5a1e9c" stroke-width="1.5"/>
+  <text x="552.8" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Code</text>
+  <rect x="618.4" y="28" width="14" height="14" rx="3" fill="#a3a4b8" stroke="#a3a4b8" stroke-width="1.5"/>
+  <text x="640.4" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Tests</text>
+  <rect x="714.4" y="28" width="14" height="14" rx="3" fill="#4a4c6b" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="736.4" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Documentation</text>
+  <rect x="877.5999999999999" y="28" width="14" height="14" rx="3" fill="#ececf2" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="899.6" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Hygiene</text>
+  <line x1="376.0" y1="56" x2="376.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="376.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">0</text>
+  <line x1="497.0" y1="56" x2="497.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="497.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">4</text>
+  <line x1="618.0" y1="56" x2="618.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="618.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">8</text>
+  <line x1="739.0" y1="56" x2="739.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="739.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">12</text>
+  <line x1="860.0" y1="56" x2="860.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="860.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">16</text>
+  <text x="618.0" y="234.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Points lost out of 100</text>
+  <text x="360.0" y="81.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-001/baseline/main</text>
+  <rect x="376.0" y="64" width="48.4" height="24" fill="#a98ae0"/>
+  <rect x="424.4" y="64" width="75.6" height="24" fill="#5a1e9c"/>
+  <rect x="500.0" y="64" width="114.9" height="24" fill="#a3a4b8"/>
+  <rect x="615.0" y="64" width="127.1" height="24" fill="#4a4c6b"/>
+  <text x="752.0" y="81.0" font-size="14" fill="#ececf2" text-anchor="start">12.1</text>
+  <text x="360.0" y="121.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-003/serial/main</text>
+  <rect x="376.0" y="104" width="66.6" height="24" fill="#a98ae0"/>
+  <rect x="442.6" y="104" width="36.3" height="24" fill="#5a1e9c"/>
+  <rect x="478.9" y="104" width="24.2" height="24" fill="#a3a4b8"/>
+  <rect x="503.1" y="104" width="99.8" height="24" fill="#ececf2"/>
+  <text x="612.9" y="121.0" font-size="14" fill="#ececf2" text-anchor="start">7.5</text>
+  <text x="360.0" y="161.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-003/parallel/main</text>
+  <rect x="376.0" y="144" width="90.8" height="24" fill="#a98ae0"/>
+  <rect x="466.8" y="144" width="75.6" height="24" fill="#5a1e9c"/>
+  <rect x="542.4" y="144" width="114.9" height="24" fill="#a3a4b8"/>
+  <rect x="657.3" y="144" width="99.8" height="24" fill="#ececf2"/>
+  <text x="767.2" y="161.0" font-size="14" fill="#ececf2" text-anchor="start">12.6</text>
+</svg>

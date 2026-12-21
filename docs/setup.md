@@ -6,7 +6,7 @@ This page installs the workflow on a machine, sets up a workspace and the workfl
 
 - Git with submodule support.
 - Node.js 22 or later.
-- Python 3 with its standard library.
+- Python 3.11 or later with its standard library.
 - OpenCode 2.4.1 or later, able to start its background service.
 
 ## Set up the machine
@@ -122,7 +122,7 @@ The configuration files are machine state and are ignored by Git. `git submodule
    - the `shadow-implementer` working session `/shadow-plan` opens
    - the coordinator
 
-   Its `agents` table names every stamped subagent, including the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached, and the `user-story-writer` the plan orchestrator starts at the plan's user-test phase when the user asks for user stories. A role with no named entry uses the table's `default` entry. A role with no named entry and no `default` entry fails with the missing entry.
+   Its `agents` table names every stamped subagent, including the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached, the `user-story-writer` the plan orchestrator starts at the plan's user-test phase when the user asks for user stories, and the `product-judge` that runs the toy judge passes. A role with no named entry uses the table's `default` entry. A role with no named entry and no `default` entry fails with the missing entry.
 
    ```bash
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Ember raytracer round 001 points lost by rubric part</title>
+  <desc id="d">Points lost by rubric part for the three scored branches of rt-muse-ember-1.1-001: baseline 4.5 points, serial 4.2 points and parallel 7.0 points.</desc>
+  <rect width="960" height="260" rx="12" fill="#232434"/>
+  <rect x="334.0" y="28" width="14" height="14" rx="3" fill="#a98ae0" stroke="#a98ae0" stroke-width="1.5"/>
+  <text x="356.0" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Requirements</text>
+  <rect x="488.8" y="28" width="14" height="14" rx="3" fill="#5a1e9c" stroke="#5a1e9c" stroke-width="1.5"/>
+  <text x="510.8" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Code</text>
+  <rect x="576.4" y="28" width="14" height="14" rx="3" fill="#a3a4b8" stroke="#a3a4b8" stroke-width="1.5"/>
+  <text x="598.4" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Tests</text>
+  <rect x="672.4" y="28" width="14" height="14" rx="3" fill="#4a4c6b" stroke="#4a4c6b" stroke-width="1.5"/>
+  <text x="694.4" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Documentation</text>
+  <rect x="835.5999999999999" y="28" width="14" height="14" rx="3" fill="#ececf2" stroke="#ececf2" stroke-width="1.5"/>
+  <text x="857.6" y="40.0" font-size="14" fill="#a3a4b8" text-anchor="start">Hygiene</text>
+  <line x1="334.0" y1="56" x2="334.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="334.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">0</text>
+  <line x1="465.5" y1="56" x2="465.5" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="465.5" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">2</text>
+  <line x1="597.0" y1="56" x2="597.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="597.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">4</text>
+  <line x1="728.5" y1="56" x2="728.5" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="728.5" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">6</text>
+  <line x1="860.0" y1="56" x2="860.0" y2="184" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="860.0" y="206.0" font-size="14" fill="#a3a4b8" text-anchor="middle">8</text>
+  <text x="597.0" y="234.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Points lost out of 100</text>
+  <text x="318.0" y="81.0" font-size="14" fill="#ececf2" text-anchor="end">rt-muse-ember-1.1-001/baseline/main</text>
+  <rect x="334.0" y="64" width="164.4" height="24" fill="#5a1e9c"/>
+  <rect x="498.4" y="64" width="131.5" height="24" fill="#4a4c6b"/>
+  <text x="639.9" y="81.0" font-size="14" fill="#ececf2" text-anchor="start">4.5</text>
+  <text x="318.0" y="121.0" font-size="14" fill="#ececf2" text-anchor="end">rt-muse-ember-1.1-001/serial/main</text>
+  <rect x="334.0" y="104" width="249.8" height="24" fill="#5a1e9c"/>
+  <rect x="583.9" y="104" width="26.3" height="24" fill="#4a4c6b"/>
+  <text x="620.1" y="121.0" font-size="14" fill="#ececf2" text-anchor="start">4.2</text>
+  <text x="318.0" y="161.0" font-size="14" fill="#ececf2" text-anchor="end">rt-muse-ember-1.1-001/parallel/main</text>
+  <rect x="334.0" y="144" width="328.8" height="24" fill="#5a1e9c"/>
+  <rect x="662.8" y="144" width="131.5" height="24" fill="#4a4c6b"/>
+  <text x="804.2" y="161.0" font-size="14" fill="#ececf2" text-anchor="start">7.0</text>
+</svg>

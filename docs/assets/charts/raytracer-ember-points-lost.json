@@ -1,0 +1,50 @@
+{
+  "type": "bars",
+  "title": "Ember raytracer round 001 points lost by rubric part",
+  "desc": "Points lost by rubric part for the three scored branches of rt-muse-ember-1.1-001: baseline 4.5 points, serial 4.2 points and parallel 7.0 points.",
+  "series": [
+    "Requirements",
+    "Code",
+    "Tests",
+    "Documentation",
+    "Hygiene"
+  ],
+  "axis": {
+    "label": "Points lost out of 100",
+    "max": 8,
+    "step": 2,
+    "decimals": 1
+  },
+  "rows": [
+    {
+      "label": "rt-muse-ember-1.1-001/baseline/main",
+      "values": [
+        0.0,
+        2.5,
+        0.0,
+        2.0,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-muse-ember-1.1-001/serial/main",
+      "values": [
+        0.0,
+        3.8,
+        0.0,
+        0.4,
+        0.0
+      ]
+    },
+    {
+      "label": "rt-muse-ember-1.1-001/parallel/main",
+      "values": [
+        0.0,
+        5.0,
+        0.0,
+        2.0,
+        0.0
+      ]
+    }
+  ]
+}
