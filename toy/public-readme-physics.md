@@ -1,8 +1,8 @@
 <h1 align="center">toy-physics</h1>
 
 <p align="center">
-  A static soft-body, cloth and rigid-body physics playground built as the larger second test
-  project of my-workflow.
+  A static soft-body, cloth and rigid-body physics playground for my-workflow that runs from plain
+  files at the repository root as a GitHub Pages site.
 </p>
 
 ---
