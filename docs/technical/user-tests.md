@@ -22,7 +22,7 @@ The user approves or drops each reported problem and confirms its kind. Every ap
 
 ## Starting a run
 
-The user runs `/user-test [N|force|force N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast.
+The user runs `/user-test [N|force|force N|continue|cancel]` from any session in the plan's worktree when the plan reaches its user-test phase, after the closing survey and its remediation when needed. The command runs the queue itself, changes no role and starts no controller, and reports each result and error as a toast.
 
 A run starts only from the user's `/user-test` command, and no agent starts a tester or a merger.
 
@@ -30,8 +30,8 @@ A run starts only from the user's `/user-test` command, and no agent starts a te
 |---|---|
 | empty | Runs the suite with half of `max_pairs` in flight, at least one pair |
 | `N` | Runs the suite with `N` pairs in flight, so up to 2N testers run at once |
-| `force` | Runs the suite with the default pair count, and takes locks held by the session running the command into the run |
-| `force N` | Runs the suite with `N` pairs in flight, and takes locks held by the session running the command into the run |
+| `force` | Runs the suite with the default pair count, and transfers each configured lock the session running the command holds to the run |
+| `force N` | Runs the suite with `N` pairs in flight, and transfers each configured lock the session running the command holds to the run |
 | `continue` | Resumes the paused testers and a paused merger, then continues the queue |
 | `cancel` | Stops the run, closes its browsers and releases its locks, and leaves the partial reports |
 
@@ -40,7 +40,7 @@ The command refuses in these cases:
 - The session is outside a plan's worktree.
 - A run for the plan is already active.
 - `N` is above `max_pairs`.
-- A named lock is held by another session or by another run, `force` included. The refusal names every holder, and no lock is taken.
+- A named lock is held by another session or run, or by the starting session without `force`. `force` transfers the starting session's configured locks, and a user-test lock never transfers. The refusal names every holder, and no lock is taken.
 - The argument is none of a positive number, `force`, `force N`, `continue` or `cancel`.
 - The suite holds no story.
 
@@ -70,7 +70,7 @@ A CLI-only run starts no Chromium and no browser context.
 
 Each tester job is a detached `user-tester` session in the plan's worktree with no parent. The A and B versions of a story are independent jobs, and the pair count only sets how many jobs are in flight.
 
-A run's identity starts with `ut-`. The state at `.opencode/coordinator/user-test/<plan>.json` records the starting session and the run identity, and the run takes its locks under that identity. Each lock record is marked with the run's id, so no session can release it or hand it to another session. Another session may queue, and the run's success, cancel or failure releases the locks, which grants the first waiter. A paused run holds them. A `force` start transfers a lock held by the session running the command to the run identity, and the start toast names each transferred lock and its previous holder.
+A run's identity starts with `ut-`. The state at `.opencode/coordinator/user-test/<plan>.json` records the starting session and the run identity, and the run takes its locks under that identity. Each lock record is marked with the run's id, so no session can release it or hand it to another session. Another session may queue, and the run's success, cancel or failure releases the locks, which grants the first waiter. A paused run holds them. A `force` start transfers each configured lock the session running the command holds to the run identity. A configured lock held by another session or run refuses the start, and a user-test lock never transfers. The start toast names each transferred lock and its previous holder.
 
 | Status | Meaning |
 |---|---|
