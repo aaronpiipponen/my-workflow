@@ -56,7 +56,7 @@ baseline rows before the pair rows, each sorted by model and run number.
 ### Branches
 
 ```text
-main                          the latest run's code, this README and README-RUN.md
+main                          the latest run's code, this README and README-RUN.md, no transcripts/
 px-baseline-<model>-<n>/main  a standalone baseline run
 px-<model>-<n>/baseline/main  a baseline run under its run number
 px-<model>-<n>/serial/*       a pair's serial half, branch by branch

@@ -55,7 +55,7 @@ under the coordinator.
 ### Branches
 
 ```text
-main                          the latest run's code, this README and README-RUN.md
+main                          the latest run's code, this README and README-RUN.md, no transcripts/
 rt-baseline-<model>-<n>/main  a standalone baseline run
 rt-<model>-<n>/baseline/main  a baseline run under its run number
 rt-<model>-<n>/serial/*       a pair's serial half, branch by branch
