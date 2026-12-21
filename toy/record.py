@@ -598,7 +598,7 @@ def record_baseline(baseline, exports, project, number):
     baseline run name's `main` branch.
 
     Recording also refreshes the seed's published README on the integration branch so its runs
-    table lists the baseline row first.
+    table lists the baseline rows first.
     """
     seed = project["seed"]
     commit_transcripts(baseline, exports, [])

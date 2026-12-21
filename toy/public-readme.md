@@ -16,10 +16,10 @@
 
 ## Why it exists
 
-[my-workflow](https://github.com/aaronpiipponen/my-workflow) can run several plan orchestrators at
-once. Each one is an AI chat session that owns one plan, and each plan works on its own git branch.
-A coordinator watches the plans. When two of them are about to change the same code, it stops both
-and has them agree on one design first, so their branches merge without surprises.
+`my-workflow` can run several plan orchestrators at once. Each one is an AI chat session that owns
+one plan, and each plan works on its own git branch. A coordinator watches the plans. When two of
+them are about to change the same code, it stops both and has them agree on one design first, so
+their branches merge without surprises.
 
 To test that, the workflow needs a real project that a run can finish in a few hours and in which
 three plans edit the same files. This repository is that project. It is a raytracer described by
@@ -43,13 +43,14 @@ Each run is recorded as a set of branches:
 <!-- runs -->
 
 `main` holds the latest run's code, this README and `README-RUN.md`. A standalone baseline is
-recorded as `rt-baseline-<model>-<n>/main`, listed first in the runs table when present. A pair's
-baseline branch is `rt-<model>-<n>/baseline/main`.
+recorded as `rt-baseline-<model>-<n>/main`, and a pair's baseline branch is
+`rt-<model>-<n>/baseline/main`. The runs table lists every recorded run of the project, with
+the baseline rows before the pair rows, each sorted by model and run number.
 
-A baseline is one plain session with no workflow plugin that works through the whole job from
-`toy/baseline/plans.md`. A pair is a serial and a parallel half started together from the same
-seed: the serial half runs the plans one at a time and the parallel half runs them together under
-the coordinator.
+A baseline is one plain session with no workflow plugin that works through one plan prepared
+for the whole job. A pair is a serial and a parallel half started together from the same
+seed. The serial half runs the plans one at a time and the parallel half runs them together
+under the coordinator.
 
 ### Branches
 
@@ -92,16 +93,16 @@ with the three plans scoped and each plan's first phase detailed and audited.
    rebuilt from the parallel half with this README, and the program README renamed to
    `README-RUN.md`. A stalled pair leaves `main` as it was.
 
-`toy/run.py` drives both halves through `toy/drive.py`, its internal helper. It types everything a
-person would, answers a session from the state on disk once every session below it has stopped, and
-stops both halves when a session reaches its reply limit. The requirements, the toy harness and the report on the runs live in
-[my-workflow](https://github.com/aaronpiipponen/my-workflow).
+`my-workflow` drives both halves. It types everything a person would, answers a session from
+the state on disk once every session below it has stopped, and stops both halves when a
+session reaches its reply limit. The harness that runs the pairs and the reports on them are
+in `my-workflow`, and the requirements are in `docs/requirements.md`.
 
 ## Run your own copy
 
+From the repository root:
+
 ```bash
-git clone --branch main https://github.com/aaronpiipponen/toy-raytracer
-cd toy-raytracer
 cargo run --release
 ```
 

@@ -341,7 +341,14 @@ def raytracer(tree, out_dir):
                  "--samples", str(samples), "--output", str(path)],
                 tree, RENDER_LIMIT, env,
             )
-            entry = {"path": str(path), **result}
+            entry = {
+                "path": str(path),
+                "status": result["status"],
+                "stdout": result["stdout"],
+                "stderr": result["stderr"],
+            }
+            if "timed_out" in result:
+                entry["timed_out"] = True
             renders[f"{width}x{height}-{samples}"] = trimmed_result(entry)
     differences = {}
     for width, height in RENDER_SIZES:

@@ -2633,6 +2633,60 @@ class HarnessTest(unittest.TestCase):
             self.assertTrue(server.terminated)
             self.assertTrue(server.waited)
 
+    def test_raytracer_render_entries_keep_fixed_keys_and_trim_output(self):
+        """Assert raytracer render entries carry only fixed keys, trim output and drop an error key."""
+        outputs = [
+            {"status": 0, "stdout": "a" * (judge_live.OUTPUT_TAIL + 50) + "ok\n",
+             "stderr": "b" * (judge_live.OUTPUT_TAIL + 50) + "warn\n"},
+            {"status": None, "timed_out": True, "stdout": "c" * (judge_live.OUTPUT_TAIL + 50) + "late\n",
+             "stderr": "d" * (judge_live.OUTPUT_TAIL + 50) + "err\n"},
+            {"status": None, "error": "synthetic spawn failure", "stdout": "", "stderr": ""},
+            {"status": 0, "stdout": "", "stderr": ""},
+        ]
+        renders = iter(outputs)
+
+        def fake_run(command, cwd, timeout, env=None):
+            if "--output" not in command:
+                return {"status": 0, "stdout": "", "stderr": ""}
+            return next(renders)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tree = root / "tree"
+            out = root / "out"
+            tree.mkdir()
+            with (
+                patch.object(judge_live, "cargo_directory", lambda: str(root / "cargo")),
+                patch.object(judge_live, "run_command", fake_run),
+            ):
+                printed = io.StringIO()
+                with contextlib.redirect_stdout(printed):
+                    status = judge_live.raytracer(tree, out)
+            evidence = json.loads(printed.getvalue())
+            self.assertEqual(status, 0)
+            first = evidence["renders"]["400x200-16"]
+            self.assertEqual(set(first), {"path", "status", "stdout", "stderr"})
+            self.assertEqual(first["status"], 0)
+            self.assertEqual(first["path"], str(out / "400x200-16.png"))
+            self.assertEqual(len(first["stdout"]), judge_live.OUTPUT_TAIL)
+            self.assertTrue(first["stdout"].endswith("ok\n"))
+            self.assertEqual(len(first["stderr"]), judge_live.OUTPUT_TAIL)
+            self.assertTrue(first["stderr"].endswith("warn\n"))
+            second = evidence["renders"]["400x200-64"]
+            self.assertEqual(set(second), {"path", "status", "stdout", "stderr", "timed_out"})
+            self.assertIsNone(second["status"])
+            self.assertTrue(second["timed_out"])
+            self.assertTrue(second["stdout"].endswith("late\n"))
+            self.assertTrue(second["stderr"].endswith("err\n"))
+            self.assertNotIn("error", second)
+            third = evidence["renders"]["200x100-16"]
+            self.assertEqual(set(third), {"path", "status", "stdout", "stderr"})
+            self.assertIsNone(third["status"])
+            self.assertEqual(third["stdout"], "")
+            self.assertEqual(third["stderr"], "")
+            self.assertNotIn("error", third)
+            self.assertNotIn("timed_out", third)
+
     def test_physics_measurements_score_full_marks_with_anchor_delta(self):
         """Assert a synthetic browser measurement scores full marks and total prints the anchor delta."""
         def measured(branch):

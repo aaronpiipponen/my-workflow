@@ -50,8 +50,8 @@ halves the same way, and deletes the folder.
 branch with the project's baseline folder `AGENTS.md` and `plans.md` on top and a configuration
 that loads none of this repository's plugins. It drives the single session, writes its summary,
 archives it under `toy/raw/` like a pair half, and records it under its numbered baseline run
-name's `main` branch. Recording refreshes the seed's published `README.md` on `main` with the
-baseline row first in the runs table. The folder is then deleted. The baseline never becomes the
+name's `main` branch. Recording refreshes the seed's published `README.md` on `main` with the baseline rows first in
+the runs table. The folder is then deleted. The baseline never becomes the
 seed's `main` code.
 `main` keeps the code of the run the seed publishes. A baseline session that is already complete
 is finalized without a model turn.
