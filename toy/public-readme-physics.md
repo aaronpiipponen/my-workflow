@@ -49,9 +49,9 @@ Each run is recorded as a set of branches:
 
 <!-- runs -->
 
-`main` holds the latest run's code, this README and `README-RUN.md`. The runs table lists every
-recorded run of the project from the seed branches, with the baseline rows before the pair rows,
-each sorted by model and run number.
+`main` holds the latest run's code, this README and `README-RUN.md`, with no `transcripts/`
+directory. The runs table lists every recorded run of the project from the seed branches, with the
+baseline rows before the pair rows, each sorted by model and run number.
 
 ### Branches
 
@@ -64,13 +64,13 @@ px-<model>-<n>/parallel/*     a pair's parallel half, branch by branch
 seed/*                        the starting state every run begins from
 ```
 
-Each half of a pair holds its `main`, `plan-a` to `plan-e` and `workflow` branches. The `workflow`
-branch is that half's workspace root: the five plans, their scoping, the coordinator's state and
-the shared designs. The transcripts of the top-level sessions, the coordinator's included, are on
-`main` with the project, and each plan worktree's transcripts are on that plan's branch. A baseline
-holds `main` with its project and transcripts and never becomes `main`. The `seed/*` branches hold
-the same branches for the start: the project before any plan ran, and the workspace with the five
-plans scoped and each plan's first phase detailed and audited.
+Each half holds its `main`, `plan-a` to `plan-e` and `workflow` branches. The `workflow` branch is
+that half's workspace root: the five plans, their scoping, the coordinator's state and the shared
+designs. The transcripts of the top-level sessions, the coordinator's included, are on the half's
+`main` branch with the project, and each plan worktree's transcripts are on that plan's branch. A
+baseline holds its own `main` with its project and transcripts and never becomes the seed's `main`.
+The `seed/*` branches hold the same branches for the start: the project before any plan ran, and
+the workspace with the five plans scoped and each plan's first phase detailed and audited.
 
 ### How a run works
 
@@ -90,8 +90,8 @@ plans scoped and each plan's first phase detailed and audited.
 5. The run command starts a hotfix release in each half's `main`, which writes the program's
    documentation and its README, and ends with the line `HOTFIX COMPLETE`.
 6. The run's branches are recorded as `px-<model>-<n>/serial/*` and `px-<model>-<n>/parallel/*`,
-   and `main` is rebuilt from the parallel half with this README and the program README renamed to
-   `README-RUN.md`. A stalled pair leaves `main` as it was.
+   and `main` is rebuilt from the parallel half with this README, the program README renamed to
+   `README-RUN.md` and no `transcripts/` directory. A stalled run leaves `main` as it was.
 
 ## Run your own copy
 

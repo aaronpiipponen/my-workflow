@@ -140,7 +140,7 @@ Each half's clock starts at the earliest session of either half and ends at its 
 
 ### What a completed run publishes
 
-A completed pair rebuilds the seed's `main` from its published half by renaming the published half's README to `README-RUN.md` and writing the project's `public_readme` template as `README.md`, whose runs table lists every recorded run of the project, baseline rows first. The raytracer uses `toy/public-readme.md` and publishes from its parallel half. The physics playground uses `toy/public-readme-physics.md` and publishes from its parallel half.
+A completed toy run rebuilds the seed's `main` from its published half by renaming the published half's README to `README-RUN.md`, writing the project's `public_readme` template as `README.md`, whose runs table lists every recorded run of the project, baseline rows first, and removing `transcripts/` from the published tree. `main` carries no `transcripts/` directory, and each half keeps its transcripts on its own branches. The raytracer uses `toy/public-readme.md` and publishes from its parallel half. The physics playground uses `toy/public-readme-physics.md` and publishes from its parallel half.
 
 ## Resume, read or discard a run
 
@@ -212,7 +212,7 @@ python toy/run.py --project physics baseline
 
 The command refuses while the selected project's runs folder holds a baseline folder other than the one it resumes. A pair folder in the same runs folder does not block a baseline. Creation writes the configured baseline port into the copied `AGENTS.md` serving rule for a browser project. It numbers each baseline per project and model, as `<prefix>-baseline-<model>-<n>` with the next free number. It creates or resumes that folder from the seed's integration branch, adds the two template files, and sends the prompt in the template folder `prompt.txt` to the session on the project model. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins.
 
-The command then writes `run-summary.md` and `run-data.json`, archives the exports and run data under `toy/raw/<baseline>/baseline/` like a pair half, and records the run under its numbered baseline name's `main` branch. Recording also refreshes the seed's published `README.md` on `main` with the baseline rows first in the runs table.
+The command then writes `run-summary.md` and `run-data.json`, archives the exports and run data under `toy/raw/<baseline>/baseline/` like a pair half, and records the run under its numbered baseline name's `main` branch. Recording also refreshes the seed's published `README.md` on `main` with the baseline rows first in the runs table and removes `transcripts/` from `main`.
 
 The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn. Recording or discarding the baseline checkout stops any `serve.py` listener started from that checkout and reports any listener or answering baseline port it cannot clear.
 

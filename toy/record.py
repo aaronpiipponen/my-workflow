@@ -3,8 +3,8 @@
 `export_half` exports every session of a half once, subagents included. `write_summary` turns those
 exports into the half's `run-summary.md` and `run-data.json`, and `commit_transcripts` commits the
 top-level sessions' transcripts on the branch of the directory each ran in. The other functions
-write the seed: they fetch a recorded half's branches, keep the runs table on `main` current and
-rebuild `main` from a finished run.
+write the seed: they fetch a recorded half's branches, keep the runs table on `main` current, and
+rebuild `main` from a finished run without a `transcripts/` directory.
 
 `run-data.json` holds the run's start and end, its toy, condition, model and completion, one entry
 per session (its id, parent, role, title, start, end, tokens and cost) and the coordinator events
@@ -544,11 +544,19 @@ def public_readme(seed, project):
     )
 
 
+def remove_transcripts(worktree):
+    """Remove the worktree's `transcripts/` directory when it has one."""
+    transcripts = worktree / "transcripts"
+    if transcripts.is_dir():
+        shutil.rmtree(transcripts)
+
+
 def publish_main(seed, run_branch, project):
     """Rebuild the seed's integration branch from a finished run.
 
-    The run's README.md is renamed to README-RUN.md and the project's public README template with
-    the runs table is written as README.md.
+    The run's README.md is renamed to README-RUN.md, the project's public README template with
+    the runs table is written as README.md, and the published tree carries no `transcripts/`
+    directory.
     """
     readme = public_readme(seed, project)
 
@@ -558,18 +566,23 @@ def publish_main(seed, run_branch, project):
             raise SystemExit(f"{run_branch} has no README.md to rename")
         current.rename(worktree / "README-RUN.md")
         (worktree / "README.md").write_text(readme, encoding="utf-8")
+        remove_transcripts(worktree)
         git("add", "-A", cwd=worktree)
 
     commit_main(seed, run_branch, change, "Present the repository and the latest run", target=project["integration"])
 
 
 def refresh_main_readme(seed, project):
-    """List every recorded run in the seed's published README on its integration branch, without touching code."""
+    """Refresh the seed's published README on its integration branch and remove `transcripts/`.
+
+    The README lists every recorded run, and no code file changes.
+    """
     readme = public_readme(seed, project)
 
     def change(worktree):
         (worktree / "README.md").write_text(readme, encoding="utf-8")
-        git("add", "README.md", cwd=worktree)
+        remove_transcripts(worktree)
+        git("add", "-A", cwd=worktree)
 
     commit_main(seed, project["integration"], change, "List the recorded runs", target=project["integration"])
 
