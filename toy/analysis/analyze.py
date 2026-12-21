@@ -2,7 +2,7 @@
 
 Each half reports token and cost totals, summed time parts, the normalized replay time, role,
 group and owner aggregates, process counts, pauses, concurrency, a critical path and event
-segments. A run reports totals over both halves.
+segments. A run reports totals over every half it holds.
 """
 
 import normalize

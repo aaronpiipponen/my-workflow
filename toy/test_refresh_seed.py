@@ -166,7 +166,7 @@ def seed_instruction_defects(repository):
 
 
 class RefreshSeedTest(unittest.TestCase):
-    """Hold the two synthetic seed refresh checks."""
+    """The two synthetic seed refresh checks."""
 
     def test_check_reports_each_seeded_defect(self):
         """Assert check mode fails each item carrying a seeded defect and writes nothing."""

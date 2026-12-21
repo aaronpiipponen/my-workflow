@@ -577,7 +577,7 @@ emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
 await settle(() => feedsFrom("plan-a").length > stopFeeds)
 const stopFeed = feedsFrom("plan-a").at(-1).text
 check(
-  "a status change of a row that appeared later force-stops the session and retries a failed stop message on the next tick",
+  "a status change of a row that appears later force-stops the session and retries a failed stop message on the next tick",
   interrupted.length === stops + 2 &&
     interrupted.slice(-2).every((id) => id === "orch-a") &&
     stopPrompts.length === 1 &&
@@ -951,10 +951,10 @@ const mergerSession = () => [...sessions.values()].find((entry) => entry.agent =
 const runState = () => JSON.parse(readFileSync(stateFile, "utf8"))
 const runLocks = () => readLocks(workspaceLockStore).filter((lock) => lock.userTest)
 
-// A session outside a workspace still receives the failure notice and writes no failure file.
+// A session outside a workspace receives the failure notice and writes no failure file.
 const outsideMessage = await runUserTest("", "repo-a")
 check(
-  "a user-test failure outside a workspace still reaches the toast and writes no failure file",
+  "a user-test failure outside a workspace reaches the toast and writes no failure file",
   outsideMessage.includes("The user test failed: this session is not in a workspace") &&
     emitted.at(-1)?.name === "notice" &&
     !existsSync(failureFile),
@@ -1171,7 +1171,7 @@ check(
 )
 check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
 
-// A force start transfers the starting session own locks to the run, names them in the start toast
+// A force start transfers the starting session's own locks to the run, names them in the start toast
 // and keeps the run release semantics: the former holder release refuses and changes nothing.
 // With no lock held, force behaves as a plain start.
 testerMode = "usage"
@@ -1187,7 +1187,7 @@ await runUserTest("force", "orch-a")
 const forceSlice = emitted.slice(forceEmittedFrom).map((entry) => entry.data?.message ?? "").join("\n")
 const forcedState = runState()
 check(
-  "a force start takes the starting session locks, names them in the start toast and pauses with them run owned",
+  "a force start takes the starting session's locks, names them in the start toast and pauses with them run owned",
   forceSlice.includes("Force-taken locks:") &&
     forceSlice.includes('"site" from session orch-a') &&
     forceSlice.includes('"fleet" from session orch-a') &&

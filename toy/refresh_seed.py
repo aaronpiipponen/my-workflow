@@ -5,6 +5,17 @@ Usage:
         --test-kind <cli|browser> [--port <n>] [--lock <name>]... --plan <plan-id>...
         [--integration <branch>] [--apply --scratch <dir>]
 
+`--seed` names the seed repository holding branch `seed/workflow`.
+`--model` names the expected model as `<provider>/<model>`, with an optional `#<variant>` suffix.
+`--test-kind` names the expected test kind, `cli` or `browser`.
+`--port` names the expected port for a browser test.
+`--lock` names one expected lock, repeated for each lock.
+`--plan` names one expected plan id, repeated for each plan.
+`--integration` names the seed integration branch, default `main`, whose plan branches must match
+`seed/<branch>`.
+`--apply` clones branch `seed/workflow` into the scratch directory and synchronizes it.
+`--scratch` names the scratch clone directory for `--apply`.
+
 Check mode reads branch `seed/workflow` from the seed repository and writes nothing to the
 seed repository. Apply mode clones that branch into the scratch directory, synchronizes the
 deterministic fields named in the usage block, prints the clone status and diff summary, and
@@ -36,7 +47,7 @@ PLACEHOLDER = re.compile(r"<[A-Za-z][^>\n]*>")
 
 @dataclass(frozen=True)
 class Expected:
-    """Hold the expected seed values the checks compare against."""
+    """The expected seed values the checks compare against."""
 
     model: str
     variant: str | None
@@ -132,7 +143,7 @@ def placeholder_tokens(value, exempt_keys=("comment_free", "comment_held")):
     """Return the placeholder tokens in parsed string values, ignoring _comment keys.
 
     The `comment_free` and `comment_held` lock comment fields carry the coordinator's literal
-    `"<reason>"` token by design. Values under those keys are not placeholders.
+    `"<reason>"` token, so values under those keys are not placeholders.
     """
     found = []
     if isinstance(value, dict):

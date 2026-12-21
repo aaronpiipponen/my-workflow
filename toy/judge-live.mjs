@@ -1,6 +1,14 @@
 // Drive one served physics page for live judge evidence and print the collected evidence as JSON.
-// Usage: node toy/judge-live.mjs --url URL --out DIR [--click LABEL] [--wait MS] [--shot NAME] [--phone]
-// `--url` names the served page, `--out` names the screenshot directory, each `--click` group drives one control or selects one option, and `--phone` selects phone width for the group in progress.
+// Usage: node toy/judge-live.mjs --url URL --out DIR [--click LABEL] [--wait MS]
+//     [--shot NAME] [--phone]
+// `--url` names the served page.
+// `--out` names the screenshot directory.
+// `--click` starts one click drive group naming the control label or select option.
+// `--wait` sets milliseconds to wait after the click, a whole number 0 or more, default 1000.
+// `--shot` names the screenshot file of the click drive group.
+// `--phone` selects phone width for the click drive group in progress, or every group before the
+// first `--click`.
+// Each `--click` group needs a `--shot` name.
 
 import { mkdirSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -15,8 +23,8 @@ const WIDTHS = [
   { width: 390, height: 844, prefix: "phone" },
 ]
 
+/** Parse the driver arguments into the page address, the output directory and the click groups. */
 function parseArgs(argv) {
-  /** Parse the driver arguments into the page address, the output directory and the click groups. */
   const parsed = { url: null, out: null, clicks: [] }
   let phoneDefault = false
   for (let index = 0; index < argv.length; index++) {
@@ -52,8 +60,8 @@ function parseArgs(argv) {
   return parsed
 }
 
+/** Collect the visible text, the HUD values and the interactive controls of one page. */
 async function collect(page) {
-  /** Collect the visible text, the HUD values and the interactive controls of one page. */
   return page.evaluate((selector) => {
     const clean = (text) => (text || "").trim().replace(/\s+/g, " ")
     const hud = []
@@ -85,8 +93,8 @@ async function collect(page) {
   }, CONTROL_SELECTOR)
 }
 
+/** Click the control whose trimmed label or aria-label equals `wanted`, or select the matching option in a select control, and report the match. */
 async function clickControl(page, wanted) {
-  /** Click the control whose trimmed label or aria-label equals `wanted`, or select the matching option in a select control, and report the match. */
   return page.evaluate(
     ({ selector, label: wantedLabel }) => {
       const clean = (text) => (text || "").trim().replace(/\s+/g, " ")
@@ -119,8 +127,8 @@ async function clickControl(page, wanted) {
   )
 }
 
+/** Return the screenshot path for one shot name under the output directory. */
 function shotPath(outDir, name) {
-  /** Return the screenshot path for one shot name under the output directory. */
   const base = basename(name.endsWith(".png") ? name.slice(0, -4) : name)
   return join(outDir, `${base}.png`)
 }

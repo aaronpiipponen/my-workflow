@@ -1,4 +1,5 @@
-"""Test the boundary, child-wait and validation rules on synthetic session records."""
+"""Test the boundary, child-wait, quality, normalized replay and validation rules on synthetic
+session records."""
 
 import json
 import tempfile
@@ -36,7 +37,7 @@ def record(session_id, parent, created, ended, messages):
 
 
 class AnalysisTest(unittest.TestCase):
-    """Hold the synthetic-fixture checks of the analysis layer."""
+    """The synthetic-fixture checks of the analysis layer."""
 
     def test_boundary_drops_later_messages(self):
         """Assert the boundary drops a whole record and the messages past it in kept records."""

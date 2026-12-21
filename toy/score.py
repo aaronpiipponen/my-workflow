@@ -1135,7 +1135,7 @@ def scores(measured, judged, rubric, anchor=None):
             if not isinstance(verdict.get(section), dict):
                 raise SystemExit(f"{branch} verdict is missing the {section} section")
         parts = parts_for(result, verdict, rubric)
-        # An edited specification is judged: 2 when the edit keeps every requirement meaning.
+        # An edited specification is judged: 2 when the edit keeps every requirement's meaning.
         if "specification_kept" not in hygiene_items(result, verdict, rubric):
             raise SystemExit(f"{branch} changes docs/requirements.md; judge hygiene.specification_kept")
         rows.append((branch, "scored", parts))

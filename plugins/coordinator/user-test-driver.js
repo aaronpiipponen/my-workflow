@@ -86,8 +86,8 @@ export function noteRoundEnd(sessionID) {
  * holder.
  */
 export function createUserTestDriver({ ctx, notify, workspaceOf, lockStores, liveWaiters, grant }) {
-    // A browser user test needs its base URL answering before any run state or lock exists. A CLI
-    // suite carries no base URL and skips the probe.
+    // A browser user test needs its base URL answering before testers start. A CLI suite carries
+    // no base URL and skips the probe.
     const requireBaseUrl = async (config) => {
       if (!config.base_url) return
       let response

@@ -26,11 +26,11 @@ def quality_for(run_id, rows, registry, anchor_branch=None, rubric_version=None,
     dataset includes its baseline branch. A row with no parts records its outcome beside a null
     parts value. Scored branches also carry a details entry with the branch toy, condition and
     model leaf and its one-decimal total. When an anchor branch is given, details entries carry
-    the anchor and the plain point delta against its total. Paired deltas given for a branch
-    replace that plain delta with `delta_total` and `delta_parts`, and the anchor branch records
-    `delta_total` 0.0 and zero `delta_parts`. `delta_total` is the rounded sum of the unrounded
-    median part deltas, so the five rounded `delta_parts` can differ from the rounded
-    `delta_total` by 0.1. An anchor that is absent or unscored stops the build naming the anchor.
+    the anchor and the plain point delta against its total. In a paired build, paired deltas
+    given for a branch replace that plain delta with `delta_total` and `delta_parts`, and the
+    anchor branch records `delta_total` 0.0 and zero `delta_parts`. `delta_total` is the rounded
+    sum of the unrounded median part deltas, so the five rounded `delta_parts` can differ from
+    the rounded `delta_total` by 0.1. An anchor that is absent or unscored stops the build naming the anchor.
     A rubric version given records `rubric_version` in the quality object, and no version
     records no key.
     """

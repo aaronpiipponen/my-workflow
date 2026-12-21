@@ -208,10 +208,12 @@ def _replay(sessions, run_id, half_name, root_id):
     """Return the longest replay path in milliseconds and each event's distance for a session set.
 
     The set holds one session tree or a whole half. Event nodes for generations and tool parts
-    carry the normalized weight of their generation or recorded tool duration. Edges connect
-    transcript order, child spawn and foreground waits, and recorded non-overlap precedence
-    through zero-weight prefix helpers. `root_id` names the set's root when its parent lies
-    outside the set. A path cycle stops loudly naming the run, half and event keys.
+    carry the normalized weight of their generation or recorded tool duration. A foreground spawn
+    tool node (`subagent_foreground`) carries zero weight because its child session covers the
+    wait. Edges connect transcript order, child spawn and foreground waits, and recorded
+    non-overlap precedence through zero-weight prefix helpers. `root_id` names the set's root when
+    its parent lies outside the set. A path cycle stops loudly naming the run, half and event
+    keys.
     """
     by_id = {session["id"]: session for session in sessions}
     node_weights = []
@@ -312,8 +314,8 @@ def _replay(sessions, run_id, half_name, root_id):
                 metadata = state.get("metadata") if isinstance(state.get("metadata"), dict) else {}
                 named_session = metadata.get("sessionID")
                 if named_session is None and tool_name in SPAWN_TOOLS:
-                    # A resumed spawn that fails before returning no longer holds metadata;
-                    # its input still names the child session it was told to continue.
+                    # A resumed spawn that fails before returning carries no metadata, so its
+                    # input names the child session to continue.
                     arguments = state.get("input") if isinstance(state.get("input"), dict) else {}
                     continued = arguments.get("sessionID")
                     if isinstance(continued, str) and continued in by_id:
@@ -513,13 +515,15 @@ def normalized_times(sessions, run_id, half_name):
     """Return one half's normalized replay milliseconds and each session's subtree replay milliseconds.
 
     Each assistant message generation is repriced at TOKENS_PER_SECOND from its output and
-    reasoning tokens, each tool node carries its recorded ran-to-completed duration, and transcript,
-    child spawn, foreground-wait and recorded non-overlap precedence edges order the graph. The
-    half value is the longest event path, or 0 when message lists hold no event nodes. Each session
-    with messages maps to the longest event path restricted to that session and its descendants.
-    A session with no messages maps to None, and a half whose sessions all have no messages returns
-    None for the half. A missing recorded time, a child whose parent is absent, a child with no
-    spawning tool and a dependency cycle stop loudly naming the run, half and offending item.
+    reasoning tokens, each tool node carries its recorded ran-to-completed duration, and a
+    foreground spawn tool node (`subagent_foreground`) carries zero weight because its child
+    session covers the wait. Transcript, child spawn, foreground-wait and recorded non-overlap
+    precedence edges order the graph. The half value is the longest event path, or 0 when message
+    lists hold no event nodes. Each session with messages maps to the longest event path
+    restricted to that session and its descendants. A session with no messages maps to None, and
+    a half whose sessions all have no messages returns None for the half. A missing recorded time,
+    a child whose parent is absent, a child with no spawning tool and a dependency cycle stop
+    loudly naming the run, half and offending item.
     """
     if all(session.get("messages") is None for session in sessions):
         return None, {session["id"]: None for session in sessions}

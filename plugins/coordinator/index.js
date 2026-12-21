@@ -626,7 +626,7 @@ export default {
       editor.add({
         name: "user-test",
         description:
-          "Run, resume or cancel this plan's user test. Without an argument it uses half of max_pairs, at least one pair. force takes only locks held by the session running the command.",
+          "Run, resume or cancel this plan's user test. Without an argument it uses half of max_pairs, at least one pair. force also moves the locks held by the session running the command into the run, and a lock held by another session or run refuses the start.",
         execute: async ({ sessionID, prompt }) => {
           const argument = (prompt?.text ?? "").trim()
           const mode = argument.toLowerCase()

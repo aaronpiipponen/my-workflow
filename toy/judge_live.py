@@ -4,6 +4,12 @@ Usage:
     python3 toy/judge_live.py physics <tree> <out-dir> [--click LABEL] [--wait MS] [--shot NAME] [--phone]
     python3 toy/judge_live.py raytracer <tree> <out-dir>
 
+`--click` starts a click drive group naming the control label or select option.
+`--wait` sets milliseconds to wait after the click, a whole number 0 or more, default 1000.
+`--shot` names the screenshot file of the click drive group.
+`--phone` selects phone width for the click drive group in progress, or every group before the
+first `--click`.
+
 The physics path serves the tree, runs `node check.mjs` in the tree, and runs the page driver
 `toy/judge-live.mjs` against the served page. The driver saves four fixed screenshots and drives
 each `--click LABEL --wait MS --shot NAME` group in order, clicking a matching control or

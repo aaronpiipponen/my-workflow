@@ -89,8 +89,10 @@ def _project_string(raw, project_id, key):
 def validate_projects(raw, path=PROJECTS):
     """Validate one projects object and return the default project id and resolved entries.
 
-    Every key a project reads must be present with the right type. The first fault stops the
-    command with a message naming `projects.<id>.<key>`, or `default`.
+    Every key a project reads must have the right type. A browser project needs one distinct port
+    from 1 to 65535 for each of serial, parallel and baseline. A cli project has `ports` null or
+    no `ports` key. The first fault stops the command with a message naming `projects.<id>.<key>`,
+    or `default`.
     """
     if not isinstance(raw, dict):
         raise SystemExit(f"{path} must hold one JSON object")
