@@ -308,28 +308,35 @@ def _replay(sessions, run_id, half_name, root_id):
                 if end < start:
                     end = start
                 state = part.get("state")
-                metadata = state.get("metadata") if isinstance(state, dict) else None
-                metadata = metadata if isinstance(metadata, dict) else {}
-                metadata_session = metadata.get("sessionID")
+                state = state if isinstance(state, dict) else {}
+                metadata = state.get("metadata") if isinstance(state.get("metadata"), dict) else {}
+                named_session = metadata.get("sessionID")
+                if named_session is None and tool_name in SPAWN_TOOLS:
+                    # A resumed spawn that fails before returning no longer holds metadata;
+                    # its input still names the child session it was told to continue.
+                    arguments = state.get("input") if isinstance(state.get("input"), dict) else {}
+                    continued = arguments.get("sessionID")
+                    if isinstance(continued, str) and continued in by_id:
+                        named_session = continued
                 tool_key = (session_id, "tool", message_index, tool_index)
                 tool = add_event(
                     tool_key, end - start, start, end, session_id, "tool", message_index,
-                    tool_index=tool_index, tool_name=tool_name, metadata_session=metadata_session,
+                    tool_index=tool_index, tool_name=tool_name, named_session=named_session,
                 )
                 events[generation]["tool_indices"].append(tool)
                 tool_indices_in_session.append(tool)
-                if metadata_session is not None:
+                if named_session is not None:
                     if tool_name == "subagent_foreground":
                         node_weights[tool] = 0
                         events[tool]["weight"] = 0
-                    links_by_child.setdefault(metadata_session, []).append({
-                        "child_id": metadata_session,
+                    links_by_child.setdefault(named_session, []).append({
+                        "child_id": named_session,
                         "parent_id": session_id,
                         "tool_node": tool,
                         "tool_name": tool_name,
                         "tool_start": start,
                         "parent_message_index": message_index,
-                        "source": "metadata",
+                        "source": "named",
                     })
                     used_tools.add(tool)
         session_assistants[session_id] = assistant_indices
@@ -352,7 +359,7 @@ def _replay(sessions, run_id, half_name, root_id):
     ]
     for child in sorted(fallback_children, key=lambda item: (item["created"], item["id"])):
         child_id = child["id"]
-        if any(link["source"] == "metadata" for link in links_by_child.get(child_id, [])):
+        if any(link["source"] == "named" for link in links_by_child.get(child_id, [])):
             continue
         parent_id = child["parent"]
         candidates = []
@@ -360,7 +367,7 @@ def _replay(sessions, run_id, half_name, root_id):
             event = events[tool]
             if event["tool_name"] not in SPAWN_TOOLS:
                 continue
-            if event["metadata_session"] is not None or tool in used_tools:
+            if event["named_session"] is not None or tool in used_tools:
                 continue
             if event["start"] <= child["created"] <= event["end"]:
                 candidates.append((event["start"], event["message_index"], event["tool_index"], tool))

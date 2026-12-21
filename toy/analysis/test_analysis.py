@@ -305,7 +305,7 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(by_session, {"ses_timed": expected})
 
     def test_normalized_time_recurses_children_and_preserves_overlap(self):
-        """Assert replay follows nested children and foreground waits, and keeps overlapping parent and child work parallel."""
+        """Assert replay follows nested children and foreground waits, keeps overlapping work parallel, and links a failed resumed spawn by its input session."""
         def tool(name, created, ran, completed, session_id=None):
             metadata = {"sessionID": session_id} if session_id is not None else {}
             return {
@@ -377,6 +377,52 @@ class AnalysisTest(unittest.TestCase):
         )
         self.assertEqual(half_ms, 2600)
         self.assertEqual(by_session, {"parent": 2600, "child": 1050, "grand": 250, "fgtask": 500})
+
+        error_tool = {
+            "type": "tool", "name": "subagent_foreground",
+            "time": {"created": 5000, "ran": 5000, "completed": 6000},
+            "state": {"status": "error", "input": {"sessionID": "kid"}},
+        }
+        resumed_parent = record("parent", None, 0, 9000, [
+            {
+                "type": "assistant",
+                "time": {"created": 0, "firstToken": 0, "completed": 1000},
+                "tokens": {"output": 10, "reasoning": 0},
+                "content": [tool("subagent_foreground", 1000, 1000, 1500, "kid")],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 2000, "firstToken": 2000, "completed": 3000},
+                "tokens": {"output": 20, "reasoning": 0}, "content": [],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 4000, "firstToken": 4000, "completed": 5000},
+                "tokens": {"output": 10, "reasoning": 0}, "content": [error_tool],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 7000, "firstToken": 7000, "completed": 8000},
+                "tokens": {"output": 10, "reasoning": 0}, "content": [],
+            },
+        ])
+        resumed_child = record("kid", "parent", 1100, 6700, [
+            {
+                "type": "assistant",
+                "time": {"created": 1100, "firstToken": 1100, "completed": 1600},
+                "tokens": {"output": 10, "reasoning": 0}, "content": [],
+            },
+            {
+                "type": "assistant",
+                "time": {"created": 6100, "firstToken": 6100, "completed": 6600},
+                "tokens": {"output": 10, "reasoning": 0}, "content": [],
+            },
+        ])
+        half_ms, by_session = normalize.normalized_times(
+            [resumed_parent, resumed_child], "px-resumed-001", "serial"
+        )
+        self.assertEqual(half_ms, 700)
+        self.assertEqual(by_session, {"parent": 700, "kid": 200})
 
     def test_archived_runs_excludes_a_run_with_an_invalidated_marker(self):
         """Assert archived_runs omits a run folder holding an invalidated marker and keeps the unmarked run."""
