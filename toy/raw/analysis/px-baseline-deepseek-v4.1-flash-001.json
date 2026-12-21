@@ -241,11 +241,11 @@
     "available": true,
     "branches": {
       "px-deepseek-v4.1-flash-001/baseline/main": {
-        "code": 18.75,
-        "docs": 11.0,
-        "hygiene": 6.666666666666666,
-        "requirements": 38.78378378378378,
-        "tests": 10.5
+        "code": 17.5,
+        "docs": 10.833333333333332,
+        "hygiene": 10.0,
+        "requirements": 38.37837837837838,
+        "tests": 11.25
       }
     },
     "details": {
@@ -261,7 +261,7 @@
         },
         "delta_total": 0.0,
         "model": "deepseek-v4.1-flash",
-        "total": 85.7,
+        "total": 88.0,
         "toy": "physics"
       }
     },
