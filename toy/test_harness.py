@@ -2391,7 +2391,7 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(report.latest_pair(runs), "rt-synthetic-model-1000")
 
     def test_seed_runs_keeps_current_baseline_branch_refs(self):
-        """Assert seed runs keep a pair baseline branch for its baseline label while latest_pair counts pair halves only."""
+        """Assert seed runs keep a toy run baseline branch, latest_pair counts halves only, and the runs table links the baseline."""
         with tempfile.TemporaryDirectory() as temporary:
             seed = Path(temporary) / "seed"
             seed.mkdir()
@@ -2410,6 +2410,8 @@ class HarnessTest(unittest.TestCase):
             ):
                 record.git("update-ref", f"refs/heads/{branch}", commit, cwd=seed)
             runs = report.seed_runs(seed, PX_PROJECT, REGISTRY)
+            project = {**PX_PROJECT, "published_half": "parallel"}
+            table = record.runs_table(seed, "https://example.org/physics", project, REGISTRY)
         self.assertEqual(runs[:2], [
             ("px-baseline-muse-ember-1.1-001", "px-muse-ember-1.1-001/baseline/main",
              "px-muse-ember-1.1-001/baseline/main:run-data.json"),
@@ -2421,6 +2423,21 @@ class HarnessTest(unittest.TestCase):
             ["px-muse-ember-1.1-001 serial", "px-muse-ember-1.1-001 parallel"],
         )
         self.assertEqual(report.latest_pair(runs), "px-muse-ember-1.1-001")
+        self.assertIn(
+            "| px-muse-ember-1.1-001 | "
+            "[baseline](https://example.org/physics/tree/px-muse-ember-1.1-001/baseline/main), "
+            "[serial](https://example.org/physics/tree/px-muse-ember-1.1-001/serial/main) and "
+            "[parallel](https://example.org/physics/tree/px-muse-ember-1.1-001/parallel/main) | "
+            "[README](https://example.org/physics/blob/px-muse-ember-1.1-001/parallel/main/README.md) |",
+            table,
+        )
+        self.assertIn(
+            "| px-muse-ember-1.1-002 | "
+            "[baseline](https://example.org/physics/tree/px-muse-ember-1.1-002/baseline/main), "
+            "[px-muse-ember-1.1-002/main](https://example.org/physics/tree/px-muse-ember-1.1-002/main) | "
+            "[README](https://example.org/physics/blob/px-muse-ember-1.1-002/main/README.md) |",
+            table,
+        )
 
     def test_owner_stops_on_a_parent_two_cycle(self):
         """Assert owner returns the starting session title on a parent two-cycle."""

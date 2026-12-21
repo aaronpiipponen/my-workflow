@@ -479,11 +479,13 @@ def checked_out(seed, branch):
 
 
 def runs_table(seed, repo, project, registry):
-    """Return the markdown table of every recorded run of one project, baselines first, linked to code and README.
+    """Return the markdown table of every recorded run of one project, standalone baselines first,
+    linked to code and README.
 
-    Baseline rows sort by model leaf and number, then pair rows sort the same way. A pair with its
-    published half recorded links both halves and that half's README. Another pair links its bare
-    `main` branch, as a single run records it.
+    Standalone baseline rows sort by model leaf and number, and the toy run rows sort the same way
+    after them. A toy run with a `<run>/baseline/main` branch links that baseline in its code
+    column. A toy run with its published half recorded links both halves and that half's README.
+    Another toy run links its bare `main` branch, as a single run records it.
     """
     refs = seed_refs(seed)
     baselines, pairs = {}, {}
@@ -500,14 +502,17 @@ def runs_table(seed, repo, project, registry):
     for name in sorted(baselines, key=lambda item: baselines[item]):
         rows.append(f"| {name} | [{name}/main]({repo}/tree/{name}/main) | [README]({repo}/blob/{name}/main/README.md) |")
     for name in sorted(pairs, key=lambda item: pairs[item]):
+        code = []
+        if f"{name}/baseline/main" in refs:
+            code.append(f"[baseline]({repo}/tree/{name}/baseline/main)")
         published = f"{name}/{project['published_half']}/main"
         if published in refs:
-            code = f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)"
+            code.append(f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)")
             readme = published
         else:
-            code = f"[{name}/main]({repo}/tree/{name}/main)"
+            code.append(f"[{name}/main]({repo}/tree/{name}/main)")
             readme = f"{name}/main"
-        rows.append(f"| {name} | {code} | [README]({repo}/blob/{readme}/README.md) |")
+        rows.append(f"| {name} | {', '.join(code)} | [README]({repo}/blob/{readme}/README.md) |")
     return "\n".join(rows)
 
 

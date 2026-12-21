@@ -50,8 +50,14 @@ Each run is recorded as a set of branches:
 <!-- runs -->
 
 `main` holds the latest run's code, this README and `README-RUN.md`, with no `transcripts/`
-directory. The runs table lists every recorded run of the project from the seed branches, with the
-baseline rows before the pair rows, each sorted by model and run number.
+directory.
+
+The runs table lists every recorded run of the project from the seed branches: standalone
+baseline rows first, if any, then the toy run rows. Each group sorts by model and run number.
+
+A toy run row links its baseline in the code column when the toy run has a baseline branch, and
+links the two halves and the published half's README when the published half is recorded. A toy
+run with no published half recorded links its bare `main` branch.
 
 ### Branches
 
@@ -59,24 +65,25 @@ baseline rows before the pair rows, each sorted by model and run number.
 main                          the latest run's code, this README and README-RUN.md, no transcripts/
 px-baseline-<model>-<n>/main  a standalone baseline run
 px-<model>-<n>/baseline/main  a baseline run under its run number
-px-<model>-<n>/serial/*       a pair's serial half, branch by branch
-px-<model>-<n>/parallel/*     a pair's parallel half, branch by branch
+px-<model>-<n>/serial/*       a toy run's serial half, branch by branch
+px-<model>-<n>/parallel/*     a toy run's parallel half, branch by branch
 seed/*                        the starting state every run begins from
 ```
 
 Each half holds its `main`, `plan-a` to `plan-e` and `workflow` branches. The `workflow` branch is
-that half's workspace root: the five plans, their scoping, the coordinator's state and the shared
-designs. The transcripts of the top-level sessions, the coordinator's included, are on the half's
-`main` branch with the project, and each plan worktree's transcripts are on that plan's branch. A
+that half's workspace root: the plan folders, their scoping and the shared designs.
+
+The transcripts of the top-level sessions, the coordinator's included, are on the half's `main`
+branch with the project, and each plan worktree's transcripts are on that plan's branch. A
 baseline holds its own `main` with its project and transcripts and never becomes the seed's `main`.
 The `seed/*` branches hold the same branches for the start: the project before any plan ran, and
 the workspace with the five plans scoped and each plan's first phase detailed and audited.
 
 ### How a run works
 
-1. One pair of workspaces is created. Each half is a fresh workspace cloned from `seed/workflow`,
-   and a bare repository built from `seed/main`, `seed/plan-a`, `seed/plan-b`, `seed/plan-c`,
-   `seed/plan-d` and `seed/plan-e`, each with its own worktree.
+1. The run creates two workspaces, one for each half. Each half is a fresh workspace cloned from
+   `seed/workflow`, and a bare repository built from `seed/main`, `seed/plan-a`, `seed/plan-b`,
+   `seed/plan-c`, `seed/plan-d` and `seed/plan-e`, each with its own worktree.
 2. The run command starts both halves in two threads so their sessions start in the same minute.
    The serial half starts one plan orchestrator at a time with no coordinator. The parallel half
    starts five plan orchestrators with `/plan`, each in its plan's worktree in autonomous mode, and
