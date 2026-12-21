@@ -12,7 +12,7 @@ started for a resolution or a re-detail may still work on the held phase. A hold
 decision authority; my own messages do.
 
 Some pairs name no phase for your plan. If every coding phase of your plan is done or not
-applicable and a row other than `REL` remains, the coordinator stops you at the first status
+applicable and a `planned` or `active` row other than `REL` remains, the coordinator stops you at the first status
 change - a row in your plan's status table changing value after the hold was armed. A row
 appearing for the first time joins the snapshot silently, and its later changes count. That stop
 also applies at any phase start. A status change interrupts your running session and sends you `STOP WORK` until the

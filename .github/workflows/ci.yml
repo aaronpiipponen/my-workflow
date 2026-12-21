@@ -1,4 +1,4 @@
-# Run the plugin suites, the Python syntax checks and the documentation link check on every push
+# Run the plugin suites, the Python checks and the documentation link check on every push
 # and pull request.
 name: CI
 
@@ -52,7 +52,7 @@ jobs:
         run: npm test --prefix plugins/${{ matrix.plugin }}
 
   python-checks:
-    name: Python syntax
+    name: Python checks
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository

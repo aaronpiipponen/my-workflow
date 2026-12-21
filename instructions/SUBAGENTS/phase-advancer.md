@@ -250,7 +250,6 @@ so every prompt must contain, explicitly:
 State plainly that bounded reviewers must not survey the repo, re-derive prior research,
 iterate, or run tests or builds such as `uv`, `pytest` or `ruff` (they cannot), and that they
 should say what is missing rather than expand scope.
-If it is not, use tracked benchmark evidence or report the missing access instead of trying Read.
 
 ### Boundaries
 
