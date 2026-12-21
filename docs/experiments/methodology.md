@@ -2,7 +2,7 @@
 
 The normalized measures of a recorded toy run and the limits on comparisons between recorded runs.
 
-**Evidence status:** Observational, recorded runs without controlled repetition.
+This log reports recorded runs without controlled repetition.
 
 ## Completion boundary
 

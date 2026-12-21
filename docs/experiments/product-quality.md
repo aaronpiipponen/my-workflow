@@ -2,7 +2,7 @@
 
 This page states how the toy products are scored and the points each scored branch loses.
 
-**Evidence status:** Observational, recorded products without controlled repetition.
+This log reports recorded products without controlled repetition.
 
 Cost is in United States dollars at off-peak rates under [Methodology](/docs/experiments/methodology.md#cost). [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) and [Physics toy results](/docs/experiments/physics-toy-results.md) report the runs behind the scored branches.
 

@@ -2,7 +2,7 @@
 
 Summed derived tokens across 21 workflow units fell from 205,360 to 150,547 after the shared cuts, and the full toy build cost less in both halves.
 
-**Evidence status:** Observational, recorded profiles and recorded runs without controlled repetition.
+This log reports recorded profiles and recorded runs without controlled repetition.
 
 ## What the cuts and the toy runs show
 

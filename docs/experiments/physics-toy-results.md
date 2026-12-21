@@ -2,7 +2,7 @@
 
 This page reports the physics toy results for Muse Ember round 001, DeepSeek V4.1 Flash round 003 and two stalled DeepSeek attempts.
 
-**Evidence status:** Observational, recorded runs without controlled repetition.
+This log reports recorded runs without controlled repetition.
 
 The Muse Ember round 001 halves both have positive total delta against their [anchor baseline](/docs/toy.md#score-the-products). The DeepSeek V4.1 Flash round 003 halves also have positive total delta against their anchor baseline. The two recorded DeepSeek physics stalls carry no quality score.
 

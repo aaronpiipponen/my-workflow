@@ -11,7 +11,7 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Release and hotfix](/docs/technical/release.md) | Each step of a release (sync, export, review, readability pass, merge into the integration branch, closure and public deployment), and the hotfix |
 | [Developer guide](/docs/developer.md) | How the workflow is built: the plugins, the bindings map, the edit holds, each role's hidden tools, the shared modules, the state files and the tests |
 | [Setup](/docs/setup.md) | How to install the workflow, set up a workspace, work on the workflow in its own workspace, and use the setup scripts |
-| [Run a toy test](/docs/toy.md) | How to create, drive, record and score a toy run, plus the baseline, the report charts and the images |
+| [Run a toy test](/docs/toy.md) | How to create, drive, record and score a toy run, plus the baseline, the log charts and the images |
 | [Toy runs](/docs/experiments/toy-runs.md) | Every recorded physics and raytracer toy run with its status, normalized time, sessions, cost and tokens, plus the raytracer re-score runs 001 to 006 |
 | [Physics toy results](/docs/experiments/physics-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash physics toy runs, with quality scores, and the two DeepSeek stalls |
 | [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash raytracer toy runs, and the caveated DeepSeek re-score group, with normalized time, sessions, tokens, cost and quality |
@@ -20,11 +20,11 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Product quality](/docs/experiments/product-quality.md) | How the raytracer and physics rubrics score product quality, the paired passes and anchor deltas, and the points each scored branch loses |
 | [Methodology](/docs/experiments/methodology.md) | The completion boundary, time parts, normalized-time replay, pause rule, cost basis, quality source and coverage, plus the judge model and the limits on comparing recorded runs |
 | [Injected context cuts](/docs/experiments/context-cuts.md) | How much text each role receives before and after the workflow's injected context was trimmed, and the full toy run before and after, on sessions, tokens, cost, normalized time and quality |
-| [Experiment reports](/docs/experiments/README.md) | The toy run reports as a set: what each one covers and how they relate |
+| [Development logs](/docs/experiments/README.md) | The toy run logs as a set: what each one covers and how they relate |
 
 The images the pages use live in `docs/assets/`:
 
 - The diagrams are under `docs/assets/diagrams/`.
 - The screenshot and its capture script are under `docs/assets/screenshots/` and `docs/assets/capture/`.
 - The logo is under `docs/assets/brand/`.
-- The toy run reports' charts and their data files are under `docs/assets/charts/`.
+- The development logs' charts and their data files are under `docs/assets/charts/`.

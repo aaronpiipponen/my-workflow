@@ -1,6 +1,8 @@
-# Experiment reports
+# Development logs
 
-These reports record what the toy runs on the raytracer and the physics playground measured, run by run: cost, normalized time, tokens and product quality.
+These pages are the development logs of the toy runs that exercise my-workflow, with the architecture notes the runs informed.
+
+Each log records one recorded run or one round of runs, measured from the run data, so every change to the workflow and its agents starts from what the recorded runs showed.
 
 - [Toy runs](/docs/experiments/toy-runs.md) lists every recorded toy run on both toys with its status, normalized time, sessions, cost and tokens.
 - [Physics toy results](/docs/experiments/physics-toy-results.md) reports the Muse Ember round 001 and DeepSeek V4.1 Flash physics toy runs, with their quality scores and the two DeepSeek stalls.

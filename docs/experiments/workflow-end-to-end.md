@@ -2,7 +2,7 @@
 
 The workflow builds the toy project end to end, and it breaks in a held plan waiting for its partner and in a stalled user test start.
 
-**Evidence status:** Observational, one run per comparison.
+This log reports one run per comparison.
 
 **Run dates:**
 

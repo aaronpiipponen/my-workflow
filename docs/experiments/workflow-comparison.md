@@ -2,7 +2,7 @@
 
 One plain session and the two halves of rt-deepseek-v4.1-flash-009 built the same toy product, with the parallel half 1h 10m 50s shorter in normalized time at nearly the same cost.
 
-**Evidence status:** Observational, one baseline and one toy run with no controlled repetition. All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the toy run rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
+This log reports one baseline and one toy run without controlled repetition. All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the toy run rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
 
 Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. The baseline comparison crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
 

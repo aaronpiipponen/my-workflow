@@ -2,7 +2,7 @@
 
 This page lists every recorded toy run on the raytracer and physics toys with its status, normalized time, sessions, cost and tokens.
 
-**Evidence status:** Observational, recorded runs without controlled repetition.
+This log reports recorded runs without controlled repetition.
 
 The runs use Muse Ember 1.1 at the low variant for Ember round 001 and DeepSeek V4.1 Flash at the low variant for the DeepSeek runs. Normalized time replays each assistant message generation at 100 tokens per second on output and reasoning tokens, gives each tool its recorded duration, includes child sessions recursively and preserves overlapping work on the critical path, with provider waits at zero. Cost is in US dollars at the off-peak configured rates. [Methodology](/docs/experiments/methodology.md) states the definitions and the limits on comparing runs.
 

@@ -288,7 +288,7 @@ With no anchor argument, `total` resolves the default anchor itself. The default
 
 ## Build the report charts and images
 
-`toy/report.py` draws the charts the [toy run reports](/docs/experiments/toy-runs.md) show from the selected project's seed `run-data.json` files and the measured and judged score files of the previous section. Every verb takes one optional leading `--project <id>`. The points-lost chart reads its maximums from the selected project rubric weights. It composes the product images from the judge export and its key file.
+`toy/report.py` draws the charts the [development logs](/docs/experiments/README.md) show from the selected project's seed `run-data.json` files and the measured and judged score files of the previous section. Every verb takes one optional leading `--project <id>`. The points-lost chart reads its maximums from the selected project rubric weights. It composes the product images from the judge export and its key file.
 
 1. Build the charts.
 

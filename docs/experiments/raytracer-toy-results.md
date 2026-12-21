@@ -2,7 +2,7 @@
 
 This page reports the recorded raytracer toy runs and their product quality scores.
 
-**Evidence status:** Observational, recorded runs without controlled repetition.
+This log reports recorded runs without controlled repetition.
 
 Cost is in United States dollars at off-peak rates under [Methodology](/docs/experiments/methodology.md#cost). Tokens are whole counts, and each time figure is normalized time under [Normalized time](/docs/experiments/methodology.md#normalized-time).
 
