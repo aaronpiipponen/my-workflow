@@ -536,7 +536,7 @@ def commit_main(seed, source, change, message, target="main"):
 def public_readme(seed, project):
     """The project's published README template with its runs table in place of the placeholder."""
     path = project["public_readme"]
-    if not path or not Path(path).is_file():
+    if not Path(path).is_file():
         raise SystemExit(f"{path} is missing")
     registry = projects()["projects"]
     return Path(path).read_text(encoding="utf-8").replace(
@@ -547,15 +547,12 @@ def public_readme(seed, project):
 def publish_main(seed, run_branch, project):
     """Rebuild the seed's integration branch from a finished run.
 
-    A project with a `public_readme` template gets its README.md renamed to README-RUN.md and the
-    template with the runs table written as README.md. A project without a template publishes the
-    run's own tree unchanged.
+    The run's README.md is renamed to README-RUN.md and the project's public README template with
+    the runs table is written as README.md.
     """
-    readme = public_readme(seed, project) if project.get("public_readme") else None
+    readme = public_readme(seed, project)
 
     def change(worktree):
-        if readme is None:
-            return
         current = worktree / "README.md"
         if not current.is_file():
             raise SystemExit(f"{run_branch} has no README.md to rename")
@@ -600,8 +597,8 @@ def record_baseline(baseline, exports, project, number):
     """Commit the baseline's transcripts, summary and run data and record it under its numbered
     baseline run name's `main` branch.
 
-    A project with a `public_readme` template also lists the baseline in the seed's published
-    README. A project without a template records the branch alone.
+    Recording also refreshes the seed's published README on the integration branch so its runs
+    table lists the baseline row first.
     """
     seed = project["seed"]
     commit_transcripts(baseline, exports, [])
@@ -612,5 +609,4 @@ def record_baseline(baseline, exports, project, number):
     root_branch = git("symbolic-ref", "--short", "HEAD", cwd=baseline).strip()
     name = baseline_name(number, project)
     git("fetch", "-q", "--no-tags", str(baseline), f"+refs/heads/{root_branch}:refs/heads/{name}/main", cwd=seed)
-    if project.get("public_readme"):
-        refresh_main_readme(seed, project)
+    refresh_main_readme(seed, project)

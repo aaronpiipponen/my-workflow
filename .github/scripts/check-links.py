@@ -6,9 +6,9 @@ excluded on purpose:
 - **Submodules.** `plugins/shadow-orchestrator` and `plugins/opencode-keepalive` are separate
   repositories with their own roots, so a link they write as `/assets/...` resolves inside the
   submodule, not here. Each submodule checks its own README.
-- **A template whose destination differs.** `toy/public-readme.md` is copied to a run's `README.md`
-  beside a generated `README-RUN.md`, so a relative link it makes is valid where it lands, not where
-  it is stored.
+- **Public README templates whose destination differs.** `toy/public-readme.md` and
+  `toy/public-readme-physics.md` are copied to a seed's root as `README.md` beside a generated
+  `README-RUN.md`, so a relative link they make is valid where it lands, not where it is stored.
 
 A relative link is resolved from the page that makes it; a root-absolute link from the repository
 root. An anchor is checked only when its page is Markdown reachable here. A heading that repeats on
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKIP_PARTS = {".git", "node_modules", "__pycache__"}
-TEMPLATES = {ROOT / "toy" / "public-readme.md"}
+TEMPLATES = {ROOT / "toy" / "public-readme.md", ROOT / "toy" / "public-readme-physics.md"}
 LINK = re.compile(
     r"\]\((/[^)#\s]*)(#[^)\s]*)?\)"  # root-absolute markdown link
     r"|\]\(([^)#\s][^)\s]*)(#[^)\s]*)?\)"  # relative markdown link

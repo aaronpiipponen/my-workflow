@@ -145,9 +145,7 @@ def validate_projects(raw, path=PROJECTS):
         published_half = entry.get("published_half")
         if published_half not in HALVES:
             raise SystemExit(f"projects.{project_id}.published_half must be one of {', '.join(HALVES)}")
-        public_readme = entry.get("public_readme")
-        if "public_readme" not in entry or (public_readme is not None and (not isinstance(public_readme, str) or not public_readme)):
-            raise SystemExit(f"projects.{project_id}.public_readme must be a non-empty string or null")
+        public_readme = _project_string(entry, project_id, "public_readme")
         test_kind = entry.get("test_kind")
         if test_kind not in ("cli", "browser"):
             raise SystemExit(f"projects.{project_id}.test_kind must be cli or browser")
@@ -193,7 +191,7 @@ def validate_projects(raw, path=PROJECTS):
             "plan_subjects": dict(subjects),
             "release_gate": release_gate,
             "published_half": published_half,
-            "public_readme": worktree_path(public_readme) if public_readme else None,
+            "public_readme": worktree_path(public_readme),
             "test_kind": test_kind,
             "ports": ports,
             "locks": list(locks),

@@ -42,56 +42,33 @@ Each run is recorded as a set of branches:
 
 <!-- runs -->
 
-`main` holds the latest run's code, this README and `README-RUN.md`. Each baseline is recorded under
-its own number as `rt-baseline-<model>-<n>/main`, listed first in the runs table, and never becomes `main`.
+`main` holds the latest run's code, this README and `README-RUN.md`. A standalone baseline is
+recorded as `rt-baseline-<model>-<n>/main`, listed first in the runs table when present. A pair's
+baseline branch is `rt-<model>-<n>/baseline/main`.
 
-- **baseline** is one plain session with no workflow plugin that works through the whole job from
-  `toy/baseline/plans.md`.
-- **run001** tested the connections with two plain chat sessions instead of real orchestrators:
-  linking them to the coordinator, holding both at an overlap and settling it in a channel between
-  them.
-- **run002** ran three real plan orchestrators and the coordinator. One pair of plans was held and
-  settled on one shared design, and three releases merged into `main`.
-- **run003** was the full test: three plan orchestrators, three releases and a hotfix release that
-  wrote the program's documentation and README. The orchestrators ran in autonomous mode, which
-  means they decided inside their plan's scope without waiting for a person, and a driving agent
-  answered their questions. The coordinator settled three held pairs, and a lock on a shared
-  resource was tested by hand.
-- **run004** repeated the full test with `toy/drive.py` starting the sessions, so a person only
-  answered their questions. It found four defects in the workflow, which the report on the runs in
-  [my-workflow](https://github.com/aaronpiipponen/my-workflow) describes. It ended with three
-  releases merged and a documentation hotfix.
-- **run005** was the first pair: a serial and a parallel half started together, with only the run
-  command answering the sessions. It stalled after 19 minutes, when a held plan used up its replies
-  while it waited for its partner, so no release ran.
-- **run006** was the second pair and completed both halves with the same seed. Each half merged
-  three releases and a documentation hotfix, and the parallel half finished 43 minutes sooner.
-
-The work in every run used DeepSeek V4.1 Flash on its `low` variant. The coordinator of run004
-started on `max` and was switched to `low`.
+A baseline is one plain session with no workflow plugin that works through the whole job from
+`toy/baseline/plans.md`. A pair is a serial and a parallel half started together from the same
+seed: the serial half runs the plans one at a time and the parallel half runs them together under
+the coordinator.
 
 ### Branches
 
 ```text
-main                         the latest run's code, this README and README-RUN.md
-rt-baseline-<model>-<n>/main  a baseline run
-rt-<model>-001/*             the first run, branch by branch
-rt-<model>-002/*             the second run, branch by branch
-rt-<model>-003/*             the third run, branch by branch
-rt-<model>-004/*             the fourth run, branch by branch
-rt-<model>-<n>/serial/*      a pair's serial half, branch by branch (run005 and run006)
-rt-<model>-<n>/parallel/*    a pair's parallel half, branch by branch (run005 and run006)
-seed/*                       the starting state every run begins from
+main                          the latest run's code, this README and README-RUN.md
+rt-baseline-<model>-<n>/main  a standalone baseline run
+rt-<model>-<n>/baseline/main  a baseline run under its run number
+rt-<model>-<n>/serial/*       a pair's serial half, branch by branch
+rt-<model>-<n>/parallel/*     a pair's parallel half, branch by branch
+seed/*                        the starting state every run begins from
 ```
 
 Each half of a pair holds its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. The
 `workflow` branch is that half's workspace root: the three plans, their scoping, the coordinator's
 state and the shared designs. The transcripts of the top-level sessions, the coordinator's included,
-are on `main` with the project, and each plan worktree's transcripts are on that plan's branch. The
-first four runs hold their branches directly under the run number. The baseline holds `main` with
-its project and transcripts. The `seed/*` branches hold the same branches for the start: the project
-before any plan ran, and the workspace with the three plans scoped and each plan's first phase
-detailed and audited.
+are on `main` with the project, and each plan worktree's transcripts are on that plan's branch. A
+baseline holds `main` with its project and transcripts and never becomes `main`. The `seed/*`
+branches hold the same branches for the start: the project before any plan ran, and the workspace
+with the three plans scoped and each plan's first phase detailed and audited.
 
 ### How a run works
 

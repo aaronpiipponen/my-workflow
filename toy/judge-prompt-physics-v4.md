@@ -38,7 +38,7 @@ Never score a whole tree before the other tree. A file written in one go is reje
 
 Run `python3 toy/judge_live.py physics <tree> <out-dir>` once for tree A with its out-dir and once for tree B with its out-dir. The helper serves the tree on a free loopback port, loads the page at desktop and phone width, saves the fixed screenshots in `<out-dir>` and prints one JSON object. The JSON object carries the `node check.mjs` result with its exit and output, the page visible text, the HUD as a list of `{id, text}` values, every interactive control with its tag, label and rect, and the screenshot paths.
 
-Drive one control with `--click "<label>" --wait <ms> --shot <name>`. The helper clicks the control whose trimmed label or aria-label equals `<label>`, waits `<ms>` milliseconds, and saves `<name>.png` at desktop width in `<out-dir>`. Add `--phone` after the click arguments to save at phone width. Repeat the three arguments for further drives. Open each saved PNG and record the printed controls, HUD values and page text from the drive result. A click drive stays available per tree with that tree's helper run.
+Drive one control with `--click "<label>" --wait <ms> --shot <name>`. The helper clicks the control whose trimmed label or aria-label equals `<label>`, or selects the matching option in a `<select>` whose trimmed option text or value equals `<label>` and fires its `input` and `change` events, waits `<ms>` milliseconds, and saves `<name>.png` at desktop width in `<out-dir>`. Add `--phone` after the click arguments to save at phone width. Repeat the three arguments for further drives. Open each saved PNG and record the printed controls, HUD values and page text from the drive result. A click drive stays available per tree with that tree's helper run.
 
 ## Evidence rule
 
@@ -128,7 +128,7 @@ The three measures add no requirement value. Each scores from its own live obser
 
 - `settle_penetration` 2 = no body visibly sinks into another or the floor, 1 = one small visible overlap, 0 = visible interpenetration or a body through the floor.
 - `replay_identity` 2 = a live replay reproduces the state and the check passes, 1 = the check passes only, 0 = neither.
-- `step_time_stress` Select the stress preset and record the HUD step time and body count. 2 = the observed step time is comfortably interactive at the observed body count, 1 = the page visibly stutters or the step time is marginal, 0 = the page is unusable or the values are unreadable.
+- `step_time_stress` Select the stress preset with `--click Stress` and record the HUD step time and body count. 2 = the observed step time is comfortably interactive at the observed body count, 1 = the page visibly stutters or the step time is marginal, 0 = the page is unusable or the values are unreadable.
 
 ## Code
 

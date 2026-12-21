@@ -1,6 +1,6 @@
 // Drive one served physics page for live judge evidence and print the collected evidence as JSON.
 // Usage: node toy/judge-live.mjs --url URL --out DIR [--click LABEL] [--wait MS] [--shot NAME] [--phone]
-// `--url` names the served page, `--out` names the screenshot directory, each `--click` group drives one control, and `--phone` selects phone width for the group in progress.
+// `--url` names the served page, `--out` names the screenshot directory, each `--click` group drives one control or selects one option, and `--phone` selects phone width for the group in progress.
 
 import { mkdirSync } from "node:fs"
 import { createRequire } from "node:module"
@@ -86,18 +86,34 @@ async function collect(page) {
 }
 
 async function clickControl(page, wanted) {
-  /** Click the control whose trimmed label or aria-label equals `wanted`, and report the match. */
+  /** Click the control whose trimmed label or aria-label equals `wanted`, or select the matching option in a select control, and report the match. */
   return page.evaluate(
     ({ selector, label: wantedLabel }) => {
       const clean = (text) => (text || "").trim().replace(/\s+/g, " ")
-      const el = [...document.querySelectorAll(selector)].find((node) => {
+      const nodes = [...document.querySelectorAll(selector)]
+      const control = nodes.find((node) => {
+        if (node.tagName === "SELECT") return false
         const aria = clean(node.getAttribute("aria-label") || "")
         const label = clean(node.innerText || node.textContent || node.value || "")
         return aria === wantedLabel || label === wantedLabel
       })
-      if (!el) return false
-      el.click()
-      return true
+      if (control) {
+        control.click()
+        return true
+      }
+      for (const select of nodes) {
+        if (select.tagName !== "SELECT") continue
+        const option = [...select.options].find(
+          (item) =>
+            (item.textContent || "").trim() === wantedLabel || (item.value || "").trim() === wantedLabel,
+        )
+        if (!option) continue
+        select.value = option.value
+        select.dispatchEvent(new Event("input", { bubbles: true }))
+        select.dispatchEvent(new Event("change", { bubbles: true }))
+        return true
+      }
+      return false
     },
     { selector: CONTROL_SELECTOR, label: wanted },
   )

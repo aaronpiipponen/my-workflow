@@ -6,10 +6,11 @@ Usage:
 
 The physics path serves the tree, runs `node check.mjs` in the tree, and runs the page driver
 `toy/judge-live.mjs` against the served page. The driver saves four fixed screenshots and drives
-each `--click LABEL --wait MS --shot NAME` group in order, at phone width for a group carrying
-`--phone`. The raytracer path runs the four Cargo checks live and renders the fixed scene set at
-two sizes and two sample counts. Each path prints one JSON object on standard output. The helper
-writes only under `<out-dir>` and edits no tree file.
+each `--click LABEL --wait MS --shot NAME` group in order, clicking a matching control or
+selecting a matching option in a select control, at phone width for a group carrying `--phone`.
+The raytracer path runs the four Cargo checks live and renders the fixed scene set at two sizes
+and two sample counts. Each path prints one JSON object on standard output. The helper writes
+only under `<out-dir>` and edits no tree file.
 """
 
 import json
@@ -104,7 +105,7 @@ def parse_clicks(args):
 
 
 def run_command(command, cwd, timeout, env=None):
-    """Run one command and return its exit status with output tails.
+    """Run one command and return its exit status with its complete output.
 
     A timeout records status None and `timed_out` true, with the output captured before the kill.
     """
@@ -115,18 +116,28 @@ def run_command(command, cwd, timeout, env=None):
         )
         return {
             "status": done.returncode,
-            "stdout": done.stdout[-OUTPUT_TAIL:],
-            "stderr": done.stderr[-OUTPUT_TAIL:],
+            "stdout": done.stdout,
+            "stderr": done.stderr,
         }
     except subprocess.TimeoutExpired as expired:
         return {
             "status": None,
             "timed_out": True,
-            "stdout": (expired.stdout or "")[-OUTPUT_TAIL:] if isinstance(expired.stdout, str) else "",
-            "stderr": (expired.stderr or "")[-OUTPUT_TAIL:] if isinstance(expired.stderr, str) else "",
+            "stdout": expired.stdout if isinstance(expired.stdout, str) else "",
+            "stderr": expired.stderr if isinstance(expired.stderr, str) else "",
         }
     except OSError as error:
         return {"status": None, "error": str(error), "stdout": "", "stderr": ""}
+
+
+def trimmed_result(result):
+    """Return a shallow copy of a command result with `stdout` and `stderr` cut to their last
+    `OUTPUT_TAIL` characters."""
+    trimmed = dict(result)
+    for key in ("stdout", "stderr"):
+        if isinstance(trimmed.get(key), str):
+            trimmed[key] = trimmed[key][-OUTPUT_TAIL:]
+    return trimmed
 
 
 def root_answers(url):
@@ -250,7 +261,7 @@ def physics(tree, out_dir, clicks):
     try:
         if not root_answers(url):
             return print_error(f"physics server in {tree} gave no 200 at {url} within {SERVE_LIMIT} s")
-        check = run_command(["node", "check.mjs"], tree, CHECK_LIMIT)
+        check = trimmed_result(run_command(["node", "check.mjs"], tree, CHECK_LIMIT))
         driver = Path(__file__).resolve().parent / "judge-live.mjs"
         command = ["node", str(driver), "--url", url, "--out", str(out_dir)]
         for click in clicks:
@@ -266,7 +277,7 @@ def physics(tree, out_dir, clicks):
             except (TypeError, ValueError):
                 continue
         if not isinstance(data, dict):
-            print(json.dumps({"error": "page driver gave no JSON object", "check": check, "driver": driven}))
+            print(json.dumps({"error": "page driver gave no JSON object", "check": check, "driver": trimmed_result(driven)}))
             return 1
         pages = data.get("pages", {})
         desktop = pages.get("960x540", {})
@@ -320,7 +331,7 @@ def raytracer(tree, out_dir):
         ("clippy", ["cargo", "clippy", "--", "-D", "warnings"]),
         ("fmt", ["cargo", "fmt", "--check"]),
     ):
-        commands[name] = run_command(args, tree, CARGO_LIMIT, env)
+        commands[name] = trimmed_result(run_command(args, tree, CARGO_LIMIT, env))
     renders = {}
     for width, height in RENDER_SIZES:
         for samples in RENDER_SAMPLES:
@@ -330,10 +341,8 @@ def raytracer(tree, out_dir):
                  "--samples", str(samples), "--output", str(path)],
                 tree, RENDER_LIMIT, env,
             )
-            entry = {"path": str(path), "status": result["status"], "stdout": result["stdout"], "stderr": result["stderr"]}
-            if "timed_out" in result:
-                entry["timed_out"] = True
-            renders[f"{width}x{height}-{samples}"] = entry
+            entry = {"path": str(path), **result}
+            renders[f"{width}x{height}-{samples}"] = trimmed_result(entry)
     differences = {}
     for width, height in RENDER_SIZES:
         size = f"{width}x{height}"

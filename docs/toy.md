@@ -51,7 +51,7 @@ Each entry of `toy/projects.json` holds these keys:
 | `rubric` | The scoring rubric JSON file for the project |
 | `release_gate` | The gate phrase named in each release brief |
 | `published_half` | The half a finished pair rebuilds the seed's `main` from, `serial` or `parallel` |
-| `public_readme` | The published README template whose runs table replaces the template placeholder, or null to publish the run's own README |
+| `public_readme` | The published README template whose runs table replaces the template placeholder |
 | `test_kind` | The user test kind, `cli` or `browser` |
 | `ports` | The serve ports for a browser test, `serial`, `parallel` and `baseline`, and null for a cli test |
 | `locks` | The named locks a browser user test holds |
@@ -140,9 +140,7 @@ Each half's clock starts at the earliest session of either half and ends at its 
 
 ### What a completed run publishes
 
-A completed pair rebuilds the seed's `main` from its published half. A project with a `public_readme` template gets its published half's README as `README-RUN.md` and the template as `README.md`, whose runs table lists every recorded run of the project, baseline rows first. The raytracer uses a template and publishes from its parallel half.
-
-A project with a null `public_readme` publishes the published half's own tree and README as `main`. The physics project has no template and publishes this way from its parallel half.
+A completed pair rebuilds the seed's `main` from its published half by renaming the published half's README to `README-RUN.md` and writing the project's `public_readme` template as `README.md`, whose runs table lists every recorded run of the project, baseline rows first. The raytracer uses `toy/public-readme.md` and publishes from its parallel half. The physics playground uses `toy/public-readme-physics.md` and publishes from its parallel half.
 
 ## Resume, read or discard a run
 
@@ -214,7 +212,7 @@ python toy/run.py --project physics baseline
 
 The command refuses while the selected project's runs folder holds a baseline folder other than the one it resumes. A pair folder in the same runs folder does not block a baseline. Creation writes the configured baseline port into the copied `AGENTS.md` serving rule for a browser project. It numbers each baseline per project and model, as `<prefix>-baseline-<model>-<n>` with the next free number. It creates or resumes that folder from the seed's integration branch, adds the two template files, and sends the prompt in the template folder `prompt.txt` to the session on the project model. It replies `Continue until every plan is complete.` whenever the session goes idle without `ALL PLANS COMPLETE` as the last line, up to the same reply limit. The checkout loads none of this repository's plugins.
 
-The command then writes `run-summary.md` and `run-data.json`, archives the exports and run data under `toy/raw/<baseline>/baseline/` like a pair half, and records the run under its numbered baseline name's `main` branch. A project with a `public_readme` template adds its row first in the seed's runs table by refreshing only the published `README.md` on the seed's `main`. A project without a template records the branch alone.
+The command then writes `run-summary.md` and `run-data.json`, archives the exports and run data under `toy/raw/<baseline>/baseline/` like a pair half, and records the run under its numbered baseline name's `main` branch. Recording also refreshes the seed's published `README.md` on `main` with the baseline row first in the runs table.
 
 The baseline never becomes the seed's `main` code, which stays the code of the run the seed publishes. A baseline session that is already complete is finalized without a model turn. Recording or discarding the baseline checkout stops any `serve.py` listener started from that checkout and reports any listener or answering baseline port it cannot clear.
 
@@ -246,7 +244,7 @@ A cargo branch passes the gate when the four Cargo checks pass and its default r
 
    Score one part for both trees, write the whole output file with the parts finished so far, and repeat in the order requirements, code, tests, docs (facts, topics and visuals) and hygiene. Every write rewrites the whole file. A final file missing any part for either tree is invalid, and `toy/score.py` refuses it. Each pass writes one object with an `anchor` verdict and a `run` verdict, plus the stamp under `_judge`. Map each pair through the key and save the passes as JSON keyed by run branch, with each value holding three objects with `anchor` and `run` verdicts and no `_judge` key. Judge passes run on the toy model from the seed `sessions` and `agents` entries, so the judge model and the run model are one model. Cross-model readings carry that limit.
 
-Each pass runs the live helper its prompt names once for each tree, `python3 toy/judge_live.py physics <tree> <out-dir>` for the physics playground and `python3 toy/judge_live.py raytracer <tree> <out-dir>` for the raytracer, with the out-dir the brief names for that tree. Each helper run is the only command of its shell call. The helper serves or builds the tree it runs for, saves its images under that tree's output directory, and prints one JSON object with the command results and the page or render evidence.
+Each pass runs the live helper its prompt names once for each tree, `python3 toy/judge_live.py physics <tree> <out-dir>` for the physics playground and `python3 toy/judge_live.py raytracer <tree> <out-dir>` for the raytracer, with the out-dir the brief names for that tree. Each helper run is the only command of its shell call. The helper serves or builds the tree it runs for, saves its images under that tree's output directory, and prints one JSON object with the command results and the page or render evidence. The physics helper's `--click` drive clicks a matching control or selects a matching option in a select control.
 
 4. Print the score table.
 

@@ -1,4 +1,4 @@
-"""Test the toy harness, driver, salvage, scoring, reporting, chart and profile helpers."""
+"""Test the toy harness, driver, salvage, scoring, reporting, chart, profile and live evidence helpers."""
 
 import binascii
 import contextlib
@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import chart
 import drive
+import judge_live
 import record
 import report
 import run
@@ -2483,7 +2484,7 @@ class HarnessTest(unittest.TestCase):
         self.assertNotIn("machine_locks", raytracer)
         self.assertNotIn("publish_mode", physics)
         self.assertNotIn("publish_mode", raytracer)
-        self.assertIsNone(physics["public_readme"])
+        self.assertEqual(physics["public_readme"], toy_dir.parent / "toy" / "public-readme-physics.md")
         self.assertEqual(raytracer["public_readme"], toy_dir.parent / "toy" / "public-readme.md")
         self.assertEqual(raw_projects["projects"]["physics"]["rubric"], "toy/rubric-physics-v4.json")
         self.assertEqual(raw_projects["projects"]["physics"]["judge_prompt"], "toy/judge-prompt-physics-v4.md")
@@ -2532,13 +2533,15 @@ class HarnessTest(unittest.TestCase):
         self.assertIn("projects.physics.ports", str(raised.exception))
         for public_readme in (None, ""):
             broken_readme = copy.deepcopy(raw_projects)
-            if public_readme is None:
-                del broken_readme["projects"]["physics"]["public_readme"]
-            else:
-                broken_readme["projects"]["physics"]["public_readme"] = public_readme
+            broken_readme["projects"]["physics"]["public_readme"] = public_readme
             with self.assertRaises(SystemExit) as raised:
                 toy_settings.validate_projects(broken_readme, toy_dir / "projects.example.json")
             self.assertIn("projects.physics.public_readme", str(raised.exception))
+        broken_missing = copy.deepcopy(raw_projects)
+        del broken_missing["projects"]["physics"]["public_readme"]
+        with self.assertRaises(SystemExit) as raised:
+            toy_settings.validate_projects(broken_missing, toy_dir / "projects.example.json")
+        self.assertIn("projects.physics.public_readme", str(raised.exception))
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "toy.json").write_text(json.dumps(raw_global), encoding="utf-8")
@@ -2554,6 +2557,81 @@ class HarnessTest(unittest.TestCase):
                 self.assertEqual(merged_physics["prefix"], "px")
                 self.assertEqual(merged_physics["gate"], "browser")
                 self.assertEqual(merged_physics["auto_replies"], raw_global["auto_replies"])
+
+    def test_physics_helper_parses_full_driver_output_and_tails_check(self):
+        """Assert the physics helper parses the full driver JSON while trimming printed check output."""
+
+        class Result:
+            def __init__(self, returncode, stdout, stderr):
+                self.returncode = returncode
+                self.stdout = stdout
+                self.stderr = stderr
+
+        class Server:
+            def __init__(self):
+                self.terminated = False
+                self.waited = False
+
+            def terminate(self):
+                self.terminated = True
+
+            def wait(self, timeout=None):
+                self.waited = True
+                return 0
+
+            def kill(self):
+                pass
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tree = root / "tree"
+            out = root / "out"
+            tree.mkdir()
+            long_text = "scene " + "x" * (judge_live.OUTPUT_TAIL + 500)
+            click_entry = {"label": "Stress", "found": True, "shot": "stress"}
+            driver_output = json.dumps({
+                "pages": {
+                    "960x540": {
+                        "settled": {"text": long_text, "hud": [], "controls": []},
+                        "shots": {"settled": str(out / "desktop-settled.png")},
+                    }
+                },
+                "clicks": [click_entry],
+                "errors": [],
+            })
+            check_stdout = "a" * (judge_live.OUTPUT_TAIL + 200) + "ok\n"
+            check_stderr = "b" * (judge_live.OUTPUT_TAIL + 200) + "warn\n"
+            server = Server()
+
+            def fake_run(command, cwd, timeout, env=None, **options):
+                if "check.mjs" in command:
+                    return Result(0, check_stdout, check_stderr)
+                return Result(0, driver_output, "")
+
+            with (
+                patch.object(judge_live.subprocess, "run", fake_run),
+                patch.object(judge_live.subprocess, "Popen", lambda *args, **kwargs: server),
+                patch.object(judge_live, "root_answers", lambda url: True),
+                patch.object(judge_live, "free_port", lambda: 43210),
+            ):
+                printed = io.StringIO()
+                with contextlib.redirect_stdout(printed):
+                    status = judge_live.physics(
+                        tree,
+                        out,
+                        [{"label": "Stress", "wait": 0, "shot": "stress", "phone": False}],
+                    )
+            evidence = json.loads(printed.getvalue())
+            self.assertEqual(status, 0)
+            self.assertEqual(evidence["text"], long_text)
+            self.assertEqual(evidence["clicks"], [click_entry])
+            self.assertLessEqual(len(evidence["check"]["stdout"]), judge_live.OUTPUT_TAIL)
+            self.assertTrue(evidence["check"]["stdout"].endswith("ok\n"))
+            self.assertLessEqual(len(evidence["check"]["stderr"]), judge_live.OUTPUT_TAIL)
+            self.assertTrue(evidence["check"]["stderr"].endswith("warn\n"))
+            self.assertEqual(evidence["check"]["status"], 0)
+            self.assertTrue(server.terminated)
+            self.assertTrue(server.waited)
 
     def test_physics_measurements_score_full_marks_with_anchor_delta(self):
         """Assert a synthetic browser measurement scores full marks and total prints the anchor delta."""

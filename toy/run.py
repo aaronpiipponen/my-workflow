@@ -13,9 +13,9 @@ Every verb takes one optional leading `--project <id>` that selects a project fr
 A run is a pair of workspaces, `<prefix>-<model>-<n>/serial` and `<prefix>-<model>-<n>/parallel`,
 laid out as `setup/setup-workspace.py` describes. The project's seed repository holds the
 starting state on `seed/` branches (one per project branch, plus `seed/workflow`), a record of
-every finished run, and `main` as the published view of the latest finished run. A project with
-a `public_readme` template publishes the template with its runs table as `README.md` beside the
-run's own README as `README-RUN.md`; a project without one publishes the run's own tree.
+every finished run, and `main` as the published view of the latest finished run. Every project
+publishes its `public_readme` template with its runs table as `README.md` beside the run's own
+README as `README-RUN.md`.
 `toy/projects.example.json` shows the projects file with placeholder values, and
 `toy/toy.example.json` shows the global settings file.
 
@@ -36,10 +36,9 @@ for their `plan` and `release` commands before starting any session, so a run pa
 discard boots with the workspace registered. It then drives both halves in the same minute, writes
 each half's `run-summary.md` and `run-data.json`, and records the run: the seed fetches each half's
 project branches and its root as `<prefix>-<model>-<n>/<half>/<branch>` and
-`<prefix>-<model>-<n>/<half>/workflow`. A project with a `public_readme` template gets one runs
-table row linking both halves, and its `main` is rebuilt from the project's published half with
-the template as `README.md` and that half's README as `README-RUN.md`. A project without a
-template rebuilds `main` from the published half's tree. The parent folder is deleted. Nothing is
+`<prefix>-<model>-<n>/<half>/workflow`. The run gets one runs table row linking both halves, and
+`main` is rebuilt from the project's published half with the `public_readme` template as
+`README.md` and that half's README as `README-RUN.md`. The parent folder is deleted. Nothing is
 pushed. The driving lives in
 `toy/drive.py`, which also drives each plan's user-test phase, and the recording in
 `toy/record.py`, internal helpers. A person runs this command.
@@ -51,8 +50,9 @@ halves the same way, and deletes the folder.
 branch with the project's baseline folder `AGENTS.md` and `plans.md` on top and a configuration
 that loads none of this repository's plugins. It drives the single session, writes its summary,
 archives it under `toy/raw/` like a pair half, and records it under its numbered baseline run
-name's `main` branch. A project with a `public_readme` template lists it first in the seed's runs
-table on `main`. The folder is then deleted. The baseline never becomes the seed's `main` code.
+name's `main` branch. Recording refreshes the seed's published `README.md` on `main` with the
+baseline row first in the runs table. The folder is then deleted. The baseline never becomes the
+seed's `main` code.
 `main` keeps the code of the run the seed publishes. A baseline session that is already complete
 is finalized without a model turn.
 The project's baseline folder is the rerunnable input.

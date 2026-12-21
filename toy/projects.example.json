@@ -1,5 +1,5 @@
 {
-  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, published half, public README template, test kind, ports, and locks. published_half names the pair half that becomes the seed's main branch when a pair records. public_readme names a template whose runs table replaces its placeholder in the published README, or is null to publish the run's own README. ports names the pair halves' and the baseline's serve ports for a browser test. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
+  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, branches, baseline template, scoring gate, judge prompt, rubric, release gate text, published half, public README template, test kind, ports, and locks. published_half names the pair half that becomes the seed's main branch when a pair records. public_readme names the published README template whose runs table replaces its placeholder. ports names the pair halves' and the baseline's serve ports for a browser test. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
   "default": "raytracer",
   "projects": {
     "raytracer": {
@@ -49,7 +49,7 @@
       "rubric": "toy/rubric-physics-v4.json",
       "release_gate": "the deterministic trace in check.mjs and the page-load check with zero console errors",
       "published_half": "parallel",
-      "public_readme": null,
+      "public_readme": "toy/public-readme-physics.md",
       "test_kind": "browser",
       "ports": {"serial": 8911, "parallel": 8912, "baseline": 8913},
       "locks": ["fleet", "toy-physics-serve"]
