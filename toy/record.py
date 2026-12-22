@@ -484,8 +484,10 @@ def runs_table(seed, repo, project, registry):
 
     Standalone baseline rows sort by model leaf and number, and the toy run rows sort the same way
     after them. A toy run with a `<run>/baseline/main` branch links that baseline in its code
-    column. A toy run with its published half recorded links both halves and that half's README.
-    Another toy run links its bare `main` branch, as a single run records it.
+    column. The code column links each `<run>/<half>/main` branch that exists, in the order
+    baseline, serial and parallel. A toy run with its published half recorded points its README
+    column at that half's README. Another toy run links its bare `main` branch when it has no
+    recorded half, as a single run records it.
     """
     refs = seed_refs(seed)
     baselines, pairs = {}, {}
@@ -505,14 +507,17 @@ def runs_table(seed, repo, project, registry):
         code = []
         if f"{name}/baseline/main" in refs:
             code.append(f"[baseline]({repo}/tree/{name}/baseline/main)")
+        shared = [half for half in HALVES if f"{name}/{half}/main" in refs]
+        code += [f"[{half}]({repo}/tree/{name}/{half}/main)" for half in shared]
         published = f"{name}/{project['published_half']}/main"
         if published in refs:
-            code.append(f"[serial]({repo}/tree/{name}/serial/main) and [parallel]({repo}/tree/{name}/parallel/main)")
             readme = published
         else:
-            code.append(f"[{name}/main]({repo}/tree/{name}/main)")
+            if not shared:
+                code.append(f"[{name}/main]({repo}/tree/{name}/main)")
             readme = f"{name}/main"
-        rows.append(f"| {name} | {', '.join(code)} | [README]({repo}/blob/{readme}/README.md) |")
+        links = code[0] if len(code) == 1 else f"{', '.join(code[:-1])} and {code[-1]}"
+        rows.append(f"| {name} | {links} | [README]({repo}/blob/{readme}/README.md) |")
     return "\n".join(rows)
 
 

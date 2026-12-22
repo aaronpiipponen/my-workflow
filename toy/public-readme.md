@@ -50,13 +50,13 @@ The runs table lists every recorded run of the project: standalone baseline rows
 then the toy run rows. Each group sorts by model and run number.
 
 A toy run row links its baseline in the code column when the toy run has a baseline branch, and
-links the two halves and the published half's README when the published half is recorded. A toy
-run with no published half recorded links its bare `main` branch.
+links each recorded half and the published half's README when the published half is recorded. A toy
+run with no recorded half links its bare `main` branch.
 
 A baseline is one plain session with no workflow plugin that works through one plan prepared
-for the whole job. A toy run starts a serial and a parallel half together from the same seed.
-The serial half runs the plans one at a time and the parallel half runs them together under the
-coordinator.
+for the whole job. A two-half toy run starts a serial and a parallel half together from the same
+seed. The serial half runs the plans one at a time and the parallel half runs them together under
+the coordinator.
 
 ### Branches
 
@@ -72,12 +72,12 @@ seed/*                        the starting state every run begins from
 Each half holds its `main`, `plan-a`, `plan-b`, `plan-c` and `workflow` branches. The `workflow`
 branch is that half's workspace root: the plan folders, their scoping and the shared designs.
 
-The transcripts of the top-level sessions, the coordinator's included, are on the half's `main`
-branch with the project, and each plan worktree's transcripts are on that plan's branch. A
-baseline holds its own `main` with its project and transcripts and never becomes the
-seed's `main`. The `seed/*` branches hold the same branches for the start: the project before any
-plan ran, and the workspace with the three plans scoped and each plan's first phase detailed and
-audited.
+Where a recorded run carries transcripts, the top-level sessions' transcripts, the coordinator's
+included, are on the half's `main` branch with the project, and each plan worktree's transcripts
+are on that plan's branch. Some recorded runs carry none. A baseline holds its own `main` with its
+project and transcripts and never becomes the seed's `main`. The `seed/*` branches hold the same
+branches for the start: the project before any plan ran, and the workspace with the three plans
+scoped and each plan's first phase detailed and audited.
 
 ### How a run works
 
