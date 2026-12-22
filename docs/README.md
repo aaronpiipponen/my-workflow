@@ -29,14 +29,14 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 
 | Page | What it covers |
 |---|---|
-| [Development logs](/docs/experiments/README.md) | The toy run logs as a set: what each log covers and how the logs relate |
-| [Toy runs](/docs/experiments/toy-runs.md) | Every recorded physics and raytracer toy run with its status, normalized time, sessions, cost and tokens, plus the score-only raytracer re-score runs 001 to 006 |
-| [Physics toy results](/docs/experiments/physics-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash physics toy runs, with quality scores, and the two DeepSeek stalls |
+| [Development logs](/docs/experiments/README.md) | The toy run logs as a set, what each log covers and how the logs relate |
+| [Toy runs](/docs/experiments/toy-runs.md) | Every recorded physics and raytracer toy run, with its status, normalized time, sessions, cost and tokens. It also lists the score-only raytracer re-score runs 001 to 006 |
+| [Physics toy results](/docs/experiments/physics-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash physics toy runs with their quality scores, and the two DeepSeek stalls |
 | [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash raytracer toy runs, and the caveated DeepSeek re-score group, with normalized time, sessions, tokens, cost and quality |
 | [Workflow end to end](/docs/experiments/workflow-end-to-end.md) | Whether the workflow can build the toy project from start to finish, and where it breaks |
-| [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline set against the serial and parallel halves of rt-deepseek-v4.1-flash-009, on normalized time, tokens, cost and product quality |
+| [Workflow comparison](/docs/experiments/workflow-comparison.md) | The baseline compared with the serial and parallel halves of rt-deepseek-v4.1-flash-009, on normalized time, tokens, cost and product quality |
 | [Product quality](/docs/experiments/product-quality.md) | How the raytracer and physics rubrics score product quality, the paired passes and anchor deltas, and the points each scored branch loses |
-| [Methodology](/docs/experiments/methodology.md) | The completion boundary, time parts, normalized-time replay, pause rule, cost basis, quality source and coverage, plus the judge model and the limits on comparing recorded runs |
+| [Methodology](/docs/experiments/methodology.md) | The completion boundary, time parts, normalized-time replay, pause rule, cost basis, and quality source and coverage. It also covers the judge model and the limits on comparing recorded runs |
 | [Injected context cuts](/docs/experiments/context-cuts.md) | How much text each role receives before and after the workflow's injected context was trimmed, and the full toy run before and after, on sessions, tokens, cost, normalized time and quality |
 
 ## Images

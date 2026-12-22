@@ -145,7 +145,7 @@ Hold and user-test stage suppression stands before form handling, so a suppresse
 
 The approval reply to a plan session says the driver runs no commands or actions for the plan apart from the run's automatic steps. For a plan with a user-test row, the driver runs `/user-test` while that row is not done, once the rows before it are done and the story suite is ready. The driver starts the release as a separate session once the plan's rows before `REL` are done. Release and hotfix sessions receive the approval reply without the plan steps.
 
-The raytracer seed plans carry implementation phase rows and the cleanup rows `SV` (closing survey) and `REL` (release), with no `UT` row and no standing `MR` row, so a raytracer run starts no user test. The physics seed plans carry a `UT` row each. The driver starts a user test only for a plan that carries a `UT` row, as the next section describes.
+The raytracer seed plans carry implementation phase rows and the cleanup rows `SV` (closing survey) and `REL` (release). They have no `UT` row and no standing `MR` row, so a raytracer run starts no user test. The physics seed plans carry a `UT` row each. The driver starts a user test only for a plan that carries a `UT` row, as the next section describes.
 
 A release that decides a merge-resolution pass inserts an `MR` row directly before `REL` at its sync step. The `MR` row affects when a release starts:
 
@@ -242,7 +242,15 @@ A completed toy run rebuilds the seed's integration branch from its published ha
 
 The integration branch carries no `transcripts/` directory, and each half keeps its transcripts on its own branches.
 
-The runs table of `README.md` lists one row per recorded toy run and one row per standalone `<prefix>-baseline-<model>-<n>/main` ref, with the standalone baseline rows first when any exist. A toy run row's code column links its `<run>/baseline/main` branch when that branch exists and each recorded half's `<run>/<half>/main` branch, and links the bare `<run>/main` branch when no half is recorded. Its README column points at the published half's README when that half is recorded, and at the run's bare `main` otherwise.
+The runs table of `README.md` lists one row per recorded toy run and one row per standalone `<prefix>-baseline-<model>-<n>/main` ref. Standalone baseline rows come first when any exist.
+
+A toy run row's code column links:
+
+- its `<run>/baseline/main` branch, when that branch exists,
+- each recorded half's `<run>/<half>/main` branch,
+- the bare `<run>/main` branch, only when no half is recorded.
+
+Its README column points at the published half's README when that half is recorded, and at the run's bare `main` otherwise.
 
 Both projects publish from their parallel half. The raytracer uses the template `toy/public-readme.md`, and the physics playground uses `toy/public-readme-physics.md`.
 
@@ -332,7 +340,7 @@ The baseline never becomes the code of the seed's integration branch, which is t
 
 1. Copy the project baseline folder into a checkout of the project.
 2. For a browser project, replace the `<baseline port>` token in the copied `AGENTS.md` with the project's baseline port.
-3. Write the `opencode.json` that `run.py baseline` writes, with an empty `plugins` list, the `plugin.use` and paid-tool `tool.use` deny policies and its external-directory permissions.
+3. Write the `opencode.json` that `run.py baseline` writes. It has an empty `plugins` list, the `plugin.use` and paid-tool `tool.use` deny policies, and its external-directory permissions.
 4. Open OpenCode in the checkout and send the prompt text.
 
 ## Score the products
@@ -427,7 +435,12 @@ The command stops with an error in these cases:
 
 One anchor serves one model and one toy, and the anchor is frozen for the program once chosen. The scoring round names the anchor branch. The anchor tree is scored inside every paired pass and takes no single pass. The anchor row comes from the merged anchor verdicts pooled across the paired values and the anchor measured entry. A paired judged file holds one paired pass list per run branch.
 
-With no anchor argument, `total` resolves the default anchor itself. The default is the lowest-numbered baseline branch of the selected project and model whose recorded run data carries no incomplete completion. A baseline with no completion field counts as complete, so a historical baseline qualifies. A baseline whose completion records a stall is passed over for the next completed baseline. Give the anchor argument explicitly to choose another branch. The explicit argument always wins over the default, and it is the way to pass over a stalled first baseline when no higher-numbered completed baseline exists.
+With no anchor argument, `total` resolves the default anchor itself. The default is the lowest-numbered baseline branch of the selected project and model whose recorded run data carries no incomplete completion.
+
+- A baseline with no completion field counts as complete, so a historical baseline qualifies.
+- A baseline whose completion records a stall is passed over for the next completed baseline.
+
+Give the anchor argument explicitly to choose another branch. The explicit argument always wins over the default, and it is the way to pass over a stalled first baseline when no higher-numbered completed baseline exists.
 
 The anchor argument prints, after the main table, the total and per-part delta of each scored branch against the anchor. The anchor row carries zero deltas, and deltas carry no rescaling. Raw part scores stay in the measured and judged records.
 

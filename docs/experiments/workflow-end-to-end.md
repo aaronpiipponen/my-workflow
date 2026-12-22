@@ -76,7 +76,7 @@ The seed repository holds the start state, which no run writes. The start state 
 
 Each run's halves are kept apart from every other run. A run never sees an earlier run, so its agents cannot copy an earlier solution. From rt-deepseek-v4.1-flash-002 on, the record of each half holds transcripts of the top-level sessions that ran in it. rt-deepseek-v4.1-flash-001 has no transcripts.
 
-The run command builds each half's workspace from the start state only, removes the remotes after the fetch, and writes a configuration that denies file access outside the half. A shell command that searches the home directory can find the seed.
+The run command does three things for each half. It builds the half's workspace from the start state only, removes the remotes after the fetch, and writes a configuration that denies file access outside the half. Even so, a shell command that searches the home directory can find the seed.
 
 The plugins load in one of two ways. When the global OpenCode configuration already loads this repository's plugins, the half uses them as loaded. Otherwise the half's configuration loads them and denies the globally loaded copies of the same plugins.
 
