@@ -56,11 +56,14 @@ A workspace can name shared resources, such as a deployed instance or a worker m
 
 A request that would deadlock is refused, and nothing is queued. The refusal names what the session or its ancestor holds on the cycle. The session releases that lock and requests the whole set again, and then it goes first in the queues it joins. A machine-wide lock can be held by a session in one workspace and queued for by a session in another.
 
-Reminders and cleanup keep a lock from being forgotten. A lock's holder is reminded after the configured long interval while nobody waits, and after the short interval while another session waits, and only while it is working.
+Reminders and cleanup keep a lock from being forgotten. A lock's holder is reminded only while it is working, after the configured long interval while nobody waits and after the short interval while another session waits. A user-test lock sends no reminder.
 
-A session is active while it is working and inactive when its turn ends. After the holder stops, reminders stop and only its lowest active ancestor is reminded, every short interval, until the lock is released, and only that ancestor may release the lock. Once a short interval has passed after the holder stops, the holder and, when it is another session, the root of its session tree are each woken once with a message naming the lock and, when any session waits, the number of sessions waiting for it. The wake is recorded on the lock and sent again only after the lock changes hands. A user-test lock sends no reminder.
+A session is active while it is working and inactive when its turn ends. After the holder stops:
 
-The next time a guarded command or a lock tool reads the locks, each lock whose holder session was deleted or archived is released to the first waiting session, in the workspace's own registry and the machine-wide one. A user-test lock belongs to its run, so that cleanup never releases it.
+- Reminders to the holder stop. Its lowest active ancestor is reminded every short interval until the lock is released, and only that ancestor may release the lock.
+- Once a short interval has passed, the holder and, when it is another session, the root of its session tree are each woken once. The message names the lock and, when any session waits, the number of sessions waiting for it. The wake is recorded on the lock and sent again only after the lock changes hands.
+
+Cleanup runs the next time a guarded command or a lock tool reads the locks. Each lock whose holder session was deleted or archived is released to the first waiting session, in the workspace's own registry and the machine-wide one. A user-test lock belongs to its run, so that cleanup never releases it.
 
 ### The orchestrators dialog
 
@@ -79,7 +82,7 @@ When you ask for user stories, the plan carries a user-test phase after its clos
 Run `/user-test` from any chat in the plan's worktree when the plan reaches its user-test phase and the suite is ready. The command runs in that chat without changing its role.
 
 - `/user-test` runs the suite with the default number of pairs in flight.
-- `/user-test N` runs N pairs at a time, so 2N tester chats are live, and the run works through the queue, starting the next tester when a slot frees.
+- `/user-test N` runs N pairs at a time, so 2N tester chats are live. The run works through the queue and starts the next tester when a slot frees.
 - `/user-test force` runs with the default pair count, and takes the configured locks the session running the command holds into the run.
 - `/user-test force N` runs N pairs at a time, and takes the configured locks the session running the command holds into the run.
 - `/user-test continue` resumes the paused testers and a paused merger, then continues the queue.

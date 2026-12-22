@@ -29,9 +29,21 @@ Intervals are clipped to the session wall before a union is taken. Overlapping i
 
 Normalized time is a counterfactual replay from the recorded session messages. Each assistant message generation is priced at 100 tokens per second on its output and reasoning tokens, rounded to a whole millisecond. The 100 tokens per second rate is a fixed external reference, independent of the run's recorded generation speed. Each tool part takes its recorded duration from the ran time to the completed time.
 
-Provider waiting contributes zero time. The wait from a message's creation to its first token contributes zero, the gap from a failed step to its retry time contributes zero, and pauses contribute zero. Tool time stays at its recorded duration. A child session enters the replay recursively. A foreground child link carries zero tool weight, and the child's work precedes the parent's next generation. A background child's work overlaps the parent's work wherever their recorded spans overlap, and recorded non-overlap precedence makes resumed parent work wait for the child's replay.
+### Waits and child sessions
 
-Transcript order, child spawn links, foreground waits and recorded non-overlap precedence form a dependency graph over the generation and tool event nodes. Overlapping events take no precedence edge, and equal-time zero-length events take one deterministic order by node key. The half's normalized time is the critical path through that graph, the longest path from its first event to its last. A session's normalized time is the longest path restricted to that session and its descendant sessions. A session without messages has no normalized time, and a half whose sessions all lack messages has no normalized time.
+Provider waiting contributes zero time:
+
+- The wait from a message's creation to its first token contributes zero.
+- The gap from a failed step to its retry time contributes zero.
+- Pauses contribute zero.
+
+Tool time stays at its recorded duration. A child session enters the replay recursively. A foreground child link carries zero tool weight, and the child's work precedes the parent's next generation. A background child's work overlaps the parent's work wherever their recorded spans overlap, and recorded non-overlap precedence makes resumed parent work wait for the child's replay.
+
+### Critical path
+
+Transcript order, child spawn links, foreground waits and recorded non-overlap precedence form a dependency graph over the generation and tool event nodes. Overlapping events take no precedence edge, and equal-time zero-length events take one deterministic order by node key.
+
+The half's normalized time is the critical path through that graph, the longest path from its first event to its last. A session's normalized time is the longest path restricted to that session and its descendant sessions. A session without messages has no normalized time, and a half whose sessions all lack messages has no normalized time.
 
 A measure that divides a run's write tokens by its own average generation speed reduces to summed model time. It repeats the token and cost figures and ignores work that overlaps.
 
@@ -53,15 +65,36 @@ Totals round to six decimals. Token counts are whole counts.
 
 ## Quality
 
-A quality section records supplied scores for branches of the run, and the section carries `rubric_version` when the scores were computed under a rubric version. The raytracer version 1 rubric and the physics version 2 rubric hold requirements, code, tests, docs and hygiene with weights 40, 20, 10, 20 and 10, for a total of 100. The raytracer version 2 rubric and the physics version 3 rubric hold the same five parts with weights 50, 15, 10, 15 and 10, for a total of 100. The raytracer version 3 rubric and the physics version 4 rubric hold the same five parts with weights 40, 20, 15, 15 and 10, for a total of 100.
+A quality section records supplied scores for branches of the run, and the section carries `rubric_version` when the scores were computed under a rubric version. Quality enters a dataset only from supplied measured and judged score records. The analysis computes no score.
 
-In the raytracer version 3 and physics version 4 rubrics, requirements score 0, 1 or 2, the three judged code items score 0 to 4, and each of the ten test behaviours scores 0, 1 or 2. Docs weights are facts 5, topics 2, assets 4 and visuals 4. The live numeric measures are judged items inside requirements in the raytracer version 2 and version 3 rubrics and in the physics version 3 and version 4 rubrics. Figures computed under different rubric versions are never mixed in one comparison. A branch with no score records an outcome with absent parts. A dataset with no supplied scores records the stated absence reason and holds no branch parts.
+### Rubrics
 
-In a paired pass, one judge session scores the anchor tree A and one run tree B under one rubric, one part at a time for both trees. Three paired passes form the value of one run branch. The absolute per-tree score is the parts of the median verdict for that tree across its passes. Mechanical items are measured once per tree. The part delta for a run branch is the median over the three passes of the in-session part difference for that part, recorded at one decimal. The total delta is the rounded sum of the five unrounded median part deltas, so the rounded part deltas can differ from the rounded total delta by up to 0.3.
+Every rubric holds the five parts requirements, code, tests, docs and hygiene, for a total of 100. The weights differ by version:
 
-Quality enters a dataset only from supplied measured and judged score records. The analysis computes no score.
+| Rubric | Weights of the five parts |
+|---|---|
+| Raytracer version 1, physics version 2 | 40, 20, 10, 20 and 10 |
+| Raytracer version 2, physics version 3 | 50, 15, 10, 15 and 10 |
+| Raytracer version 3, physics version 4 | 40, 20, 15, 15 and 10 |
 
-A scored branch also carries a quality details entry. The entry names the branch toy, its condition, and its model leaf. The condition is the half name for a half branch, `baseline` for a baseline branch, and `main` for a run branch with no half. The entry holds the branch total at one decimal. When a build supplies an anchor branch scored in the same rows, each entry also names the anchor and holds `delta_total`, the branch total minus the anchor total in plain points at one decimal. A paired entry holds `delta_total` as the rounded sum of the unrounded median part deltas and holds `delta_parts` with the five rounded part deltas. The anchor branch entry in a paired build holds `delta_total` 0.0 and zero `delta_parts`. An anchor that is absent or unscored stops the build.
+In the raytracer version 3 and physics version 4 rubrics, requirements score 0, 1 or 2, the three judged code items score 0 to 4, and each of the ten test behaviours scores 0, 1 or 2. Docs weights are facts 5, topics 2, assets 4 and visuals 4. The live numeric measures are judged items inside requirements in the raytracer version 2 and version 3 rubrics and in the physics version 3 and version 4 rubrics.
+
+Figures computed under different rubric versions are never mixed in one comparison. A branch with no score records an outcome with absent parts. A dataset with no supplied scores records the stated absence reason and holds no branch parts.
+
+### Paired passes
+
+In a paired pass, one judge session scores the anchor tree A and one run tree B under one rubric, one part at a time for both trees. Three paired passes form the value of one run branch.
+
+- The absolute per-tree score is the parts of the median verdict for that tree across its passes.
+- Mechanical items are measured once per tree.
+- The part delta for a run branch is the median over the three passes of the in-session part difference for that part, recorded at one decimal.
+- The total delta is the rounded sum of the five unrounded median part deltas, so the rounded part deltas can differ from the rounded total delta by up to 0.3.
+
+### Quality details
+
+A scored branch also carries a quality details entry. The entry names the branch toy, its condition, and its model leaf, and holds the branch total at one decimal. The condition is the half name for a half branch, `baseline` for a baseline branch, and `main` for a run branch with no half.
+
+When a build supplies an anchor branch scored in the same rows, each entry also names the anchor and holds `delta_total`, the branch total minus the anchor total in plain points at one decimal. A paired entry holds `delta_total` as the rounded sum of the unrounded median part deltas and holds `delta_parts` with the five rounded part deltas. The anchor branch entry in a paired build holds `delta_total` 0.0 and zero `delta_parts`. An anchor that is absent or unscored stops the build.
 
 ## Coverage
 
@@ -82,8 +115,19 @@ A baseline run archives under its `baseline` half with the same coverage derivat
 
 ## Limits
 
-One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison. A comparison between runs uses normalized measures, and a comparison with rt-deepseek-v4.1-flash-001/baseline/main uses quality scores. Both carry the limits of single recorded runs with no controlled repetition. The rt-deepseek-v4.1-flash-001/baseline/main branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading. Cross-toy figures are never pooled, and each toy reports under its own rubric.
+One run records one serial half and one parallel half. Serial against parallel inside one run is the direct comparison.
+
+A comparison between runs uses normalized measures, and a comparison with rt-deepseek-v4.1-flash-001/baseline/main uses quality scores. Both carry the limits of single recorded runs with no controlled repetition. Provider speed variation, pause composition and the absence of repetition bound a cross-run reading. Cross-toy figures are never pooled, and each toy reports under its own rubric.
+
+The rt-deepseek-v4.1-flash-001/baseline/main branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses.
 
 One anchor serves one model and one toy. The scoring round names the anchor branch, and the anchor is frozen for the program. A command with no anchor argument resolves the lowest-numbered completed baseline for that model and toy. Raw part scores stay in the measured and judged records and in the dataset. Paired part deltas are medians of in-session differences, and the paired total delta is the rounded sum of the unrounded median part deltas, with no rescaling.
 
-The judge model is configured separately from the run model. The judge model of Ember round 001 is `opencode-go/deepseek-v4.1-flash#low`. The judge model of the pre-plan DeepSeek raytracer re-score and of the DeepSeek physics round 003 is `commandcode/deepseek/deepseek-v4.1-flash#low`. The pre-plan DeepSeek raytracer re-score forms a separate group and carries no quantitative comparison with Ember round 001. The DeepSeek physics round 003 judge is the same model as its run model, and that sharing limits cross-model readings of the deltas. The committed score files carry no judge stamps, so judge identity rests on the run records.
+The judge model is configured separately from the run model:
+
+| Scored group | Judge model |
+|---|---|
+| Ember round 001 | `opencode-go/deepseek-v4.1-flash#low` |
+| The pre-plan DeepSeek raytracer re-score and the DeepSeek physics round 003 | `commandcode/deepseek/deepseek-v4.1-flash#low` |
+
+The pre-plan DeepSeek raytracer re-score forms a separate group and carries no quantitative comparison with Ember round 001. The DeepSeek physics round 003 judge is the same model as its run model, and that sharing limits cross-model readings of the deltas. The committed score files carry no judge stamps, so judge identity rests on the run records.

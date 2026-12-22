@@ -93,7 +93,13 @@ The server plugin registers the `coordinator-link`, `user-test` and `tester-clos
 
 The coordinator's hold, channel and lock tools and the browser's tester tools and CLI tool are built with `directTool` from `plugins/shared/direct-tool.js`, which sets `codemode: false`, requires every declared property and returns the result as `content`.
 
-`phase_subagent` starts the `phase-implementer` of the phase id it receives. It refuses a phase the status table does not list, a phase that is not `active` and a phase a hold covers. A plan with a `coding-done` side in an armed pair may start no phase. It then creates the child with `metadata.phase`, writes the implementer's prompt itself and records `IMPLEMENTER STARTED` in the feed. A plan session and a release session may call it.
+`phase_subagent` starts the `phase-implementer` of the phase id it receives. A plan session and a release session may call it. It refuses:
+
+- a phase the status table does not list,
+- a phase that is not `active`,
+- a phase a hold covers, and any phase of a plan with a `coding-done` side in an armed pair.
+
+Otherwise it creates the child with `metadata.phase`, writes the implementer's prompt itself and records `IMPLEMENTER STARTED` in the feed.
 
 A release session starts the merge-resolution implementer through `phase_subagent` with phase `MR`, so the hold check and the active check apply as they do for any phase, and the release session consumes the implementer's verification receipt and the advancer's review verdict.
 
@@ -103,7 +109,9 @@ A plain subagent start of an implementer in a plan is refused by the `execute.be
 
 The `execute.before` hook also refuses a shell command whose pattern a workspace or machine-wide lock guards until the session or an ancestor holds that lock.
 
-`/coordinator-link`, `/user-test` and `/tester-close` are registered by the plugin itself, without a command file. They report their result through the workflow RPC's `notice` channel, which the terminal already shows as a toast, with the coordinator RPC's `notice` event as fallback. The `/user-test` command runs the queue service directly, without a model tool, and resolves the `user-tester` and `user-report-merger` agents and asks for no subagent permission, because the workflow plugin refuses every agent's start of a user tester or report merger. The command takes an optional story pair count, the `force` or `force N` form, `continue` or `cancel`. The `force` forms move the configured locks that the starting session holds into the run. Before a browser user test starts or continues, the command probes the configured base URL with a three-second timeout and refuses, naming the address, when the address does not answer with an ok response.
+`/coordinator-link`, `/user-test` and `/tester-close` are registered by the plugin itself, without a command file. They report their result through the workflow RPC's `notice` channel, which the terminal already shows as a toast, with the coordinator RPC's `notice` event as fallback.
+
+The `/user-test` command runs the queue service directly, without a model tool. It resolves the `user-tester` and `user-report-merger` agents and asks for no subagent permission, because the workflow plugin refuses every agent's start of a user tester or report merger. The command takes an optional story pair count, the `force` or `force N` form, `continue` or `cancel`. The `force` forms move the configured locks that the starting session holds into the run. Before a browser user test starts or continues, the command probes the configured base URL with a three-second timeout and refuses, naming the address, when the address does not answer with an ok response.
 
 The coordinator's behavior, its feed, its holds, the channel and the lock rules belong to [Coordination](/docs/technical/coordination.md). The user test's queue, statuses, browser handoff and report flow belong to [User tests](/docs/technical/user-tests.md).
 
@@ -211,7 +219,9 @@ The documentation hold covers every file under `docs_root`. An edit or write the
 
 A role whose injected rules already carry the guide's page-writing section needs only the humanized run. The `document-humanizer` agent is exempt, so its pass can rewrite the pages it was started on.
 
-A shell command that writes an instruction file or a file under the workflow checkout's `instructions/` tree is refused outright. The guard judges the write target rather than any instruction path the command mentions: a redirection, `tee`, or the destination or operand of a writing command, in the command segment that writes. It checks the body of a `$( )` or backtick substitution and an interpreter one-liner that names a writing call too. A command that only mentions an instruction path is allowed, and a write into `PLANS/` or `USER-STORIES/` is allowed. The documentation hold also covers a shell write under the documentation root.
+A shell command that writes an instruction file or a file under the workflow checkout's `instructions/` tree is refused outright. The guard judges the write target rather than any instruction path the command mentions. A write target is a redirection, `tee`, or the destination or operand of a writing command, in the command segment that writes. The guard also checks the body of a `$( )` or backtick substitution and an interpreter one-liner that names a writing call.
+
+A command that only mentions an instruction path is allowed, and a write into `PLANS/` or `USER-STORIES/` is allowed. The documentation hold also covers a shell write under the documentation root.
 
 `setup/setup-workspace.py --check` catches what the guard cannot see, such as a regular file where setup wrote a link. The shell guard covers the instruction tree and the documentation root, and the edit guard covers every write target the tools name.
 
@@ -298,7 +308,17 @@ npm test --prefix plugins/config-reload
 
 `plugins/coordinator/test/coordinator.test.mjs` builds a real workspace with three plans and their worktrees. It covers linking and the coordinator model, the feed and its flags, the implementer refusal and `phase_subagent`, the hold tools, the channel with its resolution-file guard, the workspace and machine-wide locks with their lowest-active-ancestor release and time-based reminders, a resource named by both stores, locked shell commands across workspaces, all-or-nothing multi-lock takes, the wait-cycle refusal and front rejoin, `lock_wait`, queue transfer, the release of a session-owned lock whose holder is gone, the `/orchestrators` actions, a reload in the middle of a round, the compaction refresh, a malformed hold file and a closed plan.
 
-It also covers the direct `/user-test` command with its toast, the user test's flat job queue, its statuses, the exact configured locks including a run that lists none, the tester prompt with an optional base URL and a configured CLI list, the default and explicit pair concurrency, the independent A and B sessions, the run-owned locks and their waiter, a paused tester that frees its slot to the next queued tester, a job whose first prompt failed and returned to the queue, the error pause, `continue` with its restart recovery, `cancel`, `/tester-close`, the merger, and the memory floor for a fresh, a paused and a paused-only run. The force checks prove a force start takes only the requesting session locks and names them in the start toast, a force start with a lock held by another session or by another run refuses and transfers nothing, and a release attempt against a transferred run lock refuses and changes nothing.
+It also covers the user test:
+
+- the direct `/user-test` command with its toast,
+- the flat job queue, its statuses, the exact configured locks including a run that lists none, and the tester prompt with an optional base URL and a configured CLI list,
+- the default and explicit pair concurrency and the independent A and B sessions,
+- the run-owned locks and their waiter,
+- a paused tester that frees its slot to the next queued tester, a job whose first prompt failed and returned to the queue, and the error pause,
+- `continue` with its restart recovery, `cancel`, `/tester-close` and the merger,
+- the memory floor for a fresh, a paused and a paused-only run.
+
+The force checks prove three things. A force start takes only the requesting session's locks and names them in the start toast. A force start with a lock held by another session or by another run refuses and transfers nothing. A release attempt against a transferred run lock refuses and changes nothing.
 
 `plugins/subagent-foreground/test/foreground.test.mjs` covers the registration, the child creation and wait, the permission check, a denied child, a failed child and continuing an open session.
 
@@ -308,8 +328,19 @@ It also covers the direct `/user-test` command with its toast, the user test's f
 
 `setup/sample-workspace.py` stamps the agents from the filled sample slots, validates the sample `workspace.json` and `user-test.json` with the plugins' reader, and checks the generated user tester, user-story writer and report merger: the tester's hidden tools, its visual browser tools and `tester_cli`, its report write and the absence of a close tool, the writer's suite write and the merger's report write. It registers the temporary workspace through the `WORKFLOW_BINDINGS` environment variable, which names a temporary registry file, so the live `bindings.json` is not changed.
 
-`.github/workflows/ci.yml` runs for every push and pull request. The `plugin-tests` job checks out the repository without the submodules, sets up Node 22 and 24, and runs the workflow, coordinator, subagent-foreground, browser and config-reload plugin suites. The `submodule-plugin-tests` job checks out the repository and its submodules, sets up Node 22 and 24, and runs the opencode-keepalive and shadow-orchestrator plugin suites.
+`.github/workflows/ci.yml` runs for every push and pull request. It has these jobs:
 
-The job named `Python checks` checks out the repository without the submodules, sets up Python 3.12, compiles `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `setup/sample-workspace.py`, `instructions/SUBAGENTS/gen_agents.py`, `toy/run.py`, `toy/salvage.py`, `toy/drive.py`, `toy/record.py`, `toy/service.py`, `toy/settings.py`, `toy/score.py`, `toy/chart.py`, `toy/report.py`, `toy/profile.py`, `toy/refresh_seed.py`, `toy/judge_live.py`, `toy/analysis/source.py`, `toy/analysis/normalize.py`, `toy/analysis/analyze.py`, `toy/analysis/build.py` and `.github/scripts/check-links.py` with `python -m py_compile`, and runs the seed refresh tests in `toy/test_refresh_seed.py`, the toy harness tests in `toy/test_harness.py`, and the analysis tests in `toy/analysis/test_analysis.py`. The live judge helper is `toy/judge_live.py`, and its physics path runs the Node page driver `toy/judge-live.mjs`.
+- `plugin-tests` checks out the repository without the submodules, sets up Node 22 and 24, and runs the workflow, coordinator, subagent-foreground, browser and config-reload plugin suites.
+- `submodule-plugin-tests` checks out the repository and its submodules, sets up Node 22 and 24, and runs the opencode-keepalive and shadow-orchestrator plugin suites.
+- `Workspace setup and generated agents` checks out the repository without the submodules, sets up Python 3.12 and Node 24, and sets up a sample workspace and checks it, where Node reads the sample settings with the plugins' reader.
+- `Documentation links` checks out the repository without the submodules, sets up Python 3.12, and checks every link and heading anchor in the tracked Markdown.
+- `Python checks` is described next.
 
-The job named `Workspace setup and generated agents` checks out the repository without the submodules, sets up Python 3.12 and Node 24, and sets up a sample workspace and checks it, where Node reads the sample settings with the plugins' reader. The job named `Documentation links` checks out the repository without the submodules, sets up Python 3.12, and checks every link and heading anchor in the tracked Markdown.
+The `Python checks` job checks out the repository without the submodules and sets up Python 3.12. It compiles these files with `python -m py_compile`:
+
+- `setup/setup-machine.py`, `setup/plugins.py`, `setup/setup-workspace.py`, `setup/sample-workspace.py` and `instructions/SUBAGENTS/gen_agents.py`
+- `toy/run.py`, `toy/salvage.py`, `toy/drive.py`, `toy/record.py`, `toy/service.py`, `toy/settings.py`, `toy/score.py`, `toy/chart.py`, `toy/report.py`, `toy/profile.py`, `toy/refresh_seed.py` and `toy/judge_live.py`
+- `toy/analysis/source.py`, `toy/analysis/normalize.py`, `toy/analysis/analyze.py` and `toy/analysis/build.py`
+- `.github/scripts/check-links.py`
+
+It then runs the seed refresh tests in `toy/test_refresh_seed.py`, the toy harness tests in `toy/test_harness.py`, and the analysis tests in `toy/analysis/test_analysis.py`. The live judge helper is `toy/judge_live.py`, and its physics path runs the Node page driver `toy/judge-live.mjs`.

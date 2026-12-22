@@ -54,8 +54,6 @@ Session records divide wall time into four parts:
 - Child-wait time covers waiting for direct child sessions.
 - Other time is the remainder of session wall time.
 
-Normalized time replays each assistant message generation at 100 tokens per second on its output and reasoning tokens, gives each tool its recorded duration, includes child sessions recursively, preserves overlapping work on the critical path, and gives provider waits and pauses zero time.
-
 A pause is a gap of at least 60 seconds between generation intervals with no overlapping tool interval. Pause totals are compatible with provider rate limits and are not proof of rate limits. [Methodology](/docs/experiments/methodology.md) states the full definitions.
 
 | Time measure | rt-deepseek-v4.1-flash-009 serial | rt-deepseek-v4.1-flash-009 parallel |
@@ -68,7 +66,7 @@ A pause is a gap of at least 60 seconds between generation intervals with no ove
 | Normalized time | 2h 23m 19s | 1h 12m 29s |
 | Pauses | 26 pauses totaling 1h 50m 47s | 40 pauses totaling 2h 11m 17s |
 
-Normalized time is 2h 23m 19s in the serial half and 1h 12m 29s in the parallel half, a difference of 1h 10m 50s. Parallel sessions reached 12 concurrent sessions against 5 concurrent sessions in the serial half. The replay prices generation at 100 tokens per second, keeps tool time real, includes child sessions recursively and preserves overlaps on the critical path.
+Normalized time is 2h 23m 19s in the serial half and 1h 12m 29s in the parallel half, a difference of 1h 10m 50s. Parallel sessions reached 12 concurrent sessions against 5 concurrent sessions in the serial half.
 
 Other time in the parallel half includes 39m 41s recorded in the coordinator session. Pause totals sum across sessions and sessions overlap in the parallel half, so pause totals compare as recorded session totals and exceed elapsed wall clock.
 
@@ -109,15 +107,16 @@ All three products pass the build, test, clippy and format gate and end with a r
 | Hygiene /10 | 10.0 | 6.7 | 10.0 |
 | Total /100 | 91.8 | 92.5 | 97.5 |
 
-Against the anchor at 91.8 points, the rt-deepseek-v4.1-flash-009 serial half scores 92.5 points, a delta of +0.7, and the parallel half scores 97.5 points, a delta of +6.5. The serial half's paired part deltas are +4.6 documentation, +0.8 tests, -1.2 code and -3.3 hygiene. The parallel half's paired part deltas are +5.0 documentation and +1.5 tests, with zero on the other parts.
+Against the anchor at 91.8 points, the rt-deepseek-v4.1-flash-009 serial half scores 92.5 points, a delta of +0.7, and the parallel half scores 97.5 points, a delta of +6.5. The paired part deltas are:
 
-Each branch receives three paired passes against the anchor tree, each pass carries evidence for every judged item, and the median in-session part difference forms each part delta. The judge model is configured separately from the run model. The judge model of the pre-plan DeepSeek raytracer re-score is `commandcode/deepseek/deepseek-v4.1-flash#low`, a different judge from Ember round 001 at `opencode-go/deepseek-v4.1-flash#low`. The committed score files carry no judge stamps, so judge identity rests on the run records.
+- Serial half: +4.6 documentation, +0.8 tests, -1.2 code and -3.3 hygiene.
+- Parallel half: +5.0 documentation and +1.5 tests, with zero on the other parts.
+
+Each branch receives three paired passes against the anchor tree, each pass carries evidence for every judged item, and the median in-session part difference forms each part delta. The judge model is configured separately from the run model. The judge model of the pre-plan DeepSeek raytracer re-score is `commandcode/deepseek/deepseek-v4.1-flash#low`, a different judge from Ember round 001 at `opencode-go/deepseek-v4.1-flash#low`.
 
 [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) reports the full re-score group, and [Product quality](/docs/experiments/product-quality.md) states the rubric and lists each scored branch's scores and points lost.
 
 ## Limits
-
-Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. A comparison with the baseline crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
 
 One baseline and one toy run ran with one model, one variant and one seed, with no controlled repetition. A single toy run bounds any generalization from the times, costs and scores.
 
@@ -129,7 +128,7 @@ Costs use off-peak DeepSeek rates. Peak rates are twice the off-peak rates.
 
 Measured text fit depends on the fonts in the rendering environment. A label near a shape edge can fit in one environment and overflow in another.
 
-The pre-plan DeepSeek raytracer re-score is a separate group, judged by `commandcode/deepseek/deepseek-v4.1-flash#low`. The committed score files carry no judge stamps, so judge identity rests on the run records.
+The pre-plan DeepSeek raytracer re-score is a separate group. The committed score files carry no judge stamps, so judge identity rests on the run records.
 
 ## Open questions
 

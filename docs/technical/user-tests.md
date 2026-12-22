@@ -70,7 +70,11 @@ A CLI-only run starts no Chromium and no browser context.
 
 Each tester job is a detached `user-tester` session in the plan's worktree with no parent. The A and B versions of a story are independent jobs, and the pair count only sets how many jobs are in flight.
 
-A run's identity starts with `ut-`. The state at `.opencode/coordinator/user-test/<plan>.json` records the starting session and the run identity, and the run takes its locks under that identity. Each lock record is marked with the run's id, so no session can release it or hand it to another session. Another session may queue, and the run's success, cancel or failure releases the locks, which grants the first waiter. A paused run holds them. A `force` start transfers each configured lock the session running the command holds to the run identity. A configured lock held by another session or run refuses the start, and a user-test lock never transfers. The start toast names each transferred lock and its previous holder.
+A run's identity starts with `ut-`. The state at `.opencode/coordinator/user-test/<plan>.json` records the starting session and the run identity, and the run takes its locks under that identity.
+
+Each lock record is marked with the run's id, so no session can release it or hand it to another session. Another session may queue. The run's success, cancel or failure releases the locks, which grants the first waiter, and a paused run holds them.
+
+A `force` start transfers each configured lock the session running the command holds to the run identity. The start toast names each transferred lock and its previous holder. A configured lock held by another session or run refuses the start, and a user-test lock never transfers.
 
 | Status | Meaning |
 |---|---|

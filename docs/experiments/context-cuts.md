@@ -112,15 +112,22 @@ Across the two runs:
 - Cost fell by $0.453332 in the serial half and by $1.045799 in the parallel half.
 - Token counts fell in every category in both halves, and cached write stayed at zero.
 
-Serial against parallel inside one run is the direct comparison. In rt-deepseek-v4.1-flash-009 the normalized time is 2h 23m 19s in the serial half against 1h 12m 29s in the parallel half, 1h 10m 50s shorter, and the parallel half costs $0.012504 more. In rt-deepseek-v4.1-flash-008 the normalized time is 3h 12m 0s in the serial half against 2h 5m 20s in the parallel half, 1h 6m 40s shorter, and the parallel half costs $0.604971 more.
+Serial against parallel inside one run is the direct comparison:
 
-Interpretation is bounded by the cross-run limits. Single recorded runs with no controlled repetition carry provider speed variation and pause composition into any cross-run reading.
+| Run | Normalized time, serial half | Normalized time, parallel half | Parallel half shorter by | Parallel half costs |
+|---|---|---|---|---|
+| rt-deepseek-v4.1-flash-009 | 2h 23m 19s | 1h 12m 29s | 1h 10m 50s | $0.012504 more |
+| rt-deepseek-v4.1-flash-008 | 3h 12m 0s | 2h 5m 20s | 1h 6m 40s | $0.604971 more |
+
+A comparison between the two runs is bounded by the cross-run limits. Single recorded runs with no controlled repetition carry provider speed variation and pause composition into any cross-run reading.
 
 The two runs also differ in their session mix. rt-deepseek-v4.1-flash-009 records no user test sessions in either half, and rt-deepseek-v4.1-flash-008 records 21 user test sessions in the serial half and 19 in the parallel half. The cross-run cost and session differences therefore bundle the context cuts with a different session mix, and the measurements do not attribute the full cost fall to the injected token cuts alone.
 
 ## Product quality in the re-score
 
-The pre-plan DeepSeek raytracer re-score judged the baseline anchor and both halves of rt-deepseek-v4.1-flash-008 and rt-deepseek-v4.1-flash-009 under raytracer rubric version 3. Each run branch received three paired passes against the anchor tree rt-deepseek-v4.1-flash-001/baseline/main, and the median in-session part difference forms each part delta. Parts are rounded to one decimal, and totals round from the unrounded part scores.
+The pre-plan DeepSeek raytracer re-score judged the baseline anchor and both halves of rt-deepseek-v4.1-flash-008 and rt-deepseek-v4.1-flash-009 under raytracer rubric version 3. Each run branch received three paired passes against the anchor tree rt-deepseek-v4.1-flash-001/baseline/main.
+
+The median in-session part difference forms each part delta. Parts are rounded to one decimal, and totals round from the unrounded part scores.
 
 | Product | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Delta against anchor |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -132,7 +139,7 @@ The pre-plan DeepSeek raytracer re-score judged the baseline anchor and both hal
 
 In the re-score, the rt-deepseek-v4.1-flash-009 serial half scores 7.3 points above the rt-deepseek-v4.1-flash-008 serial half, and the parallel half scores 7.3 points above the parallel half of rt-deepseek-v4.1-flash-008. Against the anchor at 91.8 points, the gaps are +0.7 points in the serial half and +6.5 points in the parallel half. One recorded run before the cuts and one after bound any attribution of that quality difference to the cuts alone.
 
-The pre-plan DeepSeek raytracer re-score forms a separate group, judged by `commandcode/deepseek/deepseek-v4.1-flash#low`. The Ember round 001 judge model is `opencode-go/deepseek-v4.1-flash#low`, so the re-score carries no quantitative comparison with Ember round 001. The committed score files carry no judge stamps, so judge identity rests on the run records. [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) reports the full re-score group.
+The pre-plan DeepSeek raytracer re-score forms a separate group, judged by `commandcode/deepseek/deepseek-v4.1-flash#low`. The Ember round 001 judge model is `opencode-go/deepseek-v4.1-flash#low`, so the re-score carries no quantitative comparison with Ember round 001. [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) reports the full re-score group.
 
 ## Failed approaches and process deviations
 
@@ -155,9 +162,12 @@ The hotfix therefore used somewhat more tokens than the intended writer flow, wi
 
 ## Limits that matter
 
-Serial against parallel inside one run is the direct comparison. A comparison between runs uses normalized measures and carries the limits of single recorded runs with no controlled repetition. The rt-deepseek-v4.1-flash-001/baseline/main branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses. A pause is compatible with a provider request rate limit and is not proof of a rate limit, and pause totals are an upper bound on rate limit time. Provider speed variation, pause composition, and the absence of repetition bound a cross-run reading.
+A comparison between runs uses normalized measures and carries the limits of single recorded runs with no controlled repetition. Provider speed variation, pause composition, and the absence of repetition bound a cross-run reading.
 
-Profile sums add delivered text across roles, and shared text counts once per unit that receives the text. Quality scores come from the pre-plan DeepSeek raytracer re-score, which carries no quantitative comparison with Ember round 001. The committed score files carry no judge stamps, so judge identity rests on the run records.
+- The rt-deepseek-v4.1-flash-001/baseline/main branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses.
+- A pause is compatible with a provider request rate limit and is not proof of a rate limit, and pause totals are an upper bound on rate limit time.
+- Profile sums add delivered text across roles, and shared text counts once per unit that receives the text.
+- Quality scores come from the pre-plan DeepSeek raytracer re-score. The committed score files carry no judge stamps, so judge identity rests on the run records.
 
 ## Open questions
 

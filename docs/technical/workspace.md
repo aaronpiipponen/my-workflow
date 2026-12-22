@@ -183,7 +183,11 @@ The release runs `--prune` after its merge and gates on `humanized --check`.
 
 ## The parallel workspace
 
-Several plan orchestrators run side by side, one per worktree, and the user works with each of them as with a single plan. Each orchestrator can be linked with `/coordinator-link`, which starts the coordinator in the workspace root, and the plan orchestrator loads the `coordination` skill when linked. The coordinator runs behind the linked orchestrators: it reads a feed of their rounds, and when two plans would collide it holds both before the overlapping phases and lets their orchestrators settle the overlap. The plan files stay in the root, where the workflow plugin commits them, and each plan's code is committed on its own branch. The user can talk to the coordinator, but the daily work happens in the orchestrators' chats. [Coordination](/docs/technical/coordination.md) describes it.
+Several plan orchestrators run side by side, one per worktree, and the user works with each of them as with a single plan. Each orchestrator can be linked with `/coordinator-link`, which starts the coordinator in the workspace root, and the plan orchestrator loads the `coordination` skill when linked.
+
+The coordinator runs behind the linked orchestrators. It reads a feed of their rounds, and when two plans would collide it holds both before the overlapping phases and lets their orchestrators settle the overlap. [Coordination](/docs/technical/coordination.md) describes it.
+
+The plan files stay in the root, where the workflow plugin commits them, and each plan's code is committed on its own branch. The user can talk to the coordinator, but the daily work happens in the orchestrators' chats.
 
 ![The user works with the plan orchestrators, one per plan, each in its own worktree, while the coordinator runs behind them, receives a feed from every orchestrator and sends holds back, and the user can also talk to it. The orchestrators write the plan folders in the workspace root, where the workflow plugin commits them to the root repository. Sessions commit code to each plan's branch in the project repository, and a release merges a plan branch in the integration worktree.](/docs/assets/diagrams/parallel-workspace.svg)
 

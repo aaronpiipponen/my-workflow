@@ -76,7 +76,9 @@ The seed repository holds the start state, which no run writes. The start state 
 
 Each run's halves are kept apart from every other run. A run never sees an earlier run, so its agents cannot copy an earlier solution. From rt-deepseek-v4.1-flash-002 on, the record of each half holds transcripts of the top-level sessions that ran in it. rt-deepseek-v4.1-flash-001 has no transcripts.
 
-The run command builds each half's workspace from the start state only, removes the remotes after the fetch, and writes a configuration that denies file access outside the half. When the global OpenCode configuration already loads this repository's plugins, the half uses them as loaded. Otherwise the configuration loads them and denies the globally loaded copies of the same plugins. A shell command that searches the home directory can find the seed.
+The run command builds each half's workspace from the start state only, removes the remotes after the fetch, and writes a configuration that denies file access outside the half. A shell command that searches the home directory can still find the seed.
+
+The plugins load in one of two ways. When the global OpenCode configuration already loads this repository's plugins, the half uses them as loaded. Otherwise the half's configuration loads them and denies the globally loaded copies of the same plugins.
 
 ## How a run works
 
@@ -230,7 +232,9 @@ It had four logo candidates drawn and chose one itself, recording the reason. It
 The driving session intervened twice in the plan rounds:
 
 1. An implementer of a documentation-only resolution phase ran a shell-check loop for over 20 minutes of recorded wall clock without a receipt. Its orchestrator was told to stop it with one narrow follow-up.
-2. In the first pair, the leader assumed it wrote only its own resolution phase, and the partner's advancer started the other. The driving session then stated what the workflow means and `/plan` leaves implicit: the leader's `DETAIL RESOLUTION` advancer writes one file in each plan. This exposed a gap in the `/plan` text. The advancer's own instructions say so, and the leader's do not, so a leader can start with the wrong picture.
+2. In the first pair, the leader assumed it wrote only its own resolution phase, and the partner's advancer started the other. The driving session then stated what the workflow means and `/plan` leaves implicit: the leader's `DETAIL RESOLUTION` advancer writes one file in each plan.
+
+This second intervention exposed a gap in the `/plan` text. The advancer's own instructions say so, and the leader's do not, so a leader can start with the wrong picture.
 
 ## rt-deepseek-v4.1-flash-004: sessions and the release boundary
 
@@ -303,7 +307,12 @@ Only run data survived for rt-deepseek-v4.1-flash-007. Session records hold no m
 
 ## rt-deepseek-v4.1-flash-008: completed and then recovered
 
-rt-deepseek-v4.1-flash-008 started both halves at 21:05:23 on 8 December 2026. The parallel documentation hotfix completed at 23:01:12, a recorded wall clock of 1h 55m 49s. The serial documentation hotfix completed at 00:17:39 on 9 December 2026, a recorded wall clock of 3h 12m 16s. The serial half ran 99 sessions and cost $1.713577. The parallel half ran 110 sessions and cost $2.318548.
+rt-deepseek-v4.1-flash-008 started both halves at 21:05:23 on 8 December 2026:
+
+| Half | Documentation hotfix completed | Recorded wall clock | Sessions | Cost |
+|---|---|---|---|---|
+| Parallel | 23:01:12 | 1h 55m 49s | 110 | $2.318548 |
+| Serial | 00:17:39 on 9 December 2026 | 3h 12m 16s | 99 | $1.713577 |
 
 Both halves completed the three plans, their releases and their documentation hotfixes. The parallel half settled the plan-a and plan-b overlap through resolution phases A1r and B2r and released in the order plan-c, plan-b and plan-a. The serial half ran the plans one at a time and released each plan in turn.
 
@@ -317,7 +326,12 @@ The missing piece was the recording step, so sessions and final trees were recov
 
 ## rt-deepseek-v4.1-flash-009: completed on the changed instructions
 
-rt-deepseek-v4.1-flash-009 started both halves at 19:59:26 on 9 December 2026 and completed both halves with no stall. The parallel half ran a recorded wall clock of 1h 16m 38s and 61 sessions at a cost of $1.272749. The serial half ran a recorded wall clock of 2h 34m 37s and 57 sessions at a cost of $1.260245. The run measured the changed workflow instructions.
+rt-deepseek-v4.1-flash-009 started both halves at 19:59:26 on 9 December 2026 and completed both halves with no stall. The run measured the changed workflow instructions.
+
+| Half | Recorded wall clock | Sessions | Cost |
+|---|---|---|---|
+| Parallel | 1h 16m 38s | 61 | $1.272749 |
+| Serial | 2h 34m 37s | 57 | $1.260245 |
 
 The serial half ran plan-a, plan-b and plan-c one at a time, released each plan in turn and ended with its documentation hotfix. The parallel half ran the three plans at once under the coordinator, released in the order plan-c, plan-b and plan-a and ended with its documentation hotfix.
 

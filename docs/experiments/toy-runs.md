@@ -4,7 +4,9 @@ This page lists every recorded toy run on the raytracer and physics toys with it
 
 This log reports recorded runs without controlled repetition.
 
-The runs use Muse Ember 1.1 at the low variant for Ember round 001 and DeepSeek V4.1 Flash at the low variant for the DeepSeek runs. Normalized time replays each assistant message generation at 100 tokens per second on output and reasoning tokens, gives each tool its recorded duration, includes child sessions recursively and preserves overlapping work on the critical path, with provider waits at zero. Cost is in US dollars at the off-peak configured rates. [Methodology](/docs/experiments/methodology.md) states the definitions and the limits on comparing runs.
+Ember round 001 uses Muse Ember 1.1 at the low variant, and the DeepSeek runs use DeepSeek V4.1 Flash at the low variant.
+
+Normalized time replays each assistant message generation at 100 tokens per second on output and reasoning tokens. It gives each tool its recorded duration, includes child sessions recursively and preserves overlapping work on the critical path, with provider waits at zero. Cost is in US dollars at the off-peak configured rates. [Methodology](/docs/experiments/methodology.md) states the definitions and the limits on comparing runs.
 
 Related pages:
 
@@ -98,7 +100,11 @@ Cached write is zero in every record. Uncached write includes reasoning tokens.
 
 ## DeepSeek raytracer runs 001 to 006
 
-The score files hold quality for branches of runs 001 to 006 of the DeepSeek raytracer re-score group against the anchor `rt-deepseek-v4.1-flash-001/baseline/main`. The score files carry no time, cost or token data. Run 005 has no scored branch, and run 001 has only its anchor baseline branch scored, because its parallel branch failed the gate. The anchor branch `rt-deepseek-v4.1-flash-001/baseline/main` has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses. [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) gives the group's rubric parts and limits, and runs 007 to 009 of the group appear in the raytracer table above. The group was judged by `commandcode/deepseek/deepseek-v4.1-flash#low`, and the committed score files carry no judge stamp, so judge identity rests on the run records.
+The score files hold quality for branches of runs 001 to 006 of the DeepSeek raytracer re-score group against the anchor `rt-deepseek-v4.1-flash-001/baseline/main`. The score files carry no time, cost or token data. Run 005 has no scored branch, and run 001 has only its anchor baseline branch scored, because its parallel branch failed the gate.
+
+The anchor branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses.
+
+[Raytracer toy results](/docs/experiments/raytracer-toy-results.md) gives the group's rubric parts and limits, and runs 007 to 009 of the group appear in the raytracer table above. The group was judged by `commandcode/deepseek/deepseek-v4.1-flash#low`, and the committed score files carry no judge stamp, so judge identity rests on the run records.
 
 | Run branch | Status as recorded | Quality outcome | Total /100 | Delta |
 |:---|:---|:---|---:|---:|

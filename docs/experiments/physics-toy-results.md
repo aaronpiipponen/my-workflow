@@ -6,9 +6,19 @@ This log reports recorded runs without controlled repetition.
 
 The Muse Ember round 001 halves both have positive total delta against their [anchor baseline](/docs/toy.md#score-the-products). The DeepSeek V4.1 Flash round 003 halves also have positive total delta against their anchor baseline. The two recorded DeepSeek physics stalls carry no quality score.
 
-The physics toy is a static soft-body, cloth and rigid-body playground built from plain files at the repository root. It has 71 numbered requirements and five seed plans, and each plan runs browser user tests. The five seed plans extend a small starting program across particle core, cloth, soft bodies and ropes, rigid bodies and collision, interaction and presentation, scenarios, persistence and replay, and performance, accessibility and polish. The product gate serves the page, runs the deterministic trace check and loads the page at desktop and phone sizes.
+The physics toy is a static soft-body, cloth and rigid-body playground built from plain files at the repository root. It has 71 numbered requirements and five seed plans, and each plan runs browser user tests. The five seed plans extend a small starting program, one plan for each subject:
 
-Normalized time replays each assistant message generation at 100 tokens per second on its output and reasoning tokens, gives each tool its recorded duration, includes child sessions recursively and preserves overlapping work on the critical path, with provider waits at zero. Cost is in US dollars at the off-peak configured rates. Scores use physics rubric version 4, which weights requirements 40, code 20, tests 15, docs 15 and hygiene 10. Each score comes from three paired passes against the anchor baseline. The total score sums a branch's median part scores, and the total delta sums the five medians of the per-pass part differences. [Toy runs](/docs/experiments/toy-runs.md) lists every recorded run, and [Methodology](/docs/experiments/methodology.md) states the measurement definitions and limits.
+- particle core, cloth, soft bodies and ropes
+- rigid bodies and collision
+- interaction and presentation
+- scenarios, persistence and replay
+- performance, accessibility and polish
+
+The product gate serves the page, runs the deterministic trace check and loads the page at desktop and phone sizes.
+
+Normalized time replays each assistant message generation at 100 tokens per second on its output and reasoning tokens. It gives each tool its recorded duration, includes child sessions recursively and preserves overlapping work on the critical path, with provider waits at zero. Cost is in US dollars at the off-peak configured rates.
+
+Scores use physics rubric version 4, which weights requirements 40, code 20, tests 15, docs 15 and hygiene 10. Each score comes from three paired passes against the anchor baseline. The total score sums a branch's median part scores, and the total delta sums the five medians of the per-pass part differences. [Toy runs](/docs/experiments/toy-runs.md) lists every recorded run, and [Methodology](/docs/experiments/methodology.md) states the measurement definitions and limits.
 
 ## Muse Ember round 001
 
@@ -95,7 +105,12 @@ The recorded DeepSeek V4.1 Flash physics stalls are runs `px-deepseek-v4.1-flash
 
 The parallel half of `px-deepseek-v4.1-flash-001` counts 179 sessions because one recorded session was created after the [completion boundary](/docs/experiments/methodology.md#completion-boundary).
 
-Both DeepSeek physics stalls are harness-caused. In `px-deepseek-v4.1-flash-001` the driver left a reply limit unanswered around the plan's user test, and in `px-deepseek-v4.1-flash-002` the driver's user-test stage handling left the serial half idle. Both stalls come from the toy harness's driver, not from the agent or the product, so the runs are recorded as invalid attempts and not counted as workflow results. Each stalled run itself was not retried, and the fresh toy run `px-deepseek-v4.1-flash-003` ran after the harness fixes and is the counted DeepSeek physics run.
+Both DeepSeek physics stalls are harness-caused:
+
+- In `px-deepseek-v4.1-flash-001` the driver left a reply limit unanswered around the plan's user test.
+- In `px-deepseek-v4.1-flash-002` the driver's user-test stage handling left the serial half idle.
+
+Both stalls come from the toy harness's driver, not from the agent or the product, so the runs are recorded as invalid attempts and not counted as workflow results. Each stalled run itself was not retried, and the fresh toy run `px-deepseek-v4.1-flash-003` ran after the harness fixes and is the counted DeepSeek physics run.
 
 ## Normalized time and cost by half
 

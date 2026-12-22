@@ -8,7 +8,7 @@ Cost is in United States dollars at off-peak rates under [Methodology](/docs/exp
 
 ## Ember round 001
 
-The Ember raytracer toy run is `rt-muse-ember-1.1-001`, a serial and parallel run with anchor `rt-muse-ember-1.1-001/baseline/main` built by run `rt-baseline-muse-ember-1.1-001`. The run model was `meta/muse-ember-1.1#low`, and the score uses raytracer rubric version 3.
+The Ember raytracer toy run is `rt-muse-ember-1.1-001`, a serial and parallel run. Its anchor is `rt-muse-ember-1.1-001/baseline/main`, built by run `rt-baseline-muse-ember-1.1-001`. The run model was `meta/muse-ember-1.1#low`, and the score uses raytracer rubric version 3.
 
 | Branch | Normalized time | Sessions | Cost | Cached read | Uncached read | Uncached write | Cached write |
 |---|---|---|---|---|---|---|---|
@@ -18,7 +18,9 @@ The Ember raytracer toy run is `rt-muse-ember-1.1-001`, a serial and parallel ru
 
 The serial and parallel halves hold 146 sessions together and cost $0.850582 together. The anchor branch holds one session and costs $0.026066.
 
-The quality scores come from three paired passes against the anchor. Parts and totals are the merged verdict, and the delta columns are the paired-pass deltas under [Quality](/docs/experiments/methodology.md#quality). The part delta is the median in-session difference, so it can differ from the difference between two median part scores. Part scores and totals round independently to one decimal.
+The quality scores come from three paired passes against the anchor. Parts and totals are the merged verdict, and the delta columns are the paired-pass deltas under [Quality](/docs/experiments/methodology.md#quality).
+
+The part delta is the median in-session difference, so it can differ from the difference between two median part scores. Part scores and totals round independently to one decimal.
 
 | Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 |
 |---|---|---|---|---|---|---|
@@ -36,7 +38,9 @@ The serial half sits 0.9 points below the anchor, and the parallel half sits 2.5
 
 ## DeepSeek runs
 
-Runs `rt-deepseek-v4.1-flash-007`, `rt-deepseek-v4.1-flash-008` and `rt-deepseek-v4.1-flash-009` have datasets. Each run model was DeepSeek V4.1 Flash at the low variant. Run 007 has run-data coverage and no normalized time, so its normalized time is `null`. Runs 008 and 009 have exports coverage. [Methodology](/docs/experiments/methodology.md#coverage) states the two coverage kinds.
+Runs `rt-deepseek-v4.1-flash-007`, `rt-deepseek-v4.1-flash-008` and `rt-deepseek-v4.1-flash-009` have datasets. Each run model was DeepSeek V4.1 Flash at the low variant.
+
+Run 007 has run-data coverage and no normalized time, so its normalized time is `null`. Runs 008 and 009 have exports coverage. [Methodology](/docs/experiments/methodology.md#coverage) states the two coverage kinds.
 
 | Branch | Normalized time | Sessions | Cost | Cached read | Uncached read | Uncached write | Cached write |
 |---|---|---|---|---|---|---|---|
