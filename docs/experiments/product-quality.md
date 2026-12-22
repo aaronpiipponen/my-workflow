@@ -83,11 +83,11 @@ The points lost chart plots the lost values in the next table.
 
 ### DeepSeek raytracer re-score
 
-The DeepSeek raytracer re-score group scores 14 run branches of `rt-deepseek-v4.1-flash-001` to `rt-deepseek-v4.1-flash-009` against anchor `rt-deepseek-v4.1-flash-001/baseline/main` under raytracer rubric version 3. Branches 001 to 004 have a parallel run branch only, and branches 005 to 009 have serial and parallel run branches. The run branches used DeepSeek V4.1 Flash at the low variant. Five run branches fail the measured gate and carry no score: 001 parallel, 005 serial, 005 parallel, 007 serial and 007 parallel. Among the scored branches, cost data exist for runs 008 and 009 only. Run 007 has cost data, but its branches fail the gate.
+The DeepSeek raytracer re-score group scores 14 run branches of `rt-deepseek-v4.1-flash-001` to `rt-deepseek-v4.1-flash-009` against anchor `rt-deepseek-v4.1-flash-001/baseline/main` under raytracer rubric version 3. Branches 001 to 004 have a parallel run branch only, and branches 005 to 009 have serial and parallel run branches. The run branches used DeepSeek V4.1 Flash at the low variant. Five run branches fail the measured gate and carry no score: 001 parallel, 005 serial, 005 parallel, 007 serial and 007 parallel. Among the scored branches, cost data exist for the anchor baseline, from its recorded run data, and for runs 008 and 009. Run 007 has cost data, but its branches fail the gate.
 
 | Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Cost |
 |---|---|---|---|---|---|---|---|
-| `rt-deepseek-v4.1-flash-001/baseline/main` | 40.0 | 17.5 | 14.2 | 10.0 | 10.0 | 91.8 | No data |
+| `rt-deepseek-v4.1-flash-001/baseline/main` | 40.0 | 17.5 | 14.2 | 10.0 | 10.0 | 91.8 | $0.096030 |
 | `rt-deepseek-v4.1-flash-002/parallel/main` | 40.0 | 16.2 | 13.5 | 13.0 | 10.0 | 92.8 | No data |
 | `rt-deepseek-v4.1-flash-003/parallel/main` | 40.0 | 18.8 | 15.0 | 15.0 | 10.0 | 98.8 | No data |
 | `rt-deepseek-v4.1-flash-004/parallel/main` | 40.0 | 17.5 | 15.0 | 15.0 | 10.0 | 97.5 | No data |
@@ -112,9 +112,9 @@ Paired part deltas against the anchor follow. The anchor branch carries zero del
 | `rt-deepseek-v4.1-flash-009/serial/main` | +0.0 | -1.2 | +0.8 | +4.6 | -3.3 | +0.7 |
 | `rt-deepseek-v4.1-flash-009/parallel/main` | +0.0 | +0.0 | +1.5 | +5.0 | +0.0 | +6.5 |
 
-The cost against quality chart plots the four branches with cost data from the score table.
+The cost against quality chart plots the five branches with cost data from the score table.
 
-![Scatter of cost against quality total for the four DeepSeek raytracer branches with cost data. rt-deepseek-v4.1-flash-008 serial sits near $1.71 at 85.2 points, 008 parallel near $2.32 at 90.2 points, 009 serial near $1.26 at 92.5 points and 009 parallel near $1.27 at 97.5 points.](/docs/assets/charts/raytracer-deepseek-rescore-cost-and-quality.svg)
+![Scatter of cost against quality total for the five DeepSeek raytracer branches with cost data. The anchor baseline sits near $0.10 at 91.8 points, rt-deepseek-v4.1-flash-008 serial sits near $1.71 at 85.2 points, 008 parallel near $2.32 at 90.2 points, 009 serial near $1.26 at 92.5 points and 009 parallel near $1.27 at 97.5 points.](/docs/assets/charts/raytracer-deepseek-rescore-cost-and-quality.svg)
 
 The points lost chart plots the lost values in the next table.
 

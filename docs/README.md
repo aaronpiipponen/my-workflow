@@ -12,7 +12,7 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 | [Developer guide](/docs/developer.md) | How the workflow is built: the plugins, the bindings map, the edit holds, each role's hidden tools, the shared modules, the state files and the tests |
 | [Setup](/docs/setup.md) | How to install the workflow, set up a workspace, work on the workflow in its own workspace, and use the setup scripts |
 | [Run a toy test](/docs/toy.md) | How to create, drive, record and score a toy run, plus the baseline, the log charts and the images |
-| [Toy runs](/docs/experiments/toy-runs.md) | Every recorded physics and raytracer toy run with its status, normalized time, sessions, cost and tokens, plus the raytracer re-score runs 001 to 006 |
+| [Toy runs](/docs/experiments/toy-runs.md) | Every recorded physics and raytracer toy run with its status, normalized time, sessions, cost and tokens, plus the score-only raytracer re-score runs 001 to 006 |
 | [Physics toy results](/docs/experiments/physics-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash physics toy runs, with quality scores, and the two DeepSeek stalls |
 | [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash raytracer toy runs, and the caveated DeepSeek re-score group, with normalized time, sessions, tokens, cost and quality |
 | [Workflow end to end](/docs/experiments/workflow-end-to-end.md) | Whether the workflow can build the toy project from start to finish, and where it breaks |

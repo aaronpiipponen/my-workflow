@@ -2,7 +2,9 @@
 
 One plain session and the two halves of rt-deepseek-v4.1-flash-009 built the same toy product, with the parallel half 1h 10m 50s shorter in normalized time at nearly the same cost.
 
-This log reports one baseline and one toy run without controlled repetition. All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the toy run rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
+This log reports one baseline and one toy run without controlled repetition.
+
+All three used DeepSeek V4.1 Flash on the `low` variant at off-peak rates. The baseline ran on 6 December 2026 and the toy run rt-deepseek-v4.1-flash-009 ran on 9 December 2026.
 
 Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparison. The baseline comparison crosses runs and carries the limits stated in [Methodology](/docs/experiments/methodology.md).
 
@@ -111,7 +113,7 @@ Against the anchor at 91.8 points, the rt-deepseek-v4.1-flash-009 serial half sc
 
 Each branch receives three paired passes against the anchor tree, each pass carries evidence for every judged item, and the median in-session part difference forms each part delta. The judge model is configured separately from the run model. The judge model of the pre-plan DeepSeek raytracer re-score is `commandcode/deepseek/deepseek-v4.1-flash#low`, a different judge from Ember round 001 at `opencode-go/deepseek-v4.1-flash#low`. The committed score files carry no judge stamps, so judge identity rests on the run records.
 
-[Raytracer toy results](/docs/experiments/raytracer-toy-results.md) reports the full re-score group, and [Product quality](/docs/experiments/product-quality.md) states the rubric and shows the products.
+[Raytracer toy results](/docs/experiments/raytracer-toy-results.md) reports the full re-score group, and [Product quality](/docs/experiments/product-quality.md) states the rubric and lists each scored branch's scores and points lost.
 
 ## Limits
 
@@ -119,7 +121,7 @@ Serial against parallel inside rt-deepseek-v4.1-flash-009 is the direct comparis
 
 One baseline and one toy run ran with one model, one variant and one seed, with no controlled repetition. A single toy run bounds any generalization from the times, costs and scores.
 
-The toy product fits easily in one plain session. The comparison therefore measures workflow shape and overlap overhead on a small job. Effects that need larger work spread over many sessions, including context growth in long sessions and review over a long plan, fall outside this measurement.
+The toy product fits in one plain session. The comparison therefore measures workflow shape and overlap overhead on a small job. Effects that need larger work spread over many sessions, including context growth in long sessions and review over a long plan, fall outside this measurement.
 
 No hold was armed in the parallel half, so this run gives no evidence about hold waiting, settlement channels or resolution phases.
 
