@@ -50,8 +50,9 @@ The runs table lists every recorded run of the project: standalone baseline rows
 then the toy run rows. Each group sorts by model and run number.
 
 A toy run row links its baseline in the code column when the toy run has a baseline branch, and
-links each recorded half and the published half's README when the published half is recorded. A toy
-run with no recorded half links its bare `main` branch.
+links each recorded half. The README column points at the published half's README when that half is
+recorded and at the run's bare `main` otherwise. A toy run with no recorded half links its bare
+`main` branch in the code column.
 
 A baseline is one plain session with no workflow plugin that works through one plan prepared
 for the whole job. A two-half toy run starts a serial and a parallel half together from the same
