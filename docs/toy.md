@@ -252,7 +252,7 @@ A toy run row's code column links:
 
 Its README column points at the published half's README when that half is recorded, and at the run's bare `main` otherwise.
 
-Both projects publish from their parallel half. The raytracer uses the template `toy/public-readme.md`, and the physics playground uses `toy/public-readme-physics.md`.
+Both projects publish from their parallel half. The raytracer uses the template `toy/raytracer/readme.md`, and the physics playground uses `toy/physics/readme.md`.
 
 ### The physics playground site
 
@@ -309,7 +309,7 @@ The command then records `<run>/<half>/<branch>` branches in the seed from the r
 
 ## Run the baseline
 
-The baseline is one plain session in a checkout of the project with no workflow. Each project names a baseline template folder in `toy/projects.json`. The raytracer folder `toy/baseline/` holds `AGENTS.md` and `plans.md`, a single plan for the whole job: the three areas of the raytracer, their tests, and the documentation and README release at the end. The physics folder `toy/baseline-physics/` holds the same shape with a five-stage pre-made roadmap. Both `AGENTS.md` files carry the line "You may use subagents of your own model.", and a baseline session runs its own subagents on its own model.
+The baseline is one plain session in a checkout of the project with no workflow. Each project names a baseline template folder in `toy/projects.json`. The raytracer folder `toy/raytracer/baseline/` holds `AGENTS.md` and `plans.md`, a single plan for the whole job: the three areas of the raytracer, their tests, and the documentation and README release at the end. The physics folder `toy/physics/baseline/` holds the same shape with a five-stage pre-made roadmap. Both `AGENTS.md` files carry the line "You may use subagents of your own model.", and a baseline session runs its own subagents on its own model.
 
 ```bash
 python toy/run.py baseline
@@ -397,7 +397,7 @@ The examples write their output to a `scores/` folder at the repository root, an
 
 3. Judge each run branch, with its anchor tree, in three independent paired passes with the `product-judge` subagent.
 
-   The brief for each pass names the Anchor tree, the Run tree, the Prompt file, the Output file, the Helper out-dir anchor, the Helper out-dir run and the Stamp. The Output file path lies under `/tmp/opencode/judge-verdicts*/*`, the only path the `verdicts` capability allows. The prompt file is `toy/judge-prompt-raytracer-v3.md` for the raytracer at rubric version 3 and `toy/judge-prompt-physics-v4.md` for the physics playground at rubric version 4.
+   The brief for each pass names the Anchor tree, the Run tree, the Prompt file, the Output file, the Helper out-dir anchor, the Helper out-dir run and the Stamp. The Output file path lies under `/tmp/opencode/judge-verdicts*/*`, the only path the `verdicts` capability allows. The prompt file is `toy/raytracer/judge-prompt.md` for the raytracer at rubric version 3 and `toy/physics/judge-prompt.md` for the physics playground at rubric version 4.
 
    Judge passes run as the stamped `product-judge` agent of the workspace that runs the scoring, on the model named by the `agents.product-judge` entry in that workspace's `AGENT-INSTRUCTIONS/LOCAL/models.json`, or by the `agents.default` entry when the role has no named entry. The judge model is configured apart from the project `model` in `toy/projects.json`, so the judge model and the run model can differ.
 
@@ -458,13 +458,9 @@ The raytracer version 3 rubric and the physics version 4 rubric score requiremen
 
 The live numeric measures are judged items inside requirements: `settle_penetration`, `replay_identity` and `step_time_stress` for the physics playground, and `image_difference` for the raytracer.
 
-The raytracer versions 1 and 2 and the physics versions 2 and 3 keep the parts and scores their files name. The total sums the counted parts in every rubric.
-
 | Rubric | Weights of the five parts |
 |---|---|
 | Raytracer version 3, physics version 4 | 40, 20, 15, 15 and 10 |
-| Raytracer version 2, physics version 3 | 50, 15, 10, 15 and 10 |
-| Raytracer version 1, physics version 2 | 40, 20, 10, 20 and 10 |
 
 ## Build the report charts and images
 

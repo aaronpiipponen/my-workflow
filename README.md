@@ -127,7 +127,7 @@ A workspace with parallel plans, where the user works with the orchestrators and
 - [`plugins/`](/plugins) holds the runtime plugins.
 - [`skills/`](/skills) holds the procedure skills.
 - [`setup/`](/setup) holds the setup scripts and the workspace slot templates.
-- [`toy/`](/toy) holds the toy project harness, the two seed README templates, and the scoring and analysis tools.
+- [`toy/`](/toy) holds the toy project harness, one input folder per toy project, and the scoring and analysis tools.
 - [`docs/`](/docs) holds the documentation.
 
 ## Data and limits

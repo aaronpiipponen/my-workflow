@@ -6,8 +6,8 @@ excluded on purpose:
 - **Submodules.** `plugins/shadow-orchestrator` and `plugins/opencode-keepalive` are separate
   repositories with their own roots, so a link they write as `/assets/...` resolves inside the
   submodule, not here. Each submodule checks its own README.
-- **Public README templates whose destination differs.** `toy/public-readme.md` and
-  `toy/public-readme-physics.md` are copied to a seed's root as `README.md` beside a generated
+- **Public README templates whose destination differs.** `toy/raytracer/readme.md` and
+  `toy/physics/readme.md` are copied to a seed's root as `README.md` beside a generated
   `README-RUN.md`, so a relative link they make is valid where it lands, not where it is stored.
 
 A relative link is resolved from the page that makes it; a root-absolute link from the repository
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKIP_PARTS = {".git", "node_modules", "__pycache__"}
-TEMPLATES = {ROOT / "toy" / "public-readme.md", ROOT / "toy" / "public-readme-physics.md"}
+TEMPLATES = {ROOT / "toy" / "raytracer" / "readme.md", ROOT / "toy" / "physics" / "readme.md"}
 LINK = re.compile(
     r"\]\((/[^)#\s]*)(#[^)\s]*)?\)"  # root-absolute markdown link
     r"|\]\(([^)#\s][^)\s]*)(#[^)\s]*)?\)"  # relative markdown link

@@ -169,8 +169,8 @@ tracked evidence, never bypass the reader boundary.
   `/user-test`. It acts as the person in the story through the visual browser or the configured CLI
   commands, writes only its own report and never reads project files.
 - `product-judge` - OpenCode-only blind judge of an anchor and run tree pair. The
-  brief names the anchor tree, the run tree, the prompt file (`toy/judge-prompt.md` or the
-  per-project judge prompt), one verdict output file, the anchor and run helper output
+  brief names the anchor tree, the run tree, the prompt file (the project's judge prompt),
+  one verdict output file, the anchor and run helper output
   directories and a stamp object. It reads both trees under that prompt, scores every judged
   rubric item for each tree with a citation for each item, and writes one object with `anchor`
   and `run` verdicts plus the stamp as its top-level `_judge` key to that output file, replying

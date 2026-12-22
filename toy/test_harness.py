@@ -39,8 +39,8 @@ from record import baseline_name, pair_name, parse_run_name
 
 SESSION = "ses_synthetic"
 MODEL_SETTINGS = {"model": "opencode-go/deepseek-v4.1-flash#low"}
-RAYTRACER_RUBRIC = score.load_rubric(Path(__file__).resolve().parent / "rubric-raytracer.json")
-PHYSICS_RUBRIC = score.load_rubric(Path(__file__).resolve().parent / "rubric-physics.json")
+RAYTRACER_RUBRIC = score.load_rubric(Path(__file__).resolve().parent / "raytracer" / "rubric.json")
+PHYSICS_RUBRIC = score.load_rubric(Path(__file__).resolve().parent / "physics" / "rubric.json")
 RT_PROJECT = {
     "id": "raytracer",
     "prefix": "rt",
@@ -109,15 +109,14 @@ def synthetic_measured(branch):
 def synthetic_pass(requirement_one, diffuse_scatter):
     """Return a judged pass with evidence for every judged item."""
     verdict = {
-        "requirements": {name: 0 for name in RAYTRACER_RUBRIC["requirements"]["judged"]},
-        "code": {name: 2 for name in RAYTRACER_RUBRIC["code"]["judged"]},
-        "tests": {name: False for name in RAYTRACER_RUBRIC["tests"]["behaviours"]},
+        "requirements": {name: requirement_one for name in RAYTRACER_RUBRIC["requirements"]["judged"]},
+        "code": {name: 4 for name in RAYTRACER_RUBRIC["code"]["judged"]},
+        "tests": {name: 2 for name in RAYTRACER_RUBRIC["tests"]["behaviours"]},
         "facts": {name: 0 for name in RAYTRACER_RUBRIC["docs"]["facts"]},
         "topics": {name: 0 for name in RAYTRACER_RUBRIC["docs"]["topics"]},
         "visuals": {name: 0 for name in RAYTRACER_RUBRIC["docs"]["visuals"]},
     }
-    verdict["requirements"]["1"] = requirement_one
-    verdict["tests"]["diffuse_scatter"] = diffuse_scatter
+    verdict["tests"]["diffuse_scatter"] = 2 if diffuse_scatter else 0
     items = []
     for section in ("requirements", "code", "tests", "facts", "topics", "visuals"):
         items.extend(verdict[section])
@@ -2025,7 +2024,7 @@ class HarnessTest(unittest.TestCase):
             run.write_half_base_url(cli_root, {"test_kind": "cli", "ports": None})
             self.assertEqual(cli_path.read_bytes(), cli_before)
             baseline_text = run.baseline_agents_text(
-                browser_project, Path(__file__).resolve().parent / "baseline-physics" / "AGENTS.md"
+                browser_project, Path(__file__).resolve().parent / "physics" / "baseline" / "AGENTS.md"
             )
             self.assertIn("8913", baseline_text)
             self.assertNotIn("<baseline port>", baseline_text)
@@ -2299,12 +2298,12 @@ class HarnessTest(unittest.TestCase):
             self.assertEqual((out / "parallel" / "main" / "src" / "p.txt").read_text(encoding="utf-8"), "parallel\n")
 
     def test_merged_passes_score_to_median_and_majority_values(self):
-        """Assert three passes score through the median numeric value and the majority boolean value."""
+        """Assert three passes score through the median numeric value."""
         passes = [synthetic_pass(0, False), synthetic_pass(2, True), synthetic_pass(2, True)]
         rows = score.scores([synthetic_measured("synthetic/main")], {"synthetic/main": passes}, RAYTRACER_RUBRIC)
         self.assertEqual(
             rows,
-            [("synthetic/main", "scored", {"requirements": 20.0, "code": 20.0, "tests": 1, "docs": 4.0, "hygiene": 10.0})],
+            [("synthetic/main", "scored", {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 4.0, "hygiene": 10.0})],
         )
 
     def test_missing_pass_evidence_names_the_branch_and_item(self):
@@ -2509,43 +2508,12 @@ class HarnessTest(unittest.TestCase):
         self.assertNotIn("machine_locks", raytracer)
         self.assertNotIn("publish_mode", physics)
         self.assertNotIn("publish_mode", raytracer)
-        self.assertEqual(physics["public_readme"], toy_dir.parent / "toy" / "public-readme-physics.md")
-        self.assertEqual(raytracer["public_readme"], toy_dir.parent / "toy" / "public-readme.md")
-        self.assertEqual(raw_projects["projects"]["physics"]["rubric"], "toy/rubric-physics-v4.json")
-        self.assertEqual(raw_projects["projects"]["physics"]["judge_prompt"], "toy/judge-prompt-physics-v4.md")
-        self.assertEqual(raw_projects["projects"]["raytracer"]["rubric"], "toy/rubric-raytracer-v3.json")
-        self.assertEqual(raw_projects["projects"]["raytracer"]["judge_prompt"], "toy/judge-prompt-raytracer-v3.md")
-        physics_v3 = score.load_rubric(toy_dir / "rubric-physics-v3.json")
-        self.assertEqual(physics_v3["version"], 3)
-        self.assertEqual(
-            physics_v3["weights"],
-            {"requirements": 50, "code": 15, "tests": 10, "docs": 15, "hygiene": 10},
-        )
-        self.assertEqual(len(physics_v3["requirements"]["judged"]), 74)
-        self.assertEqual(physics_v3["requirements"]["denominator"], 148)
-        self.assertEqual(
-            physics_v3["requirements"]["judged"][-3:],
-            ["settle_penetration", "replay_identity", "step_time_stress"],
-        )
-        self.assertNotIn("headroom", physics_v3)
-        self.assertEqual(
-            (
-                physics_v3["docs"]["facts_weight"],
-                physics_v3["docs"]["topics_weight"],
-                physics_v3["docs"]["assets_weight"],
-                physics_v3["docs"]["visuals_weight"],
-            ),
-            (5, 2, 4, 4),
-        )
-        raytracer_v2 = score.load_rubric(toy_dir / "rubric-raytracer-v2.json")
-        self.assertEqual(raytracer_v2["version"], 2)
-        self.assertEqual(raytracer_v2["weights"], physics_v3["weights"])
-        self.assertEqual(len(raytracer_v2["requirements"]["judged"]), 15)
-        self.assertEqual(raytracer_v2["requirements"]["denominator"], 30)
-        self.assertEqual(raytracer_v2["requirements"]["judged"][-1], "image_difference")
-        self.assertNotIn("headroom", raytracer_v2)
-        self.assertEqual(score.load_rubric(toy_dir / "rubric-physics.json")["version"], 2)
-        self.assertEqual(score.load_rubric(toy_dir / "rubric-raytracer.json")["version"], 1)
+        self.assertEqual(physics["public_readme"], toy_dir / "physics" / "readme.md")
+        self.assertEqual(raytracer["public_readme"], toy_dir / "raytracer" / "readme.md")
+        self.assertEqual(raw_projects["projects"]["physics"]["rubric"], "toy/physics/rubric.json")
+        self.assertEqual(raw_projects["projects"]["physics"]["judge_prompt"], "toy/physics/judge-prompt.md")
+        self.assertEqual(raw_projects["projects"]["raytracer"]["rubric"], "toy/raytracer/rubric.json")
+        self.assertEqual(raw_projects["projects"]["raytracer"]["judge_prompt"], "toy/raytracer/judge-prompt.md")
         broken = copy.deepcopy(raw_projects)
         broken["projects"]["physics"]["gate"] = "bogus"
         with self.assertRaises(SystemExit) as raised:
@@ -2745,8 +2713,8 @@ class HarnessTest(unittest.TestCase):
         def full_pass():
             verdict = {
                 "requirements": {name: 2 for name in PHYSICS_RUBRIC["requirements"]["judged"]},
-                "code": {name: 2 for name in PHYSICS_RUBRIC["code"]["judged"]},
-                "tests": {name: True for name in PHYSICS_RUBRIC["tests"]["behaviours"]},
+                "code": {name: 4 for name in PHYSICS_RUBRIC["code"]["judged"]},
+                "tests": {name: 2 for name in PHYSICS_RUBRIC["tests"]["behaviours"]},
                 "facts": {name: 1 for name in PHYSICS_RUBRIC["docs"]["facts"]},
                 "topics": {name: 1 for name in PHYSICS_RUBRIC["docs"]["topics"]},
                 "visuals": {name: 2 for name in PHYSICS_RUBRIC["docs"]["visuals"]},
@@ -2763,7 +2731,7 @@ class HarnessTest(unittest.TestCase):
         pair = "px-muse-ember-1.1-001/parallel/main"
         entries = [measured(anchor), measured(pair)]
         judged = {anchor: full_pass(), pair: full_pass()}
-        full = {"requirements": 40.0, "code": 20.0, "tests": 10, "docs": 20.0, "hygiene": 10.0}
+        full = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
         self.assertEqual(
             score.scores(entries, judged, PHYSICS_RUBRIC),
             [(anchor, "scored", full), (pair, "scored", full)],
@@ -2773,8 +2741,8 @@ class HarnessTest(unittest.TestCase):
         self.assertIn("+0.0", text)
 
     def test_rubric_v3_scores_every_requirement_and_measure(self):
-        """Assert a full physics v3 pass scores every requirement and measure, and an edited specification scores hygiene 2 or 0."""
-        rubric = score.load_rubric(Path(__file__).resolve().parent / "rubric-physics-v3.json")
+        """Assert a full physics pass scores every requirement and measure, and an edited specification scores hygiene 2 or 0."""
+        rubric = score.load_rubric(Path(__file__).resolve().parent / "physics" / "rubric.json")
         branch = "px-muse-ember-1.1-099/main"
         entry = {
             "branch": branch,
@@ -2805,8 +2773,8 @@ class HarnessTest(unittest.TestCase):
         }
         verdict = {
             "requirements": {name: 2 for name in rubric["requirements"]["judged"]},
-            "code": {name: 2 for name in rubric["code"]["judged"]},
-            "tests": {name: True for name in rubric["tests"]["behaviours"]},
+            "code": {name: 4 for name in rubric["code"]["judged"]},
+            "tests": {name: 2 for name in rubric["tests"]["behaviours"]},
             "facts": {name: 1 for name in rubric["docs"]["facts"]},
             "topics": {name: 1 for name in rubric["docs"]["topics"]},
             "visuals": {name: 2 for name in rubric["docs"]["visuals"]},
@@ -2821,8 +2789,8 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(
             rows,
             [(branch, "scored", {
-                "requirements": 50.0, "code": 15.0,
-                "tests": 10.0, "docs": 15.0, "hygiene": 10.0,
+                "requirements": 40.0, "code": 20.0,
+                "tests": 15.0, "docs": 15.0, "hygiene": 10.0,
             })],
         )
         self.assertEqual(sum(rows[0][2].values()), 100.0)
@@ -2837,7 +2805,7 @@ class HarnessTest(unittest.TestCase):
 
     def test_paired_passes_score_to_median_part_deltas(self):
         """Assert paired passes score absolute rows and median in-session part deltas, and refusals name branch, role, part and anchor."""
-        rubric = score.load_rubric(Path(__file__).resolve().parent / "rubric-raytracer-v3.json")
+        rubric = score.load_rubric(Path(__file__).resolve().parent / "raytracer" / "rubric.json")
         anchor_branch = "anchor/main"
         run_branch = "run/main"
 
@@ -3090,7 +3058,7 @@ class HarnessTest(unittest.TestCase):
                 "integration": "main",
                 "plans": ["plan-a"],
                 "seed": seed,
-                "rubric": toy_dir / "rubric-raytracer-v3.json",
+                "rubric": toy_dir / "raytracer" / "rubric.json",
             }
             measured_path = root / "measured.json"
             measured_path.write_text("[]\n", encoding="utf-8")
@@ -3130,8 +3098,8 @@ class HarnessTest(unittest.TestCase):
     def test_rubric_v4_and_v3_full_passes_score_full_marks(self):
         """Assert full passes under physics version 4 and raytracer version 3 score 40, 20, 15, 15 and 10 for a total of 100."""
         toy_dir = Path(__file__).resolve().parent
-        physics_rubric = score.load_rubric(toy_dir / "rubric-physics-v4.json")
-        raytracer_rubric = score.load_rubric(toy_dir / "rubric-raytracer-v3.json")
+        physics_rubric = score.load_rubric(toy_dir / "physics" / "rubric.json")
+        raytracer_rubric = score.load_rubric(toy_dir / "raytracer" / "rubric.json")
         self.assertEqual(physics_rubric["version"], 4)
         self.assertEqual(raytracer_rubric["version"], 3)
         expected = {"requirements": 40.0, "code": 20.0, "tests": 15.0, "docs": 15.0, "hygiene": 10.0}
