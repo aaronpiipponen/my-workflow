@@ -69,9 +69,15 @@ A quality section records supplied scores for branches of the run, and the secti
 
 ### Rubrics
 
-Every rubric holds the five parts requirements, code, tests, docs and hygiene, for a total of 100. The raytracer version 3 and physics version 4 rubrics weight these parts 40, 20, 15, 15 and 10.
+Every rubric has five parts: requirements, code, tests, docs and hygiene. Together they total 100. The raytracer version 3 and physics version 4 rubrics weight the parts 40, 20, 15, 15 and 10, in that order.
 
-In the raytracer version 3 and physics version 4 rubrics, requirements score 0, 1 or 2, the three judged code items score 0 to 4, and each of the ten test behaviors scores 0, 1 or 2. Docs weights are facts 5, topics 2, assets 4 and visuals 4. The live numeric measures are judged items inside requirements in the raytracer version 3 and physics version 4 rubrics.
+In the raytracer version 3 and physics version 4 rubrics, items score as follows:
+
+- Each requirement scores 0, 1 or 2.
+- Each of the three judged code items scores 0 to 4.
+- Each of the ten test behaviors scores 0, 1 or 2.
+
+Docs weights are facts 5, topics 2, assets 4 and visuals 4. The live numeric measures are judged items inside requirements.
 
 Figures computed under different rubric versions are never mixed in one comparison. A branch with no score records an outcome with absent parts. A dataset with no supplied scores records the stated absence reason and holds no branch parts.
 
