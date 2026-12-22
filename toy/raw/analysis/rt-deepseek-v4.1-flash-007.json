@@ -453,7 +453,7 @@
           "ses_da93e3fddffeoBBETiDLBPj70Y",
           "ses_da8f7a374ffeyy4ytsVDZtHoMN"
         ],
-        "ended": 1796756488277.6438,
+        "ended": 1796756499889,
         "max_concurrent": 13,
         "pauses": {
           "count": 0,
@@ -469,7 +469,7 @@
         },
         "segments": [
           {
-            "at": 1796751867477,
+            "at": 1796751867515,
             "cost": 0.372226,
             "opened_by": "start",
             "sessions": 9,
@@ -590,26 +590,26 @@
           },
           {
             "at": 1796756414940,
-            "cost": 0.032501,
+            "cost": 0.034789,
             "opened_by": "pair resolved",
-            "sessions": 5,
+            "sessions": 6,
             "tokens": {
               "cached_read": 564480,
               "cached_write": 0,
-              "uncached_read": 152858,
-              "uncached_write": 13133
+              "uncached_read": 167309,
+              "uncached_write": 13333
             }
           }
         ],
         "session_ms": 31256221,
-        "started": 1796751867477,
+        "started": 1796751867515,
         "time": {
           "child_wait_ms": 0,
           "model_ms": 0,
           "normalized_ms": null,
           "other_ms": 31256221,
           "tool_ms": 0,
-          "wall_ms": 4620800.643798828
+          "wall_ms": 4632374
         },
         "tokens": {
           "cached_read": 55820544,
@@ -2673,7 +2673,7 @@
           "ses_da8fdee85ffeEBv7DmBXREwPuv",
           "ses_da8fb7ebcffehwcjvws55p3tkB"
         ],
-        "ended": 1796756488277.6438,
+        "ended": 1796756489155,
         "max_concurrent": 5,
         "pauses": {
           "count": 0,
@@ -2709,7 +2709,7 @@
           "normalized_ms": null,
           "other_ms": 9353703,
           "tool_ms": 0,
-          "wall_ms": 4620800.643798828
+          "wall_ms": 4621678
         },
         "tokens": {
           "cached_read": 25112448,
@@ -3544,11 +3544,13 @@
   "methodology": {
     "boundary": "run-data ended per half",
     "cost_source": "toy/costs.json rates through toy/settings.py",
+    "normalized_time": "counterfactual replay: each assistant message generation at normalized_tokens_per_second, tool durations from ran to completed, child sessions recursively through recorded overlap order as a dependency graph, provider waits zero",
+    "normalized_tokens_per_second": 100,
     "pause_ms": 60000,
-    "quality_source": "toy/score.py RUBRIC through scores(measured, judged)",
-    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session",
-    "reference_speed": "total write tokens over total generation-active time, per run, tokens per minute"
+    "quality_source": "toy/score.py rubric through scores(measured, judged)",
+    "rate_limits": "gaps of at least pause_ms with no generation or tool activity inside a session"
   },
+  "model": "deepseek-v4.1-flash",
   "provenance": {
     "export_files": 0,
     "messages_dropped_after_boundary": 0,
@@ -3560,15 +3562,27 @@
     ]
   },
   "quality": {
-    "available": false,
-    "reason": "no scores files supplied"
+    "available": true,
+    "branches": {
+      "rt-deepseek-v4.1-flash-007/parallel/main": {
+        "branch": "rt-deepseek-v4.1-flash-007/parallel/main",
+        "outcome": "gate failed",
+        "parts": null
+      },
+      "rt-deepseek-v4.1-flash-007/serial/main": {
+        "branch": "rt-deepseek-v4.1-flash-007/serial/main",
+        "outcome": "gate failed",
+        "parts": null
+      }
+    },
+    "details": {},
+    "rubric_version": 3
   },
-  "reference_speed_tok_per_min": null,
   "run": "rt-deepseek-v4.1-flash-007",
   "schema_version": 1,
   "totals": {
     "cost": 2.070742,
-    "ended": 1796756488277.6438,
+    "ended": 1796756499889,
     "model_ms": 0,
     "sessions": 122,
     "started": 1796751867477,
@@ -3578,6 +3592,7 @@
       "uncached_read": 6079606,
       "uncached_write": 1526675
     },
-    "wall_ms": 4620800.643798828
-  }
+    "wall_ms": 4632412
+  },
+  "toy": "raytracer"
 }

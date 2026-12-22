@@ -37,7 +37,7 @@ An agent left alone on a large change drifts: it forgets the plan, decides produ
 
 Because one orchestrator works for days between the user's inputs, running several plans side by side, each on its own branch, multiplies what gets built while the user's decisions stay the limit. That only pays off if their overlapping code does not end in merge conflicts and rework. The coordinator watches the parallel plans behind the scenes and, when two would collide, stops both at a fixed point and lets their orchestrators agree on one design first. The user keeps working with the orchestrators, not with the coordinator.
 
-The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a shared rule reaches every workspace at once, while each workspace keeps its own `AGENTS.md` copy and its own values in `LOCAL/`. The toy runs behind these claims are recorded as [experiment reports](/docs/experiments/README.md), with [Workflow comparison](/docs/experiments/workflow-comparison.md) setting the baseline against the latest pair's serial and parallel halves.
+The rules themselves live in this one repository and reach every workspace through links and injection, so a fix to a shared rule reaches every workspace at once, while each workspace keeps its own `AGENTS.md` copy and its own values in `LOCAL/`. The toy runs behind these claims are recorded as [development logs](/docs/experiments/README.md), with [Workflow comparison](/docs/experiments/workflow-comparison.md) setting the baseline against a toy run's two halves.
 
 ## What exists in the project
 
@@ -46,7 +46,7 @@ The rules themselves live in this one repository and reach every workspace throu
 - `plugins/` holds the runtime plugins: role context, coordination, foreground subagents, configuration reload, the browser fleet for user testers, and the keepalive and shadow orchestrator submodules.
 - `skills/` holds the procedure skills, whose content is the shared rule text itself.
 - `setup/` holds the machine and workspace setup scripts and the templates of each workspace's own slots.
-- `toy/` holds the toy project harness: creating, driving, scoring and recording test runs, and building their report charts and images.
+- `toy/` holds the toy project harness: creating, driving, recording and scoring toy runs on two toy projects, and building their analysis datasets, charts and images.
 - `docs/` holds this workflow's documentation, diagrams, screenshot and logo.
 
 ## Features
@@ -75,13 +75,13 @@ A real overlap becomes a hold pair: each plan stops before its overlapping phase
 
 ### Shared resource locks
 
-A workspace names its shared resources, such as a deployed instance or a worker machine, and the shell commands each lock guards. The coordinator's machine-wide config names locks every registered workspace respects, and `lock_request` takes a list of locks by taking the free ones and queuing for the held ones. A matching command is refused until the session or an ancestor holds every lock it matches. A held lock transfers to the first waiter on release, `lock_wait` blocks until the locks a session queued for are granted, and a request that would deadlock is refused. A reminder follows a lock after the store's long interval while nobody waits and its short interval while another session waits, and a lock whose holder session is gone is released.
+A workspace names its shared resources, such as a deployed instance or a worker machine, and the shell commands each lock guards. The coordinator's machine-wide config names locks every registered workspace respects, and `lock_request` takes a list of locks by taking the free ones and queuing for the held ones. A matching command is refused until the session or an ancestor holds every lock it matches. A held lock transfers to the first waiter on release, `lock_wait` blocks until the locks a session queued for are granted, and a request that would deadlock is refused. A working holder is reminded of its locks, a stopped holder and its session tree's root are woken once, and a lock whose holder session is gone is released to the first waiting session.
 
 ### User stories and user tests
 
-A plan carries a user story suite when you ask for one: for each user-visible outcome, an A story with the starting context and goal and a B story with detailed steps and expected results. The plan orchestrator starts one `user-story-writer` child when the plan reaches its user-test phase, after the closing survey. The user runs `/user-test [N|continue|cancel]` from any session in the plan's worktree, and the direct command works one flat queue: each story's A and B tester jobs, then a merger job.
+A plan carries a user story suite when you ask for one: for each user-visible outcome, an A story with the starting context and goal and a B story with detailed steps and expected results. The plan orchestrator starts one `user-story-writer` child when the plan reaches its user-test phase, after the closing survey. The user runs `/user-test [N|force [N]|continue|cancel]` from any session in the plan's worktree, and the direct command works one flat queue: each story's A and B tester jobs, then a merger job. The `force` and `force N` forms move the configured locks the starting session holds into the run.
 
-Each tester is a detached session that drives the product in its own visual browser context and acts on the numbered refs drawn over an annotated screenshot. A context file the story names can be uploaded into a file input on the page. A run takes exactly the locks its configuration lists, through the workspace and machine-wide lock stores, and starts a tester only while enough memory is free. CLI checks run only through the configured command list. A tester that ends with an error is paused with its slot and browser, and `continue` resumes it. The merger writes one report that lists each problem as a candidate with a suggested kind, and the user approves or drops each one before remediation.
+Each tester is a detached session that drives the product in its own visual browser context and acts on the numbered refs drawn over an annotated screenshot. A context file the story names can be uploaded into a file input on the page. A run takes its configured locks, no more and no fewer, through the workspace and machine-wide lock stores, and starts a tester only while enough memory is free. CLI checks run only through the configured command list. A tester that ends with an error is paused with its slot and browser, and `continue` resumes it. The merger writes one report that lists each problem as a candidate with a suggested kind, and the user approves or drops each one before remediation.
 
 ### Release, merge and hotfix
 
@@ -93,11 +93,9 @@ A bindings map decides which shared rules each role receives, and the workflow p
 
 ### Toy runs
 
-A small Rust raytracer tests the whole flow before it reaches a real project, and its runs live in [toy-raytracer](https://github.com/aaronpiipponen/toy-raytracer). `toy/run.py` is the harness command. `new` creates the next run as a serial half and a parallel half, each an isolated workspace, drives both halves together and records them. The serial half runs one plan at a time with no coordinator, the parallel half runs all three plans under the coordinator, and each half ends with the documentation hotfix.
+Two toy projects test the whole flow before it reaches a real project: a small Rust raytracer, whose runs live in [toy-raytracer](https://github.com/aaronpiipponen/toy-raytracer), and a static soft-body, cloth and rigid-body physics playground published as a GitHub Pages site. Each toy run builds the same product in a serial half and a parallel half, beside a plain baseline session without the workflow, and the harness records every run in the toy's seed, scores its product against an anchor and measures its [normalized time](/docs/experiments/methodology.md#normalized-time). [Run a toy test](/docs/toy.md) covers the commands, and the [development logs](/docs/experiments/README.md) report the results.
 
-`<n>` resumes a stopped run, and `baseline` drives and records one plain session with no workflow plugin. The command answers an idle session from the state on disk once every session below it has stopped, stops both halves when a session exhausts its replies, and writes a summary of its wall-clock time, tokens, cost and session count for each half. The driving and the recording live in `toy/drive.py` and `toy/record.py`, which the command calls. Each finished run is recorded in the seed under both halves. The finished baseline is recorded as `rt-baseline-<model>-001/main` and listed first in the seed's runs table, while the seed's `main` keeps the code of the run it publishes.
-
-The [documentation](/docs/README.md) has the user guide, the technical pages, the developer guide, setup, the toy test procedure and the experiment reports.
+The [documentation](/docs/README.md) has the user guide, the technical pages, the developer guide, setup, the toy test procedure and the development logs.
 
 ## Tech stack
 
@@ -106,7 +104,7 @@ The [documentation](/docs/README.md) has the user guide, the technical pages, th
 | Agent runtime | OpenCode 2.4.1 | Runs the orchestrator, coordinator and subagent sessions |
 | Plugins | Node.js 22, ES modules | Inject role context, coordinate plans, wait for children, drive a browser fleet |
 | Workflow text | Markdown and JSON | Rules, bindings, commands and skills |
-| Setup and toy harness | Python 3 | Machine wiring, workspace links, run creation, driving and recording |
+| Setup and toy harness | Python 3.11 | Machine wiring, workspace links, seed refresh check, run creation, driving, recording and scoring |
 | Diagrams and logo | Hand-written SVG | Documentation visuals |
 | Continuous integration | GitHub Actions | Plugin suites, Python checks, the sample workspace and the link check |
 
@@ -129,7 +127,7 @@ A workspace with parallel plans, where the user works with the orchestrators and
 - [`plugins/`](/plugins) holds the runtime plugins.
 - [`skills/`](/skills) holds the procedure skills.
 - [`setup/`](/setup) holds the setup scripts and the workspace slot templates.
-- [`toy/`](/toy) holds the toy run harness and the seed's public README.
+- [`toy/`](/toy) holds the toy project harness, one input folder per toy project, and the scoring and analysis tools.
 - [`docs/`](/docs) holds the documentation.
 
 ## Data and limits
@@ -138,7 +136,7 @@ A plan's working state lives in its plan folder in the workspace root. The workf
 
 A plan's name is also its branch and worktree name. The status table is the single source of truth for a plan's phases. A hold cannot stop a phase whose implementer has already started, and a plan takes part in one hold pair at a time. The coordinator sees the plans only through their feed, so it judges overlaps from the touched-files blocks, the coming phases and the files implementers change outside their blocks, and its investigators read the code to confirm one.
 
-The workflow has been tested on the toy project with one model, DeepSeek V4.1 Flash, as [Toy runs](/docs/experiments/toy-runs.md) reports.
+The workflow is tested on the raytracer and the physics playground with DeepSeek V4.1 Flash and Muse Ember 1.1, as the [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) and [Physics toy results](/docs/experiments/physics-toy-results.md) report.
 
 ## Run your own copy
 
@@ -146,7 +144,7 @@ Requirements:
 
 - Git with submodule support.
 - Node.js 22 or later.
-- Python 3 with its standard library.
+- Python 3.11 or later with its standard library.
 - OpenCode 2.4.1 or later.
 
 1. Clone the repository with its submodules. The result is a checkout with `plugins/`, `instructions/`, `commands/`, `skills/`, `setup/`, `toy/` and `docs/`.

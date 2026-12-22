@@ -294,7 +294,7 @@ export async function workflowWorkspace(workflow) {
 
 /**
  * Report whether an edit target is workflow material: the workspace's own bootstrap and instruction
- * tree, or a file of the workflow workspace except `PLANS/` and the files Git ignores.
+ * tree, or a file of the workflow workspace except `PLANS/`, `USER-STORIES/` and the files Git ignores.
  */
 export async function isWorkflowPath(file, workspace, workflowRoot, root = workspace) {
   const target = path.resolve(file)

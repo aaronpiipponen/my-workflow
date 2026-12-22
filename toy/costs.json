@@ -1,5 +1,5 @@
 {
-  "_comment": "Cost per million tokens for the toy's DeepSeek V4.1 Flash runs, calculated from the token counts. Four rates: uncached read (input cache miss) 0.15, cached read (input cache hit) 0.003, uncached write (output, reasoning included) 0.60 and cached write 0.60. DeepSeek prices both writes at the output price. These are the off-peak rates. Peak is twice them. The provider's cost field is ignored.",
+  "_comment": "Cost per million tokens for the toy runs, calculated from the token counts. Four rates per model: uncached read, cached read, uncached write (output, reasoning included) and cached write. DeepSeek V4.1 Flash prices both writes at the output price: uncached read 0.15, cached read 0.003, uncached write 0.60 and cached write 0.60. Muse Ember 1.1 prices cached write at the normal write price: uncached read 0.07, cached read 0.002, uncached write 0.35 and cached write 0.35. The DeepSeek rates are the off-peak rates, and peak is twice them. The provider's cost field is ignored.",
   "off_peak": true,
   "models": {
     "opencode-go/deepseek-v4.1-flash": {
@@ -13,6 +13,12 @@
       "cached_read": 0.003,
       "uncached_write": 0.6,
       "cached_write": 0.6
+    },
+    "meta/muse-ember-1.1": {
+      "uncached_read": 0.07,
+      "cached_read": 0.002,
+      "uncached_write": 0.35,
+      "cached_write": 0.35
     }
   }
 }

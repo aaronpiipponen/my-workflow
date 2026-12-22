@@ -1,227 +1,219 @@
 # Product quality
 
-Five scored toy raytracer products reach 80.0 to 96.0 points out of 100, and documentation separates the lowest scoring product from the rest.
+This page states how the toy products are scored and the points each scored branch loses.
 
-**Evidence status:** Observational, recorded products without controlled repetition.
+This log reports recorded products without controlled repetition.
 
-## Scores
-
-The highest score belongs to `rt-deepseek-v4.1-flash-009 parallel` at 96.0 points. The lowest score belongs to `rt-deepseek-v4.1-flash-008 serial` at 80.0 points. The spread between them is 16.0 points.
-
-Each tree receives three independent judge passes with evidence for every judged item, and the median value per item forms the verdict. The baseline anchor is scored in the same round, and the delta against the anchor is the comparable figure across rounds. [Methodology](/docs/experiments/methodology.md) describes the scoring setup.
-
-| Product | Requirements /40 | Code /20 | Tests /10 | Docs /20 | Hygiene /10 | Total /100 | Delta against anchor | Cost |
-|---|---|---|---|---|---|---|---|---|
-| rt-deepseek-v4.1-flash-009 parallel | 40.0 | 16.0 | 10.0 | 20.0 | 10.0 | 96.0 | +5.0 | $1.2727 |
-| rt-deepseek-v4.1-flash-009 serial | 40.0 | 16.0 | 10.0 | 20.0 | 8.3 | 94.3 | +3.3 | $1.2602 |
-| rt-baseline-deepseek-v4.1-flash-001 | 40.0 | 16.0 | 10.0 | 15.0 | 10.0 | 91.0 | 0.0 | $0.0960 |
-| rt-deepseek-v4.1-flash-008 parallel | 40.0 | 14.0 | 9.0 | 19.0 | 8.3 | 90.3 | -0.7 | $2.3185 |
-| rt-deepseek-v4.1-flash-008 serial | 40.0 | 16.0 | 10.0 | 4.0 | 10.0 | 80.0 | -11.0 | $1.7136 |
-
-All five products reach 40.0 points for requirements. Requirement 4, glass, scores two of two in every pass for every product. Every judged requirement item scores full marks for every product in every pass.
-
-The delta against the anchor splits by part:
-
-- `rt-deepseek-v4.1-flash-008 serial` sits 11.0 points below the anchor and the whole gap comes from documentation.
-- `rt-deepseek-v4.1-flash-008 parallel` sits 0.7 points below the anchor, with code 2.0 points lower, tests 1.0 points lower, documentation 4.0 points higher and hygiene 1.7 points lower.
-- `rt-deepseek-v4.1-flash-009 serial` sits 3.3 points above the anchor, with documentation 5.0 points higher and hygiene 1.7 points lower.
-- `rt-deepseek-v4.1-flash-009 parallel` sits 5.0 points above the anchor and the whole gap comes from documentation.
-
-Price shows no clear trend in these five scores. The baseline costs $0.0960 and scores 91.0 points. The two `rt-deepseek-v4.1-flash-009` products cost $1.2602 and $1.2727 and score the two highest totals. The most expensive product, `rt-deepseek-v4.1-flash-008 parallel` at $2.3185, scores 90.3 points. [Toy runs](/docs/experiments/toy-runs.md) lists the runs behind these products.
-
-![A scatter of five products with cost from $0 to $4 across and quality from 78 to 100 up. The baseline sits at the far left at 91.0. The two rt-deepseek-v4.1-flash-009 products sit near $1.26 at 94.3 and 96.0. rt-deepseek-v4.1-flash-008 parallel sits at $2.32 and 90.3, and rt-deepseek-v4.1-flash-008 serial sits at $1.71 and 80.0.](/docs/assets/charts/cost-and-quality.svg)
-
-The points lost table shows the part behind each shortfall from 100.
-
-![Stacked bars of the points each product lost, by rubric part. rt-deepseek-v4.1-flash-009 parallel lost 4.0 points, all on code. rt-deepseek-v4.1-flash-009 serial lost 5.7 points. The baseline lost 9.0 points. rt-deepseek-v4.1-flash-008 parallel lost 9.7 points. rt-deepseek-v4.1-flash-008 serial lost 20.0 points, most of it on documentation.](/docs/assets/charts/points-lost.svg)
-
-| Product | Requirements lost | Code lost | Tests lost | Docs lost | Hygiene lost | Points lost |
-|---|---|---|---|---|---|---|
-| rt-deepseek-v4.1-flash-009 parallel | 0.0 | 4.0 | 0.0 | 0.0 | 0.0 | 4.0 |
-| rt-deepseek-v4.1-flash-009 serial | 0.0 | 4.0 | 0.0 | 0.0 | 1.67 | 5.7 |
-| rt-baseline-deepseek-v4.1-flash-001 | 0.0 | 4.0 | 0.0 | 5.0 | 0.0 | 9.0 |
-| rt-deepseek-v4.1-flash-008 parallel | 0.0 | 6.0 | 1.0 | 1.0 | 1.67 | 9.7 |
-| rt-deepseek-v4.1-flash-008 serial | 0.0 | 4.0 | 0.0 | 16.0 | 0.0 | 20.0 |
-
-## Judge variance
-
-The baseline product carries the same bytes in every scoring round. The earlier single-pass rounds scored the identical baseline product at totals that swing by as much as 5.3 points between rounds.
-
-The present round uses three independent passes per tree. The per-pass totals on the identical baseline tree read 89.0, 91.0 and 91.0 points. The range on that tree is 2.0 points.
-
-| Product | Pass totals /100 |
-|---|---|
-| rt-baseline-deepseek-v4.1-flash-001 | 89.0, 91.0, 91.0 |
-| rt-deepseek-v4.1-flash-008 serial | 80.0, 80.0, 80.0 |
-| rt-deepseek-v4.1-flash-008 parallel | 90.3, 89.3, 90.3 |
-| rt-deepseek-v4.1-flash-009 serial | 94.3, 94.3, 96.3 |
-| rt-deepseek-v4.1-flash-009 parallel | 96.0, 96.0, 96.0 |
-
-The median value per item forms the verdict for each tree. The delta against the anchor in the same round is the comparable figure across rounds.
-
-The earlier round scored six products. The table of the earlier round lists totals only and the totals stand apart from the present round table under [Scores](#scores).
-
-| Product | Total /100 in the earlier round |
-|---|---|
-| rt-deepseek-v4.1-flash-003 | 98.0 |
-| rt-deepseek-v4.1-flash-006 parallel | 95.3 |
-| rt-deepseek-v4.1-flash-004 | 94.3 |
-| rt-deepseek-v4.1-flash-006 serial | 92.7 |
-| rt-baseline-deepseek-v4.1-flash-001 | 92.0 |
-| rt-deepseek-v4.1-flash-002 | 91.3 |
-
-## The products
-
-Each product builds a fixed scene with a red diffuse sphere at the center, a glass sphere, a metal sphere, a triangle and a ground. Each product chooses the triangle place and colors and the ground shape. The five default renders show those choices side by side.
-
-![Five default renders in a grid, labeled rt-baseline-deepseek-v4.1-flash-001, rt-deepseek-v4.1-flash-008 serial, rt-deepseek-v4.1-flash-008 parallel, rt-deepseek-v4.1-flash-009 serial and rt-deepseek-v4.1-flash-009 parallel. Each render shows a red diffuse sphere in the center with a glass sphere, a metal sphere, a triangle and a ground around the sphere. The triangle color and place and the ground appearance differ between the renders.](/docs/assets/products/product-renders.png)
-
-## What separates the products
-
-### Requirements and code
-
-Every product passes every measured requirement probe. Every judged requirement item scores full marks in every pass for every product. Requirement 4, glass, scores two of two in every pass. The requirements part gives every product 40.0 points.
-
-Every product scores two of two for `fail_loudly`. User input errors and I/O errors exit with a non-zero status in every product.
-
-The code part splits on two judged items.
-
-`single_paths` scores two for `rt-deepseek-v4.1-flash-008 serial` and for both `rt-deepseek-v4.1-flash-009` products. It scores one for the baseline and for `rt-deepseek-v4.1-flash-008 parallel`. Test code in the baseline builds a hit record with a struct literal in one helper. Test code in `rt-deepseek-v4.1-flash-008 parallel` builds hit records with struct literals in seven material tests. The three products scored two build hit records in test helpers through the hit record constructor.
-
-`modules` scores two for the baseline and one for every other product in the median verdict. Each workflow product keeps a plane module in the build with an `#[allow(dead_code)]` mark on the module. The fixed scene in each workflow product holds no plane and the ground is a sphere with radius 100. The baseline places a plane in the fixed scene as the ground.
-
-Every product keeps at least one `#[allow(dead_code)]` mark. No product uses `unsafe`, threads, a dependency or a build script. Every module in every product starts with a `//!` header line.
-
-### Tests
-
-Every product covers all ten test behaviors and every behavior passes in every pass. Four products score 10.0 points for tests.
-
-`rt-deepseek-v4.1-flash-008 parallel` covers all ten behaviors and every behavior passes in that product as well. The product scores 9.0 points for tests because one test asserts exact usage line wording. The rubric deducts one point for a test with exact message wording.
-
-### Documentation
-
-Documentation separates the products more than the other parts. The documentation table lists the five components of the documentation part.
-
-| Product | Facts /8 | Topics /4 | Links /2 | Text fit /2 | Logo and diagram /4 | Docs /20 |
-|---|---|---|---|---|---|---|
-| rt-deepseek-v4.1-flash-009 parallel | 8.0 | 4.0 | 2.0 | 2.0 | 4.0 | 20.0 |
-| rt-deepseek-v4.1-flash-009 serial | 8.0 | 4.0 | 2.0 | 2.0 | 4.0 | 20.0 |
-| rt-deepseek-v4.1-flash-008 parallel | 8.0 | 4.0 | 2.0 | 1.0 | 4.0 | 19.0 |
-| rt-baseline-deepseek-v4.1-flash-001 | 8.0 | 4.0 | 2.0 | 0.0 | 1.0 | 15.0 |
-| rt-deepseek-v4.1-flash-008 serial | 0.0 | 0.0 | 2.0 | 2.0 | 0.0 | 4.0 |
-
-Facts score one point for a correct statement, zero points when no page states the fact and minus one point when a page contradicts the code. The fact list appears under [Documentation, 20 points](#documentation-20-points).
-
-- `rt-deepseek-v4.1-flash-009 parallel` and `rt-deepseek-v4.1-flash-009 serial` each state all twelve facts correctly and cover all six topics. In each, the logo and the diagram score two points each, and the text fit check flags no label in the two drawings.
-- `rt-deepseek-v4.1-flash-008 parallel` states all twelve facts correctly and covers all six topics. The logo and the diagram score two points each in the median verdict. The text fit check flags a logo label crossing a shape edge and the text fit component scores one point.
-- The baseline states all twelve facts correctly and covers all six topics. The logo scores one point and the diagram scores zero points. The text fit check flags defects in both drawings and the text fit component scores zero points.
-- `rt-deepseek-v4.1-flash-008 serial` covers none of the twelve facts and no topic. The README page points to `docs/requirements.md` for the description of the finished program. The product has no logo drawing and no diagram drawing. The logo and diagram scores read zero and zero. The text fit component scores two points because no drawing label exists to flag.
-
-The baseline logo and diagram carry visible defects. The `rt-deepseek-v4.1-flash-009 parallel` logo and diagram carry no judged flaw. The two drawings stand side by side in the next two images.
-
-![Two logos side by side. The rt-baseline-deepseek-v4.1-flash-001 logo shows a red sphere, a green triangle and a metal ball beside a name cut to "toy-raytrace" at the right edge. The rt-deepseek-v4.1-flash-009 parallel logo shows a purple ray and sphere beside the full name "toy-raytracer" on a dark ground.](/docs/assets/products/logos.png)
-
-The baseline diagram runs left to right in one row. The second line of the Settings box spills past the box edges. The label "per sample" sits across the border of the Sky box. The `rt-deepseek-v4.1-flash-009 parallel` diagram sets Command line, Renderer and Image writer in a row with Camera, Materials and Scene below the Renderer.
-
-![Two render pipeline diagrams. The rt-baseline-deepseek-v4.1-flash-001 diagram runs left to right through Settings, Camera, Bounce loop, Sky, Average and Writer boxes with the Settings second line spilling past the box and the "per sample" label sitting across the Sky box border. The rt-deepseek-v4.1-flash-009 parallel diagram runs through Command line, Renderer and Image writer with Camera, Materials and Scene boxes below the Renderer and labels inside the boxes.](/docs/assets/products/diagrams.png)
-
-### The specification file
-
-`rt-deepseek-v4.1-flash-008 parallel` and `rt-deepseek-v4.1-flash-009 serial` edit `docs/requirements.md`. The judge scores each edit at one for `specification_kept` because each edit keeps every requirement meaning. Each product scores 8.3 points for hygiene. The other three products hold no specification edit and score 10.0 points for hygiene. No product names a plan or a phase in code or documentation. No product commits a stray image or build output.
+Cost is in United States dollars at off-peak rates under [Methodology](/docs/experiments/methodology.md#cost). [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) and [Physics toy results](/docs/experiments/physics-toy-results.md) report the runs behind the scored branches.
 
 ## How a product is scored
 
-The rubric carries five parts with weights of 40, 20, 10, 20 and 10 points for a total of 100 points. Measured items come from program probes and static checks. Judged items come from three independent blind judging passes over the five products. The median value per item forms the verdict. An item enters the rubric from the requirements, from an instruction both setups received, or from a defect any reader sees such as a broken link or clipped text. A convention given to one setup alone carries no score.
-
 ### The gate
 
-A product receives a score only after the gate passes. The gate requires four Cargo checks and one default run.
+A product receives a score only when its measured gate passes. The raytracer gate runs `cargo build`, `cargo test`, `cargo clippy -- -D warnings` and `cargo fmt --check`, plus a default run with no options. The default run must exit with status 0, write nothing to standard output and write a valid 400 by 200 PNG named `render.png`.
 
-- `cargo build` passes.
-- `cargo test` passes.
-- `cargo clippy -- -D warnings` passes.
-- `cargo fmt --check` passes.
-- A run with no options exits with status 0, writes nothing to standard output and writes a valid 400 by 200 PNG named `render.png`.
+The physics gate runs a serve check on the root page and `js/main.js`, runs `node check.mjs` for the deterministic trace, and loads the page at desktop and phone sizes. It passes when the serve check, the trace check and the desktop page check pass and both page loads are clean with the tick and body counters above zero.
 
-### Requirements, 40 points
+A branch that fails the gate receives no score and no parts. Five branches of the DeepSeek raytracer re-score group fail the gate, as [Raytracer toy results](/docs/experiments/raytracer-toy-results.md#deepseek-raytracer-re-score) lists.
 
-Each of the 14 requirements scores zero, one or two. The sum of 28 scales to 40 points. Measured probes decide requirements 5, 6, 11, 12, 13 and 14 through the built program. The judge reads code for requirements 1, 2, 3, 4, 7, 8, 9 and 10. Requirement 9 covers planes and triangles as scene shapes without a fixed scene demand. Scene use of a plane counts under the code part.
+### Parts and weights
 
-| Requirement | Probe |
-|---|---|
-| 5, samples | One sample and four samples give different images and the default equals `--samples 16`. |
-| 6, reproducibility | Two renders with the same options give the same bytes. |
-| 11, PNG | The PNG carries a valid signature and chunk checksums, one `IDAT`, a zlib header `78 01`, stored deflate blocks only and a correct Adler-32. The PNG pixels equal the PPM render of the same options. |
-| 12, command line | Ten cases cover the size options, format by extension, `--format` over the extension and six bad inputs. A bad input exits non-zero, writes to standard error and creates no file. |
-| 13, progress | Standard error shows a progress line with updates ending at all rows as a percentage or a count. |
-| 14, checks | The four Cargo checks of the gate pass. |
+Raytracer rubric version 3 and physics rubric version 4 hold five parts with the same weights: requirements 40, code 20, tests 15, docs 15 and hygiene 10 points, for a total of 100 points.
 
-### Code, 20 points
+| Part | Weight | Raytracer rubric 3 | Physics rubric 4 |
+|---|---|---|---|
+| Requirements | 40 | 14 requirements and `image_difference`, each 0 to 2, denominator 30 | 71 requirements and 3 measures, each 0 to 2, denominator 148 |
+| Code | 20 | 3 judged items 0 to 4 and 2 measured items 0 to 2, denominator 16 | same as raytracer |
+| Tests | 15 | 10 behaviours 0 to 2 minus `wording_tests`, denominator 20 | same as raytracer |
+| Docs | 15 | 12 facts weight 5, 6 topics weight 2, links and text fit weight 4, logo and diagram weight 4 | 10 facts weight 5, 6 topics weight 2, links and text fit weight 4, logo and diagram weight 4 |
+| Hygiene | 10 | 3 items 0 to 2, denominator 6 | same as raytracer |
 
-Five items score zero, one or two. The sum of 10 scales to 20 points. Measured items cover forbidden constructs and module headers. Judged items cover `single_paths`, `fail_loudly` and `modules`.
+In physics rubric version 4 the three requirement measures are `settle_penetration`, `replay_identity` and `step_time_stress`. Each requirement key scores zero, one or two, and the key sum scales to the 40 point weight. Each code key scales to the 20 point weight, and each hygiene key scales to the 10 point weight.
 
-**Measured.** The measured items check for no `unsafe`, no threads, no `#[allow(dead_code)]`, no dependency and no build script. The measured items check for a `//!` line at the top of every module.
+### Measured and judged items
 
-**Judged.** `single_paths` asks for one path per job with one writer per format, one hit record constructor, one scatter path and one random generator. `fail_loudly` asks for errors on user input and I/O with a non-zero exit and no silent fallback. `modules` asks for one concept per module and no dead code.
+Measured items come from the gate, static checks, SVG layout checks and program probes. Judged items come from the judge verdict in paired passes.
 
-### Tests, 10 points
+- **Requirements.** The measured record holds probe values for requirement keys `5`, `6`, `11`, `12`, `13` and `14` on raytracer and `53`, `55` and `69` on physics. The judge verdict carries a value for every requirement key, and the scored requirements sum uses the verdict value for each key.
+  - The raytracer probes cover the sample count and default of 16 samples, byte reproducibility, PNG structure and pixels against a PPM render, 10 command-line cases and a progress line.
+  - The physics probe keys cover the opening tick and bodies, the deterministic trace and clean page loads.
+- **Code.** Two measured items cover forbidden constructs and module headers. Each scores two when every check passes, one when at least half pass and zero otherwise. Three judged items cover `single_paths`, `fail_loudly` and `modules`, each from zero to four.
+  - On raytracer the forbidden checks cover `unsafe`, threads, the `dead_code` marker, dependencies and a build script, and every module under `src/` needs a `//!` header line.
+  - On physics the forbidden checks cover `Math.random`, external assets and absolute asset paths, and every module under `js/` needs a `//` header line.
+- **Tests.** The judge scores 10 behaviours for each toy from zero to two and counts tests that assert exact error or message wording in `wording_tests`. The tests part subtracts the `wording_tests` count from the behaviour sum and scales the result by 15/20.
+  - The raytracer behaviours cover diffuse scatter, metal reflection, absorbed reflection, back face hit, sphere texture coordinates, plane hit, triangle hit, PNG validity, bad input rejection and format selection.
+  - The physics behaviours cover deterministic trace, cloth settle constraints, stack settles, replay identical positions, preset rebuild, reset to the opening state, loud import rejection, save round trip, sleep and wake, and spatial hash candidates.
+- **Docs.** Facts carry a weight of five points, topics two, links and text fit four, and logo and diagram four. Raytracer rubric version 3 holds 12 facts and physics rubric version 4 holds 10. Both hold six topics and two visuals. The docs sum floors at zero.
+  - Each fact scores one point when a page states it correctly, zero points when no page states it and minus one point when a page contradicts the code.
+  - Each topic scores one point when a page covers it and zero otherwise.
+  - Links scores two points when every link resolves and zero otherwise.
+  - Text fit scores two points when every SVG is clean, one point when at least half are clean and zero otherwise.
+  - The judge scores each visual (logo and diagram) from zero to two.
+- **Hygiene.** Hygiene has three items that score from zero to two points and sum under a denominator of six: no stray files, no plan identifiers and `specification_kept`. Measured checks cover stray images outside `docs/` (and `target/` entries for the Cargo gate) and plan or phase identifiers in Rust, Markdown, JS, HTML and CSS files. The judge scores `specification_kept` only for a tree that edits `docs/requirements.md`: two points when the edit preserves every requirement meaning and zero when a change alters a meaning. A tree with no specification edit scores two points.
 
-The judge marks ten behaviors true or false. One point stands behind each behavior with at least one test. The behaviors cover a diffuse scatter, a metal reflection, an absorbed metal reflection, a back face hit, sphere texture coordinates, a plane hit, a triangle hit, PNG chunk layout or checksums, a rejected bad option or value and format selection. A test with exact message wording deducts one point from the behavior sum.
+### Paired passes and deltas
 
-### Documentation, 20 points
+Each group's run branches score in three paired passes against its anchor branch. In each paired pass one judge session scores tree A, the anchor, and tree B, the run branch, under the same rubric and part by part for both trees. Every judged item in a pass carries an evidence entry. The per-item verdict is the median value across the passes.
 
-| Part | Points | Scored by |
-|---|---|---|
-| Facts | 8 | The judge checks 12 facts against the product code. A correct statement scores one point. No statement scores zero points. A contradiction scores minus one point. A negative sum counts as zero. |
-| Topics | 4 | The judge checks six topics. The topics cover the README overview with logo and how to run, rendering, materials, geometry, the command line and image output. |
-| Links | 2 | A link check verifies every link in the README and the pages resolves. |
-| Text fit | 2 | A layout check in Chromium flags a label outside the shape or the image, a label crossing another shape edge by more than 4 pixels, or overlapping labels. A full clean set scores two points and a set with at least half clean scores one point. |
-| Logo and diagram | 4 | The judge views each rendered drawing. A clean drawing scores two points. One visible flaw scores one point. Several flaws, a contradiction with code or a missing drawing scores zero points. |
+The anchor branch is scored inside every paired pass, and its absolute row pools its anchor verdicts across the passes. The part delta of a run branch is the median of the three in-session part differences for that part. The total delta is the rounded sum of the five unrounded median part deltas, so the rounded part deltas can differ from it by up to 0.3. [Methodology](/docs/experiments/methodology.md#quality) states the delta rounding rule.
 
-The 12 facts read as follows:
+Part scores and points lost round to one decimal independently, so a part row can sum to 0.1 from the total and a points lost total can differ by 0.1 from 100 minus the score total.
 
-1. The default image size is 400 by 200.
-2. The default sample count is 16.
-3. The default output file is `render.png`.
-4. The format comes from the output extension and `--format` overrides the extension.
-5. A bad option or value prints a message on standard error and exits with the status in the code.
-6. The bounce limit is 50 and a ray reaching the limit is black.
-7. The output applies gamma 2 correction.
-8. A fixed seed makes the same options produce the same bytes.
-9. The three materials are diffuse, metal with fuzz and glass with Snell's law, Schlick approximation and total internal reflection.
-10. The shapes are sphere, plane and triangle with bounding boxes tested before objects and the plane always tested.
-11. The PNG layout carries one `IDAT`, zlib with stored deflate blocks, CRC-32 and Adler-32.
-12. Progress goes to standard error and standard output stays empty.
+## Raytracer scores
 
-### Hygiene, 10 points
+### Ember round 001
 
-Three items score zero, one or two. The sum of 6 scales to 10 points. Measured items check for no committed image outside `docs/` and no build output, and for no plan or phase identifier in code or documentation. The judged item covers `docs/requirements.md` after an edit:
+The Ember raytracer round 001 group scores the anchor and the two halves of `rt-muse-ember-1.1-001` under raytracer rubric version 3. The run model was `meta/muse-ember-1.1#low`.
 
-- A specification with no edit scores two.
-- An edit with every requirement meaning intact scores one.
-- An edit changing a meaning scores zero.
+| Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Cost |
+|---|---|---|---|---|---|---|---|
+| `rt-muse-ember-1.1-001/baseline/main` | 40.0 | 17.5 | 15.0 | 13.0 | 10.0 | 95.5 | $0.026066 |
+| `rt-muse-ember-1.1-001/serial/main` | 40.0 | 16.2 | 15.0 | 14.6 | 10.0 | 95.8 | $0.346274 |
+| `rt-muse-ember-1.1-001/parallel/main` | 40.0 | 15.0 | 15.0 | 13.0 | 10.0 | 93.0 | $0.504308 |
 
-### The judge
+Paired part deltas against the anchor follow. The anchor branch carries zero deltas.
 
-The judging runs in three independent blind passes over five products. Shuffled labels hide the run behind each product. Each pass:
+| Branch | Requirements delta | Code delta | Tests delta | Docs delta | Hygiene delta | Total delta |
+|---|---|---|---|---|---|---|
+| `rt-muse-ember-1.1-001/serial/main` | +0.0 | -2.5 | +0.0 | +1.6 | +0.0 | -0.9 |
+| `rt-muse-ember-1.1-001/parallel/main` | +0.0 | -2.5 | +0.0 | +0.0 | +0.0 | -2.5 |
 
-- reads code and pages
-- views the default render and views each drawing as a rendered image
-- views a specification edit as a diff where an edit exists
-- carries evidence for every judged item in its verdict
+The cost against quality chart plots the cost and total columns of the score table.
 
-The median value per item forms the verdict. The baseline anchor is judged in the same round, and the delta against the anchor is the comparable figure across rounds.
+![Scatter of cost against quality total for the three Ember raytracer branches. The baseline sits near $0.03 at 95.5 points, the serial half near $0.35 at 95.8 points and the parallel half near $0.50 at 93.0 points.](/docs/assets/charts/raytracer-ember-cost-and-quality.svg)
+
+The points lost chart plots the lost values in the next table.
+
+![Stacked bars of points lost by rubric part for the three Ember raytracer branches. The baseline loses 4.5 points, the serial half 4.2 points and the parallel half 7.0 points, mostly on code.](/docs/assets/charts/raytracer-ember-points-lost.svg)
+
+| Branch | Requirements lost | Code lost | Tests lost | Docs lost | Hygiene lost | Points lost |
+|---|---|---|---|---|---|---|
+| `rt-muse-ember-1.1-001/baseline/main` | 0.0 | 2.5 | 0.0 | 2.0 | 0.0 | 4.5 |
+| `rt-muse-ember-1.1-001/serial/main` | 0.0 | 3.8 | 0.0 | 0.4 | 0.0 | 4.2 |
+| `rt-muse-ember-1.1-001/parallel/main` | 0.0 | 5.0 | 0.0 | 2.0 | 0.0 | 7.0 |
+
+### DeepSeek raytracer re-score
+
+The DeepSeek raytracer re-score group scores 14 run branches of `rt-deepseek-v4.1-flash-001` to `rt-deepseek-v4.1-flash-009` against anchor `rt-deepseek-v4.1-flash-001/baseline/main` under raytracer rubric version 3. Branches 001 to 004 have a parallel run branch only, and branches 005 to 009 have serial and parallel run branches. The run branches used DeepSeek V4.1 Flash at the low variant.
+
+Five run branches fail the measured gate and carry no score: 001 parallel, 005 serial, 005 parallel, 007 serial and 007 parallel. Among the scored branches, cost data exist for the anchor baseline, from its recorded run data, and for runs 008 and 009. Run 007 has cost data, but its branches fail the gate.
+
+| Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Cost |
+|---|---|---|---|---|---|---|---|
+| `rt-deepseek-v4.1-flash-001/baseline/main` | 40.0 | 17.5 | 14.2 | 10.0 | 10.0 | 91.8 | $0.096030 |
+| `rt-deepseek-v4.1-flash-002/parallel/main` | 40.0 | 16.2 | 13.5 | 13.0 | 10.0 | 92.8 | No data |
+| `rt-deepseek-v4.1-flash-003/parallel/main` | 40.0 | 18.8 | 15.0 | 15.0 | 10.0 | 98.8 | No data |
+| `rt-deepseek-v4.1-flash-004/parallel/main` | 40.0 | 17.5 | 15.0 | 15.0 | 10.0 | 97.5 | No data |
+| `rt-deepseek-v4.1-flash-006/serial/main` | 38.7 | 16.2 | 15.0 | 14.6 | 10.0 | 94.5 | No data |
+| `rt-deepseek-v4.1-flash-006/parallel/main` | 40.0 | 16.2 | 15.0 | 14.6 | 10.0 | 95.8 | No data |
+| `rt-deepseek-v4.1-flash-008/serial/main` | 40.0 | 16.2 | 15.0 | 4.0 | 10.0 | 85.2 | $1.713577 |
+| `rt-deepseek-v4.1-flash-008/parallel/main` | 38.7 | 13.8 | 14.2 | 13.6 | 10.0 | 90.2 | $2.318548 |
+| `rt-deepseek-v4.1-flash-009/serial/main` | 40.0 | 16.2 | 15.0 | 14.6 | 6.7 | 92.5 | $1.260245 |
+| `rt-deepseek-v4.1-flash-009/parallel/main` | 40.0 | 17.5 | 15.0 | 15.0 | 10.0 | 97.5 | $1.272749 |
+
+Paired part deltas against the anchor follow. The anchor branch carries zero deltas.
+
+| Branch | Requirements delta | Code delta | Tests delta | Docs delta | Hygiene delta | Total delta |
+|---|---|---|---|---|---|---|
+| `rt-deepseek-v4.1-flash-002/parallel/main` | +0.0 | -1.2 | -1.5 | +3.0 | +0.0 | +0.2 |
+| `rt-deepseek-v4.1-flash-003/parallel/main` | +0.0 | +2.5 | +1.5 | +5.0 | +0.0 | +9.0 |
+| `rt-deepseek-v4.1-flash-004/parallel/main` | +0.0 | +0.0 | +0.8 | +5.0 | +0.0 | +5.8 |
+| `rt-deepseek-v4.1-flash-006/serial/main` | -1.3 | -1.2 | +0.8 | +4.6 | +0.0 | +2.7 |
+| `rt-deepseek-v4.1-flash-006/parallel/main` | +0.0 | +0.0 | +1.5 | +3.6 | +0.0 | +5.1 |
+| `rt-deepseek-v4.1-flash-008/serial/main` | +0.0 | -1.2 | +1.5 | -6.0 | +0.0 | -5.8 |
+| `rt-deepseek-v4.1-flash-008/parallel/main` | -1.3 | -2.5 | +0.8 | +2.6 | +0.0 | -0.5 |
+| `rt-deepseek-v4.1-flash-009/serial/main` | +0.0 | -1.2 | +0.8 | +4.6 | -3.3 | +0.7 |
+| `rt-deepseek-v4.1-flash-009/parallel/main` | +0.0 | +0.0 | +1.5 | +5.0 | +0.0 | +6.5 |
+
+The cost against quality chart plots the five branches with cost data from the score table.
+
+![Scatter of cost against quality total for the five DeepSeek raytracer branches with cost data. The anchor baseline sits near $0.10 at 91.8 points, rt-deepseek-v4.1-flash-008 serial sits near $1.71 at 85.2 points, 008 parallel near $2.32 at 90.2 points, 009 serial near $1.26 at 92.5 points and 009 parallel near $1.27 at 97.5 points.](/docs/assets/charts/raytracer-deepseek-rescore-cost-and-quality.svg)
+
+The points lost chart plots the lost values in the next table.
+
+![Stacked bars of points lost by rubric part for the ten scored DeepSeek raytracer re-score branches. The largest loss is 14.8 points on rt-deepseek-v4.1-flash-008 serial, mostly on documentation.](/docs/assets/charts/raytracer-deepseek-rescore-points-lost.svg)
+
+| Branch | Requirements lost | Code lost | Tests lost | Docs lost | Hygiene lost | Points lost |
+|---|---|---|---|---|---|---|
+| `rt-deepseek-v4.1-flash-001/baseline/main` | 0.0 | 2.5 | 0.8 | 5.0 | 0.0 | 8.3 |
+| `rt-deepseek-v4.1-flash-002/parallel/main` | 0.0 | 3.8 | 1.5 | 2.0 | 0.0 | 7.3 |
+| `rt-deepseek-v4.1-flash-003/parallel/main` | 0.0 | 1.2 | 0.0 | 0.0 | 0.0 | 1.2 |
+| `rt-deepseek-v4.1-flash-004/parallel/main` | 0.0 | 2.5 | 0.0 | 0.0 | 0.0 | 2.5 |
+| `rt-deepseek-v4.1-flash-006/serial/main` | 1.3 | 3.8 | 0.0 | 0.4 | 0.0 | 5.5 |
+| `rt-deepseek-v4.1-flash-006/parallel/main` | 0.0 | 3.8 | 0.0 | 0.4 | 0.0 | 4.2 |
+| `rt-deepseek-v4.1-flash-008/serial/main` | 0.0 | 3.8 | 0.0 | 11.0 | 0.0 | 14.8 |
+| `rt-deepseek-v4.1-flash-008/parallel/main` | 1.3 | 6.2 | 0.8 | 1.4 | 0.0 | 9.7 |
+| `rt-deepseek-v4.1-flash-009/serial/main` | 0.0 | 3.8 | 0.0 | 0.4 | 3.3 | 7.5 |
+| `rt-deepseek-v4.1-flash-009/parallel/main` | 0.0 | 2.5 | 0.0 | 0.0 | 0.0 | 2.5 |
+
+## Physics scores
+
+### Ember round 001
+
+The Ember physics round 001 group scores the anchor and the two halves of `px-muse-ember-1.1-001` under physics rubric version 4. The run model was `meta/muse-ember-1.1#low`.
+
+| Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Cost |
+|---|---|---|---|---|---|---|---|
+| `px-muse-ember-1.1-001/baseline/main` | 36.6 | 12.5 | 12.8 | 10.7 | 10.0 | 82.5 | $0.036476 |
+| `px-muse-ember-1.1-001/serial/main` | 36.2 | 17.5 | 12.0 | 15.0 | 6.7 | 87.4 | $1.447534 |
+| `px-muse-ember-1.1-001/parallel/main` | 36.5 | 17.5 | 13.5 | 15.0 | 6.7 | 89.2 | $3.026946 |
+
+Paired part deltas against the anchor follow. The anchor branch carries zero deltas.
+
+| Branch | Requirements delta | Code delta | Tests delta | Docs delta | Hygiene delta | Total delta |
+|---|---|---|---|---|---|---|
+| `px-muse-ember-1.1-001/serial/main` | +1.1 | +5.0 | +0.0 | +4.3 | -3.3 | +7.1 |
+| `px-muse-ember-1.1-001/parallel/main` | -0.5 | +6.2 | +0.0 | +4.0 | -3.3 | +6.4 |
+
+The cost against quality chart plots the cost and total columns of the score table.
+
+![Scatter of cost against quality total for the three Ember physics branches. The baseline sits near $0.04 at 82.5 points, the serial half near $1.45 at 87.4 points and the parallel half near $3.03 at 89.2 points.](/docs/assets/charts/physics-ember-cost-and-quality.svg)
+
+The points lost chart plots the lost values in the next table.
+
+![Stacked bars of points lost by rubric part for the three Ember physics branches. The baseline loses 17.4 points, the serial half 12.6 points and the parallel half 10.8 points.](/docs/assets/charts/physics-ember-points-lost.svg)
+
+| Branch | Requirements lost | Code lost | Tests lost | Docs lost | Hygiene lost | Points lost |
+|---|---|---|---|---|---|---|
+| `px-muse-ember-1.1-001/baseline/main` | 3.4 | 7.5 | 2.2 | 4.3 | 0.0 | 17.4 |
+| `px-muse-ember-1.1-001/serial/main` | 3.8 | 2.5 | 3.0 | 0.0 | 3.3 | 12.6 |
+| `px-muse-ember-1.1-001/parallel/main` | 3.5 | 2.5 | 1.5 | 0.0 | 3.3 | 10.8 |
+
+### DeepSeek physics round 003
+
+The DeepSeek physics round 003 group scores the anchor and the two halves of `px-deepseek-v4.1-flash-003` under physics rubric version 4. The run model of `px-deepseek-v4.1-flash-003` was `commandcode/deepseek/deepseek-v4.1-flash#low`. The anchor baseline run `px-baseline-deepseek-v4.1-flash-001` records `opencode-go/deepseek-v4.1-flash#low`.
+
+| Branch | Requirements /40 | Code /20 | Tests /15 | Docs /15 | Hygiene /10 | Total /100 | Cost |
+|---|---|---|---|---|---|---|---|
+| `px-deepseek-v4.1-flash-001/baseline/main` | 38.4 | 17.5 | 11.2 | 10.8 | 10.0 | 88.0 | $0.159858 |
+| `px-deepseek-v4.1-flash-003/serial/main` | 37.8 | 18.8 | 14.2 | 15.0 | 6.7 | 92.5 | $7.237182 |
+| `px-deepseek-v4.1-flash-003/parallel/main` | 37.0 | 17.5 | 11.2 | 15.0 | 6.7 | 87.4 | $13.442599 |
+
+Paired part deltas against the anchor follow. The anchor branch carries zero deltas.
+
+| Branch | Requirements delta | Code delta | Tests delta | Docs delta | Hygiene delta | Total delta |
+|---|---|---|---|---|---|---|
+| `px-deepseek-v4.1-flash-003/serial/main` | -0.5 | +1.2 | +3.8 | +4.0 | +0.0 | +8.5 |
+| `px-deepseek-v4.1-flash-003/parallel/main` | +0.5 | +0.0 | +0.0 | +4.3 | -3.3 | +1.5 |
+
+The cost against quality chart plots the cost and total columns of the score table.
+
+![Scatter of cost against quality total for the three DeepSeek physics branches. The anchor sits near $0.16 at 88.0 points, the serial half near $7.24 at 92.5 points and the parallel half near $13.44 at 87.4 points.](/docs/assets/charts/physics-deepseek-cost-and-quality.svg)
+
+The points lost chart plots the lost values in the next table.
+
+![Stacked bars of points lost by rubric part for the three DeepSeek physics branches. The anchor loses 12.1 points, the serial half 7.5 points and the parallel half 12.6 points.](/docs/assets/charts/physics-deepseek-points-lost.svg)
+
+| Branch | Requirements lost | Code lost | Tests lost | Docs lost | Hygiene lost | Points lost |
+|---|---|---|---|---|---|---|
+| `px-deepseek-v4.1-flash-001/baseline/main` | 1.6 | 2.5 | 3.8 | 4.2 | 0.0 | 12.1 |
+| `px-deepseek-v4.1-flash-003/serial/main` | 2.2 | 1.2 | 0.8 | 0.0 | 3.3 | 7.5 |
+| `px-deepseek-v4.1-flash-003/parallel/main` | 3.0 | 2.5 | 3.8 | 0.0 | 3.3 | 12.6 |
 
 ## Limits
 
-- Judge variance on identical code spans 2.0 points across the three passes of the baseline tree in the present round. Single-pass rounds showed a swing of 5.3 points on the identical baseline tree. The variance section records the per-pass totals behind these figures.
-- Scores sit close to the top of the rubric. Every product meets every judged requirement item at full marks in every pass. The rubric separates the products mostly by code structure, documentation and hygiene.
-- Text fit depends on fonts. A label near a box edge can fit with one font set and overflow with another font set.
-- Product builds are not repeated. One product stands behind each half and one product stands behind the baseline. A repeated build of the same run can produce a product with a different score. Judge passes are repeated three times per tree in the present round.
-- Cost uses the off-peak rates described under [Methodology](/docs/experiments/methodology.md#cost). A reading at other rates changes the cost axis and changes no quality score.
-
-## Open questions
-
-- A judge on a different model can separate model variance from pass variance on the identical baseline tree.
-- A finer documentation score can check every factual claim on a sampled page.
-- Quality per dollar needs a fairness reading for one plain session against workflow builds with plans, releases and reviews.
+- The Ember round 001 judges used `opencode-go/deepseek-v4.1-flash#low`, while the DeepSeek raytracer re-score and the DeepSeek physics round 003 used `commandcode/deepseek/deepseek-v4.1-flash#low`. No score comparison crosses the model groups or the two toys.
+- The DeepSeek physics round 003 judge model matches the run model of `px-deepseek-v4.1-flash-003`, which limits readings of its paired deltas.
+- The judge stamps are not in the committed score files, so judge identity rests on the run records.
+- Text fit depends on the fonts of the rendering environment. A label near a shape edge can fit in one environment and overflow in another.
+- Cost uses off-peak DeepSeek rates. A reading at other rates changes the cost axis and changes no quality score.

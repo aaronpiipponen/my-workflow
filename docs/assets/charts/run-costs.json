@@ -1,108 +1,72 @@
 {
- "type": "bars",
- "title": "Cost of every recorded run",
- "desc": "The cost of every recorded run and half, priced at the off-peak rates.",
- "series": [
-  "Cost"
- ],
- "axis": {
-  "label": "Cost at off-peak rates",
-  "max": 4.0,
-  "step": 0.5,
-  "prefix": "$",
-  "decimals": 2,
-  "tick_decimals": 2
- },
- "rows": [
-  {
-   "label": "rt-baseline-deepseek-v4.1-flash-001",
-   "values": [
-    0.096
-   ]
+  "type": "bars",
+  "title": "Cost of the recorded raytracer runs",
+  "desc": "The cost of each recorded raytracer run half, priced at the off-peak configured rates.",
+  "series": [
+    "Cost"
+  ],
+  "axis": {
+    "label": "Cost at off-peak rates",
+    "max": 2.5,
+    "step": 0.5,
+    "prefix": "$",
+    "decimals": 4,
+    "tick_decimals": 1
   },
-  {
-   "label": "rt-deepseek-v4.1-flash-001",
-   "values": [
-    0.6981
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-002",
-   "values": [
-    2.6033
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-003",
-   "values": [
-    3.5036
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-004",
-   "values": [
-    2.9047
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-005 serial",
-   "values": [
-    0.1797
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-005 parallel",
-   "values": [
-    0.4838
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-006 serial",
-   "values": [
-    1.3796
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-006 parallel",
-   "values": [
-    2.0108
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-007 serial",
-   "values": [
-    0.6277
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-007 parallel",
-   "values": [
-    1.443
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-008 serial",
-   "values": [
-    1.7136
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-008 parallel",
-   "values": [
-    2.3185
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-009 serial",
-   "values": [
-    1.2602
-   ]
-  },
-  {
-   "label": "rt-deepseek-v4.1-flash-009 parallel",
-   "values": [
-    1.2727
-   ]
-  }
- ]
+  "rows": [
+    {
+      "label": "rt-baseline-muse-ember-1.1-001",
+      "values": [
+        0.0261
+      ]
+    },
+    {
+      "label": "rt-muse-ember-1.1-001 serial",
+      "values": [
+        0.3463
+      ]
+    },
+    {
+      "label": "rt-muse-ember-1.1-001 parallel",
+      "values": [
+        0.5043
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-007 serial",
+      "values": [
+        0.6277
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-007 parallel",
+      "values": [
+        1.443
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-008 serial",
+      "values": [
+        1.7136
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-008 parallel",
+      "values": [
+        2.3185
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-009 serial",
+      "values": [
+        1.2602
+      ]
+    },
+    {
+      "label": "rt-deepseek-v4.1-flash-009 parallel",
+      "values": [
+        1.2727
+      ]
+    }
+  ]
 }

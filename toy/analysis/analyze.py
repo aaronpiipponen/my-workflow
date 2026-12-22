@@ -1,8 +1,8 @@
 """Build the single-run analyses of one loaded run.
 
-Each half reports token and cost totals, summed time parts, role, group and owner aggregates,
-process counts, pauses, concurrency, a critical path and event segments. A run reports totals
-over both halves and one reference speed.
+Each half reports token and cost totals, summed time parts, the normalized replay time, role,
+group and owner aggregates, process counts, pauses, concurrency, a critical path and event
+segments. A run reports totals over every half it holds.
 """
 
 import normalize
@@ -28,13 +28,6 @@ def group_of(role):
     return "other"
 
 
-def normalized_ms(session, speed):
-    """Return one session write time at a reference speed, in milliseconds, or None without a speed."""
-    if speed is None:
-        return None
-    return round(session["tokens"]["uncached_write"] / speed * 60000)
-
-
 def _empty_aggregate():
     """Return a zero aggregate over the four token categories."""
     return {"sessions": 0, "tokens": {category: 0 for category in CATEGORIES}, "cost": 0.0, "model_ms": 0}
@@ -49,10 +42,10 @@ def _add(aggregate, measure):
     aggregate["model_ms"] += measure["model_ms"]
 
 
-def _segments(half, sessions, measures_by_id):
+def _segments(half, sessions, measures_by_id, started, boundary):
     """Return the event windows of one half with the sessions created inside each window."""
     events = sorted(half["run_data"].get("events") or [], key=lambda event: event["at"])
-    points = [half["started"], *[event["at"] for event in events], half["boundary"]]
+    points = [started, *[event["at"] for event in events], boundary]
     windows = []
     for position in range(len(points) - 1):
         start = points[position]
@@ -73,19 +66,36 @@ def _segments(half, sessions, measures_by_id):
     return windows
 
 
+# Halves in analysis order, with a baseline after the pair halves.
+HALF_ORDER = ("serial", "parallel", "baseline")
+
+
 def analyze_run(loaded):
-    """Return the half analyses, run totals and run-wide reference speed of one loaded run."""
-    all_sessions = [session for half in ("serial", "parallel") for session in loaded["halves"][half]["sessions"]]
-    speed = normalize.reference_speed(all_sessions)
+    """Return the half analyses and run totals of one loaded run.
+
+    Halves analyze in serial, parallel, baseline order over whichever halves the run holds. Each
+    half's normalized time and each session's subtree normalized time come from the replay graph,
+    and the run totals pool over those halves.
+    """
+    half_names = [half for half in HALF_ORDER if half in loaded["halves"]]
+    half_names += [half for half in loaded["halves"] if half not in half_names]
     halves = {}
     totals = _empty_aggregate()
-    for half_name in ("serial", "parallel"):
+    for half_name in half_names:
         half = loaded["halves"][half_name]
         sessions = half["sessions"]
+        if loaded["coverage"] == "run-data" and sessions:
+            half_started = min(session["created"] for session in sessions)
+            half_ended = max(session["ended"] for session in sessions)
+        else:
+            half_started = half["started"]
+            half_ended = half["boundary"]
         by_id = {session["id"]: session for session in sessions}
         measures = {session["id"]: normalize.session_measures(session, by_id) for session in sessions}
         owners = {session["id"]: normalize.owner_id(session, by_id) for session in sessions}
-        normalized = {session["id"]: normalized_ms(session, speed) for session in sessions}
+        normalized_half, normalized_by_session = normalize.normalized_times(
+            sessions, loaded["run"], half_name
+        )
 
         tokens = {category: sum(measure["tokens"][category] for measure in measures.values()) for category in CATEGORIES}
         cache = {}
@@ -131,13 +141,14 @@ def analyze_run(loaded):
             "tool_ms": sum(measure["tool_ms"] for measure in measures.values()),
             "child_wait_ms": sum(measure["child_wait_ms"] for measure in measures.values()),
             "other_ms": sum(measure["other_ms"] for measure in measures.values()),
-            "wall_ms": half["boundary"] - half["started"],
-            "normalized_ms": None if speed is None else sum(value for value in normalized.values() if value is not None),
+            "wall_ms": half_ended - half_started,
+            "normalized_ms": normalized_half,
         }
         halves[half_name] = {
+            "normalized_by_session": normalized_by_session,
             "measures": {
-                "started": half["started"],
-                "ended": half["boundary"],
+                "started": half_started,
+                "ended": half_ended,
                 "boundary_dropped": dict(half["dropped"]),
                 "tokens": tokens,
                 "cost": round(sum(measure["cost"] for measure in measures.values()), 6),
@@ -158,14 +169,14 @@ def analyze_run(loaded):
                 "max_concurrent": span["max_concurrent"],
                 "session_ms": span["session_ms"],
                 "critical_path": normalize.critical_path(sessions, by_id),
-                "segments": _segments(half, sessions, measures),
+                "segments": _segments(half, sessions, measures, half_started, half_ended),
             }
         }
 
     run_totals = {
         **totals,
-        "started": min(loaded["halves"][name]["started"] for name in ("serial", "parallel")),
-        "ended": max(loaded["halves"][name]["boundary"] for name in ("serial", "parallel")),
+        "started": min(halves[name]["measures"]["started"] for name in half_names),
+        "ended": max(halves[name]["measures"]["ended"] for name in half_names),
     }
     run_totals["wall_ms"] = run_totals["ended"] - run_totals["started"]
-    return {"halves": halves, "totals": run_totals, "reference_speed_tok_per_min": speed}
+    return {"halves": halves, "totals": run_totals}

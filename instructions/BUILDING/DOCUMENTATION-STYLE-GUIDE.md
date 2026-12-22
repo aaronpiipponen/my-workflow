@@ -136,6 +136,7 @@ mechanism belongs.
 ### Links and source references
 
 - Every link to a file in this repository starts with `/` and gives the path from the repository root: `/docs/area/page.md`. Never use `../` or `./`. This form resolves the same way on a published page and in a repository viewer, at any folder depth.
+- A static site whose files are served under a path links its files with relative paths, so the links resolve under the path and in a repository viewer.
 - A link to a heading on another page appends the heading's slug: `/docs/backend/search.md#tiers`. A link within the same page is `#slug` alone. A slug is the heading in lowercase with spaces replaced by hyphens and punctuation removed.
 - Links to external sites are rare, use `https://`, and point to stable sources the reader needs. Do not link to the live app by path.
 - Link text names the target. It is never "here", "this page", or the bare path.
@@ -350,7 +351,7 @@ Before returning, check every changed file.
 - [ ] Every claim was confirmed in source, tests, or configuration.
 - [ ] Every term matches the glossary.
 - [ ] Every code fence has a language tag.
-- [ ] Every link starts with `/docs/` (or another repository root path), and every target file and heading exists.
+- [ ] Every link starts with `/docs/` (or another repository root path), except on a static site served under a path, where relative links point at their files. Every target file and heading exists.
 - [ ] Every image link points into the diagrams directory or the screenshots directory, the charts directory on an experiment report, or into the private set on a private page, and has alt text.
 - [ ] Every chart was generated from its data file, every value it plots stands in a table on its page, and its render was opened and inspected.
 - [ ] An experiment report names, links and quotes none of the sources it was written from, and every number in it comes from the recorded evidence.

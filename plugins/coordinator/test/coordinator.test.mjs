@@ -1,5 +1,6 @@
 // Verify the coordinator plugin against a real workspace layout and a mock OpenCode context.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -15,6 +16,16 @@ import { readLinks } from "../state.js"
 import { storyPairs, userTestJobs } from "../user-test.js"
 
 const { check, report } = checker()
+
+// A loopback server answers every request, so the browser user tests in this suite reach a
+// live base URL on a free port.
+const liveServer = createServer((request, response) => {
+  response.writeHead(200, { "content-type": "text/plain" })
+  response.end("ok")
+})
+await new Promise((resolve) => liveServer.listen(0, "127.0.0.1", resolve))
+liveServer.unref()
+const liveBaseUrl = `http://127.0.0.1:${liveServer.address().port}`
 
 // A workspace root with three plans, its settings and one worktree per branch.
 const root = mkdtempSync(path.join(tmpdir(), "coord-"))
@@ -91,7 +102,7 @@ write(
 )
 write(
   "AGENT-INSTRUCTIONS/LOCAL/user-test.json",
-  JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: 0.0001, locks: ["site", "fleet"] }),
+  JSON.stringify({ base_url: liveBaseUrl, max_pairs: 2, min_free_gib: 0.0001, locks: ["site", "fleet"] }),
 )
 // The workspace lock store the direct fixtures below read and write.
 const workspaceLockStore = workspaceStore(root)
@@ -169,6 +180,9 @@ let steeredID = null
 let createMode = "ok"
 // `fail-tester-once` fails the next tester's first prompt, as a provider refusing the admission.
 let promptMode = "ok"
+// `fail-stop-once` fails the next STOP WORK prompt to orch-a, as a refused message.
+let stopPromptMode = "ok"
+const failedStops = []
 let mergeMode = "succeed"
 let store
 const captured = sessionCapture({
@@ -211,6 +225,11 @@ const captured = sessionCapture({
     if (promptMode === "fail-tester-once" && store.sessions.get(input.sessionID)?.agent === "user-tester") {
       promptMode = "ok"
       throw new Error("the tester prompt was refused")
+    }
+    if (stopPromptMode === "fail-stop-once" && input.sessionID === "orch-a" && input.text.startsWith("STOP WORK")) {
+      stopPromptMode = "ok"
+      failedStops.push(input)
+      throw new Error("the stop message was refused")
     }
     store.calls.prompts.push(input)
     if (store.sessions.get(input.sessionID)?.agent !== "user-report-merger") return
@@ -538,19 +557,46 @@ check("arms a coding-done side with its status table as the snapshot", doneArmed
 check("the coding-done orchestrator is told it stops at its next status change", prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.includes("do not stop or wait on your own") && prompt.text.includes("stops you at your next status change or phase start")))
 const stops = interrupted.length
 plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "planned"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
-await new Promise((resolve) => setTimeout(resolve, 200))
+await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").snapshot.SVr === "planned", "the new row to join the snapshot", 3000)
 check("a row appearing is no status change", !readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops)
-plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "active"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
 sessions.get("orch-a").time = { busy: 20, idle: 10 }
-await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached, "the new row's change", 3000)
+stopPromptMode = "fail-stop-once"
+plan("plan-a", [["A1", "done"], ["SV", "active", "-"], ["SVr", "active"], ["UT", "planned", "-"], ["REL", "planned", "-"]])
+await waitFor(() => failedStops.length === 1, "the failed stop delivery", 3000)
+check(
+  "a failed stop delivery leaves the side unreached and records no reach line",
+  !readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached &&
+    !prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK")) &&
+    !readInbox(root, "plan-a").pending.some((line) => line.startsWith("HOLD REACHED")),
+)
+await waitFor(() => readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached, "the retried stop delivery", 3000)
 await settle(() => prompts.some((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK")))
-check("a status change of a row that appeared later force-stops the session and sends the stop message", interrupted.length === stops + 1 && interrupted.at(-1) === "orch-a" && prompts.at(-1).text.includes(`conflict pair ${donePair}`), prompts.at(-1).text)
+const stopPrompts = prompts.filter((prompt) => prompt.sessionID === "orch-a" && prompt.text.startsWith("STOP WORK"))
+const stopFeeds = feedsFrom("plan-a").length
+emit({ type: "session.execution.succeeded", data: { sessionID: "orch-a" } })
+await settle(() => feedsFrom("plan-a").length > stopFeeds)
+const stopFeed = feedsFrom("plan-a").at(-1).text
+check(
+  "a status change of a row that appears later force-stops the session and retries a failed stop message on the next tick",
+  interrupted.length === stops + 2 &&
+    interrupted.slice(-2).every((id) => id === "orch-a") &&
+    stopPrompts.length === 1 &&
+    stopPrompts[0].text.includes(`conflict pair ${donePair}`) &&
+    stopFeed.includes("HOLD REACHED: plan-a was stopped at a status change, row SVr went from planned to active"),
+  stopPrompts[0]?.text,
+)
+check(
+  "the stop message says when to resume without promising a channel-open message to a partner",
+  !stopPrompts[0].text.includes("channel-open message") &&
+    stopPrompts[0].text.includes("until the coordinator or the other plan's orchestrator messages you about this pair"),
+  stopPrompts[0]?.text,
+)
 delete sessions.get("orch-a").time
 check("the stopped plan's orchestrator is listed as coding-done", (await rpc.captured.handlers.orchestrators({ directory: root })).orchestrators.find((row) => row.plan === "plan-a").hold.startsWith("coding-done"))
 await a.call("hold_release", { pair: donePair }, coordinator)
 await a.call("hold_arm", doneArm, coordinator)
 const refusedStart = await a.call("phase_subagent", { phase: "SVr" }, "orch-a")
-check("a phase start is refused as a normal hold, records the hold and interrupts nothing", refusedStart.startsWith("ERROR COORDINATOR HOLD") && readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops + 1, refusedStart)
+check("a phase start is refused as a normal hold, records the hold and interrupts nothing", refusedStart.startsWith("ERROR COORDINATOR HOLD") && readHolds(root)[0].sides.find((side) => side.plan === "plan-a").reached && interrupted.length === stops + 2, refusedStart)
 await b.call("phase_subagent", { phase: "B1" }, "orch-b")
 const doneOpened = await a.call("channel_open", { pair: donePair }, coordinator)
 check("the channel opens once both sides reached and the leader is told the finished work", readHolds(root)[0].channel && prompts.at(-1).sessionID === "orch-a" && prompts.at(-1).text.includes("the finished work of plan-a"), doneOpened)
@@ -905,6 +951,16 @@ const mergerSession = () => [...sessions.values()].find((entry) => entry.agent =
 const runState = () => JSON.parse(readFileSync(stateFile, "utf8"))
 const runLocks = () => readLocks(workspaceLockStore).filter((lock) => lock.userTest)
 
+// A session outside a workspace receives the failure notice and writes no failure file.
+const outsideMessage = await runUserTest("", "repo-a")
+check(
+  "a user-test failure outside a workspace reaches the toast and writes no failure file",
+  outsideMessage.includes("The user test failed: this session is not in a workspace") &&
+    emitted.at(-1)?.name === "notice" &&
+    !existsSync(failureFile),
+  outsideMessage,
+)
+
 await a.call("lock_take", { resources: ["site"], reason: "hold the site" }, "orch-b")
 await runUserTest("1")
 check("a held run lock refuses the user test and takes none", !existsSync(stateFile) && runLocks().length === 0)
@@ -913,6 +969,32 @@ check(
   existsSync(failureFile) && JSON.parse(readFileSync(failureFile, "utf8")).message.includes("site"),
 )
 await a.call("lock_release", { resource: "site" }, "orch-b")
+
+await a.call("lock_take", { resources: ["site"], reason: "hold the site" }, "orch-b")
+const forceOtherSession = await runUserTest("force", "orch-a")
+check(
+  "a force start refuses a lock held by another session and transfers nothing",
+  forceOtherSession.includes('"site"') &&
+    forceOtherSession.includes("session orch-b") &&
+    !existsSync(stateFile) &&
+    runLocks().length === 0 &&
+    readLocks(workspaceLockStore).find((lock) => lock.resource === "site")?.holder === "orch-b",
+  forceOtherSession,
+)
+await a.call("lock_release", { resource: "site" }, "orch-b")
+
+takeLock(workspaceLockStore, { resource: "fleet", holder: "ut-other", plan: "plan-a", reason: "user test ut-other", userTest: "ut-other" })
+const forceOtherRun = await runUserTest("force 1", "orch-a")
+const otherRunEntry = readLocks(workspaceLockStore).find((lock) => lock.resource === "fleet")
+check(
+  "a force start refuses a lock held by another run and leaves its entry intact",
+  forceOtherRun.includes("user test ut-other") &&
+    !existsSync(stateFile) &&
+    otherRunEntry?.holder === "ut-other" &&
+    otherRunEntry?.userTest === "ut-other",
+  forceOtherRun,
+)
+releaseLock(workspaceLockStore, { resource: "fleet", caller: "ut-other" })
 
 // A plain session in the plan worktree may run it; it needs no workflow role. The first tester's
 // turn is interrupted by a message the user types, and its next turn succeeds: the interruption is
@@ -961,7 +1043,7 @@ check(
 )
 check(
   "the A and B prompts carry their own story text, the base URL, their report path and their uploadable files",
-  firstPrompts.some((prompt) => prompt.text.includes("Goal: find a course by name.") && prompt.text.includes("Base URL: http://127.0.0.1:8026") && prompt.text.includes("report-A.md")) &&
+  firstPrompts.some((prompt) => prompt.text.includes("Goal: find a course by name.") && prompt.text.includes(`Base URL: ${liveBaseUrl}`) && prompt.text.includes("report-A.md")) &&
     firstPrompts.some((prompt) => prompt.text.includes("Run search ai and expect a result.") && prompt.text.includes("report-B.md")) &&
     firstPrompts
       .filter((prompt) => prompt.text.includes("search/find-teacher"))
@@ -1089,6 +1171,54 @@ check(
 )
 check("the waiting session releases the granted lock", (await b.call("lock_release", { resource: "fleet" }, "orch-b")) === 'Released "fleet".')
 
+// A force start transfers the starting session's own locks to the run, names them in the start toast
+// and keeps the run release semantics: the starting session cannot release the run entry and the
+// release changes nothing. With no lock held, force behaves as a plain start.
+testerMode = "usage"
+await a.call("lock_take", { resources: ["site", "fleet"], reason: "hold the served instance" }, "orch-a")
+const plainOwnHeld = await runUserTest("", "orch-a")
+check(
+  "a plain start refuses a lock held by the starting session itself",
+  plainOwnHeld.includes('"site"') && plainOwnHeld.includes("session orch-a") && !existsSync(stateFile),
+  plainOwnHeld,
+)
+const forceEmittedFrom = emitted.length
+await runUserTest("force", "orch-a")
+const forceSlice = emitted.slice(forceEmittedFrom).map((entry) => entry.data?.message ?? "").join("\n")
+const forcedState = runState()
+check(
+  "a force start takes the starting session's locks, names them in the start toast and pauses with them run owned",
+  forceSlice.includes("Force-taken locks:") &&
+    forceSlice.includes('"site" from session orch-a') &&
+    forceSlice.includes('"fleet" from session orch-a') &&
+    existsSync(stateFile) &&
+    runLocks().length === 2 &&
+    runLocks().every((lock) => lock.holder === forcedState.run && lock.userTest === forcedState.run),
+  forceSlice,
+)
+const starterRelease = await a.call("lock_release", { resource: "site" }, "orch-a")
+check(
+  "the session that held a transferred lock cannot release the run entry",
+  starterRelease.includes(`user test ${forcedState.run}`) &&
+    runLocks().length === 2 &&
+    runLocks().every((lock) => lock.holder === forcedState.run),
+  starterRelease,
+)
+await runUserTest("cancel", "orch-a")
+check(
+  "cancel after a force start deletes the state and releases every lock",
+  !existsSync(stateFile) && (await a.call("lock_list", {}, "orch-a")) === "No resource is locked.",
+)
+testerMode = "succeed"
+const plainForceEmittedFrom = emitted.length
+const plainForce = await runUserTest("force", "orch-a")
+check(
+  "a force start with no lock held finishes without naming force-taken locks",
+  plainForce.includes("finished") &&
+    !emitted.slice(plainForceEmittedFrom).some((entry) => (entry.data?.message ?? "").includes("Force-taken locks:")),
+  plainForce,
+)
+
 // A paused tester holds its slot and its browser, so a success in the other slot frees it for the
 // next queued tester. Closing that paused tester advances the run to the merger.
 testerMode = "fail-a"
@@ -1194,7 +1324,7 @@ check("cancel refuses when no run is active", !existsSync(stateFile))
 
 const configFile = "AGENT-INSTRUCTIONS/LOCAL/user-test.json"
 const writeConfig = (floor) =>
-  write(configFile, JSON.stringify({ base_url: "http://127.0.0.1:8026", max_pairs: 2, min_free_gib: floor, locks: ["site", "fleet"] }))
+  write(configFile, JSON.stringify({ base_url: liveBaseUrl, max_pairs: 2, min_free_gib: floor, locks: ["site", "fleet"] }))
 
 // A paused tester holds its slot, so a run with queued testers and no free slot starts nothing and
 // stays paused below the floor. Closing the paused testers frees their slots, so the next continue
@@ -1298,6 +1428,32 @@ check(
   JSON.stringify({ cliPausedRun, locks: cliState.locks }),
 )
 await runUserTest("cancel")
+testerMode = "succeed"
+writeConfig(0.0001)
+
+// An unreachable base URL refuses the run before any state or lock exists, and the reason lands
+// in the plan failure file. The live address then starts a run again, and cancel clears it.
+const deadServer = createServer((request, response) => response.end("ok"))
+await new Promise((resolve) => deadServer.listen(0, "127.0.0.1", resolve))
+const deadBaseUrl = `http://127.0.0.1:${deadServer.address().port}`
+await new Promise((resolve) => deadServer.close(resolve))
+write(configFile, JSON.stringify({ base_url: deadBaseUrl, max_pairs: 2, min_free_gib: 0.0001, locks: ["site", "fleet"] }))
+await runUserTest("1")
+const refusalMessage = existsSync(failureFile) ? JSON.parse(readFileSync(failureFile, "utf8")).message : ""
+check(
+  "an unreachable base URL refuses the user test with no run state, no run lock and the reason in the failure file",
+  !existsSync(stateFile) && runLocks().length === 0 && refusalMessage.includes("does not answer") && refusalMessage.includes(deadBaseUrl),
+  refusalMessage,
+)
+writeConfig(0.0001)
+testerMode = "usage"
+await runUserTest("1")
+const restartedState = existsSync(stateFile)
+await runUserTest("cancel")
+check(
+  "the live base URL starts a run again after the refusal, and cancel clears it",
+  restartedState && !existsSync(stateFile) && runLocks().length === 0,
+)
 testerMode = "succeed"
 writeConfig(0.0001)
 

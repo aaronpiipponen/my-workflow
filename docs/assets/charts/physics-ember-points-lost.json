@@ -1,0 +1,50 @@
+{
+  "type": "bars",
+  "title": "Ember physics round 001 points lost by rubric part",
+  "desc": "Points lost by rubric part for the three scored branches of px-muse-ember-1.1-001: baseline 17.4 points, serial 12.6 points and parallel 10.8 points.",
+  "series": [
+    "Requirements",
+    "Code",
+    "Tests",
+    "Documentation",
+    "Hygiene"
+  ],
+  "axis": {
+    "label": "Points lost out of 100",
+    "max": 20,
+    "step": 5,
+    "decimals": 1
+  },
+  "rows": [
+    {
+      "label": "px-muse-ember-1.1-001/baseline/main",
+      "values": [
+        3.4,
+        7.5,
+        2.2,
+        4.3,
+        0.0
+      ]
+    },
+    {
+      "label": "px-muse-ember-1.1-001/serial/main",
+      "values": [
+        3.8,
+        2.5,
+        3.0,
+        0.0,
+        3.3
+      ]
+    },
+    {
+      "label": "px-muse-ember-1.1-001/parallel/main",
+      "values": [
+        3.5,
+        2.5,
+        1.5,
+        0.0,
+        3.3
+      ]
+    }
+  ]
+}

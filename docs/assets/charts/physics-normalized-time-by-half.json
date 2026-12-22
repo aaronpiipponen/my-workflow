@@ -1,0 +1,77 @@
+{
+  "type": "bars",
+  "title": "Physics toy normalized time by half",
+  "desc": "The normalized time of each recorded physics run half in minutes, with each message generation repriced at 100 tokens per second.",
+  "series": [
+    "Normalized time"
+  ],
+  "axis": {
+    "label": "Normalized time in minutes",
+    "max": 900,
+    "step": 100,
+    "decimals": 1,
+    "tick_decimals": 0
+  },
+  "rows": [
+    {
+      "label": "px-baseline-muse-ember-1.1-001",
+      "values": [
+        19.5
+      ]
+    },
+    {
+      "label": "px-muse-ember-1.1-001 serial",
+      "values": [
+        277.6
+      ]
+    },
+    {
+      "label": "px-muse-ember-1.1-001 parallel",
+      "values": [
+        264.1
+      ]
+    },
+    {
+      "label": "px-baseline-deepseek-v4.1-flash-001",
+      "values": [
+        26.9
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-003 serial",
+      "values": [
+        823.3
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-003 parallel",
+      "values": [
+        540.2
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-001 serial",
+      "values": [
+        169.0
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-001 parallel",
+      "values": [
+        206.1
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-002 serial",
+      "values": [
+        92.5
+      ]
+    },
+    {
+      "label": "px-deepseek-v4.1-flash-002 parallel",
+      "values": [
+        135.0
+      ]
+    }
+  ]
+}

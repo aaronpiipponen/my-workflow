@@ -6,7 +6,7 @@ This page installs the workflow on a machine, sets up a workspace and the workfl
 
 - Git with submodule support.
 - Node.js 22 or later.
-- Python 3 with its standard library.
+- Python 3.11 or later with its standard library.
 - OpenCode 2.4.1 or later, able to start its background service.
 
 ## Set up the machine
@@ -26,7 +26,13 @@ This page installs the workflow on a machine, sets up a workspace and the workfl
    python setup/setup-machine.py
    ```
 
-   The script checks that every plugin directory is checked out, copies a plugin's `config.example.json` to its `config.json` where that file is missing, and creates `plugins/workflow/bindings.json` from `bindings.example.json` where that file is missing. It adds the plugin entries that `~/.config/opencode/opencode.json` lacks, adds the managed option a plugin entry for this repository lacks, and removes a `skills` entry that names this repository's `skills/` folder, because the workflow plugin registers those skills itself.
+   The script:
+
+   - Checks that every plugin directory is checked out.
+   - Copies a plugin's `config.example.json` to its `config.json` where that file is missing.
+   - Creates `plugins/workflow/bindings.json` from `bindings.example.json` where that file is missing.
+   - Adds the plugin entries that `~/.config/opencode/opencode.json` lacks, and adds the managed option a plugin entry for this repository lacks.
+   - Removes a `skills` entry that names this repository's `skills/` folder, because the workflow plugin registers those skills itself.
 
    It backs the global file up before writing it when the file is there. For a plugin entry that loads one of this repository's plugins with a managed option, it adds the managed `options` value the entry lacks, turning a string entry into the object form, and it never overwrites an option the entry sets or changes another entry.
 
@@ -122,7 +128,13 @@ The configuration files are machine state and are ignored by Git. `git submodule
    - the `shadow-implementer` working session `/shadow-plan` opens
    - the coordinator
 
-   Its `agents` table names every stamped subagent, including the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached, and the `user-story-writer` the plan orchestrator starts at the plan's user-test phase when the user asks for user stories. A role with no named entry uses the table's `default` entry. A role with no named entry and no `default` entry fails with the missing entry.
+   Its `agents` table names every stamped subagent:
+
+   - the `user-tester` and `user-report-merger` sessions that `/user-test` starts detached
+   - the `user-story-writer` the plan orchestrator starts at the plan's user-test phase when the user asks for user stories
+   - the `product-judge` that runs the toy judge passes
+
+   A role with no named entry uses the table's `default` entry. A role with no named entry and no `default` entry fails with the missing entry.
 
    ```bash
    python AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py
@@ -263,4 +275,4 @@ Run each command from the directory the table names, and name the plugin, Python
 
 ## Run a toy test
 
-A toy run plays the workflow on the toy raytracer in two halves and records the result. The baseline plays a plain session without the workflow. [Run a toy test](/docs/toy.md) covers the settings, the commands, the baseline, scoring and the report charts.
+A toy run plays the workflow on a configured toy project in two halves and records the result. The tracked example configures a raytracer and a physics playground. The baseline plays a plain session without the workflow. [Run a toy test](/docs/toy.md) covers the settings, the commands, the baseline, scoring and the report charts.

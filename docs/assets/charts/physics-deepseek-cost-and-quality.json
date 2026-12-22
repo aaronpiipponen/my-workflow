@@ -1,0 +1,36 @@
+{
+  "type": "scatter",
+  "title": "DeepSeek physics round 003 cost against quality",
+  "desc": "Cost against quality score for the three scored branches of the DeepSeek physics round 003 group: anchor px-deepseek-v4.1-flash-001 baseline at 0.159858 dollars and 88.0 points, serial at 7.237182 dollars and 92.5 points, and parallel at 13.442599 dollars and 87.4 points.",
+  "x": {
+    "label": "Cost at off-peak rates",
+    "min": 0,
+    "max": 15,
+    "step": 3,
+    "prefix": "$",
+    "decimals": 2
+  },
+  "y": {
+    "label": "Quality score out of 100",
+    "min": 85,
+    "max": 95,
+    "step": 2
+  },
+  "points": [
+    {
+      "label": "baseline",
+      "x": 0.159858,
+      "y": 88.0
+    },
+    {
+      "label": "serial",
+      "x": 7.237182,
+      "y": 92.5
+    },
+    {
+      "label": "parallel",
+      "x": 13.442599,
+      "y": 87.4
+    }
+  ]
+}

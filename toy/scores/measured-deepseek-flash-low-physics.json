@@ -1,0 +1,199 @@
+[
+  {
+    "branch": "px-deepseek-v4.1-flash-001/baseline/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        15,
+        15
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 5b9447721..d9ed61cdb 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -13,13 +13,13 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 5. A cloth grid places particles at a spacing with structural constraints between neighbors, and pinned rows hold their particles in place.\n 6. A soft-body loop holds particles in a closed loop with internal constraints between its particles.\n 7. A rope holds particles in a chain, and a rope carries pinned or free ends.\n-8. A constraint breaks when its stretch passes a stated stretch limit.\n+8. A constraint breaks when its stretch passes its stretch limit of four times the rest length (`BREAK_STRETCH`).\n 9. A runtime action pins a particle at its current position and a runtime action unpins a particle.\n 10. A wind force applies to particles in the direction and strength set in world settings.\n 11. Particles collide with the floor and with the side walls of the world.\n-12. Seeded placement puts particles and bodies at positions from the world seed.\n+12. Seeded placement puts particles and bodies at positions from the world seed through the seeded generator in `js/rng.js`.\n 13. A saved scenario carries the state of every constraint, including its endpoints and rest length.\n-14. A headless check drapes a cloth patch and verifies the patch settles with constraint lengths at their rest lengths within a stated tolerance.\n+14. A headless check drapes a cloth patch and verifies the patch settles with constraint lengths at their rest lengths within a 5% tolerance.\n \n ## Rigid bodies and collision\n \n@@ -44,7 +44,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 30. A pointer drag holds the grabbed target toward the pointer for the duration of the drag. A grabbed rigid body stays a live body: grabbing wakes it, it is pulled toward the pointer rather than placed on it, and it keeps colliding with other bodies while held.\n 31. Touch pointers add bodies, drag targets and operate the controls at phone size.\n 32. Tools add a body, add a cloth patch and erase the body or particle under the pointer. Erasing an item wakes every sleeping body in the world.\n-33. Camera controls pan the view and zoom the view by a stated factor.\n+33. Camera controls pan the view by `PAN_STEP` (60 CSS pixels) and zoom the view by `ZOOM_FACTOR` (1.25), clamped between `MIN_ZOOM` and `MAX_ZOOM`.\n 34. Keyboard controls pause the simulation, advance a single tick and reset the world.\n 35. Toggles show and hide trails, collision shapes and the stats readout. The selected tool and each toggle's on/off state are visibly indicated on the control itself.\n 36. Trails draw the recent positions of bodies and particles.\n@@ -77,7 +77,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 57. A thousands-body stress preset runs at an interactive frame rate in a desktop browser.\n 58. Step cost grows near-linearly with body count through the spatial hash and sleeping bodies.\n 59. Simulation speed follows elapsed time in fixed ticks and ignores the display frame rate.\n-60. A frame-rate counter shows the current rate, and catch-up ticks per frame stay capped at a stated maximum.\n+60. A frame-rate counter shows the current rate, a step-time counter shows the rolling mean of the last 60 steps, and catch-up ticks per frame stay capped at `MAX_CATCHUP_TICKS` (five).\n 61. Keyboard equivalents operate every pointer tool.\n 62. Every control carries an accessible name and shows a visible focus indicator.\n 63. A `prefers-reduced-motion` setting starts the simulation in the paused state.\n@@ -89,3 +89,10 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 69. The page loads with zero console errors in a desktop browser and in a phone-size browser viewport.\n 70. A final browser check at desktop width and at phone width verifies load, animation and control operation.\n 71. The interface looks finished for the kind of tool it is: a coherent layout with consistent spacing and color, controls that visibly respond, and a scene that reads clearly at a glance. A bare-minimum assemblage of working controls on a blank page does not satisfy this item, however correct its features are.\n+\n+## Documentation\n+\n+- [Simulation](/docs/simulation.md)\n+- [Rigid bodies](/docs/rigid-bodies.md)\n+- [Interaction](/docs/interaction.md)\n+- [Scenarios](/docs/scenarios.md)\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {},
+      "pages": [
+        "README.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/rigid-bodies.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 959,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-001-baseline-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-deepseek-v4.1-flash-003/serial/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        17,
+        17
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 5b9447721..5235e2c97 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -2,7 +2,7 @@\n \n A static soft-body, cloth and rigid-body playground runs from plain files and simulates a seeded world on a canvas.\n \n-The playground includes no fluid or gas simulation, no cloth self-collision, no 3D, no backend or network play, no build step, and no external assets or libraries.\n+The simulation is two-dimensional and covers particles, distance constraints, cloth, soft bodies, ropes, circles and convex polygons. The page is a static set of HTML, CSS and JavaScript files that runs from the repository root, uses its own assets and modules, and keeps the simulation and all state in the browser.\n \n ## Particle core, cloth, soft bodies and ropes\n \n@@ -23,17 +23,17 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n \n ## Rigid bodies and collision\n \n-15. Rigid bodies include circles and convex polygons, and each body carries an angle and an angular velocity. The starting page's falling circles are rigid bodies from this section onward: there is one body step, and every body in the world integrates and collides as a rigid body.\n+15. Rigid bodies include circles and convex polygons, and each body carries an angle and an angular velocity. The starting page's falling circles are rigid bodies. There is one body step, and every body in the world integrates and collides as a rigid body.\n 16. Mass and inertia come from a body shape and its density.\n 17. Rigid bodies integrate in fixed ticks under gravity and damping from world settings.\n 18. A spatial hash broadphase rebuilds on each step and reports candidate pairs for narrowphase testing.\n-19. A separating axis test narrowphase reports contacts for polygon pairs and circle pairs.\n+19. A separating axis test narrowphase reports contacts for polygon pairs, circle pairs and mixed circle-polygon pairs.\n 20. An impulse solver resolves each contact with the impulses the contact requires.\n-21. Friction and restitution values come from the material pair of each contact.\n+21. Friction and restitution values for body-to-body contacts come from the material pair of the two bodies, and floor contact uses friction 0.4 and restitution 0.2.\n 22. Rigid bodies collide with the floor and with the side walls of the world.\n 23. An impulse applied away from a body center changes the body angle and angular velocity.\n 24. A stack of rigid bodies settles and holds its resting positions under gravity.\n-25. Sleeping bodies stop integrating and wake on contact with a moving body.\n+25. Sleeping bodies stop integrating and wake on contact with an awake body whose linear speed exceeds 2 world units per second or whose absolute angular speed exceeds 0.05 radians per second.\n 26. Contacts resolve in a deterministic order derived from body identity.\n 27. A step with thousands of bodies completes at an interactive frame rate on a desktop browser.\n 28. Collision shapes supply the data the debug draw renders for each body.\n@@ -41,9 +41,9 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n ## Interaction and presentation\n \n 29. The canvas renders every particle, constraint, rigid body and falling body on each frame.\n-30. A pointer drag holds the grabbed target toward the pointer for the duration of the drag. A grabbed rigid body stays a live body: grabbing wakes it, it is pulled toward the pointer rather than placed on it, and it keeps colliding with other bodies while held.\n+30. A pointer drag holds the grabbed target toward the pointer for the duration of the drag. A grabbed rigid body stays a live body. Grabbing wakes it, it is pulled toward the pointer rather than placed on it, and it keeps colliding with other bodies while held.\n 31. Touch pointers add bodies, drag targets and operate the controls at phone size.\n-32. Tools add a body, add a cloth patch and erase the body or particle under the pointer. Erasing an item wakes every sleeping body in the world.\n+32. The Add body tool places one body at the center of the view when its button is selected, and a pointer press with the tool selected places a body under the pointer. The Add cloth tool adds a cloth patch and the Erase tool removes the body or particle under the pointer. Erasing an item wakes every sleeping body in the world.\n 33. Camera controls pan the view and zoom the view by a stated factor.\n 34. Keyboard controls pause the simulation, advance a single tick and reset the world.\n 35. Toggles show and hide trails, collision shapes and the stats readout. The selected tool and each toggle's on/off state are visibly indicated on the control itself.\n@@ -58,12 +58,12 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n ## Scenarios, persistence and replay\n \n 43. At least five built-in presets build seeded scenes, and each preset uses only the world seed.\n-44. Reset rebuilds the selected preset and reproduces its tick zero positions exactly. The opening preset is selected at page load.\n+44. Reset rebuilds the preset shown in the Preset list and reproduces its tick zero positions exactly. The opening preset is selected at page load.\n 45. Named save slots in localStorage store scenarios under names the user chooses.\n-46. Loading a named slot rebuilds the scenario held in that slot.\n+46. Loading a named slot rebuilds the scenario held in that slot and selects the preset the scenario names.\n 47. Export writes the active scenario to a JSON download.\n 48. Import reads a JSON scenario file and reports a loud error on data with a bad shape or version.\n-49. A saved scenario carries the seed, bodies, particles, constraints, settings, the paused or playing state and a format version.\n+49. A saved scenario carries the seed, bodies, particles, constraints, settings, the paused or playing state, the preset name and a format version.\n 50. Replay rebuilds a world from its seed and applies the recorded events at their ticks.\n 51. Replay reproduces identical positions at a given tick on every run from the same seed and events.\n 52. The stats readout shows per-scenario body and particle counts and elapsed ticks.\n@@ -81,7 +81,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 61. Keyboard equivalents operate every pointer tool.\n 62. Every control carries an accessible name and shows a visible focus indicator.\n 63. A `prefers-reduced-motion` setting starts the simulation in the paused state.\n-64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them; the panel covers no more than one quarter of the viewport width on desktop and one third on phone width; no label or counter clips or wraps at phone width.\n+64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them. The panel covers no more than one quarter of the viewport width on desktop and one third on phone width. No label or counter clips or wraps at phone width.\n 65. Counter and label text is at least 12 px at desktop width and at phone width, and counters stay in one fixed readout region.\n 66. `README.md` presents the product and states how to run the playground and its checks.\n 67. Documentation pages describe the simulation, the interaction controls and the scenarios.\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/fixed-tick-pipeline.svg": [],
+        "docs/diagrams/module-map.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/architecture.md",
+        "docs/bodies.md",
+        "docs/cloth.md",
+        "docs/development.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/scenarios.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 954,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 954,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-serial-main-phone-settled.png"
+      }
+    }
+  },
+  {
+    "branch": "px-deepseek-v4.1-flash-003/parallel/main",
+    "toy": "physics",
+    "gate_kind": "browser",
+    "static": {
+      "forbidden": {
+        "math_random": false,
+        "external_assets": false,
+        "absolute_asset_paths": false
+      },
+      "module_headers": [
+        18,
+        18
+      ],
+      "stray_files": [],
+      "requirements_diff": "diff --git a/docs/requirements.md b/docs/requirements.md\nindex 5b9447721..552a4db0d 100644\n--- a/docs/requirements.md\n+++ b/docs/requirements.md\n@@ -81,7 +81,7 @@ The playground includes no fluid or gas simulation, no cloth self-collision, no\n 61. Keyboard equivalents operate every pointer tool.\n 62. Every control carries an accessible name and shows a visible focus indicator.\n 63. A `prefers-reduced-motion` setting starts the simulation in the paused state.\n-64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them; the panel covers no more than one quarter of the viewport width on desktop and one third on phone width; no label or counter clips or wraps at phone width.\n+64. The layout holds at phone width with no overlapping controls and no horizontal scroll. Controls are at least 40 px tall with at least 8 px gaps between them. No label or counter clips or wraps at phone width.\n 65. Counter and label text is at least 12 px at desktop width and at phone width, and counters stay in one fixed readout region.\n 66. `README.md` presents the product and states how to run the playground and its checks.\n 67. Documentation pages describe the simulation, the interaction controls and the scenarios.\n",
+      "plan_ids": [],
+      "broken_links": [],
+      "svg_text_fit": {
+        "docs/assets/brand/logo.svg": [],
+        "docs/diagrams/page-architecture.svg": [],
+        "docs/diagrams/world-step.svg": []
+      },
+      "pages": [
+        "README.md",
+        "docs/README.md",
+        "docs/bodies.md",
+        "docs/cloth.md",
+        "docs/developer-guide.md",
+        "docs/interaction.md",
+        "docs/requirements.md",
+        "docs/running.md",
+        "docs/scenarios.md",
+        "docs/simulation.md"
+      ]
+    },
+    "gate": {
+      "serve": true,
+      "trace": true,
+      "page": true
+    },
+    "probes": {
+      "trace": {
+        "status": 0,
+        "stdout": "ok"
+      },
+      "page_desktop": {
+        "status": 0,
+        "clean": true,
+        "tick": 956,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "page_phone": {
+        "status": 0,
+        "clean": true,
+        "tick": 958,
+        "bodies": 3,
+        "console_lines": []
+      },
+      "default_image": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main.png",
+      "screenshots": {
+        "desktop-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-desktop-load.png",
+        "desktop-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-desktop-settled.png",
+        "phone-load": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-phone-load.png",
+        "phone-settled": "/tmp/opencode/toy-score-renders/px-deepseek-v4.1-flash-003-parallel-main-phone-settled.png"
+      }
+    }
+  }
+]

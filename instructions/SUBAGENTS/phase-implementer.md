@@ -106,11 +106,8 @@ as its result. The reviewer starts fresh and can only run
 read-only git; it cannot run tests or discover the diff. The task prompt must contain all of:
 
 1. **Agent** `phase-implementation-reviewer` and the named phase id.
-2. **Exact diff** — the commit range `<base>..<head>` (base = revision before the phase,
-   head = your verified commit SHA), which the reviewer runs `git diff` on itself.
-3. **Named read list** — every changed file and every context file worth reading, each with
-   a one-line reason (`path  # why`). The reviewer bulk-reads these in full; do not leave it
-   to discover files.
+2. **Exact diff** — for the first pass, the commit range `<base>..<head>` (base = revision before the phase, head = your verified commit SHA). For a delta pass after fixes, the commit range of the fixes only with the prior findings and the changed line ranges, never the whole phase diff again. The reviewer runs `git diff` on the range itself.
+3. **Named read list** — for the first pass, every changed file and every context file worth reading. For a delta pass, the files carrying the changed line ranges and the prior findings. Each entry carries a one-line reason (`path  # why`). The reviewer bulk-reads these in full; do not leave it to discover files.
 4. **Verification receipt** — your complete `VERIFICATION RECEIPT` block, so it consumes
    results instead of rerunning.
 5. **`Symbol evidence` table** — every symbol you created or changed the signature of, as

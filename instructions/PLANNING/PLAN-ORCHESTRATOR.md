@@ -118,8 +118,9 @@ next one starts.
 rundown. Treat the detailed phase and the advancer's summary as written by an adversary that may
 drift from my intent, invent scope, drop settled decisions or over- or under-complicate. Read the
 whole phase document and check that its outcome and every choice follow my requirements,
-`full-plan.md`, the architecture documentation and earlier decisions; that dependencies and order
-are right; that no later scope is pulled forward; and that the phase kind and bar fit. Check the
+`full-plan.md`, the architecture documentation and earlier decisions; that nothing the phase
+needs requires a merge or a release — this plan’s or another plan’s — to have happened first;
+that no later scope is pulled forward; and that the phase kind and bar fit. Check the
 advancer's judgment calls and additions hardest.
 
 That acceptance check includes your own adversarial check of the phase document against

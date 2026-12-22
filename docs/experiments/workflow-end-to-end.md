@@ -2,7 +2,7 @@
 
 The workflow builds the toy project end to end, and it breaks in a held plan waiting for its partner and in a stalled user test start.
 
-**Evidence status:** Observational, one run per comparison.
+This log reports one run per comparison.
 
 **Run dates:**
 
@@ -44,7 +44,7 @@ This page tells what happened in each run and why. Four other pages hold the num
 | Resolution phase | The phase each held plan runs to reach the shared design, named after the held phase with an `r`, such as A2r |
 | Release | The session that merges a finished plan into the integration branch and archives it |
 | Documentation hotfix | The release at the end of a run that writes the program's README and documentation |
-| Serial half, parallel half | The two halves of a run pair: the plans one at a time with no coordinator, and all three at once under the coordinator |
+| Serial half, parallel half | The two halves of a toy run: the plans one at a time with no coordinator, and all three at once under the coordinator |
 | Run command | The harness that creates a run, starts its sessions, answers them and records the result |
 | Reply limit | The number of automatic answers one session may receive, 10, after which the run stops as stalled |
 
@@ -76,7 +76,9 @@ The seed repository holds the start state, which no run writes. The start state 
 
 Each run's halves are kept apart from every other run. A run never sees an earlier run, so its agents cannot copy an earlier solution. From rt-deepseek-v4.1-flash-002 on, the record of each half holds transcripts of the top-level sessions that ran in it. rt-deepseek-v4.1-flash-001 has no transcripts.
 
-The run command builds each half's workspace from the start state only, removes the remotes after the fetch, and writes a configuration that denies file access outside the half. When the global OpenCode configuration already loads this repository's plugins, the half uses them as loaded. Otherwise the configuration loads them and denies the globally loaded copies of the same plugins. A shell command that deliberately searches the home directory can find the seed.
+The run command does three things for each half. It builds the half's workspace from the start state only, removes the remotes after the fetch, and writes a configuration that denies file access outside the half. Even so, a shell command that searches the home directory can find the seed.
+
+The plugins load in one of two ways. When the global OpenCode configuration already loads this repository's plugins, the half uses them as loaded. Otherwise the half's configuration loads them and denies the globally loaded copies of the same plugins.
 
 ## How a run works
 
@@ -89,7 +91,7 @@ The two halves run the same plans in two shapes:
 
 Each half ends with its documentation hotfix.
 
-The run command creates the pair and starts both halves in two threads, so their sessions start in the same minute. It then answers the sessions the way a person would:
+The run command creates the run folder and starts both halves in two threads, so their sessions start in the same minute. It then answers the sessions the way a person would:
 
 - An idle plan orchestrator with open phases gets one approval line, and a finished plan starts its release.
 - The command waits while any session below the orchestrator runs, so a background subagent's result wakes its parent ahead of the next reply.
@@ -139,7 +141,7 @@ A question the approval line cannot settle stays in the session until the reply 
 
 ## Results
 
-These are the process measures for rt-deepseek-v4.1-flash-001 to rt-deepseek-v4.1-flash-004. The cost and time of every run stand in [Toy runs](/docs/experiments/toy-runs.md).
+These are the process measures for rt-deepseek-v4.1-flash-001 to rt-deepseek-v4.1-flash-004. The cost and time of every run stand in [Toy runs](/docs/experiments/toy-runs.md). Measured results for the raytracer and physics toys stand in [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) and [Physics toy results](/docs/experiments/physics-toy-results.md).
 
 | Measure | rt-deepseek-v4.1-flash-001 | rt-deepseek-v4.1-flash-002 | rt-deepseek-v4.1-flash-003 | rt-deepseek-v4.1-flash-004 |
 |:---|:---|:---|:---|:---|
@@ -162,7 +164,7 @@ Each run also found something, and the sections below describe each finding:
 | rt-deepseek-v4.1-flash-005 | 1 stall | A held plan reached the reply limit while it waited for its partner |
 | rt-deepseek-v4.1-flash-006 | None | Both halves completed |
 | rt-deepseek-v4.1-flash-007 | 1 stall | A user test did not start in the parallel half and the command to the plan-c session timed out. Only run data survived |
-| rt-deepseek-v4.1-flash-008 | Recovery after completion | Both halves completed. The recording was recovered afterwards from the session database and snapshots after the driver stopped and the pair folder was removed |
+| rt-deepseek-v4.1-flash-008 | Recovery after completion | Both halves completed. The recording was recovered afterwards from the session database and snapshots after the driver stopped and the run folder was removed |
 | rt-deepseek-v4.1-flash-009 | 1 blocked hotfix | The documentation hotfix blocked in both halves on a missing writer permission. A hand answer, a permission fix in the halves and a rerun through writers completed it |
 
 ## rt-deepseek-v4.1-flash-001: plumbing
@@ -229,8 +231,10 @@ It had four logo candidates drawn and chose one itself, recording the reason. It
 
 The driving session intervened twice in the plan rounds:
 
-1. An implementer of a documentation-only resolution phase ran a shell-check loop for over 20 minutes without a receipt. Its orchestrator was told to stop it with one narrow follow-up.
-2. In the first pair, the leader assumed it wrote only its own resolution phase, and the partner's advancer started the other. The driving session then stated what the workflow means and `/plan` leaves implicit: the leader's `DETAIL RESOLUTION` advancer writes one file in each plan. This exposed a gap in the `/plan` text. The advancer's own instructions say so, and the leader's do not, so a leader can start with the wrong picture.
+1. An implementer of a documentation-only resolution phase ran a shell-check loop for over 20 minutes of recorded wall clock without a receipt. Its orchestrator was told to stop it with one narrow follow-up.
+2. In the first pair, the leader assumed it wrote only its own resolution phase, and the partner's advancer started the other. The driving session then stated what the workflow means and `/plan` leaves implicit: the leader's `DETAIL RESOLUTION` advancer writes one file in each plan.
+
+This second intervention exposed a gap in the `/plan` text. The advancer's own instructions say so, and the leader's do not, so a leader can start with the wrong picture.
 
 ## rt-deepseek-v4.1-flash-004: sessions and the release boundary
 
@@ -253,13 +257,13 @@ The run then finished as follows.
 
 The three releases merged in the order plan-c, plan-b, plan-a. The documentation hotfix wrote the root README, behavior pages, a logo and a render-path diagram. `main` ended with 20 tests, 17 tests in the program source and three command-line tests, and the final image shows the composed scene. All three plan folders were archived. The 109 sessions include 100 subagents.
 
-## rt-deepseek-v4.1-flash-005: the pair that stalled
+## rt-deepseek-v4.1-flash-005: the run that stalled
 
-rt-deepseek-v4.1-flash-005 is the first recorded pair. Both halves started at 03:05:14 on 6 December 2026, and the pair stalled at 03:24:55, at 0h 19m 41s. The serial half ran 8 sessions and the parallel half 24.
+rt-deepseek-v4.1-flash-005 is the first recorded toy run with two halves. Both halves started at 03:05:14 on 6 December 2026, and the run stalled at 03:24:55, a recorded wall clock of 0h 19m 41s. The serial half ran 8 sessions and the parallel half 24.
 
-No release or hotfix ran, so the pair did not pass and neither half built a product.
+No release or hotfix ran, so the run did not pass and neither half built a product.
 
-The stall came from a held plan. The timeline, in minutes from the start:
+The stall came from a held plan. The recorded wall-clock timeline, in minutes from the start:
 
 - 3: The coordinator held plan-a's A2 and plan-b's B2.
 - 12.7: The run command saw plan-a idle and began answering it with the approval line every 30 to 60 seconds. Plan-a answered each time that it was still holding, that no shared design existed yet and that only a coordinator or plan-b orchestrator message would resume it.
@@ -270,17 +274,17 @@ The stall came from a held plan. The timeline, in minutes from the start:
 
 Plan-a's last answer reported the shared design in place, plan-b writing the A2r resolution phase and no `RESOLVED` sent yet, with A2's implementer still refused.
 
-![A sequence over four lifelines: the run command, plan-a, the coordinator and plan-b. The coordinator sends HOLD ARMED to both plans at 3 minutes. The run command sends replies 1 to 6 to plan-a from 12.7 minutes, and plan-a answers that it is still holding. The coordinator opens the channel to plan-b at 13.9 minutes, and plan-b settles the design with plan-a at 16.4 minutes. Replies 7 to 10 follow from 17.5 minutes. Plan-b is still writing A2r with no RESOLVED sent when the run command reaches the reply limit and stops both halves.](/docs/assets/diagrams/toy-run-stall.svg)
+![A sequence over four lifelines, the run command, plan-a, the coordinator and plan-b, shows the recorded wall-clock timeline from the start. The coordinator sends HOLD ARMED to both plans at 3 minutes, the run command sends replies 1 to 6 to plan-a from 12.7 minutes, the coordinator opens the channel at 13.9 minutes and plan-b settles the design with plan-a at 16.4 minutes. Replies 7 to 10 follow from 17.5 minutes until the run command reaches the reply limit at 19.1 minutes and stops both halves while plan-b writes A2r with no RESOLVED sent.](/docs/assets/diagrams/toy-run-stall.svg)
 
 At the stall, the serial half had closed A1 and was working on A2. The parallel half had closed A1, B1, C1 and C3, and A2 was held.
 
-The pair cost $0.6636 in total, $0.1797 for the serial half and $0.4838 for the parallel half.
+The run cost $0.6636 in total, $0.1797 for the serial half and $0.4838 for the parallel half.
 
 This is the break the runs found. The hold protocol left the waiting plan's turns to reach the reply limit ahead of the partner's resolution phase, so the stall stopped both halves ahead of either release. The run is not a quality or time comparison.
 
-## rt-deepseek-v4.1-flash-006: the pair that completed
+## rt-deepseek-v4.1-flash-006: the run that completed
 
-rt-deepseek-v4.1-flash-006 is the second recorded pair, and both halves completed. Both started at 03:27:43 on 6 December 2026. The serial hotfix ended at 05:51:55, at 2h 24m 12s, and the parallel hotfix at 05:08:55, at 1h 41m 12s. The serial half ran 66 sessions and the parallel half 83.
+rt-deepseek-v4.1-flash-006 is the second recorded toy run with two halves, and both halves completed. Both started at 03:27:43 on 6 December 2026. The serial hotfix ended at 05:51:55, a recorded wall clock of 2h 24m 12s, and the parallel hotfix at 05:08:55, a recorded wall clock of 1h 41m 12s. The serial half ran 66 sessions and the parallel half 83.
 
 The two halves ran the same plans in their two shapes:
 
@@ -289,13 +293,13 @@ The two halves ran the same plans in their two shapes:
 
 The serial half ended with 23 tests and 11 closed phases, and the parallel half with 21 tests and 15 closed phases. Both ended with the program's root README and documentation pages.
 
-The parallel half finished 43 minutes sooner than the serial half and cost $0.6312 more. [Workflow comparison](/docs/experiments/workflow-comparison.md) sets the two halves against rt-baseline-deepseek-v4.1-flash-001.
+The parallel half cost $0.6311 more. [Workflow comparison](/docs/experiments/workflow-comparison.md) sets the rt-deepseek-v4.1-flash-009 halves against rt-baseline-deepseek-v4.1-flash-001.
 
 ## rt-deepseek-v4.1-flash-007: a stalled partial record
 
-rt-deepseek-v4.1-flash-007 started both halves at 19:44:27 on 8 December 2026 and stalled at 21:01:28, at 1 hour 17 minutes 1 second. The serial half ran 39 sessions and cost $0.627733. The parallel half ran 83 sessions and cost $1.443009.
+rt-deepseek-v4.1-flash-007 started both halves at 19:44:27 on 8 December 2026 and stalled at 21:01:28, a recorded wall clock of 1h 17m 1s. The serial half ran 39 sessions and cost $0.627733. The parallel half ran 83 sessions and cost $1.443009.
 
-The stall stopped the pair in the parallel half. The plan-c session there stalled when its user test did not start and the command sent to it timed out. The serial half had released plan-a and was in plan-b's first phase.
+The stall stopped the run in the parallel half. The plan-c session there stalled when its user test did not start and the command sent to it timed out. The serial half had released plan-a and was in plan-b's first phase.
 
 No documentation hotfix completed in either half, and plan-b and plan-c had no release in either half.
 
@@ -303,11 +307,16 @@ Only run data survived for rt-deepseek-v4.1-flash-007. Session records hold no m
 
 ## rt-deepseek-v4.1-flash-008: completed and then recovered
 
-rt-deepseek-v4.1-flash-008 started both halves at 21:05:23 on 8 December 2026. The parallel documentation hotfix completed at 23:01:12, at 1 hour 55 minutes 49 seconds. The serial documentation hotfix completed at 00:17:39 on 9 December 2026, at 3 hours 12 minutes 16 seconds. The serial half ran 99 sessions and cost $1.713577. The parallel half ran 110 sessions and cost $2.318548.
+rt-deepseek-v4.1-flash-008 started both halves at 21:05:23 on 8 December 2026:
+
+| Half | Documentation hotfix completed | Recorded wall clock | Sessions | Cost |
+|---|---|---|---|---|
+| Parallel | 23:01:12 | 1h 55m 49s | 110 | $2.318548 |
+| Serial | 00:17:39 on 9 December 2026 | 3h 12m 16s | 99 | $1.713577 |
 
 Both halves completed the three plans, their releases and their documentation hotfixes. The parallel half settled the plan-a and plan-b overlap through resolution phases A1r and B2r and released in the order plan-c, plan-b and plan-a. The serial half ran the plans one at a time and released each plan in turn.
 
-The run was not recorded at the time. The driver stopped after the parallel half had finished and while the serial hotfix was still running, and the pair folder was removed. The serial hotfix continued in the service and completed at 00:17:39.
+The run was not recorded at the time. The driver stopped after the parallel half had finished and while the serial hotfix was still running, and the run folder was removed. The serial hotfix continued in the service and completed at 00:17:39.
 
 The missing piece was the recording step, so sessions and final trees were recovered afterwards from the session database and snapshots:
 
@@ -317,7 +326,12 @@ The missing piece was the recording step, so sessions and final trees were recov
 
 ## rt-deepseek-v4.1-flash-009: completed on the changed instructions
 
-rt-deepseek-v4.1-flash-009 started both halves at 19:59:26 on 9 December 2026 and completed both halves with no stall. The parallel half ended at 1 hour 16 minutes 38 seconds and ran 61 sessions at a cost of $1.272749. The serial half ended at 2 hours 34 minutes 37 seconds and ran 57 sessions at a cost of $1.260245. The run measured the changed workflow instructions.
+rt-deepseek-v4.1-flash-009 started both halves at 19:59:26 on 9 December 2026 and completed both halves with no stall. The run measured the changed workflow instructions.
+
+| Half | Recorded wall clock | Sessions | Cost |
+|---|---|---|---|
+| Parallel | 1h 16m 38s | 61 | $1.272749 |
+| Serial | 2h 34m 37s | 57 | $1.260245 |
 
 The serial half ran plan-a, plan-b and plan-c one at a time, released each plan in turn and ended with its documentation hotfix. The parallel half ran the three plans at once under the coordinator, released in the order plan-c, plan-b and plan-a and ended with its documentation hotfix.
 
@@ -362,7 +376,7 @@ A test run needs a step that owns the documentation, and the harness ends every 
 - The documentation hotfix ran on rt-deepseek-v4.1-flash-003's recorded end state, not in the same sitting as the plan rounds.
 - Session costs stand as recorded in run data for rt-deepseek-v4.1-flash-007. In rt-deepseek-v4.1-flash-008 costs were computed from stored token counts at the configured rates because the session database held no cost values.
 - The cost and time table prices every session with the off-peak rates. A peak-hour run costs twice those rates, and rt-deepseek-v4.1-flash-003 overlaps some peak windows.
-- rt-deepseek-v4.1-flash-005 and rt-deepseek-v4.1-flash-007 are stalls, not quality or time comparisons. Their wall clocks end at the stall. Only run data survived for rt-deepseek-v4.1-flash-007.
+- rt-deepseek-v4.1-flash-005 and rt-deepseek-v4.1-flash-007 are stalls, not quality or time comparisons. Their recorded wall clocks end at the stall. Only run data survived for rt-deepseek-v4.1-flash-007.
 
 ## Open questions
 
@@ -371,4 +385,4 @@ A test run needs a step that owns the documentation, and the harness ends every 
 - A larger project, where overlaps hide in callers and contracts rather than in shared files.
 - The cost and time of a full run, per role.
 - A hold rule or driver rule that stops a waiting plan from spending its reply budget ahead of the partner's resolution phase. Untested.
-- Whether the parallel half's 43-minute gain is worth its $0.63 extra cost. [Product quality](/docs/experiments/product-quality.md) scores what each half built.
+- Whether the parallel half's extra cost of $0.63 in rt-deepseek-v4.1-flash-006 is worth the overlap it buys. [Product quality](/docs/experiments/product-quality.md) scores what each half built.

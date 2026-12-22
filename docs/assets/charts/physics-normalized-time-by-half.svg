@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 508" role="img" aria-labelledby="t d" font-family="system-ui, sans-serif">
+  <title id="t">Physics toy normalized time by half</title>
+  <desc id="d">The normalized time of each recorded physics run half in minutes, with each message generation repriced at 100 tokens per second.</desc>
+  <rect width="960" height="508" rx="12" fill="#232434"/>
+  <line x1="334.0" y1="24" x2="334.0" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="334.0" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">0</text>
+  <line x1="392.4" y1="24" x2="392.4" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="392.4" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">100</text>
+  <line x1="450.9" y1="24" x2="450.9" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="450.9" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">200</text>
+  <line x1="509.3" y1="24" x2="509.3" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="509.3" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">300</text>
+  <line x1="567.8" y1="24" x2="567.8" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="567.8" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">400</text>
+  <line x1="626.2" y1="24" x2="626.2" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="626.2" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">500</text>
+  <line x1="684.7" y1="24" x2="684.7" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="684.7" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">600</text>
+  <line x1="743.1" y1="24" x2="743.1" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="743.1" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">700</text>
+  <line x1="801.6" y1="24" x2="801.6" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="801.6" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">800</text>
+  <line x1="860.0" y1="24" x2="860.0" y2="432" stroke="#4a4c6b" stroke-width="1"/>
+  <text x="860.0" y="454.0" font-size="14" fill="#a3a4b8" text-anchor="middle">900</text>
+  <text x="597.0" y="482.0" font-size="14" fill="#a3a4b8" text-anchor="middle">Normalized time in minutes</text>
+  <text x="318.0" y="49.0" font-size="14" fill="#ececf2" text-anchor="end">px-baseline-muse-ember-1.1-001</text>
+  <rect x="334.0" y="32" width="11.4" height="24" fill="#a98ae0"/>
+  <text x="355.4" y="49.0" font-size="14" fill="#ececf2" text-anchor="start">19.5</text>
+  <text x="318.0" y="89.0" font-size="14" fill="#ececf2" text-anchor="end">px-muse-ember-1.1-001 serial</text>
+  <rect x="334.0" y="72" width="162.2" height="24" fill="#a98ae0"/>
+  <text x="506.2" y="89.0" font-size="14" fill="#ececf2" text-anchor="start">277.6</text>
+  <text x="318.0" y="129.0" font-size="14" fill="#ececf2" text-anchor="end">px-muse-ember-1.1-001 parallel</text>
+  <rect x="334.0" y="112" width="154.4" height="24" fill="#a98ae0"/>
+  <text x="498.4" y="129.0" font-size="14" fill="#ececf2" text-anchor="start">264.1</text>
+  <text x="318.0" y="169.0" font-size="14" fill="#ececf2" text-anchor="end">px-baseline-deepseek-v4.1-flash-001</text>
+  <rect x="334.0" y="152" width="15.7" height="24" fill="#a98ae0"/>
+  <text x="359.7" y="169.0" font-size="14" fill="#ececf2" text-anchor="start">26.9</text>
+  <text x="318.0" y="209.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-003 serial</text>
+  <rect x="334.0" y="192" width="481.2" height="24" fill="#a98ae0"/>
+  <text x="825.2" y="209.0" font-size="14" fill="#ececf2" text-anchor="start">823.3</text>
+  <text x="318.0" y="249.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-003 parallel</text>
+  <rect x="334.0" y="232" width="315.7" height="24" fill="#a98ae0"/>
+  <text x="659.7" y="249.0" font-size="14" fill="#ececf2" text-anchor="start">540.2</text>
+  <text x="318.0" y="289.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-001 serial</text>
+  <rect x="334.0" y="272" width="98.8" height="24" fill="#a98ae0"/>
+  <text x="442.8" y="289.0" font-size="14" fill="#ececf2" text-anchor="start">169.0</text>
+  <text x="318.0" y="329.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-001 parallel</text>
+  <rect x="334.0" y="312" width="120.5" height="24" fill="#a98ae0"/>
+  <text x="464.5" y="329.0" font-size="14" fill="#ececf2" text-anchor="start">206.1</text>
+  <text x="318.0" y="369.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-002 serial</text>
+  <rect x="334.0" y="352" width="54.1" height="24" fill="#a98ae0"/>
+  <text x="398.1" y="369.0" font-size="14" fill="#ececf2" text-anchor="start">92.5</text>
+  <text x="318.0" y="409.0" font-size="14" fill="#ececf2" text-anchor="end">px-deepseek-v4.1-flash-002 parallel</text>
+  <rect x="334.0" y="392" width="78.9" height="24" fill="#a98ae0"/>
+  <text x="422.9" y="409.0" font-size="14" fill="#ececf2" text-anchor="start">135.0</text>
+</svg>

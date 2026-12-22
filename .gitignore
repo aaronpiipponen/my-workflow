@@ -13,9 +13,11 @@ node_modules/
 plugins/workflow/bindings.json
 plugins/*/config.json
 plugins/coordinator/locks.json
+plugins/coordinator/locks.json.tmp
 plugins/*/state.json
 plugins/*/*.log
 toy/toy.json
+toy/projects.json
 toy/profile.json
 /toy/raw/
 /scores/

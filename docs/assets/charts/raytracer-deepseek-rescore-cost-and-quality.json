@@ -1,0 +1,47 @@
+{
+  "type": "scatter",
+  "title": "DeepSeek raytracer re-score cost against quality",
+  "desc": "Cost against quality score for the five DeepSeek raytracer branches with cost data: the anchor baseline at 0.096030 dollars and 91.8 points, 008 serial at 1.713577 dollars and 85.2 points, 008 parallel at 2.318548 dollars and 90.2 points, 009 serial at 1.260245 dollars and 92.5 points, and 009 parallel at 1.272749 dollars and 97.5 points.",
+  "x": {
+    "label": "Cost at off-peak rates",
+    "min": 0,
+    "max": 2.5,
+    "step": 0.5,
+    "prefix": "$",
+    "decimals": 2
+  },
+  "y": {
+    "label": "Quality score out of 100",
+    "min": 80,
+    "max": 100,
+    "step": 4
+  },
+  "points": [
+    {
+      "label": "anchor baseline",
+      "x": 0.09603,
+      "y": 91.8,
+      "anchor": "start"
+    },
+    {
+      "label": "008 serial",
+      "x": 1.713577,
+      "y": 85.2
+    },
+    {
+      "label": "008 parallel",
+      "x": 2.318548,
+      "y": 90.2
+    },
+    {
+      "label": "009 serial",
+      "x": 1.260245,
+      "y": 92.5
+    },
+    {
+      "label": "009 parallel",
+      "x": 1.272749,
+      "y": 97.5
+    }
+  ]
+}

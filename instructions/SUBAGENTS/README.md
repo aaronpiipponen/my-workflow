@@ -84,7 +84,8 @@ whether the result answers the question.
 
 The read-only agents comprise two scouts (`seam-scout`, `ops-scout`), three bounded reviewers
 (`invariant-reviewer`, `phase-spec-auditor`, `phase-implementation-reviewer`), the
-`conflict-investigator`, the `coordinator` and the `product-judge`.
+`conflict-investigator` and the `coordinator`. The `product-judge` is the blind judge, with
+`write: verdicts` and `external: verdicts`.
 
 `seam-scout` is the discovery scout: its job is discovery, so it is free to explore. Give it an area,
 symbol, or question and let it follow imports, callers, wiring, config, migrations, and tests
@@ -167,14 +168,15 @@ tracked evidence, never bypass the reader boundary.
 - `user-tester` - OpenCode-only tester of one story version, started as a detached session by
   `/user-test`. It acts as the person in the story through the visual browser or the configured CLI
   commands, writes only its own report and never reads project files.
-- `product-judge` - OpenCode-only blind judge of one exported toy product tree. The
-  brief names one exported tree, `toy/judge-prompt.md` (or the per-project judge prompt), one
-  verdict output file and a stamp object. It reads the tree under that prompt, scores every
-  judged rubric item with a citation for each item, and writes the verdict JSON plus the stamp
-  as its top-level `_judge` key to that output file, replying with one confirmation line. It
-  judges one tree, writes no other file, and never merges passes. Merging is the work of
-  `toy/score.py`. It writes only through the `verdicts` capability, has the read-only `review`
-  shell and the empty bindings list in `plugins/workflow/bindings.default.json`.
+- `product-judge` - OpenCode-only blind judge of an anchor and run tree pair. The
+  brief names the anchor tree, the run tree, the prompt file (the project's judge prompt),
+  one verdict output file, the anchor and run helper output
+  directories and a stamp object. It reads both trees under that prompt, scores every judged
+  rubric item for each tree with a citation for each item, and writes one object with `anchor`
+  and `run` verdicts plus the stamp as its top-level `_judge` key to that output file, replying
+  with one confirmation line. It writes no other file and never merges passes. Merging is the
+  work of `toy/score.py`. It writes only through the `verdicts` capability, has the read-only
+  `judge` shell and the empty bindings list in `plugins/workflow/bindings.default.json`.
 
 ### The release
 

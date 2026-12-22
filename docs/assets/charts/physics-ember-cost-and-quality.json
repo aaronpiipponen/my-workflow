@@ -1,0 +1,36 @@
+{
+  "type": "scatter",
+  "title": "Ember physics round 001 cost against quality",
+  "desc": "Cost against quality score for the three scored branches of px-muse-ember-1.1-001: baseline anchor at 0.036476 dollars and 82.5 points, serial at 1.447534 dollars and 87.4 points, and parallel at 3.026946 dollars and 89.2 points.",
+  "x": {
+    "label": "Cost at off-peak rates",
+    "min": 0,
+    "max": 3.5,
+    "step": 0.5,
+    "prefix": "$",
+    "decimals": 2
+  },
+  "y": {
+    "label": "Quality score out of 100",
+    "min": 80,
+    "max": 92,
+    "step": 2
+  },
+  "points": [
+    {
+      "label": "baseline",
+      "x": 0.036476,
+      "y": 82.5
+    },
+    {
+      "label": "serial",
+      "x": 1.447534,
+      "y": 87.4
+    },
+    {
+      "label": "parallel",
+      "x": 3.026946,
+      "y": 89.2
+    }
+  ]
+}

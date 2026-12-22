@@ -1,0 +1,58 @@
+{
+  "_comment": "The toy projects a run command may drive, each with its run name prefix, seed repository, runs folder, public repository address, model, integration branch, plans, plan subjects, baseline template, baseline commit message, scoring gate, judge prompt, rubric, release gate text, published half, public README template, test kind, ports, and locks. integration names the branch every plan branches from and every release merges into. plan_subjects names one subject phrase per plan, which each plan brief names. baseline_commit names the commit message that starts a baseline checkout. published_half names the half whose product rebuilds the seed's integration branch when a toy run records. public_readme names the published README template whose runs table replaces its placeholder. ports names the pair halves' and the baseline's serve ports for a browser test. Copy this file to projects.json and fill every value. The default project is the one a command selects with no --project flag.",
+  "default": "raytracer",
+  "projects": {
+    "raytracer": {
+      "prefix": "rt",
+      "seed": "~/toy-raytracer/seed",
+      "runs": "~/toy-raytracer-runs",
+      "public_repo": "https://github.com/example/toy-raytracer",
+      "model": "<provider>/<model>#<variant>",
+      "integration": "main",
+      "plans": ["plan-a", "plan-b", "plan-c"],
+      "plan_subjects": {
+        "plan-a": "materials",
+        "plan-b": "geometry",
+        "plan-c": "output"
+      },
+      "baseline_dir": "toy/raytracer/baseline",
+      "baseline_commit": "Start the raytracer project",
+      "gate": "cargo",
+      "judge_prompt": "toy/raytracer/judge-prompt.md",
+      "rubric": "toy/raytracer/rubric.json",
+      "release_gate": "the rendered-image gate",
+      "published_half": "parallel",
+      "public_readme": "toy/raytracer/readme.md",
+      "test_kind": "cli",
+      "ports": null,
+      "locks": []
+    },
+    "physics": {
+      "prefix": "px",
+      "seed": "~/toy-physics/seed",
+      "runs": "~/toy-physics-runs",
+      "public_repo": "https://github.com/example/toy-physics",
+      "model": "<provider>/<model>#<variant>",
+      "integration": "main",
+      "plans": ["plan-a", "plan-b", "plan-c", "plan-d", "plan-e"],
+      "plan_subjects": {
+        "plan-a": "particle core, cloth, soft bodies and ropes",
+        "plan-b": "rigid bodies and collision",
+        "plan-c": "interaction and presentation",
+        "plan-d": "scenarios, persistence and replay",
+        "plan-e": "performance, accessibility and polish"
+      },
+      "baseline_dir": "toy/physics/baseline",
+      "baseline_commit": "Start the physics playground project",
+      "gate": "browser",
+      "judge_prompt": "toy/physics/judge-prompt.md",
+      "rubric": "toy/physics/rubric.json",
+      "release_gate": "the deterministic trace in check.mjs and the page-load check with zero console errors",
+      "published_half": "parallel",
+      "public_readme": "toy/physics/readme.md",
+      "test_kind": "browser",
+      "ports": {"serial": 8911, "parallel": 8912, "baseline": 8913},
+      "locks": ["fleet", "toy-physics-serve"]
+    }
+  }
+}

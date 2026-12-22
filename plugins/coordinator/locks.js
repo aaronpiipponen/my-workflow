@@ -159,15 +159,22 @@ export function takeLock(store, { resource, holder, ancestors = [], plan, reason
 /**
  * Take every named lock or none. A resource held by another session refuses the whole call and is
  * named with its holder. `entries` are `{ store, resource }`, so the locks may span both stores.
+ * `forceFrom` names a holder whose session locks transfer to the caller instead of blocking the
+ * call, and a user test lock never transfers.
  */
-export function takeLocks(entries, { holder, ancestors = [], plan, reason, userTest = null, now = new Date() }) {
+export function takeLocks(
+  entries,
+  { holder, ancestors = [], plan, reason, userTest = null, now = new Date(), forceFrom = null },
+) {
   for (const { store, resource } of entries) validateLock(store, resource, reason)
+  const transferable = (held) => Boolean(forceFrom && held && held.holder === forceFrom && !held.userTest)
   const existed = new Set()
   const blocked = []
   for (const { store, resource } of entries) {
     const held = readLocks(store).find((lock) => lock.resource === resource)
     if (held) existed.add(`${store.file}\n${resource}`)
-    if (held && held.holder !== holder && !ancestors.includes(held.holder)) blocked.push({ resource, held })
+    if (held && held.holder !== holder && !ancestors.includes(held.holder) && !transferable(held))
+      blocked.push({ resource, held })
   }
   if (blocked.length) {
     const named = blocked
@@ -180,18 +187,49 @@ export function takeLocks(entries, { holder, ancestors = [], plan, reason, userT
   }
   const taken = []
   const created = new Set()
+  const transferred = []
   try {
     for (const { store, resource } of entries) {
+      const heldNow = readLocks(store).find((lock) => lock.resource === resource)
+      let forcedFrom = null
+      if (transferable(heldNow)) {
+        const prior = { ...heldNow }
+        const moved = {
+          ...heldNow,
+          holder,
+          plan: plan ?? null,
+          reason: reason.trim(),
+          holderSince: now.toISOString(),
+          reminded: undefined,
+          ancestorReminded: undefined,
+        }
+        if (userTest) moved.userTest = userTest
+        else delete moved.userTest
+        const registry = readRegistry(store)
+        writeRegistry(store, {
+          ...registry,
+          locks: registry.locks.map((lock) => (lock.resource === resource ? moved : lock)),
+        })
+        transferred.push({ store, resource, prior })
+        forcedFrom = prior.holder
+      }
       const lock = takeLock(store, { resource, holder, ancestors, plan, reason, userTest, now })
       const key = `${store.file}\n${resource}`
       if (!existed.has(key)) created.add(key)
-      taken.push({ store, resource, lock, inherited: lock.holder !== holder })
+      taken.push({ store, resource, lock, inherited: lock.holder !== holder, forcedFrom })
     }
   } catch (error) {
     // A holder that appeared between the check and a write leaves the earlier locks taken. Release
     // only the locks this call created, never one the caller already held.
     for (const { store, resource } of taken) {
       if (created.has(`${store.file}\n${resource}`)) releaseLock(store, { resource, caller: holder })
+    }
+    for (const { store, resource, prior } of transferred) {
+      const registry = readRegistry(store)
+      writeRegistry(store, {
+        ...registry,
+        locks: registry.locks.map((lock) => (lock.resource === resource ? prior : lock)),
+      })
     }
     throw error
   }

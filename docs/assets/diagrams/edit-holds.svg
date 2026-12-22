@@ -2,7 +2,7 @@
      aria-labelledby="t d" font-family="system-ui, sans-serif">
   <title id="t">The two edit holds</title>
   <desc id="d">The workflow material hold covers an edit or write to a workspace's bootstrap and
-  instruction tree and to the workflow workspace's files, and it exempts PLANS/ and Git-ignored files.
+  instruction tree and to the workflow workspace's files, and it exempts PLANS/, USER-STORIES/ and files Git ignores.
   It lifts after the session loads the my-workflow skill. The documentation hold covers an edit, write
   or shell write under the documentation root, and it exempts the document-humanizer agent. It lifts
   after the humanized tool has run, and after the documentation-style skill loads unless the role's
@@ -22,7 +22,7 @@
   <rect x="48" y="160" width="400" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="248" y="186" text-anchor="middle" font-size="16" fill="#ececf2">Exempt</text>
-  <text x="248" y="208" text-anchor="middle" font-size="14" fill="#a3a4b8">PLANS/ and Git-ignored files</text>
+  <text x="248" y="208" text-anchor="middle" font-size="14" fill="#a3a4b8">PLANS/, USER-STORIES/ and files Git ignores</text>
 
   <rect x="48" y="256" width="400" height="64" rx="8"
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>

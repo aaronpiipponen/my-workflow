@@ -463,12 +463,14 @@ export default {
     const watchHold = async () => {
       const change = statusChange(locationRoot, locationPlan)
       if (!change) return
-      addPending(`HOLD REACHED: ${locationPlan} was stopped at a status change, row ${change.row} went from ${change.from} to ${change.to} (pair ${change.pair}).`)
       const orchestrator = sessionOfPlan(readLinks(locationRoot), locationPlan)
-      if (!orchestrator) return
+      if (!orchestrator) throw new Error(`${locationPlan} is stopped at a status change but has no linked orchestrator`)
       const session = await existing(orchestrator)
       if ((session?.time?.busy ?? 0) > (session?.time?.idle ?? 0)) await ctx.session.interrupt({ sessionID: orchestrator })
       await tell(orchestrator, stopMessage(change))
+      if (markReached(locationRoot, locationPlan)) {
+        addPending(`HOLD REACHED: ${locationPlan} was stopped at a status change, row ${change.row} went from ${change.from} to ${change.to} (pair ${change.pair}).`)
+      }
     }
     let reminderTimer = null
     let holdTimer = null
@@ -624,7 +626,7 @@ export default {
       editor.add({
         name: "user-test",
         description:
-          "Run, resume or cancel this plan's user test. Without an argument it uses half of max_pairs, at least one pair.",
+          "Run, resume or cancel this plan's user test. Without an argument it uses half of max_pairs, at least one pair. force also moves the locks held by the session running the command into the run, and a lock held by another session or run refuses the start.",
         execute: async ({ sessionID, prompt }) => {
           const argument = (prompt?.text ?? "").trim()
           const mode = argument.toLowerCase()
@@ -635,7 +637,11 @@ export default {
             else text = await userTest.startUserTest(argument, { sessionID })
           } catch (error) {
             text = `The user test failed: ${error.message}`
-            await userTest.recordFailure(sessionID, error.message)
+            try {
+              await userTest.recordFailure(sessionID, error.message)
+            } catch (recordError) {
+              console.error(`coordinator: recording the user-test failure failed: ${recordError.message}`)
+            }
           }
           await notify(sessionID, text)
         },
@@ -759,7 +765,7 @@ export default {
                   `${partner.phase === CODING_DONE ? `the finished work of ${partner.plan}` : `phase ${partner.phase} of ${partner.plan}`}: ${input.reason.trim()} ` +
                   `${input.leading === side.plan ? "You lead" : `${partner.plan} leads`} the settlement. ` +
                   (side.phase === CODING_DONE
-                    ? "Continue your loop as usual and change no status on purpose to stop: do not stop or wait on your own. The coordinator stops you at your next status change or phase start, and only then do you wait for the channel-open message. "
+                    ? "Continue your loop as usual and change no status on purpose to stop: do not stop or wait on your own. The coordinator stops you at your next status change or phase start, and you wait for the coordinator or the other plan's orchestrator to message you about this pair. "
                     : "Continue your loop as usual up to the implementer start of your held phase and make that phase_subagent call " +
                       "even though you know it is held: its refusal records that you stopped, and the channel opens only once both " +
                       "plans did. Then follow the COORDINATOR HOLD message. ") +

@@ -4,29 +4,62 @@ The functions here start, resume and answer the workflow sessions of a run pair 
 `toy/run.py` creates the workspaces, calls these functions, writes the run record and deletes the
 folders. A person uses `toy/run.py`, never this module.
 
-`drive_pair` drives `rt-<model>-<n>/serial` and `rt-<model>-<n>/parallel` in two threads, so their sessions start in
+`drive_pair` drives `<prefix>-<model>-<n>/serial` and `<prefix>-<model>-<n>/parallel` in two threads, so their sessions start in
 the same minute. The serial half starts one plan at a time with no coordinator, starts that plan's
-release when the cleanup rows before `REL` are done, starts the next plan when its release has archived the plan,
-and ends with the documentation hotfix. The parallel half starts one `/plan` session in each plan's
-worktree, links them to the coordinator, starts each plan's release in the order plan-c, plan-b,
-plan-a, and ends with its own documentation hotfix. After a half's releases, the driver starts its
-hotfix, answers it with the same approval line and waits for the completion line `HOTFIX COMPLETE`.
+release when the cleanup rows before `REL` are done, the plan session is idle, the plan is not
+held and no question form is pending on it, starts the next plan when its release has archived the
+plan and its release session is idle, and ends with the documentation hotfix. The parallel half
+starts one `/plan` session in each plan's worktree, links them to the coordinator, starts each
+plan's release in the reversed plan order once every earlier release has merged and archived its
+plan and its release session is idle, and ends with its own documentation hotfix. After a half's
+releases, the driver starts its
+hotfix, answers it with the approval reply and waits for the completion line `HOTFIX COMPLETE`.
 
 When a plan has a user-test (`UT`) row and reaches it, the driver waits for the plan orchestrator to start and
-finish the suite writer, tells it that the test started, runs `/user-test` in its session, reads the
-merged report and sends any problems it lists back for one remediation phase. The driver starts no
-shadow session.
+finish the suite writer, makes one `/user-test` attempt in its session, reads the merged report and
+closes the plan's user test once. A close rewrites the plan's `UT` row to `done` in `full-plan.md`,
+records the closed stage and sends the plan one message: the report path and any problems for one
+remediation phase, the report path with a continuing instruction when no problem is listed, or the
+failure reason with an instruction to continue without the test. The driver never retries, never
+resends `/user-test` and starts no shadow session. One user test is in flight in a half at a time, and
+a plan whose writer finished waits until the earlier user test closes. The driver waits while a lock
+named in the project configuration is held by another session or run in the half's coordinator lock
+store. When the only held project locks belong to the waiting plan session and that session is idle,
+the driver starts `/user-test force` for it. A plan that holds a project lock while its own user test
+is at the writing stage keeps it, and the driver starts that plan's test with `force`, so the run
+takes the locks in one request. An idle plan-session lock holder in the same half is prompted once
+per episode to release, and an idle holder that holds the lock after its prompt closes the waiting
+plan's user test with a failure. When the half's `base_url` does not answer, the driver sends the
+plan one prompt to start the server with its own PID captured and to stop it by that PID before
+releasing the lock, and closes the plan's user test when the address does not answer on the next
+idle pass. A `/user-test` start the plugin refuses closes the plan's user test with the plugin's
+refusal. A merged report whose every story report cannot reach the base URL closes as an environment
+failure. The writer wait runs from when the waiting plan is unheld with an idle session chain. The
+driver sends `/user-test continue` when a merge-stage run pauses, after `PROVIDER_RETRY_WAIT` seconds
+and again after each further wait while it is paused, and closes the plan's user test after
+`USER_TEST_PAUSE_STALL` seconds. The driver clears a recorded `writing` or `merge` stage when the
+plan's `UT` row is not due. A due row with a closed stage starts a fresh writing stage.
+
+A project lock whose idle holder the plugin woke, and that the holder still holds one short reminder
+interval later, stalls the pair by name.
+A half in which no session runs for `IDLE_STALL` seconds, counted over every session in the half's
+folder including child and user test sessions, stalls the pair.
 
 The pair shares one stop signal and one clock. A session counts its automatic replies against the
 limit `auto_replies` in `toy/toy.json`. A session is idle for the driver only when it is not running
 and no session below it is running: a background subagent's completion resumes its parent, so the
 driver answers the parent only after that work ends. A plan the coordinator holds before an
-overlapping phase is not answered either; the coordinator or the partner orchestrator resumes it
-with the settlement. When a session in either half reaches the
+overlapping phase, or that the coordinator stopped at a status change, is not answered either, except the leading
+plan of a channel the coordinator opened. That plan settles the overlap and may ask the user a
+product question, so its message is answered. The coordinator or the partner orchestrator
+resumes a held plan with the settlement. When a session in either half reaches the
 limit, the whole run stops: the driver starts no new work in either half, interrupts every running
-session in both halves and ends the clock at that moment. A failing reply counts the same way.
+session in both halves and ends the clock at that moment. A failing reply counts the same way. A
+turn whose newest assistant message carries a provider error spends no automatic reply, and the
+driver sends the same reply again after 120 seconds. Provider errors that continue for 90 minutes
+stall the pair.
 
-`drive_baseline` starts one plain session with the text in `toy/baseline/prompt.txt` and starts
+`drive_baseline` starts one plain session with the text in the project's baseline folder `prompt.txt` and starts
 another turn whenever the session goes idle without `ALL PLANS COMPLETE` as its last line. That
 checkout loads none of this repository's plugins.
 
@@ -39,11 +72,15 @@ import re
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 from record import run_directories
 from service import (
     active_sessions,
+    api,
     busy,
     command,
     delete,
@@ -58,48 +95,83 @@ from service import (
     prompt,
     reply_form,
     session_created,
+    session_directory,
     sessions_in,
     start_command,
     start_session,
 )
-from settings import INTEGRATION, PLANS, settings
+from settings import HALVES, settings
 
 # Seconds between two reads of a run's state while the driver waits.
 POLL = 30
 # Seconds a freshly booted location may take to register the workflow commands.
 COMMAND_WAIT = 60
-# The release order the parallel briefs below are written for.
-RELEASE_ORDER = list(reversed(PLANS))
-HALVES = ("serial", "parallel")
-BASELINE = Path(__file__).resolve().parent / "baseline"
 STATUS_ROW = re.compile(r"^\|\s*([A-Za-z0-9.]+)\s*\|[^|]*\|\s*([A-Za-z ]+?)\s*\|")
 FINISHED = {"done", "not applicable"}
 USER_TEST = "UT"
 RELEASE = "REL"
 # Seconds an accepted /user-test may take to write its run state file.
 USER_TEST_START_WAIT = 120
-APPROVE = "Approved, use your recommendation and continue."
+# Seconds a half may have no running session before the pair stalls.
+IDLE_STALL = 600
+# Seconds from the end of a provider-error turn to the driver's next prompt.
+PROVIDER_RETRY_WAIT = 120
+# Seconds of consecutive provider errors after which the pair stalls.
+PROVIDER_ERROR_STALL = 5400
+# Seconds a paused user test may stay paused before the plan's user test closes.
+USER_TEST_PAUSE_STALL = PROVIDER_ERROR_STALL
+# Reply for a plan session: approves the recommendation and keeps the user test and release with
+# the driver.
+APPROVE = (
+    "Approved — use your recommendation and continue. I will not run commands or perform actions for you, with "
+    "these exceptions that are part of the run: if your plan has a user-test row that is not done, I run "
+    "`/user-test` once the rows before it are done and your story suite is ready; and I start the release as a "
+    "separate session once your rows before `REL` are done. Do not run those yourself. If your recommendation "
+    "asks me for anything else, proceed without it and do not wait for me."
+)
+# Reply for a release or hotfix session: approves the recommendation.
+APPROVE_SESSION = (
+    "Approved — use your recommendation and continue. I will not run commands or perform actions for you; if "
+    "your recommendation asks me to run something or do something, proceed without it and do not wait for me."
+)
+# Prompt paragraph on starting the user test server with its own captured PID.
+SERVER_START_RULE = (
+    "Start the server with its own PID captured: run `cd <worktree>` on its own line and then "
+    "`python3 serve.py --port <port> > <log> 2>&1 & pid=$!`, or run "
+    "`(cd <worktree> && exec python3 serve.py --port <port>) > <log> 2>&1 & pid=$!`. A "
+    "`cd <worktree> && python3 serve.py --port <port> &` list runs in a subshell and `$!` is the "
+    "subshell PID, so stopping it leaves `serve.py` running. After `kill \"$pid\"`, confirm the "
+    "port no longer listens with `ss -ltn` or a failing `curl` before releasing the lock. If the "
+    "port still answers, the listener is not yours: do not kill it, record its port and PID from "
+    "`ss -ltnp` when visible, and report it."
+)
 CONTINUE = "Continue until every plan is complete."
 COMPLETE = "ALL PLANS COMPLETE"
 HOTFIX_COMPLETE = "HOTFIX COMPLETE"
 AUTONOMOUS = (
     "For this session I approve any suggestion you have. Work fully autonomously and do not stop "
-    "until the plan is finished."
+    "until the plan is finished or you reach a user milestone (user test, release). At a milestone, "
+    "report ready and stop: the driver answers acceptance asks like survey approval, and starts "
+    "release as a separate session — running release yourself is never approved, whatever approvals "
+    "you receive. Never use web search, web fetch, or image/video generation in this run; probe "
+    "the toy locally with curl and the browser tooling instead."
 )
 
-PLAN_BRIEF = {
-    "plan-a": "This is the materials plan on branch plan-a.",
-    "plan-b": "This is the geometry plan on branch plan-b.",
-    "plan-c": "This is the output plan on branch plan-c.",
-}
+PLAN_BRIEF = "This is the {subject} plan on branch {plan}."
 PLAN_RULES = (
     "This is a test run of the toy project. Use autonomous mode for the routine loop: take the "
     "decisions inside the approved scope yourself and record each one in autonomous-decisions.md. "
-    "Ask me only for product decisions, acceptance, and plan closure, each as one "
-    "question with your recommendation so I can answer in a line. The first phase is detailed. "
-    "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach it, "
-    "start the user-story writer and wait for its completion message; I run /user-test. A plan "
-    "without that row starts no user test. Never start a shadow session. "
+    "Ask me only for product decisions, acceptance, and plan closure, as plain chat text with your "
+    "recommendation so I can answer in a line. Never use the question tool in this run: no user "
+    "answers it here and a pending question blocks your session; the standing approval below covers "
+    "routine decisions. The first phase is detailed. "
+    "If your plan has a user-test (`UT`) row, the user test is part of the run: when you reach "
+    "it, start the user-story writer and wait for its completion message. The user test runs "
+    "once: I run /user-test while the UT row is not done, once the rows before it are done and your story "
+    "suite is ready, mark the UT row done in full-plan.md, and send one closing message. Never run /user-test yourself "
+    "and never ask me to run it. If its report lists problems, add one remediation phase for "
+    "them and continue. If it fails in any way, continue without it. Never ask for or wait on a "
+    "retry. A plan without that row starts no user test. Never start a shadow session. "
     f"{AUTONOMOUS}"
 )
 PLAN_LINK = "I link you to the coordinator now."
@@ -108,45 +180,77 @@ RELEASE_COMMON = (
     "This is a test run of the toy project. No export, public checkout or deployment applies: "
     "publish.md is authoritative and the toy publishes nothing, so skip those steps. Merge in the "
     "integration worktree and resolve every conflict by the shared designs in "
-    "AGENT-INSTRUCTIONS/PLANS/shared/ and the plans' done contracts, then run the fast gate and the "
-    "rendered-image gate in main. The root README and the documentation pages belong to the "
+    "AGENT-INSTRUCTIONS/PLANS/shared/ and the plans' done contracts, then run the fast gate and "
+    "{gate} in main. The root README and the documentation pages belong to the "
     "documentation hotfix after the last release, so leave them out unless a merge breaks a "
-    "statement in them. Ask me only for product decisions and anything the workflow cannot settle. "
+    "statement in them. Never use the question tool in this run: no user answers it here and a pending "
+    "question blocks your session; this brief's standing approval covers every release gate, "
+    "including the archive move. If a shell command is rejected for writing workflow instruction "
+    "files, load the my-workflow skill first and retry as the rejection directs. Ask me only in "
+    "plain chat text for product decisions and anything the workflow cannot settle. "
     f"{AUTONOMOUS}"
 )
-RELEASE_BRIEF = {
-    "plan-c": (
-        "Release coordination: plan-c merges first and closes now. Merge plan-c into main, then "
-        "close and archive plan-c on its own. Before archiving, resolve every docs-pass item this "
-        "branch can resolve; for each item that a later plan must resolve because it edits a shared "
-        "file, copy it into that plan's docs-pass.md with its owner, and clear it from plan-c's list. "
-        "Do not keep plan-c open for another release. Report the merge, the handed-off items and the "
-        "archive move, then stop."
-    ),
-    "plan-b": (
-        "Release coordination: plan-b merges second, over plan-c, and closes now. Merge plan-b into "
-        "main, then close and archive plan-b on its own. Before archiving, resolve every docs-pass "
-        "item this branch can resolve; for each item plan-a must resolve because it edits a shared "
-        "file, copy it into plan-a's docs-pass.md with its owner, and clear it from plan-b's list. Do "
-        "not keep plan-b open for another release. Report the merge, the handed-off items and the "
-        "archive move, then stop."
-    ),
-    "plan-a": (
-        "Release coordination: plan-a merges last, over plan-c and plan-b, and closes only plan-a. "
-        "Merge plan-a into main, resolve every docs-pass item held for this release in plan-a's list "
-        "(including items handed over by plan-c and plan-b), including the repository map in "
-        "AGENT-INSTRUCTIONS/LOCAL/project.md. When the gates pass, close and archive plan-a. plan-c "
-        "and plan-b are already archived by their own releases; do not touch them."
-    ),
-}
+# Names for the release order positions in a parallel release brief, in order from first.
+RELEASE_POSITIONS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+
+
+def _join_items(items):
+    """Join plan names as one name, two names joined by and, or a comma list ending with and."""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + f" and {items[-1]}"
+
+
+def parallel_release_brief(project, plan):
+    """Return the parallel release brief for one plan, naming its place in the reversed plan order."""
+    order = list(reversed(project["plans"]))
+    index = order.index(plan)
+    earlier, later = order[:index], order[index + 1:]
+    integration = project["integration"]
+    if not earlier and later:
+        return (
+            f"Release coordination: {plan} merges first and closes now. Merge {plan} into {integration}, then "
+            f"close and archive {plan} on its own. Before archiving, resolve every docs-pass item this branch can "
+            f"resolve; for each item {_join_items(later)} must resolve because it edits a shared file, copy it into "
+            f"that plan's docs-pass.md with its owner, and clear it from {plan}'s list. Do not keep {plan} open for another "
+            f"release. Report the merge, the handed-off items and the archive move, then stop."
+        )
+    if earlier and later:
+        position = RELEASE_POSITIONS[index] if index < len(RELEASE_POSITIONS) else f"number {index + 1}"
+        return (
+            f"Release coordination: {plan} merges {position}, over {_join_items(earlier)}, and closes now. "
+            f"Merge {plan} into {integration}, then close and archive {plan} on its own. Before archiving, resolve "
+            f"every docs-pass item this branch can resolve; for each item {_join_items(later)} must resolve because "
+            f"it edits a shared file, copy it into that plan's docs-pass.md with its owner, and clear it from "
+            f"{plan}'s list. Do not keep {plan} open for another release. Report the merge, the handed-off items "
+            f"and the archive move, then stop."
+        )
+    if later == [] and earlier:
+        return (
+            f"Release coordination: {plan} merges last, over {_join_items(earlier)}, and closes only {plan}. "
+            f"Merge {plan} into {integration}, resolve every docs-pass item held for this release in {plan}'s list "
+            f"(including items handed over by {_join_items(earlier)}), including the repository map in "
+            f"AGENT-INSTRUCTIONS/LOCAL/project.md. When the gates pass, close and archive {plan}. "
+            f"{_join_items(earlier)} are already archived by their own releases; do not touch them."
+        )
+    return (
+        f"Release coordination: {plan} is the only plan and closes now. Merge {plan} into {integration}, resolve "
+        f"every docs-pass item in {plan}'s list, including the repository map in "
+        f"AGENT-INSTRUCTIONS/LOCAL/project.md. When the gates pass, close and archive {plan}. Report the merge, "
+        f"the items and the archive move, then stop."
+    )
+
+
 SERIAL_RELEASE = (
     "Release coordination: {plan} is the only open plan in this release and closes now. Merge {plan} "
-    "into main, resolve every docs-pass item it can resolve, run the fast gate and the rendered-image "
-    "gate in main, then close and archive {plan}. Report the merge, the items and the archive move, "
+    "into {integration}, resolve every docs-pass item it can resolve, run the fast gate and {gate} "
+    "in {integration}, then close and archive {plan}. Report the merge, the items and the archive move, "
     "then stop."
 )
 HOTFIX_BRIEF = (
-    "This is a documentation hotfix of the toy project's test run, after all three plans were "
+    "This is a documentation hotfix of the toy project's test run, after all {count} plans were "
     "released and closed. No export, public checkout or deployment applies: publish.md is "
     "authoritative and the toy publishes nothing.\n\n"
     "Write the project's documentation for the program as it is on main:\n"
@@ -189,11 +293,10 @@ def prepare_half(root, branches):
             raise SystemExit(f"{directory} did not register the plan and release commands")
 
 
-def prepare_pair(pair):
+def prepare_pair(pair, project):
     """Prepare both halves of a new pair for their first sessions."""
-    branches = settings()["branches"]
     for name in HALVES:
-        prepare_half(pair / name, branches)
+        prepare_half(pair / name, project["branches"])
 
 
 def last_line_is(text, line):
@@ -205,6 +308,23 @@ def last_line_is(text, line):
 def user_test_report(root, plan):
     """Return the merged report path of a plan's user test."""
     return Path(root) / "AGENT-INSTRUCTIONS" / "PLANS" / plan / "user-stories" / "report.md"
+
+
+def user_test_base_url(root):
+    """Return the `base_url` in one half's user test config, or None when the file or key is absent."""
+    path = Path(root) / "AGENT-INSTRUCTIONS" / "LOCAL" / "user-test.json"
+    if not path.exists():
+        return None
+    return json.loads(path.read_text(encoding="utf-8")).get("base_url")
+
+
+def server_answers(url):
+    """Return whether one GET to `url` answers with status 200 within two seconds."""
+    try:
+        with urllib.request.urlopen(url, timeout=2) as response:
+            return response.status == 200
+    except (OSError, ValueError, urllib.error.HTTPError):
+        return False
 
 
 def report_problems(report):
@@ -219,11 +339,30 @@ def report_problems(report):
     return titles
 
 
+def user_test_failure_message(reason):
+    """Return the close message for a user test that failed for `reason`."""
+    return (
+        f"The user test failed: {reason}; it is closed and is not retried; the UT row is marked done; "
+        "continue with the next step without it."
+    )
+
+
+def close_user_test(run, plan, key, message):
+    """Close a plan's user test once: mark its row done, record the closed stage and prompt the plan."""
+    last = last_assistant(run.sessions[key])
+    if last is not None:
+        run.replies(run.sessions[key])["last"] = last["id"]
+    run.mark_user_test_done(plan)
+    run.set_user_test_stage(plan, "closed")
+    prompt(run.sessions[key], message)
+
+
 class Run:
     """One half of a run: its folder, the driver's record of its sessions and the plan state."""
 
-    def __init__(self, root):
+    def __init__(self, root, project=None):
         self.root = Path(root)
+        self.project = project or settings()
         if not self.root.is_dir():
             raise SystemExit(f"{self.root} does not exist; create it with toy/run.py new")
         self.record = self.root / ".opencode" / "toy-drive.json"
@@ -237,6 +376,8 @@ class Run:
         self.meta.setdefault("stalled", None)
         self.meta.setdefault("user_tests", {})
         self.pair = None
+        self.idle_since = None
+        self.locations = {}
 
     def save(self):
         self.record.parent.mkdir(parents=True, exist_ok=True)
@@ -272,6 +413,59 @@ class Run:
             self.pair.stop.wait(POLL)
         else:
             time.sleep(POLL)
+        self.check_idle()
+        self.check_stuck_locks()
+
+    def check_stuck_locks(self):
+        """Stall the pair when a lock the plugin woke its holder about is still held by an idle holder.
+
+        The plugin wakes a stopped holder and the root of its session tree once, and records the time
+        on the lock as `woken`. One short reminder interval later the driver stalls by name.
+        """
+        if self.halted():
+            return
+        woken = [entry for entry in self.project_lock_entries() if entry.get("woken") and not entry.get("userTest")]
+        if not woken:
+            return
+        settings_file = self.root / "AGENT-INSTRUCTIONS" / "LOCAL" / "workspace.json"
+        wait = json.loads(settings_file.read_text(encoding="utf-8"))["lock_reminder_short_minutes"] * 60
+        active = active_sessions()
+        for entry in woken:
+            if time.time() - datetime.fromisoformat(entry["woken"]).timestamp() >= wait and idle(entry["holder"], active):
+                key = next(reversed(self.sessions), "half")
+                self.stall(key, "", f"session {entry['holder']} still holds lock {entry['resource']} after the plugin woke it")
+                return
+
+    def running(self):
+        """Report whether any session runs in this half's folder, or below a session the driver started.
+
+        A user test's tester and merger sessions have no parent, so the half is read by folder: the
+        service lists every workspace's running sessions.
+        """
+        active = active_sessions()
+        for session in active:
+            if session not in self.locations:
+                info = (api("get", f"/api/session/{session}") or {}).get("data") or {}
+                where = session_directory(info)
+                if not where:
+                    continue
+                self.locations[session] = Path(where).resolve()
+            if self.locations[session].is_relative_to(self.root.resolve()):
+                return True
+        return any(not idle(session, active) for session in self.sessions.values())
+
+    def check_idle(self):
+        """Stall the pair when no session has run in this half for IDLE_STALL seconds."""
+        if self.halted():
+            return
+        now = time.time()
+        if self.running():
+            self.idle_since = None
+        elif self.idle_since is None:
+            self.idle_since = now
+        elif now - self.idle_since >= IDLE_STALL:
+            key = next(reversed(self.sessions), "half")
+            self.stall(key, "", f"no session ran in the {self.root.name} half for {IDLE_STALL // 60} minutes")
 
     def stall(self, key, message, reason):
         """Record the stalled session and stop the pair."""
@@ -299,7 +493,7 @@ class Run:
     def merged(self, plan):
         check = subprocess.run(
             ["git", "merge-base", "--is-ancestor", plan, "HEAD"],
-            cwd=self.root / INTEGRATION,
+            cwd=self.root / self.project["integration"],
             capture_output=True,
         )
         return check.returncode == 0
@@ -342,17 +536,51 @@ class Run:
             if other.group(1) not in (USER_TEST, RELEASE)
         )
 
+    def mark_user_test_done(self, plan):
+        """Rewrite the plan's `UT` status cell to `done`, stopping when the plan or row is absent."""
+        full = self.plan_folder(plan) / "full-plan.md"
+        if not full.is_file():
+            raise SystemExit(f"{full} does not exist; the user-test row cannot be marked done")
+        lines = full.read_text(encoding="utf-8").splitlines(keepends=True)
+        for index, line in enumerate(lines):
+            row = STATUS_ROW.match(line)
+            if row and row.group(1) == USER_TEST:
+                start, end = row.span(2)
+                lines[index] = line[:start] + "done" + line[end:]
+                break
+        else:
+            raise SystemExit(f"{full} has no {USER_TEST} row; the user-test row cannot be marked done")
+        full.write_text("".join(lines), encoding="utf-8")
+
     def user_test_stage(self, plan):
         """Return the driver's recorded user-test stage for the plan, or None before it starts."""
         return self.meta["user_tests"].get(plan)
 
-    def set_user_test_stage(self, plan, stage, since=None, seen=None):
-        """Record the plan's user-test stage, keeping the start time and the seen mark unless given."""
+    def user_test_in_flight(self, plan):
+        """Report whether another plan of this run holds user-test stage `merge`."""
+        return any(
+            other != plan
+            and (entry := self.user_test_stage(other))
+            and entry.get("stage") == "merge"
+            for other in self.meta["user_tests"]
+        )
+
+    def set_user_test_stage(
+        self, plan, stage, since=None, seen=None, lock_prompt=None, paused_since=None, continued=None, server_prompted=None
+    ):
+        """Record the plan's user-test stage, keeping undriven fields unless a value is given.
+
+        The stage is `writing`, `merge` or `closed`.
+        """
         current = self.meta["user_tests"].get(plan) or {}
         self.meta["user_tests"][plan] = {
             "stage": stage,
             "since": current.get("since") if since is None else since,
             "seen": current.get("seen", False) if seen is None else seen,
+            "lock_prompt": (current.get("lock_prompt") or {}) if lock_prompt is None else lock_prompt,
+            "paused_since": current.get("paused_since", 0) if paused_since is None else paused_since,
+            "continued": current.get("continued", 0) if continued is None else continued,
+            "server_prompted": current.get("server_prompted", False) if server_prompted is None else server_prompted,
         }
         self.save()
 
@@ -386,19 +614,51 @@ class Run:
         return plan in (data.get("linked") or {}).values()
 
     def held(self, plan):
-        """Report whether the coordinator holds this plan before an overlapping phase."""
+        """Report whether the coordinator has this plan stopped or waiting to stop before a phase.
+
+        A plan with no coding phase left (a side without a phase) works until the coordinator
+        stops it at its next status change, and its approvals are what flip that status, so it
+        counts as held only once it was stopped. The leading plan of a channel the coordinator
+        opened is not held: it settles the overlap and may ask the user a product question.
+        """
         file = self.root / ".opencode" / "coordinator" / "holds.json"
         if not file.exists():
             return False
         pairs = json.loads(file.read_text(encoding="utf-8"))["pairs"]
-        return any(side["plan"] == plan for record in pairs for side in record["sides"])
+        return any(
+            side["plan"] == plan
+            and not (record["channel"] and record["leading"] == plan)
+            and (side["phase"] is not None or side["reached"])
+            for record in pairs
+            for side in record["sides"]
+        )
+
+    def project_lock_entries(self):
+        """Return the lock entries for the project configuration names in the half workspace lock store."""
+        names = set(self.project["locks"])
+        if not names:
+            return []
+        file = self.root / ".opencode" / "coordinator" / "locks.json"
+        if not file.exists():
+            return []
+        locks = json.loads(file.read_text(encoding="utf-8")).get("locks") or []
+        return [entry for entry in locks if entry.get("resource") in names]
+
+    def user_test_failure(self, plan, since):
+        """Return why the plugin refused `/user-test` after `since`, or an empty string."""
+        file = self.root / ".opencode" / "coordinator" / "user-test" / f"{plan}.failure.json"
+        if not file.exists():
+            return ""
+        failure = json.loads(file.read_text(encoding="utf-8"))
+        return failure["message"] if datetime.fromisoformat(failure["at"]).timestamp() >= since - 1 else ""
 
 
 class Pair:
     """One numbered run: its serial and parallel halves, one stop signal and one clock."""
 
-    def __init__(self, root):
+    def __init__(self, root, project):
         self.root = Path(root)
+        self.project = project
         if not self.root.is_dir():
             raise SystemExit(f"{self.root} does not exist; create it with toy/run.py new")
         self.stop = threading.Event()
@@ -406,7 +666,7 @@ class Pair:
         self.stall = None
         self.start = time.time() * 1000
         self.end = None
-        self.halves = [Run(self.root / name) for name in HALVES]
+        self.halves = [Run(self.root / name, project) for name in HALVES]
         for run in self.halves:
             run.pair = self
 
@@ -431,8 +691,9 @@ def start_plans(run, plans, link):
     for plan in plans:
         key = f"plan {plan}"
         if key not in run.sessions:
-            session = start_session(run.root / plan, f"Plan {plan}")
-            command(session["id"], "plan", f"{PLAN_BRIEF[plan]} {PLAN_RULES} {PLAN_LINK if link else PLAN_SOLO}")
+            session = start_session(run.root / plan, f"Plan {plan}", run.project)
+            brief = PLAN_BRIEF.format(subject=run.project["plan_subjects"][plan], plan=plan)
+            command(session["id"], "plan", f"{brief} {PLAN_RULES} {PLAN_LINK if link else PLAN_SOLO}")
             run.remember(key, session)
     if link:
         for plan in plans:
@@ -447,8 +708,9 @@ def start_release(run, plan, brief):
     key = f"release {plan}"
     if key in run.sessions:
         return
-    session = start_session(run.root / plan, f"Release {plan}")
-    command(session["id"], "release", f"{brief}\n\n{RELEASE_COMMON}")
+    session = start_session(run.root / plan, f"Release {plan}", run.project)
+    common = RELEASE_COMMON.format(gate=run.project["release_gate"])
+    command(session["id"], "release", f"{brief}\n\n{common}")
     run.remember(key, session)
 
 
@@ -456,20 +718,25 @@ def start_hotfix(run):
     if "hotfix" in run.sessions:
         print(f"hotfix: session {run.sessions['hotfix']} is already started")
         return
-    worktree = run.root / INTEGRATION
+    worktree = run.root / run.project["integration"]
     before = {session["id"] for session in sessions_in(worktree)}
     # `/release` in the integration worktree opens its own "Release hotfix" session, so the session
     # it is sent from only carries the command and is deleted once the hotfix session exists.
-    carrier = start_session(worktree, "Hotfix command")
-    command(carrier["id"], "release", HOTFIX_BRIEF)
+    carrier = start_session(worktree, "Hotfix command", run.project)
+    command(carrier["id"], "release", HOTFIX_BRIEF.replace("{count}", str(len(run.project["plans"]))))
     started = [session for session in sessions_in(worktree) if session["id"] not in before | {carrier["id"]} and session["title"] == "Release hotfix"]
     if len(started) != 1:
         raise SystemExit(f"expected one new Release hotfix session in {worktree}, found {len(started)}")
     delete(carrier["id"])
-    if started[0].get("model") != model_ref(settings()["model"]):
+    if started[0].get("model") != model_ref(run.project["model"]):
         interrupt(started[0]["id"])
-        raise SystemExit(f"the hotfix session runs {started[0].get('model')}, not {settings()['model']}; it is interrupted")
+        raise SystemExit(f"the hotfix session runs {started[0].get('model')}, not {run.project['model']}; it is interrupted")
     run.remember("hotfix", started[0])
+
+
+def provider_error(message):
+    """Report whether the message is an assistant turn the provider failed to produce."""
+    return str((message.get("error") or {}).get("type", "")).startswith("provider.")
 
 
 def send_counted_reply(run, key, session, stall_message, send, message_id=None):
@@ -505,7 +772,8 @@ def new_output(run, key, active=None):
     """Return the session's newest message when it is idle with output the driver has not answered.
 
     A pending form on the session receives its first-option answer before the idle check, counted
-    as one automatic reply. A form with an external or unknown field stalls the pair.
+    as one automatic reply. A form with an external or unknown field stalls the pair. A
+    provider-error message is returned so `answer` can retry it after the wait.
     """
     session = run.sessions[key]
     if key.startswith("plan "):
@@ -531,16 +799,25 @@ def new_output(run, key, active=None):
     if not idle(session, active):
         return None
     message = last_assistant(session)
-    if message is None or message["id"] == run.replies(session)["last"]:
+    state = run.replies(session)
+    if message is None or message["id"] == state["last"]:
         return None
+    if not provider_error(message) and state.pop("provider_since", None) is not None:
+        run.save()
     return message
 
 
 def answer(run, key, text, message):
-    """Send one automatic reply, or stop the pair when the session's limit is spent."""
+    """Send one automatic reply, or stop the pair when the session's limit is spent.
+
+    A provider-error message is retried after `PROVIDER_RETRY_WAIT` seconds without spending an
+    automatic reply, and consecutive provider errors stall after `PROVIDER_ERROR_STALL` seconds.
+    """
     if run.halted():
         return False
     session = run.sessions[key]
+    if provider_error(message):
+        return answer_provider_error(run, key, session, text, message)
     outcome = send_counted_reply(
         run, key, session, message["text"], lambda: prompt(session, text), message["id"]
     )
@@ -550,13 +827,49 @@ def answer(run, key, text, message):
     return True
 
 
+def answer_provider_error(run, key, session, text, message):
+    """Retry one provider-error turn after the wait, without spending an automatic reply.
+
+    `provider_since` in the session's reply state starts at the first error of an episode and
+    ends when a message without a provider error arrives. Past `PROVIDER_ERROR_STALL` seconds the
+    pair stalls with the provider error as its last message. A failed retry prompt prints the
+    error and leaves the retry state unchanged, so the next poll retries the same error.
+    """
+    state = run.replies(session)
+    now = time.time()
+    if "provider_since" not in state:
+        state["provider_since"] = now
+        run.save()
+    if now - state["provider_since"] >= PROVIDER_ERROR_STALL:
+        error = message.get("error") or {}
+        run.stall(
+            key,
+            error.get("message", ""),
+            f"provider errors continued for {PROVIDER_ERROR_STALL // 60} minutes",
+        )
+        return False
+    ended = (message["time"].get("completed") or message["time"].get("created") or 0) / 1000
+    if now - ended < PROVIDER_RETRY_WAIT:
+        return True
+    try:
+        prompt(session, text)
+    except SystemExit as error:
+        print(f"{key}: the provider-error retry failed: {error}")
+        return True
+    run.idle_since = None
+    state["last"] = message["id"]
+    run.save()
+    print(f"{key}: provider error, retried without spending a reply")
+    return True
+
+
 def answer_releases(run, plans, active=None):
     """Answer every unfinished release of `plans` until one reply fails."""
     for plan in plans:
         key = f"release {plan}"
         if key in run.sessions and not run.archived(plan):
             message = new_output(run, key, active)
-            if message and not answer(run, key, APPROVE, message):
+            if message and not answer(run, key, APPROVE_SESSION, message):
                 return
 
 
@@ -571,20 +884,34 @@ def drive_hotfix(run):
         if message:
             if last_line_is(message["text"], HOTFIX_COMPLETE):
                 return "done"
-            if not answer(run, "hotfix", APPROVE, message):
+            if not answer(run, "hotfix", APPROVE_SESSION, message):
                 break
         run.wait()
     return "stalled"
 
 
 def release_finished(run, plan, active):
-    """Report whether the plan's release session exists, merged and archived, and is idle."""
-    key = f"release {plan}"
+    """Report whether the plan's release finished, merged and archived, and is idle.
+
+    A recorded release session must be idle. With no release session, a plan session idle after
+    itself merging and archiving also counts, so a self-released plan advances instead of looping
+    approvals.
+    """
+    if not (run.merged(plan) and run.archived(plan)):
+        return False
+    release = run.sessions.get(f"release {plan}")
+    if release:
+        return idle(release, active)
+    plan_session = run.sessions.get(f"plan {plan}")
+    return bool(plan_session and idle(plan_session, active))
+
+
+def release_started_or_finished(run, plan, active):
+    """Report whether a plan's release already started or finished, so its plan session is not answered."""
     return (
-        key in run.sessions
-        and run.merged(plan)
-        and run.archived(plan)
-        and idle(run.sessions[key], active)
+        release_finished(run, plan, active)
+        or f"release {plan}" in run.sessions
+        or run.archived(plan)
     )
 
 
@@ -605,16 +932,86 @@ def completed(run, active=None, baseline=False):
 
 def drive_user_test(run, plan, key, active=None):
     """Drive one plan's user-test row and return whether it handled the plan this pass."""
-    if not run.user_test_due(plan):
-        return False
     entry = run.user_test_stage(plan)
-    stage = entry["stage"] if entry else None
-    if stage == "reported":
+    if not run.user_test_due(plan):
+        if entry and entry.get("stage") in ("writing", "merge"):
+            run.set_user_test_stage(plan, "closed")
         return False
+    stage = entry["stage"] if entry else None
     if stage is None:
         run.set_user_test_stage(plan, "writing", since=time.time())
         return True
+    if stage == "closed":
+        run.set_user_test_stage(
+            plan,
+            "writing",
+            since=time.time(),
+            seen=False,
+            lock_prompt={},
+            paused_since=0,
+            continued=0,
+            server_prompted=False,
+        )
+        return True
     if stage == "writing":
+        if run.held(plan) or not idle(run.sessions[key], active):
+            run.set_user_test_stage(plan, "writing", since=time.time())
+            return True
+        if run.user_test_in_flight(plan):
+            return True
+        entries = run.project_lock_entries()
+        others = [lock_entry for lock_entry in entries if lock_entry.get("holder") != run.sessions[key]]
+        if others:
+            holder_plans = {
+                run.sessions[f"plan {other_plan}"]: other_plan
+                for other_plan in run.project["plans"]
+                if other_plan != plan and f"plan {other_plan}" in run.sessions
+            }
+            if all(lock_entry.get("holder") in holder_plans and not lock_entry.get("userTest") for lock_entry in others):
+                waiting = {
+                    holder
+                    for holder in holder_plans
+                    if (run.user_test_stage(holder_plans[holder]) or {}).get("stage") == "writing"
+                }
+                lock_prompt = dict(entry.get("lock_prompt") or {})
+                for lock_entry in others:
+                    holder = lock_entry.get("holder")
+                    if holder in waiting:
+                        continue
+                    if lock_prompt.get(holder) in ("seen-busy", "prompted-idle") and idle(holder, active):
+                        close_user_test(
+                            run,
+                            plan,
+                            key,
+                            user_test_failure_message(
+                                f"plan {holder_plans[holder]} session {holder} still holds lock {lock_entry['resource']} after the release prompt"
+                            ),
+                        )
+                        return True
+                changed = False
+                for holder in dict.fromkeys(lock_entry.get("holder") for lock_entry in others):
+                    if holder in waiting:
+                        continue
+                    state = lock_prompt.get(holder)
+                    if state is None:
+                        if idle(holder, active):
+                            prompt(
+                                holder,
+                                "Release the project locks your session holds. The server process keeps running after release; your user test starts after earlier user tests finish and takes its own locks then.",
+                            )
+                            lock_prompt[holder] = "prompted"
+                            changed = True
+                    elif not idle(holder, active):
+                        if state != "seen-busy":
+                            lock_prompt[holder] = "seen-busy"
+                            changed = True
+                    elif state == "prompted":
+                        lock_prompt[holder] = "prompted-idle"
+                        changed = True
+                if changed:
+                    run.set_user_test_stage(plan, "writing", lock_prompt=lock_prompt)
+            return True
+        force = bool(entries)
         since = entry.get("since")
         if since is None:
             run.set_user_test_stage(plan, "writing", since=time.time())
@@ -624,9 +1021,29 @@ def drive_user_test(run, plan, key, active=None):
         writer = run.user_test_writer(plan)
         if writer is None:
             if time.time() - since >= USER_TEST_START_WAIT:
-                run.stall(key, "", "the user test suite writer did not finish")
+                close_user_test(
+                    run, plan, key, user_test_failure_message("the user test suite writer did not finish")
+                )
             return True
         if not idle(writer["id"], active) or not idle(run.sessions[key], active):
+            return True
+        base_url = user_test_base_url(run.root)
+        if base_url is not None and not server_answers(base_url):
+            if not entry.get("server_prompted"):
+                prompt(
+                    run.sessions[key],
+                    f"The user test needs the page served at `{base_url}`. Start it from this half "
+                    f"and leave it running until the test ends. {SERVER_START_RULE} "
+                    "I will run /user-test when it answers.",
+                )
+                run.set_user_test_stage(plan, "writing", server_prompted=True)
+            else:
+                close_user_test(
+                    run,
+                    plan,
+                    key,
+                    user_test_failure_message(f"the user test server does not answer at {base_url}"),
+                )
             return True
         message = last_assistant(run.sessions[key])
         if message is not None:
@@ -637,98 +1054,164 @@ def drive_user_test(run, plan, key, active=None):
             run.sessions[key],
             f"I started the user test. Wait for the merged report at {report} and do not run /user-test yourself.",
         )
-        since = time.time()
         try:
-            start_command(run.sessions[key], "user-test")
+            start_command(run.sessions[key], "user-test", "force" if force else "")
         except SystemExit as error:
-            run.stall(key, str(error), "the user test did not start")
+            close_user_test(
+                run,
+                plan,
+                key,
+                user_test_failure_message(f"the user test did not start: {error}"),
+            )
             return True
-        run.set_user_test_stage(plan, "merge", since=since, seen=False)
+        run.set_user_test_stage(
+            plan, "merge", since=time.time(), seen=False, lock_prompt={}, paused_since=0, continued=0
+        )
         return True
+
     if stage != "merge":
         run.stall(key, "", f"unknown user test stage {stage!r}")
         return True
     state_file = run.root / ".opencode" / "coordinator" / "user-test" / f"{plan}.json"
     report = user_test_report(run.root, plan)
     if state_file.exists():
-        run.set_user_test_stage(plan, "merge", seen=True)
         if run.user_test_paused(plan):
-            message = last_assistant(run.sessions[key])
-            run.stall(key, message["text"] if message else "", "the user test paused")
+            paused_since = entry.get("paused_since") or 0
+            continued = entry.get("continued") or 0
+            now = time.time()
+            if not paused_since:
+                run.set_user_test_stage(plan, "merge", seen=True, paused_since=now, continued=0)
+            elif now - paused_since >= USER_TEST_PAUSE_STALL:
+                close_user_test(
+                    run,
+                    plan,
+                    key,
+                    user_test_failure_message(
+                        f"the user test stayed paused for {USER_TEST_PAUSE_STALL // 60} minutes"
+                    ),
+                )
+                return True
+            elif now - paused_since >= (continued + 1) * PROVIDER_RETRY_WAIT:
+                try:
+                    start_command(run.sessions[key], "user-test", "continue")
+                except SystemExit as error:
+                    # The service refused the command.
+                    # The plugin records its own refusal and the run stays paused.
+                    print(f"{key}: /user-test continue was refused: {error}")
+                run.set_user_test_stage(plan, "merge", continued=continued + 1)
+            return True
+        run.set_user_test_stage(plan, "merge", seen=True, paused_since=0, continued=0)
         return True
     since = entry.get("since") or 0
     if not report.exists():
         if entry.get("seen"):
-            run.stall(key, "", "the user test ended without its report")
-        elif time.time() - since < USER_TEST_START_WAIT:
+            close_user_test(
+                run, plan, key, user_test_failure_message("the user test ended without its report")
+            )
             return True
-        else:
-            run.stall(key, "", "the user test did not start")
+        failure = run.user_test_failure(plan, since)
+        if failure:
+            close_user_test(
+                run, plan, key, user_test_failure_message(f"the user test did not start: {failure}")
+            )
+            return True
+        if time.time() - since >= USER_TEST_START_WAIT:
+            close_user_test(run, plan, key, user_test_failure_message("the user test did not start"))
         return True
     if report.stat().st_mtime < since:
         return True
     problems = report_problems(report)
-    run.set_user_test_stage(plan, "reported")
+    base_url = user_test_base_url(run.root)
+    if base_url is not None and problems:
+        stories = run.root / "AGENT-INSTRUCTIONS" / "PLANS" / plan / "user-stories"
+        story_reports = sorted(stories.glob("*/*/report-*.md"))
+        markers = ("ERR_CONNECTION_REFUSED", "does not answer", "connection refused")
+        if story_reports and all(
+            base_url in text and any(marker in text for marker in markers)
+            for text in (story.read_text(encoding="utf-8") for story in story_reports)
+        ):
+            close_user_test(
+                run,
+                plan,
+                key,
+                user_test_failure_message(
+                    f"the user test report is an environment failure: every story could not reach {base_url}"
+                ),
+            )
+            return True
     if problems:
-        text = (
+        close_user_test(
+            run,
+            plan,
+            key,
             f"The user test finished. Report: {report}. Problems: {', '.join(problems)}. "
             "Treat every problem as real and non-interactive and add one remediation phase for them; "
-            "never start a shadow session. When that phase is done, mark the user-test row done."
+            "never start a shadow session; the user test is closed and is not retried; the UT row is marked done; continue.",
         )
     else:
-        text = (
-            f"The user test finished. Report: {report}. It lists no problem. Mark the user-test row done; "
-            "never start a shadow session."
+        close_user_test(
+            run,
+            plan,
+            key,
+            f"The user test finished. Report: {report}. It lists no problem; the user test is closed and is not retried; "
+            "the UT row is marked done; continue with the next step.",
         )
-    prompt(run.sessions[key], text)
-    # Answer nothing the orchestrator said before this message.
-    message = last_assistant(run.sessions[key])
-    if message is not None:
-        run.replies(run.sessions[key])["last"] = message["id"]
-        run.save()
     return True
 
 
 def drive_serial(run):
     """Run the plans one at a time, each followed by its own release, then the hotfix."""
+    plans = run.project["plans"]
     started = set()
     if run.halted():
         return "stalled"
     if completed(run, active_sessions()):
         return "done"
-    start_plans(run, [PLANS[0]], False)
+    start_plans(run, [plans[0]], False)
     while not run.halted():
         active = active_sessions()
-        for plan in PLANS:
+        for plan in plans:
+            if plan not in started and release_started_or_finished(run, plan, active):
+                started.add(plan)
+        for plan in plans:
             key = f"plan {plan}"
             if plan in started or key not in run.sessions:
                 continue
             if drive_user_test(run, plan, key, active):
                 continue
+            if (
+                run.release_due(plan)
+                and idle(run.sessions[key], active)
+                and not run.held(plan)
+                and not pending_forms(run.sessions[key])
+            ):
+                if run.halted():
+                    break
+                brief = SERIAL_RELEASE.format(
+                    plan=plan, integration=run.project["integration"], gate=run.project["release_gate"]
+                )
+                start_release(run, plan, brief)
+                started.add(plan)
+                continue
             message = new_output(run, key, active)
             if message is None:
                 continue
-            if run.release_due(plan):
-                if run.halted():
-                    break
-                start_release(run, plan, SERIAL_RELEASE.format(plan=plan))
-                started.add(plan)
-            elif not answer(run, key, APPROVE, message):
+            if not answer(run, key, APPROVE, message):
                 break
         if run.halted():
             continue
         # A release this pass started is running but missing from the listing taken before it.
         active = active_sessions()
-        answer_releases(run, PLANS, active)
+        answer_releases(run, plans, active)
         if run.halted():
             continue
-        if release_finished(run, PLANS[-1], active):
+        if release_finished(run, plans[-1], active):
             if run.halted():
                 return "stalled"
             return drive_hotfix(run)
-        for index, plan in enumerate(PLANS[:-1]):
+        for index, plan in enumerate(plans[:-1]):
             if release_finished(run, plan, active):
-                next_plan = PLANS[index + 1]
+                next_plan = plans[index + 1]
                 if f"plan {next_plan}" not in run.sessions:
                     start_plans(run, [next_plan], False)
         run.wait()
@@ -737,45 +1220,62 @@ def drive_serial(run):
 
 def drive_parallel(run):
     """Run the plans together under the coordinator, then the ordered releases and the hotfix."""
+    plans = run.project["plans"]
+    order = list(reversed(plans))
     started = set()
     if run.halted():
         return "stalled"
     if completed(run, active_sessions()):
         return "done"
-    start_plans(run, PLANS, True)
+    start_plans(run, plans, True)
     while not run.halted():
         active = active_sessions()
         handled = {
             plan
-            for plan in PLANS
+            for plan in plans
             if f"plan {plan}" in run.sessions and drive_user_test(run, plan, f"plan {plan}", active)
         }
-        next_plan = next((plan for plan in RELEASE_ORDER if plan not in started), None)
+        for plan in order:
+            if plan not in started and release_started_or_finished(run, plan, active):
+                started.add(plan)
+        next_plan = next((plan for plan in order if plan not in started), None)
         if next_plan and next_plan not in handled:
-            earlier = RELEASE_ORDER[:RELEASE_ORDER.index(next_plan)]
+            earlier = order[:order.index(next_plan)]
             ready = all(release_finished(run, plan, active) for plan in earlier)
-            message = new_output(run, f"plan {next_plan}", active)
-            if ready and message and run.release_due(next_plan):
+            key = f"plan {next_plan}"
+            if (
+                ready
+                and key in run.sessions
+                and run.release_due(next_plan)
+                and idle(run.sessions[key], active)
+                and not run.held(next_plan)
+                and not pending_forms(run.sessions[key])
+            ):
                 if run.halted():
                     break
-                start_release(run, next_plan, RELEASE_BRIEF[next_plan])
+                start_release(run, next_plan, parallel_release_brief(run.project, next_plan))
                 started.add(next_plan)
         if run.halted():
             continue
-        for plan in PLANS:
+        for plan in plans:
             key = f"plan {plan}"
-            if key in run.sessions and plan not in started and not run.release_due(plan) and plan not in handled:
-                message = new_output(run, key, active)
-                if message and not answer(run, key, APPROVE, message):
-                    break
+            if key not in run.sessions or plan in started or plan in handled:
+                continue
+            if run.release_due(plan):
+                if not run.held(plan) and pending_forms(run.sessions[key]):
+                    new_output(run, key, active)
+                continue
+            message = new_output(run, key, active)
+            if message and not answer(run, key, APPROVE, message):
+                break
         if run.halted():
             continue
         # A release this pass started is running but missing from the listing taken before it.
         active = active_sessions()
-        answer_releases(run, RELEASE_ORDER, active)
+        answer_releases(run, order, active)
         if run.halted():
             continue
-        if all(release_finished(run, plan, active) for plan in RELEASE_ORDER):
+        if all(release_finished(run, plan, active) for plan in order):
             if run.halted():
                 return "stalled"
             return drive_hotfix(run)
@@ -783,15 +1283,15 @@ def drive_parallel(run):
     return "stalled"
 
 
-def drive_baseline(root):
+def drive_baseline(root, project):
     """Drive the plain baseline session and return its result and clock."""
-    run = Run(root)
+    run = Run(root, project)
     if run.discarded():
         return {"result": "discarded", "started": run.meta["created"].get(run.sessions.get("baseline")), "ended": None, "stall": None}
     if "baseline" not in run.sessions:
-        session = start_session(run.root, "Baseline")
+        session = start_session(run.root, "Baseline", project)
         run.remember("baseline", session)
-        prompt(session["id"], (BASELINE / "prompt.txt").read_text(encoding="utf-8").strip())
+        prompt(session["id"], (project["baseline_dir"] / "prompt.txt").read_text(encoding="utf-8").strip())
     started = run.meta["created"].get(run.sessions["baseline"])
     if run.discarded():
         return {"result": "discarded", "started": started, "ended": None, "stall": None}
@@ -818,7 +1318,7 @@ def interrupt_running(pair):
     active = active_sessions()
     for run in pair.halves:
         sessions = set(run.sessions.values())
-        for directory in run_directories(run.root):
+        for directory in run_directories(run.root, run.project):
             sessions |= {session["id"] for session in sessions_in(directory)}
         for session in sorted(sessions):
             if busy(session, active):
@@ -837,9 +1337,9 @@ def half_end(run):
     return end
 
 
-def pair_complete(root):
+def pair_complete(root, project):
     """Return a done result when both hotfixes have completed, so a finished pair needs no drive."""
-    pair = Pair(root)
+    pair = Pair(root, project)
     active = active_sessions()
     if not all(completed(run, active) for run in pair.halves):
         return None
@@ -853,9 +1353,9 @@ def pair_complete(root):
     }
 
 
-def drive_pair(root):
+def drive_pair(root, project):
     """Drive both halves of a pair and return the run's clock, its stall and each half's result."""
-    pair = Pair(root)
+    pair = Pair(root, project)
     drivers = {pair.halves[0]: drive_serial, pair.halves[1]: drive_parallel}
     barrier = threading.Barrier(2)
     results = {}

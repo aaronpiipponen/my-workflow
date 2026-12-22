@@ -1,126 +1,121 @@
 # Toy runs
 
-This page indexes every recorded toy run with its date, sessions, wall clock, cost, tokens, tests, outcome and quality.
+This page lists every recorded toy run on the raytracer and physics toys with its status, normalized time, sessions, cost and tokens.
 
-**Evidence status:** Observational, recorded runs without controlled repetition. Every session used DeepSeek V4.1 Flash at the low variant, apart from the coordinator in `rt-deepseek-v4.1-flash-004`, which started at max and switched to low for the work.
+This log reports recorded runs without controlled repetition.
 
-- Fifteen records cover one baseline, four single runs and five serial and parallel pairs.
-- Nine workflow records built a scored product. Their costs run from $1.2602 to $3.5036 and their wall clocks from 1h 16m 38s to 7h 20m 41s.
-- `rt-deepseek-v4.1-flash-001` merged no release and built no product. `rt-deepseek-v4.1-flash-005` stalled before any release completed, and `rt-deepseek-v4.1-flash-007` stalled after its serial half released plan-a.
-- The baseline cost $0.0960 and took 0h 23m 28s.
+Ember round 001 uses Muse Ember 1.1 at the low variant, and the DeepSeek runs use DeepSeek V4.1 Flash at the low variant.
+
+Normalized time replays each assistant message generation at 100 tokens per second on output and reasoning tokens. It gives each tool its recorded duration, includes child sessions recursively and preserves overlapping work on the critical path, with provider waits at zero. Cost is in US dollars at the off-peak configured rates. [Methodology](/docs/experiments/methodology.md) states the definitions and the limits on comparing runs.
 
 Related pages:
 
-- [Workflow end to end](/docs/experiments/workflow-end-to-end.md) tells what happened in each run.
-- [Workflow comparison](/docs/experiments/workflow-comparison.md) sets the baseline against the halves of `rt-deepseek-v4.1-flash-009`.
-- [Product quality](/docs/experiments/product-quality.md) explains the quality scores.
-- [Methodology](/docs/experiments/methodology.md) states the limits of the measurements behind every column.
+- [Physics toy results](/docs/experiments/physics-toy-results.md) gives the physics scores and the two DeepSeek stalls.
+- [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) gives the raytracer scores and the re-score group.
+- [Product quality](/docs/experiments/product-quality.md) explains how the quality scores are measured.
 
-## All records
+The tables list 11 toy runs: three baselines and eight runs with two halves, across 19 run-half rows. The [toy raytracer repository](https://github.com/aaronpiipponen/toy-raytracer) and the [toy physics repository](https://github.com/aaronpiipponen/toy-physics) list a branch for every recorded run named here. The DeepSeek raytracer re-score group also has score records for branches of runs 001 to 006, and those score records carry no time, cost or token data.
 
-The four single runs stand alone, and each pair contributes one row per half. Cost uses the off-peak DeepSeek rates, and a peak-hour run costs twice these rates. `rt-deepseek-v4.1-flash-003` overlaps peak windows, so a first-party peak bill for that run sits higher than the table value.
+## Physics runs
 
-Phases done reads None for the baseline, because the baseline keeps no plan status table. Quality carries two columns, one for the first round and one for the anchor round, and the next section states the limit on comparing them.
+### Muse Ember round 001
 
-| Run | Date | Sessions | Wall clock | Cost | Tests on main | Phases done | Outcome | Quality, first round | Quality, anchor round (median of three passes) |
-|:---|:---|:---|:---|:---|:---|:---|:---|:---|:---|
-| rt-baseline-deepseek-v4.1-flash-001 | 6 December 2026 | 1 | 0h 23m 28s | $0.0960 | 27 | None | Done | 92.0 | 91.0 |
-| rt-deepseek-v4.1-flash-001 | 23 November 2026 | 18 | 5h 18m 08s | $0.6981 | 5 | 2 | Done | No product | Not scored |
-| rt-deepseek-v4.1-flash-002 | 23 to 24 November 2026 | 114 | 2h 09m 34s | $2.6033 | 23 | 13 | Done | 91.3 | Not scored |
-| rt-deepseek-v4.1-flash-003 | 24 November 2026 | 123 | 7h 20m 41s | $3.5036 | 23 | 17 | Done | 98.0 | Not scored |
-| rt-deepseek-v4.1-flash-004 | 24 November 2026 | 109 | 2h 37m 35s | $2.9047 | 20 | 14 | Done | 94.3 | Not scored |
-| rt-deepseek-v4.1-flash-005 serial | 6 December 2026 | 8 | 0h 19m 41s to the stall | $0.1797 | 5 | 1 | Stalled | No product | Not scored |
-| rt-deepseek-v4.1-flash-005 parallel | 6 December 2026 | 24 | 0h 19m 41s to the stall | $0.4838 | 5 | 4 | Stalled | No product | Not scored |
-| rt-deepseek-v4.1-flash-006 serial | 6 December 2026 | 66 | 2h 24m 12s | $1.3796 | 23 | 11 | Done | 92.7 | Not scored |
-| rt-deepseek-v4.1-flash-006 parallel | 6 December 2026 | 83 | 1h 41m 12s | $2.0108 | 21 | 15 | Done | 95.3 | Not scored |
-| rt-deepseek-v4.1-flash-007 serial | 8 December 2026 | 39 | 1h 17m 01s to the stall | $0.6277 | 12 | 6 | Stalled | Not scored | Not scored |
-| rt-deepseek-v4.1-flash-007 parallel | 8 December 2026 | 83 | 1h 17m 01s to the stall | $1.4430 | 5 | 7 | Stalled | Not scored | Not scored |
-| rt-deepseek-v4.1-flash-008 serial | 8 to 9 December 2026 | 99 | 3h 12m 16s | $1.7136 | 23 | 16 | Done | Not scored | 80.0 |
-| rt-deepseek-v4.1-flash-008 parallel | 8 December 2026 | 110 | 1h 55m 49s | $2.3185 | 27 | 18 | Done | Not scored | 90.3 |
-| rt-deepseek-v4.1-flash-009 serial | 9 December 2026 | 57 | 2h 34m 37s | $1.2602 | 23 | 14 | Done | Not scored | 94.3 |
-| rt-deepseek-v4.1-flash-009 parallel | 9 December 2026 | 61 | 1h 16m 38s | $1.2727 | 24 | 14 | Done | Not scored | 96.0 |
+| Run and half | Status | Normalized time | Normalized time, minutes | Sessions | Cost |
+|:---|:---|:---|:---|---:|---:|
+| px-baseline-muse-ember-1.1-001 baseline | Complete | 0h 19m 29s | 19.5 | 1 | $0.0365 |
+| px-muse-ember-1.1-001 serial | Complete | 4h 37m 37s | 277.6 | 229 | $1.4475 |
+| px-muse-ember-1.1-001 parallel | Complete | 4h 24m 5s | 264.1 | 460 | $3.0269 |
 
-No product means the run holds the starting program on its main branch, which fails the quality gate. `rt-deepseek-v4.1-flash-001` merged no release, and `rt-deepseek-v4.1-flash-005` completed no release. In `rt-deepseek-v4.1-flash-007` the serial half released plan-a before the pair stalled.
+### DeepSeek V4.1 Flash
 
-![Bars show the cost of every recorded run and half at off-peak rates. The baseline bar is the shortest at $0.10, and the longest bar belongs to rt-deepseek-v4.1-flash-003 at $3.50.](/docs/assets/charts/run-costs.svg)
+| Run and half | Status | Normalized time | Normalized time, minutes | Sessions | Cost |
+|:---|:---|:---|:---|---:|---:|
+| px-baseline-deepseek-v4.1-flash-001 baseline | Complete | 0h 26m 52s | 26.9 | 1 | $0.1599 |
+| px-deepseek-v4.1-flash-001 serial | Stalled with the parallel half, plan plan-e, reply limit | 2h 49m 1s | 169.0 | 45 | $1.2770 |
+| px-deepseek-v4.1-flash-001 parallel | Stalled in the parallel half, plan plan-e, reply limit | 3h 26m 8s | 206.1 | 179 | $5.6992 |
+| px-deepseek-v4.1-flash-002 serial | Stalled in the serial half, plan plan-a, no session ran in the serial half for 10 minutes | 1h 32m 29s | 92.5 | 22 | $0.7826 |
+| px-deepseek-v4.1-flash-002 parallel | Stalled with the serial half, plan plan-a, no session ran in the serial half for 10 minutes | 2h 15m 2s | 135.0 | 103 | $3.4237 |
+| px-deepseek-v4.1-flash-003 serial | Complete | 13h 43m 21s | 823.3 | 229 | $7.2372 |
+| px-deepseek-v4.1-flash-003 parallel | Complete | 9h 0m 12s | 540.2 | 352 | $13.4426 |
 
-## Quality scores
+The parallel half of `px-deepseek-v4.1-flash-001` counts 179 sessions because one recorded session was created after the [completion boundary](/docs/experiments/methodology.md#completion-boundary).
 
-Two scoring rounds produced the quality columns, and the rounds stay separate:
-
-- The first round scored the baseline and five records from `rt-deepseek-v4.1-flash-002` to `rt-deepseek-v4.1-flash-006` (`rt-deepseek-v4.1-flash-002`, `-003`, `-004` and both halves of `-006`).
-- The anchor round scored the baseline and the four halves of `rt-deepseek-v4.1-flash-008` and `rt-deepseek-v4.1-flash-009`.
-
-A cell reading Not scored marks a record outside that round. Single-pass December figures are not shown.
-
-The baseline tree carries identical bytes in both rounds. The first round scored it at 92.0 points and the anchor round at 91.0 points, with passes of 89, 91 and 91. Per-pass totals vary by at most 2.0 points within a tree in the anchor round. [Methodology](/docs/experiments/methodology.md) states the measurement limits behind both rounds, and [Product quality](/docs/experiments/product-quality.md) gives the score parts.
-
-## Token counts
+Both DeepSeek physics stalls are harness-caused and recorded as invalid attempts, not counted as workflow results. Each stalled run itself was not retried, and the fresh toy run `px-deepseek-v4.1-flash-003` ran after the harness fixes and is the counted DeepSeek physics run.
 
 Cached write is zero in every record. Uncached write includes reasoning tokens.
 
-| Run | Uncached read | Cached read | Uncached write |
-|---|---|---|---|
-| rt-baseline-deepseek-v4.1-flash-001 | 164605 | 7902464 | 79387 |
-| rt-deepseek-v4.1-flash-001 | 1946823 | 24855424 | 552540 |
-| rt-deepseek-v4.1-flash-002 | 7580984 | 98762880 | 1949821 |
-| rt-deepseek-v4.1-flash-003 | 10257233 | 146077696 | 2544719 |
-| rt-deepseek-v4.1-flash-004 | 8313886 | 119747840 | 2163904 |
-| rt-deepseek-v4.1-flash-005 serial | 550192 | 5030016 | 136874 |
-| rt-deepseek-v4.1-flash-005 parallel | 1404909 | 16706048 | 371642 |
-| rt-deepseek-v4.1-flash-006 serial | 3839198 | 58119296 | 1049001 |
-| rt-deepseek-v4.1-flash-006 parallel | 5606412 | 89071360 | 1504312 |
-| rt-deepseek-v4.1-flash-007 serial | 1953143 | 25112448 | 432381 |
-| rt-deepseek-v4.1-flash-007 parallel | 4126463 | 55820544 | 1094294 |
-| rt-deepseek-v4.1-flash-008 serial | 4983399 | 74002688 | 1240096 |
-| rt-deepseek-v4.1-flash-008 parallel | 6470840 | 115410816 | 1669485 |
-| rt-deepseek-v4.1-flash-009 serial | 3527475 | 51712640 | 959976 |
-| rt-deepseek-v4.1-flash-009 parallel | 3399362 | 57353344 | 984634 |
+| Run and half | Uncached read | Cached read | Uncached write |
+|:---|---:|---:|---:|
+| px-baseline-muse-ember-1.1-001 baseline | 94,558 | 4,925,436 | 57,160 |
+| px-muse-ember-1.1-001 serial | 8,469,058 | 156,442,196 | 1,548,047 |
+| px-muse-ember-1.1-001 parallel | 17,946,947 | 364,386,632 | 2,976,781 |
+| px-baseline-deepseek-v4.1-flash-001 baseline | 173,209 | 15,513,856 | 145,558 |
+| px-deepseek-v4.1-flash-001 serial | 3,646,815 | 39,049,472 | 1,021,315 |
+| px-deepseek-v4.1-flash-001 parallel | 15,728,292 | 205,836,800 | 4,537,342 |
+| px-deepseek-v4.1-flash-002 serial | 2,442,594 | 19,944,448 | 593,880 |
+| px-deepseek-v4.1-flash-002 parallel | 11,181,289 | 84,450,560 | 2,488,595 |
+| px-deepseek-v4.1-flash-003 serial | 22,205,014 | 251,200,128 | 5,254,720 |
+| px-deepseek-v4.1-flash-003 parallel | 42,229,126 | 471,124,608 | 9,491,420 |
 
-## Each run
+![Bars show cost in US dollars at off-peak rates for each physics run half. The chart lists the two baselines, Ember round 001 and DeepSeek runs 001, 002 and 003.](/docs/assets/charts/physics-cost-by-half.svg)
 
-The [toy raytracer repository](https://github.com/aaronpiipponen/toy-raytracer) lists a branch for every run in the table.
+## Raytracer runs
 
-### rt-baseline-deepseek-v4.1-flash-001
+### Muse Ember round 001
 
-One plain session ran with no workflow plugin. The run ended with a root README and documentation pages.
+| Run and half | Status | Normalized time | Normalized time, minutes | Sessions | Cost |
+|:---|:---|:---|:---|---:|---:|
+| rt-baseline-muse-ember-1.1-001 baseline | Complete | 0h 8m 40s | 8.7 | 1 | $0.0261 |
+| rt-muse-ember-1.1-001 serial | Complete | 0h 59m 25s | 59.4 | 60 | $0.3463 |
+| rt-muse-ember-1.1-001 parallel | Complete | 1h 2m 16s | 62.3 | 86 | $0.5043 |
 
-### rt-deepseek-v4.1-flash-001
+### DeepSeek V4.1 Flash
 
-A single run used two plain chat sessions in place of plan orchestrators. The run merged no release and ended with no root README from the README guide.
+| Run and half | Status | Normalized time | Normalized time, minutes | Sessions | Cost |
+|:---|:---|:---|:---|---:|---:|
+| rt-deepseek-v4.1-flash-007 serial | Stalled with the parallel half, plan plan-c, user test did not start | None, run-data coverage | None | 39 | $0.6277 |
+| rt-deepseek-v4.1-flash-007 parallel | Stalled in the parallel half, plan plan-c, user test did not start | None, run-data coverage | None | 83 | $1.4430 |
+| rt-deepseek-v4.1-flash-008 serial | Complete | 3h 12m 0s | 192.0 | 99 | $1.7136 |
+| rt-deepseek-v4.1-flash-008 parallel | Complete | 2h 5m 20s | 125.3 | 110 | $2.3185 |
+| rt-deepseek-v4.1-flash-009 serial | Complete | 2h 23m 19s | 143.3 | 57 | $1.2602 |
+| rt-deepseek-v4.1-flash-009 parallel | Complete | 1h 12m 29s | 72.5 | 61 | $1.2727 |
 
-### rt-deepseek-v4.1-flash-002
+Run `rt-deepseek-v4.1-flash-007` has run-data coverage only, so its normalized time is absent. [Methodology](/docs/experiments/methodology.md#coverage) states this coverage.
 
-A single run used three plan orchestrators and three releases. The run ended with a root README with a logo.
+Cached write is zero in every record. Uncached write includes reasoning tokens.
 
-### rt-deepseek-v4.1-flash-003
+| Run and half | Uncached read | Cached read | Uncached write |
+|:---|---:|---:|---:|
+| rt-baseline-muse-ember-1.1-001 baseline | 76,776 | 2,919,168 | 42,439 |
+| rt-muse-ember-1.1-001 serial | 2,208,977 | 31,890,436 | 365,322 |
+| rt-muse-ember-1.1-001 parallel | 3,284,738 | 48,301,284 | 507,925 |
+| rt-deepseek-v4.1-flash-007 serial | 1,953,143 | 25,112,448 | 432,381 |
+| rt-deepseek-v4.1-flash-007 parallel | 4,126,463 | 55,820,544 | 1,094,294 |
+| rt-deepseek-v4.1-flash-008 serial | 4,983,399 | 74,002,688 | 1,240,096 |
+| rt-deepseek-v4.1-flash-008 parallel | 6,470,840 | 115,410,816 | 1,669,485 |
+| rt-deepseek-v4.1-flash-009 serial | 3,527,475 | 51,712,640 | 959,976 |
+| rt-deepseek-v4.1-flash-009 parallel | 3,399,362 | 57,353,344 | 984,634 |
 
-A single run used three plan orchestrators in autonomous mode and three releases. The run ended with a root README with a logo, documentation pages and a render pipeline diagram.
+![Bars show cost in US dollars at off-peak rates for each raytracer run half. The chart lists the Ember round 001 baseline and halves, and DeepSeek runs 007, 008 and 009.](/docs/assets/charts/run-costs.svg)
 
-### rt-deepseek-v4.1-flash-004
+## DeepSeek raytracer runs 001 to 006
 
-A single run used three plan orchestrators, three releases and a documentation hotfix. The coordinator started at max and switched to low for the work, and the 109 sessions include 100 subagents. The run ended with a root README with a logo, behavior pages and a render path diagram.
+The score files hold quality for branches of runs 001 to 006 of the DeepSeek raytracer re-score group against the anchor `rt-deepseek-v4.1-flash-001/baseline/main`. The score files carry no time, cost or token data. Run 005 has no scored branch, and run 001 has only its anchor baseline branch scored, because its parallel branch failed the gate.
 
-### rt-deepseek-v4.1-flash-005
+The anchor branch has recorded run data with sessions, wall clock, tokens and cost, but no analysis dataset, so it has no normalized time, time parts or pauses.
 
-A pair stalled. Both halves started at 03:05:14 and stopped at 03:24:55, when the parallel plan-a session reached its reply limit while a coordinator hold kept it waiting for the shared design agreement. The serial half stopped with the pair.
+[Raytracer toy results](/docs/experiments/raytracer-toy-results.md) gives the group's rubric parts and limits, and runs 007 to 009 of the group appear in the raytracer table above. The group was judged by `commandcode/deepseek/deepseek-v4.1-flash#low`, and the committed score files carry no judge stamp, so judge identity rests on the run records.
 
-At the stall, the serial half had closed A1 and was working on A2. The parallel half had closed A1, B1, C1 and C3, and A2 sat under a hold. No release or hotfix ran, so both halves end with the starting program and neither half built a product. The pair cost $0.6636 in total.
+| Run branch | Status as recorded | Quality outcome | Total /100 | Delta |
+|:---|:---|:---|---:|---:|
+| rt-deepseek-v4.1-flash-001/baseline/main | Complete baseline | Scored | 91.8 | +0.0 |
+| rt-deepseek-v4.1-flash-001/parallel/main | Complete, no product | Gate failed | None | None |
+| rt-deepseek-v4.1-flash-002/parallel/main | Complete | Scored | 92.8 | +0.2 |
+| rt-deepseek-v4.1-flash-003/parallel/main | Complete | Scored | 98.8 | +9.0 |
+| rt-deepseek-v4.1-flash-004/parallel/main | Complete | Scored | 97.5 | +5.8 |
+| rt-deepseek-v4.1-flash-005/serial/main | Stalled with the parallel half, plan plan-a, reply limit | Gate failed | None | None |
+| rt-deepseek-v4.1-flash-005/parallel/main | Stalled in the parallel half, plan plan-a, reply limit | Gate failed | None | None |
+| rt-deepseek-v4.1-flash-006/serial/main | Complete | Scored | 94.5 | +2.7 |
+| rt-deepseek-v4.1-flash-006/parallel/main | Complete | Scored | 95.8 | +5.1 |
 
-### rt-deepseek-v4.1-flash-006
-
-A pair completed. Both halves started at 03:27:43. The serial hotfix ended at 05:51:55 and the parallel hotfix at 05:08:55, so the parallel half finished 43 minutes sooner and cost $0.6312 more. Both halves ended with a root README, documentation pages and a render pipeline diagram.
-
-### rt-deepseek-v4.1-flash-007
-
-A pair stalled at 21:01:28 on 8 December 2026, 1h 17m 01s after both halves started. The serial half had released plan-a and advanced into plan-b. The parallel half stopped during plan-c, and the serial half stopped with it. Neither half completed the pair, and the pair cost $2.0707 in total.
-
-The record holds session counts, token counts and cost for each half and carries no quality score, because no scoring round covers this pair.
-
-### rt-deepseek-v4.1-flash-008
-
-A pair completed with releases and a documentation hotfix in each half. The session records for this pair were recovered from the session database after the run, because the run recorded no sessions at the time. This pair ran with the instruction files in place before the cuts that [Context cuts](/docs/experiments/context-cuts.md) measures, and its halves scored 80.0 and 90.3 points in the anchor round.
-
-### rt-deepseek-v4.1-flash-009
-
-A pair completed with releases and a documentation hotfix in each half. This pair ran with the changed instruction files, and its halves scored 94.3 and 96.0 points in the anchor round. The documentation hotfix in each half needed one manual answer and a permission fix for its documentation writers. One writer round was blocked in each half and the hotfix work ran through the writers a second time, so the hotfix used more tokens than the intended writer flow.
+A branch with Gate failed wrote no 400 by 200 PNG on its default run and carries no score. Runs 001 to 004 hold parallel run branches, the run 001 anchor baseline branch is also listed, and runs 005 and 006 hold serial and parallel run branches.
