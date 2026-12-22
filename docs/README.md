@@ -27,10 +27,9 @@ This documentation covers my-workflow: how to use it, how it behaves, how it is 
 
 ## Development logs
 
-The [development logs](/docs/experiments/README.md) report the toy runs as a set, with what each log covers and how the logs relate.
-
 | Page | What it covers |
 |---|---|
+| [Development logs](/docs/experiments/README.md) | The toy run logs as a set: what each log covers and how the logs relate |
 | [Toy runs](/docs/experiments/toy-runs.md) | Every recorded physics and raytracer toy run with its status, normalized time, sessions, cost and tokens, plus the score-only raytracer re-score runs 001 to 006 |
 | [Physics toy results](/docs/experiments/physics-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash physics toy runs, with quality scores, and the two DeepSeek stalls |
 | [Raytracer toy results](/docs/experiments/raytracer-toy-results.md) | The Muse Ember round 001 and DeepSeek V4.1 Flash raytracer toy runs, and the caveated DeepSeek re-score group, with normalized time, sessions, tokens, cost and quality |

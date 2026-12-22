@@ -483,11 +483,11 @@ def runs_table(seed, repo, project, registry):
     linked to code and README.
 
     Standalone baseline rows sort by model leaf and number, and the toy run rows sort the same way
-    after them. A toy run with a `<run>/baseline/main` branch links that baseline in its code
-    column. The code column links each `<run>/<half>/main` branch that exists, in the order
-    baseline, serial and parallel. A toy run with its published half recorded points its README
-    column at that half's README. Another toy run links its bare `main` branch when it has no
-    recorded half, as a single run records it.
+    after them. The code column links `<run>/baseline/main` when present and each existing
+    `<run>/<half>/main` branch, in the order baseline, serial and parallel. The README column
+    points at the published half's README when that half is recorded, and at the run's bare
+    `main` otherwise. A toy run with no recorded half also links its bare `main` branch in the
+    code column.
     """
     refs = seed_refs(seed)
     baselines, pairs = {}, {}
