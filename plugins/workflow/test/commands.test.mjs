@@ -104,7 +104,7 @@ check("plan-new branches from the integration branch", git(path.join(space, "pro
 check("plan-new checks the branch out in a worktree in the root", git(path.join(space, "plan-x"), "symbolic-ref", "--short", "HEAD") === "plan-x")
 check("plan-new links the worktree through the setup script", readFileSync(path.join(space, "plan-x", "AGENT-INSTRUCTIONS", "LOCAL", "workspace.json"), "utf8").includes("main"))
 const newPlan = (file) => readFileSync(path.join(space, "AGENT-INSTRUCTIONS", "PLANS", "plan-x", file), "utf8")
-check("plan-new writes the starting files from the templates", newPlan("full-plan.md").startsWith("# plan-x\n") && newPlan("full-plan.md").includes("| Phase | Title | Status |") && newPlan("handoff.md").includes("## Learned rules") && newPlan("scope.md").includes("`plan-x`"))
+check("plan-new writes the starting files from the templates", newPlan("full-plan.md").startsWith("# plan-x\n") && newPlan("full-plan.md").includes("**Review debt:** 0\n\n| Phase | Title | Status | Gate level | Points |") && newPlan("handoff.md").includes("## Learned rules") && newPlan("scope.md").includes("`plan-x`"))
 check("plan-new refuses an existing plan", !(await planNew("plan-x")).message.startsWith("Created"))
 check("plan-new refuses a reserved name", !(await planNew("shared")).message.startsWith("Created"))
 check("plan-new refuses an invalid branch name", !(await planNew("bad..name")).message.startsWith("Created"))

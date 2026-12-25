@@ -134,6 +134,21 @@ def relative_files(root, skip_cache=True):
     return files
 
 
+def source_instruction_files():
+    """Return the source instruction files Git does not ignore, keyed by relative POSIX path.
+
+    A seed is published, so a file ignored in this checkout never enters one.
+    """
+    result = subprocess.run(
+        ["git", "-C", str(SOURCE_INSTRUCTIONS), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    names = sorted(set(result.stdout.split("\0")) - {""})
+    return {name: SOURCE_INSTRUCTIONS / name for name in names if (SOURCE_INSTRUCTIONS / name).is_file()}
+
+
 def load_json_slot(root, name):
     """Return a status and parsed value for one LOCAL JSON slot."""
     path = Path(root) / "AGENT-INSTRUCTIONS" / "LOCAL" / name
@@ -172,7 +187,7 @@ def is_number(value):
 
 def instructions_item(root):
     """Compare the instructions snapshot under a tree against the source instructions."""
-    source = relative_files(SOURCE_INSTRUCTIONS)
+    source = source_instruction_files()
     destination = relative_files(Path(root) / "instructions", skip_cache=False)
     differing = sorted(
         name
@@ -557,7 +572,7 @@ def load_json_object(path):
 def mirror_instructions(scratch):
     """Mirror the source instructions onto the scratch instructions folder."""
     destination = Path(scratch) / "instructions"
-    source = relative_files(SOURCE_INSTRUCTIONS)
+    source = source_instruction_files()
     present = relative_files(destination, skip_cache=False)
     for relative in sorted(set(present) - set(source)):
         present[relative].unlink()

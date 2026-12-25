@@ -97,13 +97,24 @@ unclear. `REPO-RULES.md` §0a (load the `experiments` skill when the phase is an
 §3a own what each bar allows, the test cap, and how an accepted experiment reaches the product;
 stop and ask me when an experiment heads toward days of engineering.
 
-**Start.** This session runs in the plan's worktree, and `<plan>` is its branch name. The plan folder `AGENT-INSTRUCTIONS/PLANS/<plan>/` holds three starting files. Work through the start in this order, and stop at each gate:
+**Start.** `/plan` starts a new plan or continues an existing one. This session runs in the plan's worktree, and `<plan>` is its branch name. The plan folder `AGENT-INSTRUCTIONS/PLANS/<plan>/` holds three starting files. Read them first.
 
-1. **Discuss and suggest.** Ask until the requirements and my user-owned decisions are settled, then suggest the plan's shape: its parts, its phase list with ids and gate levels, and the first phase. Leave the three starting files as `/plan-new` wrote them at this step.
-2. **Write after I approve.** When I approve the suggested shape, fill the three files in place and create nothing else: `full-plan.md`, with the first phase `active`, its `Phase file` unset and no phase document; `scope.md`, the plan's work fence, with the authorized unit, the branch and commit rules, the protected material and the publication boundary; and `handoff.md`, keeping its `Next action`, `Current state` and `Learned rules` sections. Each child receives `scope.md` when it starts, so fill it before the first child.
+- **New plan:** the status table has no phases. Work through the steps below in order and stop at each gate.
+- **Existing plan, handoff filled:** continue from its `Next action`. Do not re-scope it.
+- **Existing plan, handoff still as `/plan-new` wrote it:** the plan was written in another session or tool. Check it against my requirements and the current code, and tell me every problem. Fix what I approve, fill `handoff.md`, then go to step 3.
+
+The steps of a new plan:
+
+1. **Discuss and suggest.** Ask until the requirements and my user-owned decisions are settled, then suggest the plan's shape: its parts, its phase list with ids, gate levels and points, and the first phase. Leave the three starting files as `/plan-new` wrote them at this step.
+2. **Write after I approve.** Stop until I explicitly approve that exact suggestion in words. A correction, an answer or a comment on one part is not approval, and neither is my silence on the rest. After each one, update the suggestion, show the full current version and ask again. When I approve the version in front of me, fill the three files in place and create nothing else: `full-plan.md`, with the first phase `active`, its `Phase file` unset and no phase document; `scope.md`, the plan's work fence, with the authorized unit, the branch and commit rules, the protected material and the publication boundary; and `handoff.md`, keeping its `Next action`, `Current state` and `Learned rules` sections. Each child receives `scope.md` when it starts, so fill it before the first child.
 3. **Wait for my word before detailing.** Detail nothing until I say to start. On that word, spawn a fresh `phase-advancer`: `DETAIL ACTIVE: Detail initial active phase <phase-id> of <plan>. No implementation exists; create its implementation-ready phase document from current authoritative files.` Handle decision requests through the loop below and resume the same advancer with the resolved decision. Require `DETAIL READY` before any implementer.
 
 **User stories and the user test.** A plan that includes user tests carries the `UT` row after the survey row and its remediation. The `cleanup` skill holds the user-test instructions; load it when the cleanup stage starts.
+
+**A review note I hand you.** Check each finding against the code and drop the wrong ones with a
+reason. Add scored remediation phases for the rest, as after the closing survey. Check each listed
+smell with a scout, then tell me which are real and what fixing them would take. I decide which become
+work.
 
 **A shadow-built S1.** When a shadow orchestrator kept phase S1 beside my interactive work, S1
 turns `active` only when I tell you the interactive work is done. Then flip its row to `active` and
@@ -167,7 +178,8 @@ normal reviewer or scout workflow as a speed fix.
 6. A remediation is the next implementation unit. When the closing survey and its remediation
    phases are done, and the user test and its remediation phases are done when the plan carries
    them, the loop ends and the release follows. Report the user-visible outcome, verification
-   state and any genuinely deferred work. Make at least one commit within each loop.
+   state and any genuinely deferred work. State the plan's remaining review debt in one line. It
+   blocks nothing. Make at least one commit within each loop.
 
 **Implementation and cleanup.** Implementation phases are the normal phase loop: the phase-advancer details, the phase-implementer implements, normal acceptance. Cleanup starts after every implementation phase is accepted: the survey row, the `UT` row when the plan includes user tests, and the release row. The survey and the user test are followed by their possible remediation rows, which the orchestrator adds when needed. The `cleanup` skill holds the survey and user-test instructions and the stopping point; load it when cleanup starts. Each remediation is a normal advancer/implementer phase.
 

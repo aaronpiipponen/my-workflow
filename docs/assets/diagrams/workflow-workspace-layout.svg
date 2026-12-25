@@ -63,7 +63,7 @@
         fill="#2e3045" stroke="#4a4c6b" stroke-width="1.5"/>
   <text x="336" y="386" text-anchor="middle" font-size="16" fill="#ececf2">AGENT-INSTRUCTIONS/</text>
   <text x="96" y="412" font-size="14" fill="#a3a4b8">shared entries, links into main/instructions/</text>
-  <text x="96" y="438" font-size="14" fill="#a3a4b8">BUILDING/ PLANNING/ SUBAGENTS/ TOOLS/ README.md</text>
+  <text x="96" y="438" font-size="14" fill="#a3a4b8">BUILDING/ PLANNING/ PROMPTS/ SUBAGENTS/ TOOLS/ README.md</text>
   <text x="96" y="470" font-size="14" fill="#a3a4b8">workspace-owned entries</text>
   <text x="96" y="496" font-size="14" fill="#a3a4b8">LOCAL/ PLANS/ (not held) PUBLISHING/</text>
   <text x="96" y="520" font-size="14" fill="#a3a4b8">USER-STORIES/ humanized.json</text>

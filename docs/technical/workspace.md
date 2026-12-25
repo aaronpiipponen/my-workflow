@@ -121,7 +121,7 @@ The role is stored on the session's metadata as `workflowRole`, so the coordinat
 
 A plan's working state lives in `AGENT-INSTRUCTIONS/PLANS/<plan>/` in the root:
 
-- `full-plan.md` holds the scope, the design rules and the phase status table, with at most one phase `active` and none while the plan waits on a user milestone or a decision. A plan that includes user tests carries a `UT` row after the closing survey, with no phase file.
+- `full-plan.md` holds the scope, the design rules, the review debt and the phase status table, with at most one phase `active` and none while the plan waits on a user milestone or a decision. A plan that includes user tests carries a `UT` row after the closing survey, with no phase file.
 - `phases/<id>-<title>.md` holds the implementation-grade document of an open phase, and `phases/done/<id>-<title>.md` its frozen contract once it completes.
 - `scope.md` holds the authorized unit and the plan's boundaries, and `handoff.md` the orchestrator's next action, current state and learned rules.
 - `docs-pass.md` holds the documentation items deferred to the release, and `autonomous-decisions.md` each decision the orchestrator took in autonomous mode.
@@ -162,6 +162,20 @@ A release session starts the merge-resolution implementer through `phase_subagen
 A release session in the plan's worktree may start a plain implementer with the `subagent` tool when the user authorizes a fix for a reported defect and no phase exists for the fix, and the plan's holds do not apply to it. The merge-resolution pass does not use that plain path.
 
 `phase_new` creates one phase file from `AGENT-INSTRUCTIONS/PLANNING/phase-template.md`, from the plan, the phase id, a short title and a kind of `product` or `experiment`. It refuses a plan folder that does not exist, a plan or id that is not one path segment, a title with no slug, and a file that already exists. A plan session, a release session and a shadow orchestrator session can call it, and the root session does not see it.
+
+### Points and review debt
+
+Each phase carries points from 1 to 10 in the status table. They rate how much a fresh reviewer could catch in it: its complexity, reach and risk, not its size. The plan's author scores every phase when scoping. The phase detailer may move a score by one when it first details the phase. In a split it divides the points over the new phases and may then move each of those by one. The survey, user-test and release rows and experiment phases carry `-`.
+
+A phase that is marked `done` adds its points to the `**Review debt:**` line above the table, so the line counts completed work that no separate review has covered. About 25 points is worth a review. The debt is information for the user. It never blocks, delays or reorders a phase, and only the user lowers or resets it.
+
+`AGENT-INSTRUCTIONS/TOOLS/review-debt` lists the open plans of every registered workspace with their debt, highest first. It takes workspace paths as arguments to list those instead. A plan without a debt line is listed last as `not scored`.
+
+### Prompts for other tools
+
+A plan can be written, and its finished phases reviewed, in a session of any agent tool. `AGENT-INSTRUCTIONS/PROMPTS/` holds one example prompt for each, `plan.example.md` and `review.example.md`. They name the rule files to read, because the workflow plugin injects its rules only into OpenCode sessions. Git ignores every other file in the folder, so a person's own versions sit beside the examples, such as `plan.md` and `review.md`.
+
+The planning prompt fills `full-plan.md` and `scope.md` in a plan folder that `/plan-new` created. `/plan` then finds a written plan with an empty handoff, checks the plan against the code, reports its problems and waits for the user before detailing. The review prompt reads the phases that make up the debt and writes a dated note to the plan's `findings/`. The user hands that note to the plan orchestrator, which checks each finding and adds remediation phases for the real ones.
 
 ## Documentation guides
 

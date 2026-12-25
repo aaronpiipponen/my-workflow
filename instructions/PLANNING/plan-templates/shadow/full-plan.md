@@ -14,9 +14,11 @@
 
 ## Phase status
 
-| Phase | Title | Status | Gate level | Depends on | Phase file | Exit state | Move-on gate |
-|---|---|---|---|---|---|---|---|
-| S1 | Cleanup of the accepted interactive work | active | full | - | - | All accepted behavior meets the repository's standards and behaves as accepted, apart from S1's listed deliberate changes | Implementation review clean, every gate green, the user's checks of the accepted behavior pass |
+**Review debt:** 0
+
+| Phase | Title | Status | Gate level | Points | Depends on | Phase file | Exit state | Move-on gate |
+|---|---|---|---|---|---|---|---|---|
+| S1 | Cleanup of the accepted interactive work | active | full | - | - | - | All accepted behavior meets the repository's standards and behaves as accepted, apart from S1's listed deliberate changes | Implementation review clean, every gate green, the user's checks of the accepted behavior pass |
 
 ## Design rules (binding)
 

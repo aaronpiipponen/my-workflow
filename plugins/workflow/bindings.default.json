@@ -128,6 +128,12 @@
           "3",
           "3b"
         ]
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/PLAN-AUTHORING-SCOPING.md",
+        "sections": [
+          "9"
+        ]
       }
     ],
     "invariant-reviewer": [
@@ -437,6 +443,12 @@
     "release": [
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/RELEASE-WORKFLOW.md"
+      },
+      {
+        "file": "AGENT-INSTRUCTIONS/PLANNING/PLAN-AUTHORING-SCOPING.md",
+        "sections": [
+          "9"
+        ]
       },
       {
         "file": "AGENT-INSTRUCTIONS/BUILDING/DOCUMENTATION-WORKFLOW.md",

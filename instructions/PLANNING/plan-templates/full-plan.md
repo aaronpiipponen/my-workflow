@@ -2,5 +2,7 @@
 
 ## Phase status
 
-| Phase | Title | Status | Gate level | Depends on | Phase file | Exit state | Move-on gate |
-|---|---|---|---|---|---|---|---|
+**Review debt:** 0
+
+| Phase | Title | Status | Gate level | Points | Depends on | Phase file | Exit state | Move-on gate |
+|---|---|---|---|---|---|---|---|---|

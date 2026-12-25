@@ -77,7 +77,7 @@ The command routing lives in `commandTarget` and `startSession`. A command in a 
 | `feed.js` | The link snapshot, the plan diff, the touched-files blocks and the report summaries |
 | `holds.js` | Reading, validating and writing the hold pairs and their channel state, the arming checks and their recorded refusals, and the status-change check of a `coding-done` side |
 | `locks.js` | The workspace and machine-wide lock stores, their queues, the wait-graph check and the yield markers |
-| `plans.js` | Reading a plan folder and its status table |
+| `plans.js` | Reading a plan folder, its status table and its review debt |
 | `user-test.js` | Reading a run's state, its queue, the free tester slots and a plan's user story suite |
 | `user-test-driver.js` | Driving one run: the base URL probe, its configured locks and the locks a force start moves from the starting session, tester sessions, settlements, merger and queue |
 | `state.js` | Reading and writing the coordinator's JSON state files |
@@ -173,6 +173,8 @@ The generator also writes a JavaScript copy of the same implementation to `plugi
 `agent_body` in `toy/profile.py` mirrors this order after partial expansion, so `verify_agent_body` can compare the built body with the stamped file. `toy/profile.py` reads its workspace roots and plans, scratch directory, local bindings file and probe model from `toy/profile.json`. The tracked `toy/profile.example.json` holds those values with placeholders.
 
 `roles.plan` carries the plan orchestrator's procedure from `instructions/PLANNING/PLAN-ORCHESTRATOR.md`, and `commands/plan.md` holds the trigger that starts the session. `roles.shadow-orchestrator` carries `instructions/PLANNING/SHADOW.md`.
+
+The scoring rules are section 9 of `instructions/PLANNING/PLAN-AUTHORING-SCOPING.md`. `roles.plan` receives the whole file, and `agents.phase-advancer` and `roles.release` receive that section, because each of them marks phases `done`. `instructions/TOOLS/review-debt` reads the workspaces through `readWorkspaces`, their plans through `listPlans` and each debt line through `reviewDebt` in `plugins/coordinator/plans.js`, which throws when the line holds anything but a whole number.
 
 `AGENT-INSTRUCTIONS/SUBAGENTS/gen_agents.py` renders each source's `write`, `shell`, `external`, `delegates`, `deny-tools` and `allow-tools` front matter into the generated agent. A source with `deny-tools` gets a `tools: false` entry for each named tool, which hides it from the agent's tool list. The family names `tester_browser_*`, `hold`, `channel` and `phase` come from `instructions/SUBAGENTS/tool-groups.json`, which the generator, the workflow plugin and the sample-workspace check all read, and the generator expands `tester_browser_*` to the visual tools and `tester_cli`. Every role with a `deny-tools` list also hides `execute` and denies its `execute` permission, so Code Mode cannot reach the hidden tools.
 
@@ -306,7 +308,7 @@ npm test --prefix plugins/config-reload
 - `commands.test.mjs` covers `phase_new`, `/plan`, `/release`, `/shadow-plan`, the session models and the started event, the command routing with its picker and role refusals, and the hotfix target.
 - `commits.test.mjs` covers the root round commits and the forced plan and phase transition commits.
 
-`plugins/coordinator/test/coordinator.test.mjs` builds a real workspace with three plans and their worktrees. It covers linking and the coordinator model, the feed and its flags, the implementer refusal and `phase_subagent`, the hold tools, the channel with its resolution-file guard, the workspace and machine-wide locks with their lowest-active-ancestor release and time-based reminders, a resource named by both stores, locked shell commands across workspaces, all-or-nothing multi-lock takes, the wait-cycle refusal and front rejoin, `lock_wait`, queue transfer, the release of a session-owned lock whose holder is gone, the `/orchestrators` actions, a reload in the middle of a round, the compaction refresh, a malformed hold file and a closed plan.
+`plugins/coordinator/test/coordinator.test.mjs` builds a real workspace with three plans and their worktrees. It covers the order of the review debt overview, linking and the coordinator model, the feed and its flags, the implementer refusal and `phase_subagent`, the hold tools, the channel with its resolution-file guard, the workspace and machine-wide locks with their lowest-active-ancestor release and time-based reminders, a resource named by both stores, locked shell commands across workspaces, all-or-nothing multi-lock takes, the wait-cycle refusal and front rejoin, `lock_wait`, queue transfer, the release of a session-owned lock whose holder is gone, the `/orchestrators` actions, a reload in the middle of a round, the compaction refresh, a malformed hold file and a closed plan.
 
 It also covers the user test:
 

@@ -63,6 +63,8 @@ The orchestrators delegate to subagents, each receiving only its own rules: a ph
 
 A plan is a folder: `full-plan.md` holds the scope and the phase status table with at most one phase `active`, only the active phase has an implementation-grade document, each finished one a frozen contract, and the orchestrator's handoff lets it resume where it stopped. `/plan-new` creates a plan's branch, worktree and starting files, and `/shadow-plan` creates a shadow plan for interactive work, with its one cleanup phase filled in and its working session open. Every phase keeps its id for life, and in a plan every implementer starts through `phase_subagent`, which records the phase on the child session and checks the coordinator's holds first.
 
+Each phase carries points for how much a reviewer could catch in it, and finished phases add up to the plan's review debt, which informs the user and never blocks work. `instructions/TOOLS/review-debt` lists the open plans of every workspace by debt, and the example prompts in `instructions/PROMPTS/` let a session of any agent tool write a plan or review one.
+
 ### Parallel plans and the coordinator
 
 Each plan has its own worktree and branch, so several orchestrators run side by side. `/coordinator-link` in an orchestrator's chat links it to the workspace's coordinator, which receives the plan once and then one feed message per orchestrator round: the orchestrator's last message, its children's shortened reports, the plan's changes, each phase's touched-files block and the phase documents that stopped being active. When two plans may change the same code, the coordinator has a `conflict-investigator` check the overlap instead of reading the details itself.
@@ -122,7 +124,7 @@ A workspace with parallel plans, where the user works with the orchestrators and
 
 ### Repository layout
 
-- [`instructions/`](/instructions) holds the shared rules, plan templates, subagent sources, the SVG renderer and the documentation tools.
+- [`instructions/`](/instructions) holds the shared rules, plan templates, example prompts, subagent sources, the SVG renderer, the review debt overview and the documentation tools.
 - [`commands/`](/commands) holds the command entry points.
 - [`plugins/`](/plugins) holds the runtime plugins.
 - [`skills/`](/skills) holds the procedure skills.

@@ -43,6 +43,18 @@ export function phaseTable(root, plan) {
   return phases
 }
 
+/**
+ * Return a plan's review debt, the whole number on the `**Review debt:**` line of its
+ * `full-plan.md`, or null when the plan has no such line. Any other value on the line is an error.
+ */
+export function reviewDebt(root, plan) {
+  const line = /^\*\*Review debt:\*\*(.*)$/m.exec(readPlan(root, plan))
+  if (!line) return null
+  const debt = line[1].trim()
+  if (!/^\d+$/.test(debt)) throw new Error(`${plan}'s review debt is "${debt}", not a whole number`)
+  return Number(debt)
+}
+
 /** Return each phase's status, `{ phase id: status }`, in table order. */
 export function phaseStatuses(root, plan) {
   return Object.fromEntries(Object.entries(phaseTable(root, plan)).map(([id, row]) => [id, row.status]))

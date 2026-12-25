@@ -55,12 +55,14 @@ Copy the shape a section of `PLAN-AUTHORING-SCOPING.md` names; each shape's rule
 ```markdown
 ## Phase status
 
-| Phase | Title | Status | Gate level | Depends on | Phase file | Exit state | Move-on gate |
-|---|---|---|---|---|---|---|---|
-| P0 | Groundwork | done | standard | - | `phases/done/P0-groundwork.md` | seams/migrations in place | tests green, committed |
-| P1 | Read service | active | full | P0 | `phases/P1-read-service.md` | store reads/writes via existing seam | tests + acceptance pass |
-| P2 | Read views | next | security | P1 | - (detail when selected) | - | - |
-| P3 | UI surface | planned | full | P2 | - | - | - |
+**Review debt:** 3
+
+| Phase | Title | Status | Gate level | Points | Depends on | Phase file | Exit state | Move-on gate |
+|---|---|---|---|---|---|---|---|---|
+| P0 | Groundwork | done | standard | 3 | - | `phases/done/P0-groundwork.md` | seams/migrations in place | tests green, committed |
+| P1 | Read service | active | full | 6 | P0 | `phases/P1-read-service.md` | store reads/writes via existing seam | tests + acceptance pass |
+| P2 | Read views | next | security | 8 | P1 | - (detail when selected) | - | - |
+| P3 | UI surface | planned | full | 5 | P2 | - | - | - |
 ```
 
 ## How to implement this plan
@@ -130,6 +132,7 @@ frozen contracts:
 **Depends on:** <real prerequisite phase(s) whose contracts this phase consumes, or none>.
 **Scope:** <one paragraph: what this phase makes possible>.
 **Expected gate level:** <experiment | minimal | standard | full | security>.
+**Points:** <1 to 10, or - for an experiment> - <why this score fits>.
 
 **Starting state / reason:**
 - <verified fact or user problem>

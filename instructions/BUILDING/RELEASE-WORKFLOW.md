@@ -59,14 +59,15 @@ phases.
 
    No plan table carries a merge-resolution row at authoring time. At this sync step, in the moment
    the pass is decided, the release session inserts one row directly before the `REL` row of that
-   plan's status table: id `MR`, title `Merge resolution`, status `active`, gate `standard`, depends
-   on `-`, phase file `phases/MR-merge-resolution.md`, with the exit and
-   move-on cells in the table's existing columns. The row inserted `active` satisfies the active
+   plan's status table: id `MR`, title `Merge resolution`, status `active`, gate `standard`, points
+   by `PLANNING/PLAN-AUTHORING-SCOPING.md` §9 when the table has that column, depends on `-`, phase
+   file `phases/MR-merge-resolution.md`, with the exit and move-on cells in the table's existing
+   columns. The row inserted `active` satisfies the active
    check, and `REL` stays `ready` while `MR` runs, so `MR` is the sole active row. A coordinator
    hold on `MR` stops the implementer start like any phase. The pass runs as that row's phase under
    the normal advancer and implementer loop, detailed by the advancer into that phase file. The
-   release session marks `MR` done when the pass lands and its gates pass, then the merge
-   continues. A sync merge decided mechanical carries no `MR` row at any point.
+   release session marks `MR` done and adds its points to the review debt when the pass lands and its
+   gates pass, then the merge continues. A sync merge decided mechanical carries no `MR` row at any point.
 
    Run the fast gate. The export and every audit then see the tree
    the merge will produce, not the tree the plan branched from. Releases run one at a time, so the

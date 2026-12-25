@@ -14,10 +14,14 @@ The tree is kept once in the workflow repository and mounted by every workspace 
   maps each file.
 - **`PLANNING/`** holds authoring and detailing plans, the plan templates, phase remediation, user
   stories and the shadow orchestrator. `PLANNING/README.md` maps each file.
+- **`PROMPTS/`** holds `plan.example.md` and `review.example.md`, prompts for planning a feature and
+  reviewing a plan's debt in a tool the workflow plugin does not reach. Git ignores every other file
+  there, so a person's own prompts sit beside the examples.
 - **`SUBAGENTS/`** holds the subagent sources, their partials, `gen_agents.py` which stamps them into
   a workspace's `.opencode/agents/`, and `README.md` with each agent's allowed use.
-- **`TOOLS/`** holds `humanized`, which reports the paragraphs a readability pass recorded, and
-  `render-svg`, which renders an SVG to a PNG for inspection.
+- **`TOOLS/`** holds `humanized`, which reports the paragraphs a readability pass recorded,
+  `render-svg`, which renders an SVG to a PNG for inspection, and `review-debt`, which lists the open
+  plans of every workspace by review debt.
 - **`PUBLISHING/`** holds `export.py`, which mirrors a workspace's selection into a public checkout,
   and `selection.example.py`, the example selection data it reads.
 - **`PLANS/README.md`** states the plan-folder convention and the plan lifecycle, mounted beside each
@@ -38,7 +42,7 @@ also loads the workspace's `AGENTS.md`.
 ## How a workspace mounts it
 
 `setup/setup-workspace.py` lists the shared entries in `LINK_PATHS` and links them into a workspace:
-`BUILDING/`, `PLANNING/`, `SUBAGENTS/`, `TOOLS/`, `README.md`, `PLANS/README.md` and
+`BUILDING/`, `PLANNING/`, `PROMPTS/`, `SUBAGENTS/`, `TOOLS/`, `README.md`, `PLANS/README.md` and
 `PUBLISHING/export.py`. The workspace owns `LOCAL/`, its `PLANS/`, its `USER-STORIES/`, its
 `humanized.json` record, the `PUBLISHING/` selection and public assets, its root `AGENTS.md`, and
 `.opencode/`, whose agents `SUBAGENTS/gen_agents.py` stamps from the shared sources. Setup creates

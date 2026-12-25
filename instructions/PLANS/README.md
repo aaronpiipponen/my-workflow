@@ -7,7 +7,7 @@ Working plans live here. A plan is a **folder**, not a single file.
 ```
 PLANS/shared/<pair>.md  # an overlap design two parallel plans agreed on, one copy for both
 PLANS/<slug>/         # <slug> is the plan's branch and worktree name; never `shared` or `archive`
-  full-plan.md        # scope, design rules, and the phase status table (single source of truth)
+  full-plan.md        # scope, design rules, review debt and the phase status table (single source of truth)
   scope.md            # the plan's work fence, injected into every agent working on the plan
   handoff.md          # the plan orchestrator's living handoff; children never read it
   autonomous-decisions.md  # orchestrator-only working record, created when a decision needs recording

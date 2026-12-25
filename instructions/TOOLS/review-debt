@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+// List the active plans of every workspace by their review debt, highest first.
+//
+// Usage: review-debt [<workspace>...]
+// Without an argument, read the workspaces registered with the workflow plugin. A plan whose
+// `full-plan.md` has no review debt line is listed last as not scored.
+
+import { existsSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+import { reviewDebt } from "../../plugins/coordinator/plans.js"
+import { readWorkspaces } from "../../plugins/shared/bindings.js"
+import { listPlans } from "../../plugins/workflow/workspace.js"
+
+const bindings = fileURLToPath(new URL("../../plugins/workflow/bindings.json", import.meta.url))
+const named = process.argv.slice(2).map((workspace) => path.resolve(workspace))
+const workspaces = named.length ? named : readWorkspaces(bindings)
+
+const plans = workspaces.flatMap((root) => {
+  if (!existsSync(path.join(root, "AGENT-INSTRUCTIONS"))) throw new Error(`${root} is not a workspace: it has no AGENT-INSTRUCTIONS`)
+  return listPlans(root).map((plan) => ({ name: `${path.basename(root)}/${plan}`, debt: reviewDebt(root, plan) }))
+})
+plans.sort((a, b) => (b.debt ?? -1) - (a.debt ?? -1))
+
+if (!plans.length) console.log("no active plans")
+for (const { name, debt } of plans) console.log(`${String(debt ?? "not scored").padStart(10)}  ${name}`)

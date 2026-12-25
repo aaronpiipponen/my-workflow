@@ -99,7 +99,7 @@ python toy/refresh_seed.py --seed <seed> --model <provider>/<model>#<variant> \
 
 Check mode is the default mode and writes nothing to the seed. The script prints one `PASS` or `FAIL` line for each of 10 items. The `branches` item requires `seed/<integration>` and every `seed/<plan>`, with each plan branch at the seed integration branch commit. A `FAIL` line names the defect that breaks a first run. The command exits 0 when every item passes, 1 when any item fails and 2 for a usage refusal or a missing prerequisite.
 
-With `--apply` and `--scratch`, the script clones branch `seed/workflow` into the scratch directory. The clone receives the instruction snapshot from this repository, a `selection.py` created from the publishing example when the seed lacks one, and the model entries, lock lists and browser address named by the arguments. The script prints the clone status and diff summary and then the check report for the scratch clone. The script commits nothing and pushes nothing. A person commits a refresh from the scratch clone in the seed after a review.
+With `--apply` and `--scratch`, the script clones branch `seed/workflow` into the scratch directory. The clone receives the instruction snapshot from this repository without the files Git ignores, a `selection.py` created from the publishing example when the seed lacks one, and the model entries, lock lists and browser address named by the arguments. The script prints the clone status and diff summary and then the check report for the scratch clone. The script commits nothing and pushes nothing. A person commits a refresh from the scratch clone in the seed after a review.
 
 ## The serial and parallel halves
 

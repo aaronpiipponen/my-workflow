@@ -310,7 +310,8 @@ Split when:
 When split, update the scoped plan or write child phases with clear gates. Each child gets
 the parent's id plus `.<n>`, numbered from 1, at any depth: `A2` splits into `A2.1`, `A2.2`
 and `A2.3`, and `A2.2` splits into `A2.2.1` and `A2.2.2`. The split rows replace the
-parent's row in the status table. Include one sentence explaining why the split is needed; do not split as a
+parent's row in the status table, and the parent's points are divided over them
+(`PLAN-AUTHORING-SCOPING.md` §9). Include one sentence explaining why the split is needed; do not split as a
 habit or to create one-file phases.
 
 ---

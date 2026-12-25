@@ -12,8 +12,9 @@ named thing does not exist. A plan that defers cleanly beats one that papers ove
 
 - **`PLAN-AUTHORING-SCOPING.md`** — turning requirements into a plan, with a research pass first
   when the idea is still fuzzy. Output: small, ordered, intentionally vague TODO phases and a status
-  table in `PLANS/<slug>/full-plan.md`, with no implementation detail yet. Injected into the
-  `/plan` session. The `plan-authoring` skill is loaded elsewhere.
+  table in `PLANS/<slug>/full-plan.md`, with no implementation detail yet. Its §9 owns phase points
+  and the review debt, and also reaches the phase advancer and the `/release` session. Injected into
+  the `/plan` session. The `plan-authoring` skill is loaded elsewhere.
 - **`PLAN-ORCHESTRATOR.md`** holds the plan orchestrator's procedure: intent, the start gates, the serial loop, its subagents and the handoff. The plugin injects it into the `/plan` session, and `commands/plan.md` holds the short trigger that starts that session.
 - **`PLAN-PHASE-DETAILING.md`** and **`phase-template.md`** — making one phase implementable: the
   phase names real files, signatures, callers, migrations and tests so a weak model invents

@@ -14,11 +14,11 @@ state and one Git worktree per plan:
       project.git/          bare project repository
       <worktree>/           one per branch: main for the release, one per plan
 
-The shared instruction set stays in one place: ``BUILDING/``, ``PLANNING/``, ``SUBAGENTS/``,
-``PUBLISHING/export.py`` and ``PLANS/README.md`` become symlinks, so editing one of them edits the
-workflow repository itself. Everything the workspace owns (the plan folders, the permission
-capabilities, the publishing selection and its root ``AGENTS.md``, copied here from
-``AGENTS.template.md``) is created here as a real, editable file.
+The shared instruction set stays in one place: ``BUILDING/``, ``PLANNING/``, ``PROMPTS/``,
+``SUBAGENTS/``, ``TOOLS/``, ``README.md``, ``PUBLISHING/export.py`` and ``PLANS/README.md`` become
+symlinks, so editing one of them edits the workflow repository itself. Everything the workspace owns
+(the plan folders, the permission capabilities, the publishing selection and its root ``AGENTS.md``,
+copied here from ``AGENTS.template.md``) is created here as a real, editable file.
 
 The root is its own Git repository. Its ``.gitignore`` tracks only ``AGENT-INSTRUCTIONS/`` minus the
 links and the root ``AGENTS.md``, so the workflow plugin's automatic commits keep the plans'
@@ -57,6 +57,7 @@ PROJECT = "project.git"
 LINK_PATHS = (
     "AGENT-INSTRUCTIONS/BUILDING",
     "AGENT-INSTRUCTIONS/PLANNING",
+    "AGENT-INSTRUCTIONS/PROMPTS",
     "AGENT-INSTRUCTIONS/SUBAGENTS",
     "AGENT-INSTRUCTIONS/TOOLS",
     "AGENT-INSTRUCTIONS/README.md",

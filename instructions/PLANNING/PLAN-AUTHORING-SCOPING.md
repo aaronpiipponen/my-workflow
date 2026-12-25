@@ -163,6 +163,8 @@ Rules:
 - `Gate level` is a first-pass expectation (`experiment`, `minimal`, `standard`, `full`, or
   `security`); the detailed phase must confirm or change it using `PLAN-PHASE-DETAILING.md`.
   `experiment` marks disposable experiment work; every other level is product work.
+- `Points` is the phase's score, and the `**Review debt:**` line above the table is the plan's tally of
+  completed, unreviewed points (§9).
 - The `Move-on gate` column is concrete "when to move to next phase" answer: it names
   automated/agent acceptance plus user-only verification when actually required.
 - The table's row order is the working order. `Depends on` names only the real prerequisite phases
@@ -175,9 +177,9 @@ Rules:
   test-count gates.
 A plan's status table ends with two cleanup rows after its last implementation phase, and a third when it includes user tests:
 
-| SV | Closing survey | planned | - | - | - | the survey note is accepted, or its remediation is done | the user accepts the survey results and its remediation is done |
-| UT | User test | ready | - | - | - | the user ran `/user-test` and the report is approved, or its remediation is done | the user approves the report and its remediation is done |
-| REL | Release | ready | - | - | - | the release is complete and the plan is archived | the user runs `/release` and it completes |
+| SV | Closing survey | planned | - | - | - | - | the survey note is accepted, or its remediation is done | the user accepts the survey results and its remediation is done |
+| UT | User test | ready | - | - | - | - | the user ran `/user-test` and the report is approved, or its remediation is done | the user approves the report and its remediation is done |
+| REL | Release | ready | - | - | - | - | the release is complete and the plan is archived | the user runs `/release` and it completes |
 
 The `UT` row is omitted when the plan has no user tests. The rows run in table order: `SV`, then its remediation when needed, then `UT` when present, then its remediation when needed, then `REL`. A remediation row takes the next free normal phase id (`P<n>`), sits directly after its gate, and is a normal advancer/implementer phase. The `cleanup` skill holds the survey and user-test instructions. `SV` returns to `planned` while a survey remediation phase runs, so the remediation phase is the sole `active` row.
 
@@ -312,6 +314,7 @@ Include:
 - whether migration, full suite, frontend build, live source, full catalogue, or separate
   acceptance is likely, and which phase milestone owns any slow gate;
 - expected gate level and why that level fits the risk;
+- points and why that score fits (§9);
 - open questions that must be answered before detailing.
 
 Avoid in this document:
@@ -367,6 +370,7 @@ Before handing over a scoped plan, check:
 
 - [ ] Plan is a folder `PLANS/<slug>/` with `full-plan.md`; no monolith.
 - [ ] A phase status table exists and marks exactly one `active` phase (or all `planned` if not started).
+- [ ] Every phase has points by §9, and the review debt line stands above the table.
 - [ ] User goal, non-goals, and target bar are stated.
 - [ ] The starting state is grounded in real docs/code, with no invented APIs.
 - [ ] Work is split into coherent, manageable phases with dependencies, exit state, and a move-on gate each.
@@ -383,3 +387,30 @@ Before handing over a scoped plan, check:
       area merely restates a headless or unit check.
 - [ ] Open questions are explicit.
 - [ ] Later detailed expansion is delegated to `PLAN-PHASE-DETAILING.md`.
+
+---
+
+## 9. Phase points and review debt
+
+Points rate how much a strong fresh reviewer could catch in a phase: its complexity, reach and risk,
+not its number of lines or files. Score every phase when scoping the plan.
+
+| Points | Phase |
+|---|---|
+| 1 | docs, boilerplate or a couple of lines with no real logic |
+| 2-3 | a small change that follows an existing pattern |
+| 4-5 | normal new behavior in one area |
+| 6-7 | crosses areas, or changes a contract other code uses |
+| 8-9 | a migration, stored data, auth, concurrency or a large refactor |
+| 10 | a complex change across several systems |
+
+- `SV`, `UT`, `REL` and experiment phases get `-`. Remediation, resolution and `MR` phases are scored
+  by whoever adds them.
+- The advancer may move a score by 1 when it first details the phase. In a split it divides the
+  parent's points over the children, then may move each child by 1. No score goes below 1 or above 10.
+- A shadow plan's S1 is scored at the handover, for the interactive work and its cleanup together.
+- Re-detailing and in-place remediation do not change a score. A `done` phase's score is final.
+- Whoever marks a phase `done` adds its points to `**Review debt:**` in the same edit. Only the user
+  lowers or resets the debt.
+- About 25 points is worth a review. The debt is information for the user: it never blocks, delays or
+  reorders work, and no agent asks for a review because of it.

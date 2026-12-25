@@ -1,8 +1,10 @@
 // Verify the coordinator plugin against a real workspace layout and a mock OpenCode context.
+import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 
 import { checker, eventStream, gitIn, mockContext, rpcCapture, sessionCapture, waitFor } from "../../test-support/harness.mjs"
 import { registerBrowserCloser, registerRunCloser } from "../../shared/browser-close.js"
@@ -151,6 +153,20 @@ directories.other = otherRoot
 // no workspace settings, which the lock wait graph skips.
 const bindingsFile = path.join(mkdtempSync(path.join(tmpdir(), "coord-bindings-")), "bindings.json")
 writeFileSync(bindingsFile, JSON.stringify({ workspaces: [root, otherRoot, directories.repo] }))
+
+// The review debt overview reads each plan's debt line and orders the plans of a workspace by it.
+{
+  const debtRoot = mkdtempSync(path.join(tmpdir(), "coord-debt-"))
+  for (const [name, line] of [["low", "**Review debt:** 4\n"], ["unscored", ""], ["high", "**Review debt:** 27\n"]]) {
+    const folder = path.join(debtRoot, "AGENT-INSTRUCTIONS", "PLANS", name)
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(path.join(folder, "full-plan.md"), `# ${name}\n\n${line}`)
+  }
+  const tool = fileURLToPath(new URL("../../../instructions/TOOLS/review-debt", import.meta.url))
+  const listed = execFileSync(process.execPath, [tool, debtRoot], { encoding: "utf8" }).trim().split("\n")
+  const order = listed.map((entry) => entry.trim().replace(`${path.basename(debtRoot)}/`, "").split(/\s{2,}/).join("|"))
+  check("the review debt overview lists plans by debt with unscored plans last", order.join() === "27|high,4|low,not scored|unscored", order.join())
+}
 
 const stream = eventStream()
 const emit = stream.emit

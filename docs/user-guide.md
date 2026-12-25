@@ -8,7 +8,9 @@ A plan orchestrator is a long-lived chat that owns one plan from its scope to it
 
 Start a plan with `/plan-new`, which asks for the plan's name and creates its branch, its own working copy and its starting plan files. Then type `/plan <name>` to start its orchestrator. Typed in the workspace root, the command opens the orchestrator in a chat of its own in the plan's working copy, and your own chat is unaffected. Without a name, it offers the workspace's plans to pick from. The session list (Ctrl+O) opens any orchestrator's chat from any folder.
 
-Your orchestrator discusses the plan's parts and its phase list with you, then writes the plan after you approve that shape. It details the first phase when you tell it to start.
+`/plan` also continues a plan. It picks up from the plan's handoff, and it checks a plan that was written in another tool before going on with it.
+
+Your orchestrator discusses the plan's parts and its phase list with you, then writes the plan after you approve that exact suggestion. A correction is not an approval: the orchestrator updates the suggestion, shows it again and asks. It details the first phase when you tell it to start.
 
 The orchestrator asks you for every product decision, each with its recommendation. Before an implementer starts, it gives a short rundown of what the phase changes and why it is ready. A phase that needs your own test stops there with numbered steps and the expected result of each.
 
@@ -25,6 +27,17 @@ You then work through your checklist and commit each item whose behavior you acc
 The working chat is a shadow implementer. It receives its own rules, which survive a compaction: one checklist item at a time, questions first, then a plan in plain English. It cannot change files outside the scratch directory, or run a command that commits or deploys, until your message holds one of the workspace's approval words, such as "go". A notice confirms the approval, which lasts until your next message, and `/approval-cancel` withdraws it. When the chat tries to edit without approval, it is told to explain the problem, what it understands you want, and its plan, and to wait.
 
 It updates S1 so it always describes how to bring the work you have built up to the project's standards without changing it. When you stop, `/plan <name>` runs S1 like any other phase, and the release follows. S1's review rounds stand in for the closing survey, so a shadow plan has none.
+
+### Reviewing a plan's work
+
+Each phase has points from 1 to 10 for how much a reviewer could catch in it, and each finished phase adds its points to the plan's review debt. At about 25 points a review is worth your time. The debt never stops the work.
+
+1. Run `AGENT-INSTRUCTIONS/TOOLS/review-debt` in a terminal to see every open plan, highest debt first.
+2. Open any agent tool in the plan's working copy and ask it to read `AGENT-INSTRUCTIONS/PROMPTS/review.example.md`, or your own version beside it, and follow it for that plan. It writes a review note into the plan's `findings/` folder and changes no code.
+3. Give the note to the plan's orchestrator. It checks each finding, adds phases that fix the real ones, and asks you which of the reported code smells to work on.
+4. Set the `**Review debt:**` number in the plan's `full-plan.md` to 0. If phases finished while the review ran, set it to their points.
+
+You can also write a plan in another tool. Create it with `/plan-new`, have the tool follow `AGENT-INSTRUCTIONS/PROMPTS/plan.example.md` or your own version, then type `/plan <name>`.
 
 ### Autonomous mode
 

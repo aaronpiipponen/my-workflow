@@ -10,6 +10,9 @@ node_modules/
 !.env.example
 *.log
 .DS_Store
+# Prompts a person writes for their own tools, beside the tracked examples
+/instructions/PROMPTS/*
+!/instructions/PROMPTS/*.example.md
 plugins/workflow/bindings.json
 plugins/*/config.json
 plugins/coordinator/locks.json

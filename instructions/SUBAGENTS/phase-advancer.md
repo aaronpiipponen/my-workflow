@@ -111,8 +111,10 @@ In `DETAIL ACTIVE` mode:
   each extra focused test and why; the user prefers authorizing a few more tests over crammed ones.
   Resolve small choices
   from requirements, established architecture, current code, and repository conventions.
-- For initial detail, fill active row's `Phase file` path after creating document. For an
-  implementer blocker, preserve settled scope and correct every proven specification gap;
+- For initial detail, fill active row's `Phase file` path after creating document, and check its
+  `Points` against the injected points rules: move them by at most 1, divide them in a split, score a
+  shadow-built S1 or a resolution phase yourself, and leave a plan without a `Points` column
+  unscored. For an implementer blocker, preserve settled scope and correct every proven specification gap;
   do not treat absent implementation as failed implementation or create remediation work.
 - For product phases, use `phase-spec-auditor` and rewrite until implementer can execute phase
   without inventing contracts or resolving product/architecture choices. In `DETAIL ACTIVE` mode, do
@@ -171,7 +173,8 @@ Whole-plan coverage belongs to the closing survey.
   SCOPE` finding inside the phase's area is handled in the phase; one outside it goes, unfixed,
   into `ORCHESTRATOR COMMENTS` as an outside-scope finding.
 - If correct, compress phase into `phases/done/` as frozen contract only, flip its
-  `full-plan.md` row to `done`, promote next phase, and detail exactly one next phase from
+  `full-plan.md` row to `done`, add its points to the plan's `**Review debt:**` line in the same edit
+  when the plan has one, promote next phase, and detail exactly one next phase from
   current code. A plan's user-test phase is the one exception: leave its `UT` row `ready` and report
   it, because it has no phase document, advancer or implementer. Run `phase-spec-auditor` and rewrite detail until implementer can execute
   it without inventing contracts or resolving product/architecture choices. If the final
