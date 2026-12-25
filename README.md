@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Built with it: <a href="https://github.com/aaronpiipponen/course-explorer">course-explorer</a> and <a href="https://github.com/aaronpiipponen/toy-raytracer">toy-raytracer</a>.
+  Built with it: <a href="https://github.com/aaronpiipponen/course-explorer">course-explorer</a>, <a href="https://github.com/aaronpiipponen/toy-raytracer">toy-raytracer</a> and <a href="https://github.com/aaronpiipponen/toy-physics">toy-physics</a>.
 </p>
 
 <p align="center">
@@ -95,7 +95,7 @@ A bindings map decides which shared rules each role receives, and the workflow p
 
 ### Toy runs
 
-Two toy projects test the whole flow before it reaches a real project: a small Rust raytracer, whose runs live in [toy-raytracer](https://github.com/aaronpiipponen/toy-raytracer), and a static soft-body, cloth and rigid-body physics playground published as a GitHub Pages site. Each toy run builds the same product in a serial half and a parallel half, beside a plain baseline session without the workflow, and the harness records every run in the toy's seed, scores its product against an anchor and measures its [normalized time](/docs/experiments/methodology.md#normalized-time). [Run a toy test](/docs/toy.md) covers the commands, and the [development logs](/docs/experiments/README.md) report the results.
+Two toy projects test the whole flow before it reaches a real project: a small Rust raytracer, whose runs live in [toy-raytracer](https://github.com/aaronpiipponen/toy-raytracer), and a static soft-body, cloth and rigid-body physics playground, whose runs live in [toy-physics](https://github.com/aaronpiipponen/toy-physics) and whose product is published as a [GitHub Pages site](https://aaronpiipponen.github.io/toy-physics/). Each toy run builds the same product in a serial half and a parallel half, beside a plain baseline session without the workflow, and the harness records every run in the toy's seed, scores its product against an anchor and measures its [normalized time](/docs/experiments/methodology.md#normalized-time). [Run a toy test](/docs/toy.md) covers the commands, and the [development logs](/docs/experiments/README.md) report the results.
 
 The [documentation](/docs/README.md) has the user guide, the technical pages, the developer guide, setup, the toy test procedure and the development logs.
 
