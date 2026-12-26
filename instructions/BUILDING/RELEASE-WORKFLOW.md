@@ -215,8 +215,11 @@ again, and nothing is called ready while either remains.
   committed images that the changed pages reuse.
 - **Trust nothing.** An exporter allowlist, a protected copy, a file's tracked history, an earlier
   review, a passing check or a statement that a file is intended for the public repository is no
-  evidence that it is clean. A clean keyword scan is not a completed boundary audit. Report the
-  accounted-for file groups and every unresolved classification before claiming the export is ready.
+  evidence that it is clean. Report the accounted-for file groups and every unresolved
+  classification before claiming the export is ready.
+- **Read, never scan.** Every audit reads its files. Split the checkout into scopes that one auditor
+  can read in full. The first round reads every file, images included, and a later round reads every
+  file changed since. An unread file is not audited, and no area is reported clean while one remains.
 
 ## Security checks
 

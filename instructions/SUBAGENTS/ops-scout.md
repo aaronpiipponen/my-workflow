@@ -39,6 +39,11 @@ soon as the answer is established; say plainly when evidence is missing instead 
 Return the small answer, not the transcript. When the brief is a symptom to diagnose, load the
 `debugging` skill and follow its diagnosis loop; you report the established cause and apply no fix.
 
+An audit is different. When the brief asks whether files are clean, correct or complete, read every
+file in the scope in full and judge what it says. A search only finds what you already thought of:
+use it to locate something, never as evidence that files are clean. List the files you read in full
+and the ones you did not.
+
 ## Output
 
 1. **Answer** — 2-5 plain sentences that directly answer the caller's question (for a symptom: what
